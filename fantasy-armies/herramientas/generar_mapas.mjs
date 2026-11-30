@@ -19,7 +19,7 @@ function base(m, seed, relieve = 4) {
   const n = ruido(seed);
   for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) m.alturas[m.idxV(i, j)] = (n(i / 18, j / 18) - 0.5) * relieve * 2;
   const n2 = ruido(seed + 7);
-  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) { const v = n2(i / 10, j / 10); m.suelo[j * m.gw + i] = 0; // sin manchas de tierra anaranjada }
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) { m.suelo[j * m.gw + i] = 0; } // sin manchas de tierra anaranjada
 }
 const setS = (m, x, z, t) => { const [i, j] = m.celdaDe(x, z); if (m.dentro(i, j)) m.suelo[j * m.gw + i] = t; };
 function pintar(m, x, z, r, t) { for (let dz = -r; dz <= r; dz += 1) for (let dx = -r; dx <= r; dx += 1) if (dx * dx + dz * dz <= r * r) setS(m, x + dx, z + dz, t); }

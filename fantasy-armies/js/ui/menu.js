@@ -137,10 +137,13 @@ export class Menu {
 
   // ---------------- 2/3. ejércitos ----------------
   elegirEjercitos() {
+    if (this.cfg.razas[0] === this.cfg.razas[1]) this.cfg.razas[1] = RAZAS.find(r => r.id !== this.cfg.razas[0]).id;
     const fila = (equipo) => h('div', { class: 'fila-razas' }, ...RAZAS.map(r => {
       const elegida = this.cfg.razas[equipo] === r.id;
+      const ocupada = this.cfg.tipo !== 'anfitrion' && this.cfg.razas[1 - equipo] === r.id; // una raza no lucha contra sí misma
       const img = h('img', { class: 'retrato-raza' + (elegida ? ' general' : ''), src: ui(elegida ? 'general_' + r.id : r.estandarte) });
-      const b = h('button', { class: 'tarjeta-raza' + (elegida ? ' elegida' : ''), style: `--color:${r.color}`,
+      const b = h('button', { class: 'tarjeta-raza' + (elegida ? ' elegida' : '') + (ocupada ? ' ocupada' : ''), style: `--color:${r.color}`, disabled: ocupada,
+        title: ocupada ? 'Ya la ha elegido el otro ejército' : null,
         onmouseenter: () => { img.src = ui('general_' + r.id); img.classList.add('general'); },
         onmouseleave: () => { if (!elegida) { img.src = ui(r.estandarte); img.classList.remove('general'); } },
         onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === 0) this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
@@ -326,12 +329,12 @@ export class Menu {
     this.pantalla(this.cabecera(1, 'Elige tu ejército', () => this.elegirTipo()),
       h('p', { class: 'nota' }, `Modo: ${M.nombre} · Escenario: ${p.datosMapa.nombre} · ${p.presupuesto} puntos · Tu rival lleva ${RAZA[p.razaAnfitrion].nombre}.`),
       aviso ? h('p', { class: 'error' }, aviso) : null,
-      h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
+      h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza' + (r.id === p.razaAnfitrion ? ' ocupada' : ''), disabled: r.id === p.razaAnfitrion, style: `--color:${r.color}`,
         onclick: () => {
           this.cfg.razas[1] = r.id; sonido('clic');
           this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo ›', alTerminar: () => {
             this.red.enviar({ t: 'composicion', raza: r.id, ejercito: this.cfg.ejercito2 });
-            this.pantalla(this.cabecera(3, 'Partida en línea', () => {}), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
+            this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.inicioJuego(); }), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
           } });
         } }, h('img', { class: 'retrato-raza', src: ui('general_' + r.id) }), h('b', {}, r.nombre)))));
   }

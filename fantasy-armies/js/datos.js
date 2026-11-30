@@ -28,7 +28,7 @@ export const CATEGORIAS = [
     desc: 'Línea de batalla versátil.', bandera: true },
   { id: 'lanceros', nombre: 'Lanceros', modelo: 'lancero', n: 9, coste: 7, hp: 100, atk: 6, def: 6, vel: 3.0, alc: 2.6, cad: 1.3, tipo: 'cac', radio: 0.45, sep: 1.5, cols: 5,
     antiCab: 2.4, desc: 'Frenan cargas. Letales contra caballería.', bandera: true },
-  { id: 'caballeria', nombre: 'Caballería', modelo: 'caballeria', n: 6, coste: 10, hp: 160, atk: 9, def: 4, vel: 7.0, alc: 1.9, cad: 1.3, tipo: 'cac', radio: 0.95, sep: 2.6, cols: 3,
+  { id: 'caballeria', nombre: 'Caballería', modelo: 'caballeria', n: 6, coste: 10, hp: 160, atk: 9, def: 4, vel: 7.0, alc: 1.9, cad: 1.3, tipo: 'cac', radio: 1.15, sep: 3.4, cols: 3,
     carga: 2.2, masa: 3, desc: 'Rápida. Cargas por los flancos.', bandera: true },
   { id: 'arqueros', nombre: 'Arqueros', modelo: 'arquero', n: 9, coste: 8, hp: 70, atk: 6, def: 2, vel: 3.2, alc: 21, cad: 2.2, tipo: 'arco', prec: 0.62, cac: 3, radio: 0.45, sep: 1.6, cols: 5,
     desc: 'Disparan a gran distancia. Frágiles de cerca.', bandera: true },
@@ -72,6 +72,7 @@ export const GENERALES = {
 };
 
 // Estadísticas finales de un integrante de una categoría para una raza.
+export const RITMO_MARCHA = 0.65; // las tropas se mueven más despacio
 export function stats(razaId, catId) {
   const r = RAZA[razaId];
   const base = catId === 'general' ? GENERAL_BASE : CATEGORIA[catId];
@@ -80,7 +81,7 @@ export function stats(razaId, catId) {
   s.hp = Math.round(base.hp * m.hp * (x.hp || 1));
   s.atk = base.atk * m.atk * (x.atk || 1);
   s.def = base.def * m.def;
-  s.vel = base.vel * m.vel;
+  s.vel = base.vel * m.vel * RITMO_MARCHA;
   s.cad = base.cad * (x.cad || 1);
   if (base.tipo !== 'cac') s.alc = base.alc * m.alc;
   s.prec = Math.min(0.97, (base.prec || 0.85) + (m.prec || 0));
@@ -88,7 +89,7 @@ export function stats(razaId, catId) {
   s.regen = m.regen || 0;
   if (catId === 'general') {
     const g = GENERALES[razaId].mod;
-    s.hp = Math.round(base.hp * g.hp); s.atk = base.atk * g.atk; s.def = base.def * g.def; s.vel = base.vel * g.vel;
+    s.hp = Math.round(base.hp * g.hp); s.atk = base.atk * g.atk; s.def = base.def * g.def; s.vel = base.vel * g.vel * RITMO_MARCHA;
   }
   return s;
 }
@@ -98,15 +99,16 @@ export function modeloDe(razaId, catId) {
   return `${razaId}_${base.modelo}`;
 }
 
-// Tamaño en el mundo (metros) de cada modelo.
 export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el juego)
+// Tamaño en el mundo (metros) de cada modelo, en proporción con la infantería:
+// el jinete de la caballería y la dotación de la artillería tienen la talla de un soldado de a pie.
 export function alturaModelo(razaId, catId) {
   const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
-    case 'caballeria': return Math.max(2.5, h * 1.35);
+    case 'caballeria': return h * 1.75;
     case 'colosos': return 3.6 * ESCALA_TROPAS;
-    case 'artilleria': return null; // se escala por longitud
-    case 'general': return h * 1.2;
+    case 'artilleria': return h * 1.35;
+    case 'general': return razaId === 'silvanos' ? h * 1.75 : h * 1.15; // el modelo silvano va montado
     default: return h;
   }
 }

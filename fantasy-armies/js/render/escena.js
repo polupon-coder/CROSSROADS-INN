@@ -60,7 +60,7 @@ export class Escena {
     this.tropas = [];
     await Promise.all([...grupos.values()].map(async g => {
       const h = alturaModelo(g.raza, g.cat);
-      const mod = await modelo(g.clave, h ? { altura: h } : { ancho: 3.4 * 1.2 });
+      const mod = await modelo(g.clave, { altura: h });
       const mallas = mod.partes.map(p => {
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
         im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;

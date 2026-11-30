@@ -61,6 +61,7 @@ export async function modelo(clave, opciones = {}) {
       g.applyMatrix4(o.matrixWorld); g.applyMatrix4(rot);
       const mat = o.material.clone();
       mat.metalness = 0; mat.roughness = 0.85;
+      mat.side = THREE.DoubleSide; // evita huecos donde la malla simplificada tiene caras invertidas
       partes.push({ geo: g, mat });
     });
     // caja total
