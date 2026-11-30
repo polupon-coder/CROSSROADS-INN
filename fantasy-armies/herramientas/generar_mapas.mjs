@@ -30,7 +30,7 @@ function elevar(m, x, z, r, h, plano = false) {
     m.alturas[k] += h * f;
   }
 }
-function camino(m, pts, ancho, t = 3) {
+function camino(m, pts, ancho, t = 4) { t = 4; // todos los caminos de empedrado beige (sin arena anaranjada)
   for (let k = 0; k < pts.length - 1; k++) {
     const [a, b] = [pts[k], pts[k + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let s = 0; s <= d; s += 1) { const x = a[0] + (b[0] - a[0]) * s / d, z = a[1] + (b[1] - a[1]) * s / d; pintar(m, x, z, ancho / 2, t); }
@@ -52,7 +52,7 @@ function piedrasOrilla(m) {
           const x = a[0] + ux * s - uz * d * lado, z = a[1] + uz * s + ux * d * lado;
           if (x < 3 || z < 3 || x > m.ancho - 3 || z > m.alto - 3) continue;
           if (puentes.some(p => Math.hypot(p.x - x, p.z - z) < 9) || vados.some(v => Math.hypot(v[0] - x, v[1] - z) < v[2] + 3)) continue;
-          m.objetos.push({ t: tipos[Math.floor(rnd() * tipos.length)], x, z, r: rnd() * 6.28, s: 0.25 + rnd() * 0.3 });
+          m.objetos.push({ t: tipos[Math.floor(rnd() * tipos.length)], x, z, r: rnd() * 6.28, s: 0.1 + rnd() * 0.1, orilla: true });
         }
       }
     }
