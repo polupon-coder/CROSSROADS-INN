@@ -125,14 +125,15 @@ vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t,
         .replace('#include <map_fragment>', `
 vec2 tp = vWPos.xz / 7.0;
 int t = int(vTipo + 0.5);
+bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
-if (t == 0) cs = muestra(tx0, tp * 0.78); else if (t == 1) cs = muestra(tx1, tp * 0.78) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
-else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * 0.95; else if (t == 5) cs = muestra(tx5, tp * 0.6) * 0.95;
+if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.78); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.78)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
+else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * vec3(1.12, 0.99, 0.8); // granito en tono beige else if (t == 5) cs = muestra(tx5, tp * 0.6) * vec3(1.1, 0.97, 0.78);
 else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
-vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) / 8.0) * (0.82 + 0.18 * sin(vWPos.y * 2.2)); // desfiladeros de granito
+vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) / 8.0) * vec3(1.1, 0.97, 0.78) * (0.82 + 0.18 * sin(vWPos.y * 2.2)); // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -170,14 +171,14 @@ if (uCuadricula > 0.0) {
   }
 
   reconstruir() {
-    const M = this.mapa, sub = M.gw * M.gh > 6000 ? 1 : 2, paso = CELDA / sub;
+    const M = this.mapa, sub = M.gw * M.gh > 6000 ? 2 : 4, paso = CELDA / sub; // triángulos de 0,5 m en los límites
     const nx = M.gw * sub, nz = M.gh * sub;
     // tipo en cada nodo: el más frecuente entre las celdas que lo tocan
     const tipoNodo = new Uint8Array((nx + 1) * (nz + 1)), cuenta = new Uint8Array(8);
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       cuenta.fill(0);
       const x = i * paso, z = j * paso;
-      for (const [dx, dz] of [[-0.01, -0.01], [0.01, -0.01], [-0.01, 0.01], [0.01, 0.01]]) {
+      for (const [dx, dz] of [[-0.9, -0.9], [0, -0.9], [0.9, -0.9], [-0.9, 0], [0, 0], [0.9, 0], [-0.9, 0.9], [0, 0.9], [0.9, 0.9]]) { // muestreo alrededor del nodo: bordes más finos
         const ci = Math.floor((x + dx) / CELDA), cj = Math.floor((z + dz) / CELDA);
         if (M.dentro(ci, cj)) cuenta[M.suelo[cj * M.gw + ci]]++;
       }
@@ -188,11 +189,14 @@ if (uCuadricula > 0.0) {
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) altN[j * (nx + 1) + i] = this.alturaDibujo(i * paso, j * paso, tipoNodo[j * (nx + 1) + i]);
     const ntri = nx * nz * 2;
     const pos = new Float32Array(ntri * 9), tip = new Float32Array(ntri * 3);
+    // zonas de césped a otra escala (variedad): grandes manchas irregulares, con borde por triángulos
+    const zonaVar = (x, z) => (Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052 - 0.7) + 0.6 * Math.sin((x + z) * 0.031 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.09)) > 0.25 ? 10 : 0;
     let k = 0;
     const tri = (a, b, c) => {
       const ta = tipoNodo[a[2]], tb = tipoNodo[b[2]], tc = tipoNodo[c[2]];
       const t = tb === tc ? tb : ta; // mayoría de los tres vértices
-      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = t; k++; }
+      const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
+      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const w = nx + 1;
