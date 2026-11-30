@@ -131,9 +131,9 @@ export class Escena {
         const visible = f.colocada === false ? false : estado.despliegue ? true : (mundo.esVisible(equipoJugador, f) || !m.vivo && m.muerteT < 0.1);
         let y = m.y;
         if (!m.vivo) {
-          if (m.muerteT > 9 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
+          if (m.muerteT > 2.2 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
           const caida = Math.min(1, m.muerteT / 0.55);
-          y -= Math.max(0, m.muerteT - 5) * 0.25;
+          y -= Math.max(0, m.muerteT - 0.9) * 1.4; // los caídos se hunden y desaparecen
           tmpQ.setFromAxisAngle(EJE_Y, m.ang + giro);
           const qx = new THREE.Quaternion().setFromAxisAngle(EJE_X, -caida * Math.PI / 2 * 0.92);
           tmpQ.multiply(qx);
