@@ -189,10 +189,10 @@ export class Escena {
         this.flechas.setMatrixAt(nf++, tmpM);
       } else if (p.tipo === 'bala' && nb < 100) {
         tmpM.makeScale(0.35, 0.35, 0.35).setPosition(x, y, z); this.balas.setMatrixAt(nb++, tmpM);
-      } else if (p.tipo === 'magia' && nm < 300) {
+      } else if ((p.tipo === 'magia' || p.tipo === 'cura') && nm < 300) {
         const s = 0.35 + 0.08 * Math.sin(this.reloj * 20 + p.x0);
         tmpM.makeScale(s, s, s).setPosition(x, y, z); this.magias.setMatrixAt(nm, tmpM);
-        this.magias.setColorAt(nm++, col.set(RAZA[p.raza] ? RAZA[p.raza].color : '#88ccff').offsetHSL(0, 0, 0.25));
+        this.magias.setColorAt(nm++, p.tipo === 'cura' ? col.set('#7dff8a') : col.set(RAZA[p.raza] ? RAZA[p.raza].color : '#88ccff').offsetHSL(0, 0, 0.25));
       }
     }
     this.flechas.count = nf; this.balas.count = nb; this.magias.count = nm;

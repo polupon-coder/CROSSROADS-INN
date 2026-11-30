@@ -2,7 +2,7 @@
 // El anfitrión simula la batalla y envía instantáneas del estado ~10 veces por segundo;
 // el invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
 const FORMAS = ['linea', 'bloque', 'columna', 'dispersa'], POSTURAS = ['agresiva', 'defensiva', 'mantener'], ORDENES = ['mover', 'atacar'];
-const PROY = ['flecha', 'magia', 'bala'], ESTADOS_B = ['base', 'portada', 'caida'];
+const PROY = ['flecha', 'magia', 'bala', 'cura'], ESTADOS_B = ['base', 'portada', 'caida'];
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
 function indices(mundo) {
@@ -31,6 +31,7 @@ export function aplicarOrden(mundo, msg, equipoPermitido) {
 export function grabarEventos(mundo, buffer) {
   const { fi, si } = indices(mundo);
   let golpes = 0;
+  mundo.on('curacion', d => buffer.push(['curacion', { x: r1(d.x), z: r1(d.z), area: d.area }]));
   mundo.on('explosion', d => buffer.push(['explosion', { x: r1(d.x), z: r1(d.z), tipo: d.tipo, area: d.area, raza: d.raza }]));
   mundo.on('disparo', d => buffer.push(['disparo', { si: si.get(d.m), tipo: d.tipo }]));
   mundo.on('golpe', d => { if (golpes++ % 3 === 0) buffer.push(['golpe', { si: si.get(d.m) }]); });
@@ -43,6 +44,7 @@ function reproducirEventos(mundo, eventos, modo) {
   const { sol } = indices(mundo), F = mundo.formaciones;
   for (const [tipo, d] of eventos || []) {
     if (tipo === 'explosion') mundo.emit('explosion', d);
+    else if (tipo === 'curacion') mundo.emit('curacion', d);
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });
     else if (tipo === 'golpe' && sol[d.si]) mundo.emit('golpe', { m: sol[d.si] });
     else if (['formacionDestruida', 'generalAtacado', 'habilidadActivada'].includes(tipo) && F[d.fi]) mundo.emit(tipo, { f: F[d.fi] });

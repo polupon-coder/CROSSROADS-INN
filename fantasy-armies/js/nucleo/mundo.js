@@ -1,6 +1,6 @@
 // Núcleo de la simulación: formaciones, soldados, movimiento, combate y órdenes.
 // Es común a todos los modos de juego; los modos añaden sistemas encima (ver js/modos).
-import { stats, CATEGORIA } from '../datos.js';
+import { stats, CATEGORIA, DEBILIDADES } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
@@ -316,10 +316,12 @@ export class Mundo {
         const alc = s.alc * (this.alturaVentaja(f, obj.f) ? 1.1 : 1);
         if (d <= alc && (!s.minAlc || d >= s.minAlc)) {
           m.ang = ang(obj.x - m.x, obj.z - m.z);
-          if (m.cd <= 0) { this.disparar(m, obj); atacando = true; }
+          if (m.cd <= 0) { if (!(s.tipo === 'magia' && this.rand() < 0.5 && this.curar(m))) this.disparar(m, obj); atacando = true; } // los magos alternan curar y atacar
         }
       }
     }
+    // magos: si no atacan, curan a la tropa aliada más herida a su alcance
+    if (!atacando && s.tipo === 'magia' && m.cd <= 0 && this.curar(m)) atacando = true;
     if (atacando) { m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
 
     // ---- moverse hacia el objetivo con separación ----
@@ -402,6 +404,9 @@ export class Mundo {
     if (fo.raza === 'silvanos' && this.mapa.tipoSuelo(obj.x, obj.z).clave === 'bosque') def *= 1.2;
     if (opciones.perfora) def *= 1 - opciones.perfora;
     let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
+    const deb = m && m.f && DEBILIDADES[fo.cat]; if (deb && deb[m.f.cat]) d *= deb[m.f.cat];
+    // la caballería que golpea a lanceros de frente hace poco daño
+    if (m && m.f && m.f.cat === 'caballeria' && fo.cat === 'lanceros') d *= 0.6;
     return d;
   }
 
@@ -439,6 +444,21 @@ export class Mundo {
       });
     }
     this.emit('golpe', { m, obj });
+  }
+
+  curar(m) {
+    const f = m.f, s = f.s;
+    let mejor = null, peor = 0.9;
+    this.rejilla.cerca(m.x, m.z, s.alc, a => {
+      if (!a.vivo || a.f.equipo !== f.equipo || a === m) return;
+      const fr = a.hp / a.f.s.hp; if (fr < peor) { peor = fr; mejor = a; }
+    });
+    if (!mejor) return false;
+    const d = Math.hypot(mejor.x - m.x, mejor.z - m.z);
+    m.ang = ang(mejor.x - m.x, mejor.z - m.z);
+    this.proyectiles.push({ tipo: 'cura', de: m, x0: m.x, z0: m.z, y0: m.y + 1.6, x1: mejor.x, z1: mejor.z, y1: mejor.y + 1, t: 0, dur: d / 18 + 0.1, arco: d * 0.08,
+      cura: s.atk * 1.3 * f.mods.atk, area: 3, equipo: f.equipo, raza: f.raza });
+    return true;
   }
 
   disparar(m, obj) {
@@ -480,6 +500,9 @@ export class Mundo {
       if (p.t < p.dur) { quedan.push(p); continue; }
       if (p.tipo === 'flecha') {
         if (p.obj && p.obj.vivo) this.aplicarDanio(p.obj, this.danio(p.de, p.obj, p.danio), p.de);
+      } else if (p.tipo === 'cura') {
+        this.rejilla.cerca(p.x1, p.z1, p.area, a => { if (a.vivo && a.f.equipo === p.equipo) a.hp = Math.min(a.f.s.hp, a.hp + p.cura * (1 - 0.5 * Math.hypot(a.x - p.x1, a.z - p.z1) / p.area)); });
+        this.emit('curacion', { x: p.x1, z: p.z1, area: p.area });
       } else {
         // explosión de área
         let n = 0;

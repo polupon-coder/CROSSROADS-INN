@@ -27,19 +27,29 @@ export const CATEGORIAS = [
   { id: 'infanteria', nombre: 'Infantería', modelo: 'infanteria', n: 9, coste: 7, hp: 100, atk: 7, def: 5, vel: 3.2, alc: 1.6, cad: 1.2, tipo: 'cac', radio: 0.45, sep: 1.5, cols: 5,
     desc: 'Línea de batalla versátil.', bandera: true },
   { id: 'lanceros', nombre: 'Lanceros', modelo: 'lancero', n: 9, coste: 7, hp: 100, atk: 6, def: 6, vel: 3.0, alc: 2.6, cad: 1.3, tipo: 'cac', radio: 0.45, sep: 1.5, cols: 5,
-    antiCab: 2.4, desc: 'Frenan cargas. Letales contra caballería.', bandera: true },
+    antiCab: 3.2, desc: 'Frenan cargas. Letales contra caballería.', bandera: true },
   { id: 'caballeria', nombre: 'Caballería', modelo: 'caballeria', n: 6, coste: 10, hp: 160, atk: 9, def: 4, vel: 7.0, alc: 1.9, cad: 1.3, tipo: 'cac', radio: 1.15, sep: 3.4, cols: 3,
     carga: 2.2, masa: 3, desc: 'Rápida. Cargas por los flancos.', bandera: true },
   { id: 'arqueros', nombre: 'Arqueros', modelo: 'arquero', n: 9, coste: 8, hp: 70, atk: 6, def: 2, vel: 3.2, alc: 21, cad: 2.2, tipo: 'arco', prec: 0.62, cac: 3, radio: 0.45, sep: 1.6, cols: 5,
     desc: 'Disparan a gran distancia. Frágiles de cerca.', bandera: true },
   { id: 'arcanistas', nombre: 'Arcanistas', modelo: 'mago', n: 1, coste: 7, hp: 320, atk: 30, def: 3, vel: 3.0, alc: 16, cad: 3.0, tipo: 'magia', area: 3.2, prec: 0.85, perfora: 0.5, cac: 5, radio: 0.6, sep: 2.0, cols: 1,
-    desc: 'Un hechicero solitario: proyectiles arcanos de área que ignoran armadura.', bandera: true },
+    desc: 'Hechicero: daña en área, cura a las tropas heridas cercanas y destroza a los colosos.', bandera: true },
   { id: 'artilleria', nombre: 'Artillería', modelo: 'artilleria', n: 1, coste: 8, hp: 420, atk: 44, def: 3, vel: 1.7, alc: 34, minAlc: 7, cad: 6, tipo: 'canon', area: 3.8, prec: 0.5, cac: 3, radio: 1.5, sep: 5, cols: 1,
     mecanica: true, desc: 'Gran alcance y daño de área. Indefensa de cerca.', bandera: false },
   { id: 'colosos', nombre: 'Colosos', modelo: 'golem', n: 1, coste: 9, hp: 950, atk: 30, def: 9, vel: 2.6, alc: 2.9, cad: 2.0, tipo: 'cac', golpes: 3, radio: 1.6, sep: 4, cols: 1,
     masa: 10, mecanica: true, desc: 'Gigante que arrasa varias filas de un golpe.', bandera: false },
 ];
 export const CATEGORIA = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
+
+// Debilidades: daño extra que recibe una categoría (clave) de un atacante concreto.
+//  · la caballería sufre mucho contra los lanceros
+//  · la artillería, trabada en cuerpo a cuerpo, cae rápido ante la infantería
+//  · la magia arcana destroza a los colosos
+export const DEBILIDADES = {
+  caballeria: { lanceros: 1.8 },
+  artilleria: { infanteria: 2.5, lanceros: 1.6, caballeria: 1.8 },
+  colosos: { arcanistas: 4 },
+};
 
 // Octava categoría, exclusiva de ASESINATO DEL GENERAL.
 export const GENERAL_BASE = { id: 'general', nombre: 'General', modelo: 'general', n: 1, coste: 0, hp: 350, atk: 9, def: 6, vel: 3.8, alc: 2, cad: 1.0, tipo: 'cac',

@@ -491,6 +491,7 @@ export class Batalla {
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
     m.on('golpe', ({ m: s }) => sonido('golpe', vol(s.x, s.z) * 0.6));
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z)));
+    m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); });
     m.on('generalAtacado', ({ f }) => {
@@ -576,6 +577,10 @@ export class Batalla {
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
         else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) { const p = this.escena.rayoTerreno(e.offsetX, e.offsetY); if (p) this.ordenarDestinos(this.destinosGrupo(p), false); }
         else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
+        else if (e.target === L && this.partida.fase === 'batalla' && !e.shiftKey && [...this.seleccion].some(f => f.viva && f.equipo === this.equipo) && !this.formacionEn(e.offsetX, e.offsetY, true)) {
+          // con tropas seleccionadas: clic en el mapa = mover, clic en un enemigo = atacar
+          this.clicOrden(e.offsetX, e.offsetY, false);
+        }
         else if (e.target === L) this.clicSeleccion(e.offsetX, e.offsetY, e.shiftKey);
         izq = null;
       }
