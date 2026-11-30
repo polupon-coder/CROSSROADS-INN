@@ -18,7 +18,7 @@ function cargarDesplazamientos() {
     img.onerror = () => ok(null);
     img.src = urlActivo(ruta);
   });
-  promDespl = Promise.all([leer('tex/disp_pavimento_piedra.png'), leer('tex/disp_camino_arena.png')]).then(([p, c]) => { DESPL.piedra = p; DESPL.camino = c; });
+  promDespl = Promise.all([leer('tex/disp_pavimento_piedra.png'), leer('tex/disp_camino_arena.png'), leer('tex/disp_granito.png'), leer('tex/disp_cesped.png'), leer('tex/disp_arena.png')]).then(([p, c, g, h, a]) => { DESPL.piedra = p; DESPL.camino = c; DESPL.granito = g; DESPL.cesped = h; DESPL.arena = a; });
   return promDespl;
 }
 function muestraDespl(D, u, v) {
@@ -71,15 +71,15 @@ export class Terreno3D {
     g.setIndex(idx); g.computeVertexNormals();
     const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < pos.length / 3; k++) { uv[k * 2] = pos[k * 3] / 8; uv[k * 2 + 1] = pos[k * 3 + 2] / 8; }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const t = textura('tex/prado.webp');
+    const t = textura('tex/cesped.webp');
     const malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1 }));
     malla.receiveShadow = true; malla.position.y = -0.05;
     this.grupo.add(malla); this.entorno = malla;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
-    const rocas = [M.roca || 'roca_alta']; // el mismo tipo de roca que el mapa
-    const lista = [], sep = 4.2;
+    const rocas = [versionLigera(M.roca || 'roca_alta', 'lod')]; // el mismo tipo de roca que el mapa
+    const lista = [], sep = 5;
     for (let z = z0; z < M.alto + B; z += sep) for (let x = x0; x < M.ancho + B; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz); if (d < 1.5) continue;
@@ -126,13 +126,13 @@ vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t,
 vec2 tp = vWPos.xz / 7.0;
 int t = int(vTipo + 0.5);
 vec3 cs;
-if (t == 0) cs = muestra(tx0, tp); else if (t == 1) cs = muestra(tx1, tp); else if (t == 2) cs = muestra(tx2, tp);
-else if (t == 3) cs = muestra(tx3, tp * 0.8) * vec3(1.02, 0.96, 0.84); else if (t == 4) cs = muestra(tx4, tp * 0.7) * vec3(1.12, 0.98, 0.78); else if (t == 5) cs = muestra(tx5, tp) * vec3(1.1, 0.96, 0.78);
+if (t == 0) cs = muestra(tx0, tp * 0.78); else if (t == 1) cs = muestra(tx1, tp * 0.78) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
+else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * 0.95; else if (t == 5) cs = muestra(tx5, tp * 0.6) * 0.95;
 else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
-vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * vec3(1.08, 0.94, 0.74) * (0.8 + 0.2 * sin(vWPos.y * 2.2));
+vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) / 8.0) * (0.82 + 0.18 * sin(vWPos.y * 2.2)); // desfiladeros de granito
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -158,9 +158,10 @@ if (uCuadricula > 0.0) {
     if (tipo === 7) return h;
     let d = 0;
     const D = DESPL;
-    if (tipo === 4 && D.piedra) d = muestraDespl(D.piedra, x / 5.6, z / 5.6) * 0.32;
-    else if (tipo === 3 && D.camino) d = muestraDespl(D.camino, x / 5.6, z / 5.6) * 0.22;
-    else if (tipo === 5) d = ruidoSuave(x * 0.9, z * 0.9) * 0.45;
+    if (tipo === 4 && D.granito) d = muestraDespl(D.granito, x / 12.7, z / 12.7) * 0.3;
+    else if ((tipo === 2 || tipo === 3) && D.arena) d = muestraDespl(D.arena, x / 8, z / 8) * 0.2;
+    else if (tipo === 5 && D.granito) d = muestraDespl(D.granito, x / 11.7, z / 11.7) * 0.5;
+    else if ((tipo === 0 || tipo === 1) && D.cesped) d = muestraDespl(D.cesped, x / 9, z / 9) * 0.22;
     else d = ruidoSuave(x * 0.55, z * 0.55) * 0.28;
     // los bordes del agua y los puentes quedan sin relieve
     const [ci, cj] = this.mapa.celdaDe(x, z);
@@ -302,7 +303,7 @@ if (uCuadricula > 0.0) {
   // Dibuja los objetos del mapa agrupados por tipo en mallas instanciadas.
   async construirObjetos() {
     const porTipo = new Map();
-    for (const o of this.mapa.objetos) { if (!porTipo.has(o.t)) porTipo.set(o.t, []); porTipo.get(o.t).push(o); }
+    for (const o of this.mapa.objetos) { const k = versionLigera(o.t, (o.s || 1) < 0.3 ? 'lod' : 'mid'); if (!porTipo.has(k)) porTipo.set(k, []); porTipo.get(k).push(o); }
     const nuevo = new THREE.Group();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     await Promise.all([...porTipo].map(async ([t, lista]) => {
@@ -366,8 +367,11 @@ function mecer(mat) {
   };
   mat.customProgramCacheKey = () => 'mece';
 }
+// Versiones ligeras: «_mid» para el campo de batalla y «_lod» para el exterior y las piedras pequeñas.
+const LIGEROS = new Set(['roca_alta', 'roca_alta_02', 'rocas_media', 'rocas_pico', 'rocas_normal', 'arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'planta_01', 'planta_base', 'planta_flor_01']);
+export function versionLigera(t, nivel) { return LIGEROS.has(t) ? `${t}_${nivel}` : t; }
 export async function modeloObjeto(t) {
-  const def = OBJETO[t] || OBJETO[t.replace(/_lod$/, '')];
+  const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];
   const op = { carpeta: 'props' };
   if (def.puente) op.largo = def.largo || 16;
   else if (def.ancho) op.ancho = def.ancho;
@@ -380,7 +384,7 @@ export async function modeloObjeto(t) {
     for (const p of mod.partes) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.5 && Math.abs(a.getZ(i)) < zl) ymax = Math.max(ymax, a.getY(i)); }
     mod.cubierta = ymax || mod.tam.y * 0.6;
   }
-  const tk = TINTE[t] ? t : t.replace(/_lod$/, '');
+  const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
   if (TINTE[tk] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
 }

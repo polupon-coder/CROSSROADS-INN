@@ -74,7 +74,7 @@ function rio(m, pts, ancho, vados = []) {
     for (let k = 0; k < pts.length - 1; k++) dmin = Math.min(dmin, distSeg(x, z, pts[k], pts[k + 1]));
     const enVado = vados.some(v => Math.hypot(x - v[0], z - v[1]) < v[2]);
     if (dmin < ancho / 2) m.suelo[j * m.gw + i] = enVado ? 6 : 7;
-    else if (dmin < ancho / 2 + 3) m.suelo[j * m.gw + i] = 6;
+    else if (dmin < ancho / 2 + 3) m.suelo[j * m.gw + i] = 2; // orillas de arena
   }
 }
 function distSeg(x, z, a, b) {
