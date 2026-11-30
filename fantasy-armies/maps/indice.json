@@ -3,9 +3,9 @@
   "id": "reino",
   "archivo": "reino.json",
   "nombre": "Tierras del Reino",
-  "descripcion": "Territorio humano: aldea con casas y caminos empedrados, un arroyo con puentes, colinas rocosas y las ruinas de una vieja fortaleza en el centro.",
-  "ancho": 220,
-  "alto": 160
+  "descripcion": "Territorio humano: aldea y caminos empedrados, un arroyo con puentes, mesetas rocosas con rampas y las ruinas de una vieja fortaleza en lo alto.",
+  "ancho": 240,
+  "alto": 180
  },
  {
   "id": "valle",

@@ -8,6 +8,7 @@ del navegador y se cambia con el botón ES | EN.
 
 | Juego | Dirección |
 |---|---|
+| FANTASY ARMIES | `/fantasy-armies/` del portal (en línea: servicio `fantasy-armies` de Render, ver [`fantasy-armies/`](fantasy-armies/README.md)) |
 | IMPERIO | https://imperio-re8d.onrender.com |
 | BOSQUE ENCANTADO | https://bosque-encantado.onrender.com |
 | REGIUM | https://regium-bcii.onrender.com |

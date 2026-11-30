@@ -1,4 +1,4 @@
-@font-face { font-family: Garamond; src: url(../../EBGaramond.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: Garamond; src: url(../assets/EBGaramond.ttf) format("truetype"); font-display: swap; }
 :root {
   --fondo: #14110d;
   --panel: rgba(24, 28, 36, .88);
@@ -220,7 +220,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .btn-orden.peligro { border-color: #a0453a; }
 .btn-orden.oro { background: #6b5320; border-color: var(--oro); }
 
-.panel-general { position: absolute; top: 8px; left: 8px; display: flex; gap: 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 2px solid var(--oro); box-shadow: var(--sombra); max-width: 420px; }
+.panel-general { position: absolute; top: 62px; left: 8px; display: flex; gap: 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 2px solid var(--oro); box-shadow: var(--sombra); max-width: 420px; }
 .panel-general.atacado { animation: alarma .5s infinite alternate; }
 @keyframes alarma { to { border-color: #ff3d2d; box-shadow: 0 0 24px rgba(255,61,45,.8); } }
 .panel-general .retrato { padding: 0; border: 2px solid var(--oro); border-radius: 8px; background: none; width: 68px; height: 84px; overflow: hidden; }
@@ -274,3 +274,13 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
   .barra-sup { gap: 6px; }
   .modo-hud span { display: none; }
 }
+
+/* ---------- multijugador ---------- */
+.caja-sala { max-width: 560px; margin: 30px auto; padding: 24px; border-radius: 14px; background: var(--panel); border: 1px solid var(--borde); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.codigo-sala { font-family: var(--titulo); font-size: 64px; letter-spacing: .25em; color: var(--oro-claro); padding: 6px 24px; border: 2px dashed var(--oro); border-radius: 12px; background: #1a1612; }
+.campo-codigo { width: 260px; padding: 10px; border-radius: 10px; border: 2px solid var(--oro); background: #0f0d10; color: var(--oro-claro); font-size: 34px; text-align: center; letter-spacing: .25em; text-transform: uppercase; font-family: var(--titulo); }
+.campo-codigo.pequeno { width: 100%; font-size: 16px; letter-spacing: 0; text-transform: none; }
+.estado-sala { color: var(--oro-claro); font-size: 18px; }
+.error { color: #ff8a7a; min-height: 1em; }
+.btn-jugador { height: 32px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--azul); background: #1d3550; font-weight: 700; }
+.btn-jugador.j2 { border-color: var(--rojo); background: #501d1d; }

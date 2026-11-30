@@ -74,19 +74,20 @@ export class Partida {
     this.vcs = new VictoryConditionSystem(this.mundo, this.config.duracion);
     this.modo.configurarVictoria(this.vcs);
     this.mundo.sistemas.push(this.vcs);
-    this.ia = new IA(this, 1, this.config.dificultad);
+    const tipo = this.config.tipo || 'ia';
+    if (tipo === 'ia') this.ia = new IA(this, 1, this.config.dificultad);
     if (this.config.iaJugador) this.iaJugador = new IA(this, 0, this.config.dificultad);
   }
 
   // Avanza la simulación con pasos fijos. Devuelve los pasos dados.
   avanzar(dt) {
-    if (this.fase !== 'batalla' || this.mundo.terminado) return 0;
+    if (this.fase !== 'batalla' || this.mundo.terminado || this.config.tipo === 'invitado') return 0;
     this.acumulado += Math.min(dt, 0.25);
     let n = 0;
     while (this.acumulado >= PASO && !this.mundo.terminado) {
       this.acumulado -= PASO;
       this.mundo.paso(); n++;
-      this.ia.actualizar(PASO);
+      if (this.ia) this.ia.actualizar(PASO);
       if (this.iaJugador) this.iaJugador.actualizar(PASO);
     }
     return n;

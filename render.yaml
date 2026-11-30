@@ -7,3 +7,13 @@ services:
     buildCommand: ""
     staticPublishPath: .
 
+
+  # FANTASY ARMIES con partidas en línea (servidor de salas). Contra la IA o en el mismo
+  # dispositivo también funciona desde el portal estático, en /fantasy-armies/.
+  - type: web
+    name: fantasy-armies
+    runtime: node
+    rootDir: fantasy-armies
+    buildCommand: ""
+    startCommand: node servidor.js
+    healthCheckPath: /salud

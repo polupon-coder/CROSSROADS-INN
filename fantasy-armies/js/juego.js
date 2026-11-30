@@ -16,9 +16,14 @@ async function iniciar(cfg) {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);
     const M = MODOS.clase(cfg.modo);
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];
-    const rival = componerEjercito(M.prototype.plantillaEjercito(), Math.round(cfg.presupuesto * dif.presupuesto));
-    const partida = new Partida({ modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos: [cfg.ejercito, rival] });
-    batalla = new Batalla(raiz, partida, { alSalir: () => { batalla = null; menu.portada(); }, alRepetir: () => iniciar(cfg) });
+    const tipo = cfg.tipo || 'ia';
+    let ejercitos;
+    if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
+    else if (tipo === 'anfitrion' || tipo === 'invitado') ejercitos = cfg.ejercitos;
+    else ejercitos = [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), Math.round(cfg.presupuesto * dif.presupuesto))];
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, semilla: cfg.semilla });
+    const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
+    batalla = new Batalla(raiz, partida, { red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
     window.__fa = { partida, batalla };
     await batalla.iniciar();
   } catch (e) {

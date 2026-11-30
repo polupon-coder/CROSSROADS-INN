@@ -1,7 +1,7 @@
 // Genera los escenarios incluidos en el juego (maps/*.json).
 // Uso: node herramientas/generar_mapas.mjs
 import { writeFileSync } from 'fs';
-import { Mapa, CELDA } from '../js/mapa.js';
+import { Mapa, CELDA, PENDIENTE_MAX } from '../js/mapa.js';
 
 function ruido(seed) {
   const p = new Uint8Array(512); let s = seed;
@@ -59,6 +59,96 @@ function distSeg(x, z, a, b) {
   let t = l ? ((x - a[0]) * dx + (z - a[1]) * dz) / l : 0; t = Math.max(0, Math.min(1, t));
   return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz);
 }
+
+// ---------- mesetas con acantilados y rampas ----------
+// Meseta elíptica (centro x,z, semiejes rx,rz) elevada 'alto' metros. El borde es un acantilado
+// infranqueable salvo en las rampas (ángulos en radianes, 0 = +x, PI/2 = +z), que bajan suavemente.
+const MESETAS = [];
+function meseta(m, x, z, rx, rz, alto, rampas = [], opciones = {}) {
+  const ruidoBorde = ruido(Math.round(x * 7 + z * 13));
+  const ANCHO_RAMPA = opciones.anchoRampa || 10, LARGO_RAMPA = alto * 3.4;
+  const enRampa = (px, pz) => {
+    for (const a of rampas) {
+      const dx = px - x, dz = pz - z, ca = Math.cos(a), sa = Math.sin(a);
+      const lon = dx * ca + dz * sa, lat = -dx * sa + dz * ca;
+      if (lon > 0 && Math.abs(lat) < ANCHO_RAMPA / 2 + 1.5) return { lat: Math.abs(lat) };
+    }
+    return null;
+  };
+  for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
+    const px = i * CELDA, pz = j * CELDA, dx = (px - x) / rx, dz = (pz - z) / rz;
+    const ang = Math.atan2(dz, dx), rr = 1 + (ruidoBorde(Math.cos(ang) * 2 + 5, Math.sin(ang) * 2 + 5) - 0.5) * 0.25;
+    const R = Math.hypot(dx, dz) / rr; // 1 = borde
+    const dist = (R - 1) * Math.min(rx, rz); // metros fuera del borde (negativo dentro)
+    const k = m.idxV(i, j);
+    const ra = enRampa(px, pz);
+    let f;
+    if (ra && dist > -2) {
+      f = 1 - Math.min(1, Math.max(0, (dist + 2) / LARGO_RAMPA)); // rampa suave
+      const lateral = Math.max(0, ra.lat - ANCHO_RAMPA / 2) / 1.5; // bordes de la rampa: también acantilado
+      const fc = dist < 0 ? 1 : dist < 1.6 ? 1 - dist / 1.6 : 0;
+      f = f * (1 - Math.min(1, lateral)) + fc * Math.min(1, lateral);
+    } else f = dist < 0 ? 1 : dist < 1.6 ? 1 - dist / 1.6 : 0; // acantilado casi vertical
+    m.alturas[k] = Math.max(m.alturas[k], (opciones.base ?? 0) + alto * f + (f >= 1 ? (ruidoBorde(px / 9, pz / 9) - 0.5) * 0.8 : 0));
+  }
+  MESETAS.push({ x, z, rx, rz, alto, rampas, ANCHO_RAMPA, LARGO_RAMPA });
+}
+// Pinta de roca los acantilados y pone rocas de desfiladero a lo largo del borde (sin tapar las rampas).
+function acantilados(m, tipos = ['rocas_desfiladero', 'roca_alta', 'rocas_media', 'roca_alta_02']) {
+  const w = m.gw + 1, A = m.alturas;
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
+    const h = [A[j * w + i], A[j * w + i + 1], A[(j + 1) * w + i], A[(j + 1) * w + i + 1]];
+    if (Math.max(...h) - Math.min(...h) > PENDIENTE_MAX * 0.8 && m.suelo[j * m.gw + i] !== 7) m.suelo[j * m.gw + i] = 5;
+  }
+  for (const me of MESETAS) {
+    const per = Math.PI * (me.rx + me.rz), n = Math.floor(per / 8);
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2 + rnd() * 0.1;
+      const px = me.x + Math.cos(a) * (me.rx + 1.5), pz = me.z + Math.sin(a) * (me.rz + 1.5);
+      const libre = me.rampas.every(r => { const d = Math.abs(((a - r + Math.PI * 3) % (Math.PI * 2)) - Math.PI); return d * Math.min(me.rx, me.rz) > me.ANCHO_RAMPA / 2 + 7; });
+      if (!libre || px < 4 || pz < 4 || px > m.ancho - 4 || pz > m.alto - 4) continue;
+      const t = tipos[k % tipos.length];
+      m.objetos.push({ t, x: px, z: pz, r: -a + Math.PI / 2 + (rnd() - 0.5) * 0.3, s: (t.includes('desfiladero') ? 0.55 : 0.75) + rnd() * 0.3 });
+    }
+  }
+  MESETAS.length = 0;
+}
+// Cierra el perímetro del mapa con tramos de rocas, árboles y ruinas.
+function perimetro(m, estilos = ['rocas', 'arboles', 'ruinas']) {
+  const T = {
+    rocas: ['roca_alta', 'rocas_media', 'rocas_pico', 'roca_alta_02', 'rocas_normal', 'rocas_desfiladero'],
+    arboles: ['arbol_normal_01', 'arbol_normal_02', 'arbol_tipo_b_01', 'arbol_normal_03', 'arbol_tipo_c_01', 'arbol_roto'],
+    ruinas: ['ruinas_muro', 'ruinas_muro_02', 'ruinas_pilares', 'ruinas_muro_03', 'ruinas_arcos', 'ruinas_torre'],
+    orcas: ['roca_orca_grande', 'roca_orca_alta_02', 'roca_orca_normal', 'roca_orca_desfiladero'],
+  };
+  const lados = [[0, 0, 1, 0, m.ancho], [m.ancho, 0, 0, 1, m.alto], [m.ancho, m.alto, -1, 0, m.ancho], [0, m.alto, 0, -1, m.alto]];
+  let tramo = 0;
+  for (const [x0, z0, dx, dz, L] of lados) {
+    const nx = -dz, nz = dx; // hacia dentro
+    for (let s = 0; s < L; ) {
+      if (s % 40 < 7) tramo = Math.floor(rnd() * estilos.length);
+      const est = estilos[tramo], lista = T[est];
+      const paso = est === 'arboles' ? 5 + rnd() * 2 : 8 + rnd() * 3;
+      const prof = 2.5 + rnd() * 2;
+      const x = x0 + dx * s + nx * prof, z = z0 + dz * s + nz * prof;
+      const t = lista[Math.floor(rnd() * lista.length)];
+      const giro = Math.atan2(dx, dz) + Math.PI / 2;
+      m.objetos.push({ t, x, z, r: est === 'ruinas' || t.includes('desfiladero') ? giro : rnd() * 6.28, s: est === 'arboles' ? 0.9 + rnd() * 0.5 : 0.8 + rnd() * 0.4 });
+      if (est === 'arboles' && rnd() < 0.6) m.objetos.push({ t: lista[Math.floor(rnd() * lista.length)], x: x + nx * 5 + dx * 2, z: z + nz * 5 + dz * 2, r: rnd() * 6.28, s: 0.8 + rnd() * 0.4 });
+      s += paso;
+    }
+  }
+  // franja exterior de bosque/roca y algo de relieve para que el borde se vea cerrado
+  for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
+    const d = Math.min(i, j, m.gw - i, m.gh - j) * CELDA;
+    if (d < 6) m.alturas[m.idxV(i, j)] += (6 - d) * 0.35;
+  }
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
+    const d = Math.min(i, j, m.gw - 1 - i, m.gh - 1 - j) * CELDA;
+    if (d < 5 && m.suelo[j * m.gw + i] !== 7) m.suelo[j * m.gw + i] = d < 3 ? 5 : 1;
+  }
+}
+
 let semilla = 1;
 const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
 const ARBOLES = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_tipo_b_01', 'arbol_tipo_c_01'];
@@ -95,7 +185,9 @@ function valle() {
   obj(m, 'puente_01', 88, 71, Math.PI / 2 - 0.15, 1); obj(m, 'puente_02', 44, 68, Math.PI / 2 + 0.1, 0.9);
   obj(m, 'roca_alta', 120, 100, 0.5, 1); obj(m, 'rocas_media', 130, 104, 1, 1); obj(m, 'rocas_normal', 62, 34, 2, 1);
   obj(m, 'ruinas_torre', 124, 52, 0.3, 0.9); obj(m, 'ruinas_muro', 112, 56, 0.1, 1); obj(m, 'casa_humana_01', 80, 122, 0.2, 1); obj(m, 'casa_humana_02', 120, 124, -0.3, 1);
+  meseta(m, 150, 40, 16, 12, 5, [Math.PI, Math.PI / 2]); meseta(m, 60, 104, 14, 10, 5, [0, -Math.PI / 2]);
   zonas(m); aplanar(m, 100, 128, 10); aplanar(m, 100, 12, 10);
+  acantilados(m); perimetro(m, ['arboles', 'rocas', 'arboles']);
   return m;
 }
 
@@ -105,7 +197,7 @@ function abadia() {
   m.nombre = 'Abadía en Ruinas'; m.descripcion = 'Tres rutas: la abadía en el centro, un bosque al oeste y un arroyo con vado al este. Ideal para la captura de bandera.';
   base(m, 9, 2.5);
   // centro: abadía elevada con ruinas
-  elevar(m, 110, 80, 30, 3.5, true); pintar(m, 110, 80, 20, 4);
+  meseta(m, 110, 80, 30, 24, 5, [Math.PI / 2, -Math.PI / 2, 0, Math.PI]); pintar(m, 110, 80, 20, 4);
   obj(m, 'ruinas_zona', 110, 80, 0, 1); obj(m, 'ruinas_arcos', 96, 76, Math.PI / 2, 1); obj(m, 'ruinas_torre', 124, 70, 0, 1);
   obj(m, 'ruinas_muro', 100, 94, 0, 1); obj(m, 'ruinas_muro_03', 122, 92, 0.2, 1); obj(m, 'ruinas_pilares', 110, 66, 0, 1); obj(m, 'ruinas_muro_02', 92, 64, 1.2, 1);
   // oeste: bosque denso
@@ -120,6 +212,7 @@ function abadia() {
   zonas(m, 30); m.zonas.base = [{ x: 110, z: 146 }, { x: 110, z: 14 }];
   aplanar(m, 110, 146, 14); aplanar(m, 110, 14, 14); pintar(m, 110, 146, 8, 4); pintar(m, 110, 14, 8, 4);
   obj(m, 'casa_humana', 84, 150, 0, 0.9); obj(m, 'casa_humana_03', 136, 150, 0, 0.9); obj(m, 'orcos_edificio_01', 140, 10, Math.PI, 0.8); obj(m, 'casa_humana_02', 80, 10, Math.PI, 0.9);
+  acantilados(m); perimetro(m, ['ruinas', 'arboles', 'rocas']);
   return m;
 }
 
@@ -128,8 +221,8 @@ function desfiladero() {
   semilla = 37; const m = new Mapa(200, 150);
   m.nombre = 'Paso del Desfiladero'; m.descripcion = 'Dos mesetas separadas por un cañón rocoso con tres pasos. Altura y emboscadas.';
   base(m, 5, 2);
-  // mesetas
-  elevar(m, 100, 125, 70, 4, true); elevar(m, 100, 25, 70, 4, true);
+  // mesetas con rampas hacia el cañón
+  meseta(m, 100, 128, 84, 20, 6, [-Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5, -Math.PI / 2]); meseta(m, 100, 22, 84, 20, 6, [Math.PI / 2 - 0.5, Math.PI / 2 + 0.5, Math.PI / 2]);
   // cañón: crestas de roca con pasos
   for (const x of [8, 24, 40, 58, 142, 160, 176, 192]) { obj(m, x % 2 ? 'roca_orca_desfiladero' : 'rocas_desfiladero', x, 75 + (x % 3) * 2, 0, 1); }
   for (const x of [80, 120]) obj(m, 'roca_orca_grande', x, 75, 0.3, 1);
@@ -138,7 +231,8 @@ function desfiladero() {
   obj(m, 'roca_orca_especial', 60, 100, 0, 1); obj(m, 'roca_orca_especial', 140, 50, 2, 1);
   bosque(m, 30, 112, 14, 18, ['arbol_roto', 'arbol_roto_02', 'arbol_tipo_c_01', 'arbol_diferente']); bosque(m, 170, 40, 14, 18, ['arbol_roto', 'arbol_roto_02', 'arbol_tipo_c_01', 'arbol_diferente_02']);
   pintar(m, 100, 75, 26, 2); camino(m, [[100, 150], [100, 0]], 4, 3); camino(m, [[100, 112], [150, 75], [100, 38]], 3, 3); camino(m, [[100, 112], [50, 75], [100, 38]], 3, 3);
-  zonas(m, 32);
+  zonas(m, 32); m.zonas.despliegue[0] = { x: 30, z: 112, w: 140, h: 28 }; m.zonas.despliegue[1] = { x: 30, z: 10, w: 140, h: 28 };
+  acantilados(m, ['roca_orca_desfiladero', 'roca_orca_grande', 'roca_orca_alta_02']); perimetro(m, ['orcas', 'rocas']);
   return m;
 }
 
@@ -152,6 +246,7 @@ function llanura() {
   obj(m, 'roca_tipo_c_pack', 60, 50, 0, 1); obj(m, 'roca_tipo_b_01', 110, 70, 0, 1.4); obj(m, 'monticulo_verde', 85, 60, 0, 1);
   obj(m, 'planta_palmera', 70, 80, 0, 0.8); obj(m, 'casa_arbol', 150, 20, 0, 0.9);
   zonas(m, 26);
+  acantilados(m); perimetro(m, ['arboles', 'rocas']);
   return m;
 }
 
@@ -167,40 +262,38 @@ function secar(m) {
 
 // ---------------- 0. Tierras del Reino (territorio humano) ----------------
 function reino() {
-  semilla = 77; const m = new Mapa(220, 160);
-  m.nombre = 'Tierras del Reino'; m.descripcion = 'Territorio humano: aldea con casas y caminos empedrados, un arroyo con puentes, colinas rocosas y las ruinas de una vieja fortaleza en el centro.';
-  base(m, 41, 2.2);
-  // colinas rocosas a los lados
-  elevar(m, 34, 80, 26, 6); elevar(m, 188, 74, 24, 7); elevar(m, 110, 78, 20, 2.5, true);
-  pintar(m, 34, 80, 14, 5); pintar(m, 188, 74, 12, 5);
-  // arroyo que cruza de oeste a este por el tercio sur, con vado
-  rio(m, [[0, 112], [50, 104], [96, 114], [140, 106], [220, 112]], 8, [[170, 108, 6]]);
-  // caminos empedrados y de tierra
-  camino(m, [[110, 160], [110, 128], [104, 110], [110, 80], [110, 0]], 6, 4);
-  camino(m, [[110, 140], [60, 136], [24, 124]], 4, 3); camino(m, [[110, 140], [160, 138], [200, 128]], 4, 3);
-  camino(m, [[110, 80], [60, 60], [40, 30]], 3, 3); camino(m, [[110, 80], [160, 56], [186, 28]], 3, 3);
-  // aldea humana al sur (lado del jugador)
-  pintar(m, 110, 140, 10, 4);
-  obj(m, 'casa_humana', 88, 132, 0.15, 1); obj(m, 'casa_humana_01', 132, 132, -0.2, 1); obj(m, 'casa_humana_02', 74, 148, 0.4, 0.95);
-  obj(m, 'casa_humana_03', 148, 150, -0.5, 0.95); obj(m, 'casa_humana', 58, 126, 1.2, 0.85); obj(m, 'casa_humana_02', 168, 128, -1.1, 0.85);
-  // puentes sobre el arroyo
-  obj(m, 'puente_01', 104, 112, Math.PI / 2 - 0.1, 1); obj(m, 'puente_02', 52, 105, Math.PI / 2 + 0.15, 0.85);
-  // ruinas de la fortaleza en el centro
-  pintar(m, 110, 78, 16, 4);
-  obj(m, 'ruinas_zona', 110, 78, 0.1, 1); obj(m, 'ruinas_torre', 96, 68, 0, 1); obj(m, 'ruinas_torre', 126, 90, 2, 0.9);
-  obj(m, 'ruinas_muro', 92, 84, Math.PI / 2, 1); obj(m, 'ruinas_muro_02', 128, 70, Math.PI / 2, 1); obj(m, 'ruinas_muro_03', 112, 64, 0, 1);
-  obj(m, 'ruinas_arcos', 120, 94, 0, 1); obj(m, 'ruinas_pilares', 100, 92, 0.3, 1);
-  obj(m, 'ruinas_varias', 150, 40, 0.4, 1); obj(m, 'ruinas_arcos', 62, 44, 1.2, 0.9); obj(m, 'ruinas_pilares', 70, 50, 0, 0.9);
-  // rocas
-  obj(m, 'roca_alta', 30, 74, 0.2, 1); obj(m, 'roca_alta_02', 40, 88, 1.4, 0.9); obj(m, 'rocas_pico', 24, 90, 0, 0.8); obj(m, 'rocas_media', 46, 70, 2, 1);
-  obj(m, 'rocas_desfiladero', 190, 66, 1.4, 1); obj(m, 'roca_alta', 194, 84, 2.5, 1.1); obj(m, 'rocas_normal', 178, 80, 0.8, 1);
-  for (const [x, z, t] of [[140, 60, 'roca_tipo_b_01'], [80, 60, 'roca_tipo_b_02'], [150, 96, 'roca_tipo_b_03'], [70, 98, 'roca_tipo_b_04'], [118, 40, 'roca_ipo_b_05'], [96, 30, 'rocas_normal'], [160, 20, 'rocas_media'], [60, 18, 'roca_tipo_c_pack']])
-    obj(m, t, x, z, rnd() * 6, 1 + rnd() * 0.4);
-  // bosquecillos
-  bosque(m, 168, 92, 9, 10); bosque(m, 60, 84, 8, 8); bosque(m, 20, 40, 12, 14); bosque(m, 200, 40, 12, 14); bosque(m, 196, 146, 10, 10); bosque(m, 22, 148, 10, 10);
-  zonas(m, 26); m.zonas.despliegue[0].z = 120; m.zonas.despliegue[0].h = 32;
-  m.zonas.base = [{ x: 110, z: 150 }, { x: 110, z: 12 }];
-  aplanar(m, 110, 12, 10);
+  semilla = 77; const m = new Mapa(240, 180);
+  m.nombre = 'Tierras del Reino'; m.descripcion = 'Territorio humano: aldea y caminos empedrados, un arroyo con puentes, mesetas rocosas con rampas y las ruinas de una vieja fortaleza en lo alto.';
+  base(m, 41, 1.2);
+  // mesetas con acantilados y rampas
+  meseta(m, 120, 88, 30, 22, 8, [Math.PI / 2, -Math.PI / 2, Math.PI]);       // fortaleza en ruinas (centro)
+  meseta(m, 40, 70, 24, 30, 10, [0, Math.PI / 2]);                              // oeste
+  meseta(m, 202, 96, 22, 32, 10, [Math.PI, -Math.PI / 2]);                      // este
+  meseta(m, 170, 34, 18, 14, 7, [Math.PI, Math.PI / 2]);                       // colina noreste
+  // arroyo al sur con puentes y vado
+  rio(m, [[0, 128], [60, 122], [104, 132], [150, 124], [240, 130]], 8, [[190, 126, 6]]);
+  camino(m, [[120, 180], [120, 150], [118, 128], [120, 112]], 6, 4);
+  camino(m, [[120, 64], [120, 10]], 5, 4);
+  camino(m, [[120, 152], [70, 156], [30, 146]], 4, 3); camino(m, [[120, 152], [170, 158], [212, 146]], 4, 3);
+  camino(m, [[90, 88], [64, 72]], 4, 3); camino(m, [[150, 30], [120, 30]], 3, 3);
+  // aldea humana (lado del jugador)
+  pintar(m, 120, 158, 10, 4);
+  obj(m, 'casa_humana', 98, 150, 0.15, 1); obj(m, 'casa_humana_01', 144, 150, -0.2, 1); obj(m, 'casa_humana_02', 84, 166, 0.4, 0.95);
+  obj(m, 'casa_humana_03', 160, 168, -0.5, 0.95); obj(m, 'casa_humana', 64, 146, 1.2, 0.85); obj(m, 'casa_humana_02', 182, 148, -1.1, 0.85);
+  obj(m, 'puente_01', 118, 130, Math.PI / 2 - 0.1, 1); obj(m, 'puente_02', 62, 123, Math.PI / 2 + 0.15, 0.85);
+  // ruinas de la fortaleza sobre la meseta central
+  pintar(m, 120, 88, 18, 4);
+  obj(m, 'ruinas_zona', 120, 88, 0.1, 1); obj(m, 'ruinas_torre', 106, 78, 0, 1); obj(m, 'ruinas_torre', 136, 98, 2, 0.9);
+  obj(m, 'ruinas_muro', 102, 94, Math.PI / 2, 1); obj(m, 'ruinas_muro_02', 138, 78, Math.PI / 2, 1); obj(m, 'ruinas_arcos', 124, 100, 0, 0.9); obj(m, 'ruinas_pilares', 112, 100, 0.3, 0.9);
+  obj(m, 'ruinas_varias', 170, 34, 0.4, 0.9); obj(m, 'ruinas_arcos', 40, 62, 1.2, 0.9); obj(m, 'ruinas_pilares', 48, 76, 0, 0.9);
+  // rocas sueltas y bosquecillos
+  for (const [x, z, t] of [[84, 110, 'roca_tipo_b_01'], [160, 112, 'roca_tipo_b_02'], [150, 60, 'roca_tipo_b_03'], [86, 50, 'roca_tipo_b_04'], [100, 30, 'roca_ipo_b_05'], [140, 46, 'rocas_normal'], [70, 26, 'roca_tipo_c_pack'], [200, 54, 'rocas_media']])
+    obj(m, t, x, z, rnd() * 6, 1 + rnd() * 0.3);
+  bosque(m, 40, 70, 10, 10); bosque(m, 206, 100, 9, 9); bosque(m, 80, 36, 9, 9); bosque(m, 190, 150, 9, 9); bosque(m, 46, 108, 8, 7);
+  zonas(m, 26); m.zonas.despliegue[0] = { x: 50, z: 140, w: 140, h: 28 }; m.zonas.despliegue[1] = { x: 50, z: 10, w: 140, h: 28 };
+  m.zonas.base = [{ x: 120, z: 166 }, { x: 120, z: 16 }];
+  aplanar(m, 120, 16, 10);
+  acantilados(m); perimetro(m, ['rocas', 'arboles', 'ruinas']);
   return m;
 }
 

@@ -20,13 +20,13 @@ export class Escena {
     contenedor.appendChild(r.domElement);
     this.lienzo = r.domElement;
     const e = this.escena = new THREE.Scene();
-    e.background = new THREE.Color(0xa8c4dc);
-    e.fog = new THREE.Fog(0xa8c4dc, 180, 520);
+    e.background = new THREE.Color(0x000000);
+    e.fog = new THREE.Fog(0x000000, 600, 2000);
     this.camara = new THREE.PerspectiveCamera(18, 1, 2, 4000); // focal larga: aspecto axonométrico
     e.add(new THREE.HemisphereLight(0xdfeeff, 0x5a5040, 1.3));
     const sol = this.sol = new THREE.DirectionalLight(0xfff1d6, 2.6);
     const R = Math.max(mapa.ancho, mapa.alto) * 0.62;
-    sol.position.set(mapa.ancho / 2 - 80, 140, mapa.alto / 2 + 60);
+    sol.position.set(mapa.ancho / 2 - 120, 110, mapa.alto / 2 + 70);
     sol.target.position.set(mapa.ancho / 2, 0, mapa.alto / 2);
     sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 400 });
@@ -161,7 +161,7 @@ export class Escena {
         const r = f.s.radio * 1.25 + 0.15;
         tmpM.compose(tmpP.set(m.x, m.y + 0.08, m.z), tmpQ.identity(), tmpE.set(r, 1, r));
         this.anillos.setMatrixAt(ia, tmpM);
-        const c = COLOR_EQUIPO[f.equipo === equipoJugador ? 0 : 1];
+        const c = COLOR_EQUIPO[estado.colorDe ? estado.colorDe(f.equipo) : (f.equipo === equipoJugador ? 0 : 1)];
         const sel = seleccion.has(f);
         this.anillos.setColorAt(ia, sel ? new THREE.Color(1, 1, 0.6) : c);
         ia++; k++;

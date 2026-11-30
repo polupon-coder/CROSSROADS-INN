@@ -3,6 +3,7 @@
 import { SUELOS, OBJETO } from './datos.js';
 
 export const CELDA = 2; // metros por celda
+export const PENDIENTE_MAX = 2.2; // desnivel máximo (m) dentro de una celda para poder pasar
 
 export class Mapa {
   constructor(ancho = 200, alto = 140) {
@@ -69,6 +70,12 @@ export class Mapa {
     const { gw, gh } = this;
     const b = new Uint8Array(gw * gh), pu = new Uint8Array(gw * gh);
     for (let k = 0; k < gw * gh; k++) if (SUELOS[this.suelo[k]] && SUELOS[this.suelo[k]].agua) b[k] = 1;
+    // acantilados: las pendientes muy fuertes no se pueden subir (solo por rampas)
+    const w = gw + 1, A = this.alturas;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const h1 = A[j * w + i], h2 = A[j * w + i + 1], h3 = A[(j + 1) * w + i], h4 = A[(j + 1) * w + i + 1];
+      if (Math.max(h1, h2, h3, h4) - Math.min(h1, h2, h3, h4) > PENDIENTE_MAX) b[j * gw + i] = 1;
+    }
     this.puentes = [];
     for (const o of this.objetos) {
       const def = OBJETO[o.t]; if (!def) continue;

@@ -1,0 +1,14 @@
+{
+  "name": "fantasy-armies",
+  "version": "1.0.0",
+  "description": "FANTASY ARMIES — estrategia en tiempo real con pausa táctica; contra la IA, en el mismo dispositivo o en línea",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js",
+    "test": "node test/simular.mjs",
+    "mapas": "node herramientas/generar_mapas.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

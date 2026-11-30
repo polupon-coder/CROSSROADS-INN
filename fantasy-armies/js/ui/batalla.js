@@ -8,6 +8,7 @@ import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../da
 import { urlActivo, miniatura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
+import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const h = (tag, attrs = {}, ...hijos) => {
@@ -25,11 +26,22 @@ export class Batalla {
   constructor(contenedor, partida, opciones = {}) {
     this.raiz = contenedor; this.partida = partida; this.mundo = partida.mundo; this.mapa = partida.mundo.mapa;
     this.opciones = opciones;
-    this.equipo = 0;
+    this.tipo = partida.config.tipo || 'ia'; // 'ia' | 'local' | 'anfitrion' | 'invitado'
+    this.equipo = opciones.equipo ?? (this.tipo === 'invitado' ? 1 : 0);
+    this.red = opciones.red || null;
+    this.eventosRed = [];
     this.seleccion = new Set();
     this.pausa = false; this.velocidad = 1;
     this.infoEnemiga = null;
     this.etiquetas = new Map();
+  }
+
+  // 0 = azul, 1 = rojo. En el mismo dispositivo cada jugador conserva su color; si no, el propio es azul.
+  colorDe(e) { return this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
+  get rival() { return 1 - this.equipo; }
+  ordenar(f, orden, encolar = false) {
+    if (this.tipo === 'invitado') { if (this.red) this.red.enviar(codificarOrden(this.mundo, f, orden, encolar)); if (orden.tipo === 'formacion' || orden.tipo === 'postura') this.mundo.ordenar(f, orden); return; }
+    this.mundo.ordenar(f, orden, encolar);
   }
 
   async iniciar() {
@@ -41,14 +53,15 @@ export class Batalla {
     await this.escena.cargar();
     await this.escena.prepararTropas(this.mundo);
     this.cam = new CamaraRTS(this.escena.camara, this.escena.lienzo, this.mapa);
-    const zona = this.mapa.zonas.despliegue[0];
+    const zona = this.mapa.zonas.despliegue[this.equipo];
     this.cam.centrarEn(zona.x + zona.w / 2, zona.z + zona.h / 2 - 4);
-    this.cam.yaw = this.partida.direccionEquipo(0) + Math.PI + Math.PI / 4; // diagonal, como una vista axonométrica
-    this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.2; f.far = d * 3.2; };
+    this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; // diagonal, como una vista axonométrica
+    this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
     this.construirHUD();
     this.construirMarcasModo();
     this.conectarEventos();
     this.entrarDespliegue();
+    if (this.red) this.conectarRed();
     this.ultimo = performance.now();
     this.vivo = true;
     const bucle = () => { if (!this.vivo) return; this.cuadro(); this.raf = requestAnimationFrame(bucle); };
@@ -66,9 +79,14 @@ export class Batalla {
   cuadro() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
     this.cam.actualizar(dt);
-    if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
+    if (this.tipo === 'invitado') suavizar(this.mundo, dt);
+    else if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
+    if (this.tipo === 'anfitrion' && this.red) {
+      this.tRed = (this.tRed || 0) - dt;
+      if (this.tRed <= 0) { this.tRed = 0.1; const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
+    }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
-    this.escena.actualizar(dt, { equipoJugador: this.equipo, seleccion: this.seleccion, mundo: this.mundo });
+    this.escena.actualizar(dt, { equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
@@ -91,12 +109,13 @@ export class Batalla {
     const velos = [0.5, 1, 2, 3].map(v => h('button', { class: 'btn-vel' + (v === 1 ? ' activo' : ''), 'data-v': v, onclick: e => this.cambiarVelocidad(v) }, `×${v}`));
     this.velos = velos;
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
+    this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
     const btnAyuda = h('button', { class: 'btn-icono', title: 'Controles', onclick: () => this.ayuda.classList.toggle('oculto') }, '?');
     const btnSalir = h('button', { class: 'btn-icono', title: 'Abandonar la batalla', onclick: () => this.confirmarSalida() }, '✕');
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, h('b', {}, 'PAUSA TÁCTICA'), ' — da órdenes con calma y pulsa ', h('kbd', {}, 'Espacio'), ' para reanudar');
     capa.append(this.elPausa);
@@ -109,20 +128,7 @@ export class Batalla {
     this.fondoMini = this.pintarFondoMinimapa(240, Math.round(240 * r));
     // panel de selección
     this.panelSel = h('div', { class: 'panel-sel' }); capa.append(this.panelSel);
-    // panel del general (modo general)
-    if (M.usaGeneral) {
-      const g = this.partida.modo.sistemas.generales.general(this.equipo);
-      const ge = this.partida.modo.sistemas.generales.general(1);
-      this.panelGeneral = h('div', { class: 'panel-general' },
-        h('button', { class: 'retrato', title: 'Seleccionar al general (G)', onclick: () => this.seleccionarGeneral(true) }, h('img', { src: ui('general_' + g.raza) })),
-        h('div', { class: 'datos-general' },
-          h('div', { class: 'nombre-general' }, GENERALES[g.raza].nombre),
-          h('div', { class: 'barra' }, h('i', { class: 'vida' })),
-          h('button', { class: 'btn-habilidad', title: GENERALES[g.raza].habilidad.desc + ' (tecla H)', onclick: () => this.usarHabilidad() }, h('span', { class: 'nombre-hab' }, GENERALES[g.raza].habilidad.nombre), h('i', { class: 'recarga' })),
-          h('div', { class: 'peligro oculto' }, h('img', { src: ui('ico_alerta') }), '¡Tu general está en peligro!')),
-        h('div', { class: 'general-rival', title: 'General enemigo' }, h('img', { src: ui('general_' + ge.raza) }), h('div', { class: 'barra pequena' }, h('i', { class: 'vida' })), h('small', {}, 'Rival')));
-      capa.append(this.panelGeneral);
-    }
+    this.construirPanelGeneral();
     // ayuda
     this.ayuda = h('div', { class: 'ayuda oculto' },
       h('h3', {}, 'Controles'),
@@ -140,12 +146,45 @@ export class Batalla {
     capa.append(this.ayuda);
   }
 
+  construirPanelGeneral() {
+    if (this.panelGeneral) this.panelGeneral.remove();
+    this.panelGeneral = null;
+    if (!this.partida.modo.constructor.usaGeneral) return;
+    const g = this.partida.modo.sistemas.generales.general(this.equipo);
+    const ge = this.partida.modo.sistemas.generales.general(this.rival);
+    this.panelGeneral = h('div', { class: 'panel-general' },
+      h('button', { class: 'retrato', title: 'Seleccionar al general (G)', onclick: () => this.seleccionarGeneral(true) }, h('img', { src: ui('general_' + g.raza) })),
+      h('div', { class: 'datos-general' },
+        h('div', { class: 'nombre-general' }, GENERALES[g.raza].nombre),
+        h('div', { class: 'barra' }, h('i', { class: 'vida' })),
+        h('button', { class: 'btn-habilidad', title: GENERALES[g.raza].habilidad.desc + ' (tecla H)', onclick: () => this.usarHabilidad() }, h('span', { class: 'nombre-hab' }, GENERALES[g.raza].habilidad.nombre), h('i', { class: 'recarga' })),
+        h('div', { class: 'peligro oculto' }, h('img', { src: ui('ico_alerta') }), '¡Tu general está en peligro!')),
+      h('div', { class: 'general-rival', title: 'General enemigo' }, h('img', { src: ui('general_' + ge.raza) }), h('div', { class: 'barra pequena' }, h('i', { class: 'vida' })), h('small', {}, 'Rival')));
+    this.capa.append(this.panelGeneral);
+  }
+  // Mismo dispositivo: pasa el mando al otro jugador.
+  cambiarJugador() {
+    if (this.tipo !== 'local') return;
+    this.equipo = this.rival;
+    this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null;
+    for (const e of this.etiquetas.values()) e.remove();
+    this.etiquetas.clear();
+    this.construirPanelGeneral();
+    this.btnJugador.textContent = `👤 Jugador ${this.equipo + 1}`;
+    this.btnJugador.classList.toggle('j2', this.equipo === 1);
+    this.raiz.classList.toggle('jugador2', this.equipo === 1);
+    if (this.partida.fase === 'despliegue') { const z = this.mapa.zonas.despliegue[this.equipo]; this.cam.centrarEn(z.x + z.w / 2, z.z + z.h / 2); this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; }
+    this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
+  }
+
   cambiarVelocidad(v) {
+    if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'vel', v }); return; }
     this.velocidad = v;
     for (const b of this.velos) b.classList.toggle('activo', +b.dataset.v === v);
   }
-  alternarPausa(v = !this.pausa) {
+  alternarPausa(v = !this.pausa, remoto = false) {
     if (this.partida.fase !== 'batalla' || this.mundo.terminado) return;
+    if (this.tipo === 'invitado' && !remoto) { this.red && this.red.enviar({ t: 'pausa', v }); return; }
     this.pausa = v;
     this.btnPausa.textContent = v ? '▶' : '⏸';
     this.elPausa.classList.toggle('oculto', !v);
@@ -172,26 +211,26 @@ export class Batalla {
       this.tMarcador = 0.25;
       const est = modo.estadoHUD(this.equipo);
       const mk = this.elMarcador; mk.innerHTML = '';
-      const r0 = RAZA[m.equipos[0].raza], r1 = RAZA[m.equipos[1].raza];
+      const A = this.equipo, B = this.rival, r0 = RAZA[m.equipos[A].raza], r1 = RAZA[m.equipos[B].raza];
       const lado = (r, txt, cls) => h('div', { class: 'lado ' + cls }, h('img', { src: ui(r.estandarte) }), h('span', {}, txt));
       if (est.valor) {
-        mk.append(lado(r0, est.valor[0].toFixed(0), 'propio'), h('span', { class: 'vs' }, 'valor'), lado(r1, est.valor[1].toFixed(0), 'rival'));
+        mk.append(lado(r0, est.valor[A].toFixed(0), 'propio'), h('span', { class: 'vs' }, 'valor'), lado(r1, est.valor[B].toFixed(0), 'rival'));
       } else if (est.banderas) {
         const txt = b => b.estado === 'base' ? 'en base' : b.estado === 'portada' ? 'ROBADA' : `caída ${Math.ceil(TIEMPO_RETORNO - b.tCaida)}s`;
-        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.bandera) }), h('span', { class: est.banderas[0].estado !== 'base' ? 'alarma' : '' }, txt(est.banderas[0]))),
+        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.bandera) }), h('span', { class: est.banderas[A].estado !== 'base' ? 'alarma' : '' }, txt(est.banderas[A]))),
           h('span', { class: 'vs' }, 'banderas'),
-          h('div', { class: 'lado rival' }, h('img', { src: ui(r1.bandera) }), h('span', { class: est.banderas[1].estado !== 'base' ? 'bien' : '' }, txt(est.banderas[1]))));
+          h('div', { class: 'lado rival' }, h('img', { src: ui(r1.bandera) }), h('span', { class: est.banderas[B].estado !== 'base' ? 'bien' : '' }, txt(est.banderas[B]))));
       } else if (est.generales) {
         const p = g => g && g.viva ? Math.round(g.fraccion * 100) + '%' : '†';
-        const vis = est.generales[1] && m.esVisible(0, est.generales[1]);
-        mk.append(lado(r0, 'General ' + p(est.generales[0]), 'propio'), h('span', { class: 'vs' }, 'contra'), lado(r1, 'General ' + (vis ? p(est.generales[1]) : '?'), 'rival'));
+        const vis = est.generales[B] && m.esVisible(A, est.generales[B]);
+        mk.append(lado(r0, 'General ' + p(est.generales[A]), 'propio'), h('span', { class: 'vs' }, 'contra'), lado(r1, 'General ' + (vis ? p(est.generales[B]) : '?'), 'rival'));
       }
-      mk.append(h('div', { class: 'bajas', title: 'Bajas propias / enemigas' }, h('img', { src: ui('ico_calavera') }), `${m.bajas[0]} / ${m.bajas[1]}`));
+      mk.append(h('div', { class: 'bajas', title: 'Bajas propias / enemigas' }, h('img', { src: ui('ico_calavera') }), `${m.bajas[A]} / ${m.bajas[B]}`));
       this.actualizarPanelSeleccion();
     }
     // general
     if (this.panelGeneral) {
-      const gs = modo.sistemas.generales, g = gs.general(this.equipo), ge = gs.general(1);
+      const gs = modo.sistemas.generales, g = gs.general(this.equipo), ge = gs.general(this.rival);
       $('.datos-general .vida', this.panelGeneral).style.width = (g.viva ? g.fraccion * 100 : 0) + '%';
       const hab = g.habilidad, falta = hab.listaEn - m.t, activa = gs.activa(g);
       const bh = $('.btn-habilidad', this.panelGeneral);
@@ -201,7 +240,7 @@ export class Batalla {
       const peligro = g.viva && m.t - (g.peligro || -99) < 3;
       $('.peligro', this.panelGeneral).classList.toggle('oculto', !peligro);
       this.panelGeneral.classList.toggle('atacado', peligro);
-      const vis = ge && m.esVisible(0, ge);
+      const vis = ge && m.esVisible(this.equipo, ge);
       $('.general-rival .vida', this.panelGeneral).style.width = (vis && ge.viva ? ge.fraccion * 100 : ge && ge.viva ? 100 : 0) + '%';
       $('.general-rival', this.panelGeneral).classList.toggle('desconocido', !vis);
     }
@@ -266,7 +305,7 @@ export class Batalla {
 
   ordenSel(orden, encolar = false) {
     const sel = [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo);
-    for (const f of sel) this.mundo.ordenar(f, orden, encolar);
+    for (const f of sel) this.ordenar(f, orden, encolar);
     this.firmaSel = null; this.tLineas = 0;
     sonido('clic');
   }
@@ -275,7 +314,7 @@ export class Batalla {
     const g = gs.general(this.equipo);
     if (this.partida.fase !== 'batalla') return;
     if (!gs.listo(g)) { this.aviso('La habilidad del general aún se está recargando.', 'info'); return; }
-    this.mundo.ordenar(g, { tipo: 'habilidad' });
+    this.ordenar(g, { tipo: 'habilidad' });
   }
   seleccionarGeneral(centrar) {
     const gs = this.partida.modo.sistemas.generales; if (!gs) return;
@@ -290,13 +329,13 @@ export class Batalla {
         h('button', { class: 'btn btn-cancelar', onclick: () => { fondo.remove(); this.salir(); } }, 'Abandonar'))));
     this.capa.append(fondo);
   }
-  salir() { this.destruir(); this.opciones.alSalir && this.opciones.alSalir(); }
+  salir() { this.saliendo = true; if (this.red) this.red.cerrar(); this.destruir(); this.opciones.alSalir && this.opciones.alSalir(); }
 
   // =================== despliegue ===================
   entrarDespliegue() {
-    const z0 = this.mapa.zonas.despliegue[0], z1 = this.mapa.zonas.despliegue[1];
+    const zs = this.mapa.zonas.despliegue;
     this.zonasDespliegue = new THREE.Group();
-    this.zonasDespliegue.add(this.escena.zonaSuelo(z0, 0x3d8bff, 0.18), this.escena.zonaSuelo(z1, 0xff3d3d, 0.12));
+    this.zonasDespliegue.add(this.escena.zonaSuelo(zs[0], this.colorDe(0) ? 0xff3d3d : 0x3d8bff, 0.16), this.escena.zonaSuelo(zs[1], this.colorDe(1) ? 0xff3d3d : 0x3d8bff, 0.16));
     this.escena.escena.add(this.zonasDespliegue);
     const M = this.partida.modo.constructor;
     this.panelDespliegue = h('div', { class: 'panel-despliegue' },
@@ -304,11 +343,31 @@ export class Batalla {
       h('p', {}, 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona azul. Cambia formación y postura con los botones de abajo.'),
       M.usaGeneral ? h('p', { class: 'nota' }, '★ Protege a tu general: si muere, pierdes la partida.') : null,
       M.usaBandera ? h('p', { class: 'nota' }, '⚑ Defiende tu bandera y lleva la enemiga hasta tu zona de entrega.') : null,
-      h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, '¡A la batalla!'));
+      this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2 ›' : '¡A la batalla!'),
+      this.elEspera = h('p', { class: 'nota oculto' }, 'Esperando a que el rival termine su despliegue…'));
+    if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 1';
+    if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.';
     this.capa.append(this.panelDespliegue);
     this.firmaSel = null;
   }
   comenzarBatalla() {
+    if (this.tipo === 'local' && this.equipo === 0 && !this.j2Desplegado) {
+      this.j2Desplegado = true; this.cambiarJugador();
+      this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 2';
+      this.btnBatalla.textContent = '¡A la batalla!';
+      return;
+    }
+    if (this.tipo === 'anfitrion' || this.tipo === 'invitado') {
+      this.listoYo = true; this.btnBatalla.disabled = true; this.elEspera.classList.remove('oculto');
+      if (this.tipo === 'invitado') this.red.enviar({ t: 'listo' });
+      else if (this.rivalListo) { this.red.enviar({ t: 'empieza' }); this.arrancar(); }
+      return;
+    }
+    if (this.tipo === 'local' && this.equipo === 1) this.cambiarJugador();
+    this.arrancar();
+  }
+  arrancar() {
+    if (this.partida.fase === 'batalla') return;
     this.partida.iniciar();
     this.escena.escena.remove(this.zonasDespliegue);
     this.panelDespliegue.remove();
@@ -317,6 +376,44 @@ export class Batalla {
     sonido('cuerno');
     this.aviso('¡Comienza la batalla! Pulsa Espacio para la pausa táctica.', 'info', 'ico_espada');
     this.firmaSel = null;
+  }
+
+  // =================== red ===================
+  conectarRed() {
+    const r = this.red;
+    r.on('rival', ({ conectado }) => {
+      if (conectado) return;
+      this.aviso('El rival se ha desconectado.', 'malo', 'ico_alerta');
+      if (this.mundo.terminado) return;
+      const fondo = h('div', { class: 'modal' }, h('div', { class: 'caja-modal' }, h('h2', {}, 'Conexión perdida'), h('p', {}, 'El otro jugador ha abandonado la partida.'),
+        h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal'))));
+      this.capa.append(fondo); this.pausa = true;
+    });
+    r.on('cerrada', () => { if (!this.vivo || this.saliendo) return; this.aviso('Se ha perdido la conexión con el servidor.', 'malo', 'ico_alerta'); });
+    if (this.tipo === 'anfitrion') {
+      grabarEventos(this.mundo, this.eventosRed);
+      r.on('orden', msg => aplicarOrden(this.mundo, msg, 1));
+      r.on('colocar', msg => {
+        const f = this.mundo.formaciones[msg.fi];
+        if (!f || f.equipo !== 1 || this.partida.fase !== 'despliegue') return;
+        const z = this.mapa.zonas.despliegue[1];
+        if (msg.x < z.x - 1 || msg.x > z.x + z.w + 1 || msg.z < z.z - 1 || msg.z > z.z + z.h + 1) return;
+        f.cols = msg.cols; f.colocar(msg.x, msg.z, msg.dir);
+        for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
+      });
+      r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
+      r.on('vel', msg => this.cambiarVelocidad(+msg.v || 1));
+      r.on('listo', () => { this.rivalListo = true; if (this.listoYo) { r.enviar({ t: 'empieza' }); this.arrancar(); } else this.aviso('El rival ya ha desplegado su ejército.', 'info', 'ico_activada'); });
+    } else {
+      r.on('est', est => {
+        aplicarInstantanea(this.partida, est);
+        if (est.p !== this.pausa) { this.pausa = est.p; this.btnPausa.textContent = est.p ? '▶' : '⏸'; this.elPausa.classList.toggle('oculto', !est.p); this.raiz.classList.toggle('en-pausa', est.p); }
+        if (est.v !== this.velocidad) { this.velocidad = est.v; for (const b of this.velos) b.classList.toggle('activo', +b.dataset.v === est.v); }
+        if (est.fase === 'batalla' && this.partida.fase !== 'batalla') this.arrancar();
+        if (est.fin) this.fin(est.fin);
+      });
+      r.on('empieza', () => this.arrancar());
+    }
   }
 
   // =================== eventos del mundo ===================
@@ -348,7 +445,8 @@ export class Batalla {
 
   fin(r) {
     this.pausa = false;
-    const gano = r.ganador === this.equipo, empate = r.ganador == null;
+    if (this.finMostrado) return; this.finMostrado = true;
+    const gano = this.tipo === 'local' ? r.ganador != null : r.ganador === this.equipo, empate = r.ganador == null;
     sonido(gano ? 'fanfarria' : empate ? 'bandera' : 'derrota');
     const m = this.mundo;
     const M = this.partida.modo.constructor;
@@ -356,17 +454,17 @@ export class Batalla {
     setTimeout(() => {
       const fondo = h('div', { class: 'modal resultado' }, h('div', { class: 'caja-modal' },
         h('img', { class: 'emblema-res', src: ui(gano ? 'ico_activada' : empate ? 'ico_escudo' : 'ico_calavera') }),
-        h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, gano ? '¡VICTORIA!' : empate ? 'EMPATE' : 'DERROTA'),
-        h('p', { class: 'motivo' }, r.motivo),
+        h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : this.tipo === 'local' ? `¡GANA EL JUGADOR ${r.ganador + 1}!` : gano ? '¡VICTORIA!' : 'DERROTA'),
+        h('p', { class: 'motivo' }, this.tipo === 'ia' ? r.motivo : r.motivo.replace(/^¡Has eliminado al general enemigo!$|^Tu general ha muerto\.$/, 'El general del ejército derrotado ha caído.').replace(/^¡Has capturado la bandera enemiga!$|^El enemigo ha capturado tu bandera\.$/, 'Bandera capturada.').replace(/^Ejército enemigo aniquilado\.$|^Ejército aniquilado\.$/, 'Un ejército ha sido aniquilado.')),
         h('table', { class: 'estadisticas' },
-          h('tr', {}, h('th', {}, ''), h('th', {}, RAZA[m.equipos[0].raza].nombre + ' (tú)'), h('th', {}, RAZA[m.equipos[1].raza].nombre)),
+          h('tr', {}, h('th', {}, ''), h('th', {}, RAZA[m.equipos[0].raza].nombre + (this.tipo === 'local' ? ' (J1)' : this.equipo === 0 ? ' (tú)' : '')), h('th', {}, RAZA[m.equipos[1].raza].nombre + (this.tipo === 'local' ? ' (J2)' : this.equipo === 1 ? ' (tú)' : ''))),
           h('tr', {}, h('td', {}, 'Bajas sufridas'), h('td', {}, m.bajas[0]), h('td', {}, m.bajas[1])),
           h('tr', {}, h('td', {}, 'Valor superviviente'), h('td', {}, val[0].toFixed(1)), h('td', {}, val[1].toFixed(1))),
           h('tr', {}, h('td', {}, 'Duración'), h('td', { colspan: 2 }, fmtT(m.t)))),
         h('p', { class: 'modo-res' }, M.nombre),
         h('div', { class: 'botones' },
           h('button', { class: 'btn btn-secundario', onclick: () => fondo.remove() }, 'Ver el campo'),
-          h('button', { class: 'btn btn-secundario', onclick: () => { this.destruir(); this.opciones.alRepetir && this.opciones.alRepetir(); } }, 'Repetir'),
+          this.opciones.alRepetir ? h('button', { class: 'btn btn-secundario', onclick: () => { this.destruir(); this.opciones.alRepetir(); } }, 'Repetir') : null,
           h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal'))));
       this.capa.append(fondo);
     }, 1200);
@@ -423,6 +521,7 @@ export class Batalla {
     this._tecla = e => {
       if (e.target.closest && e.target.closest('input,select,textarea')) return;
       if (e.code === 'Space') { e.preventDefault(); this.alternarPausa(); }
+      else if (e.code === 'Tab' && this.tipo === 'local') { e.preventDefault(); this.cambiarJugador(); }
       else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') { const fo = FORMACIONES[+e.code.slice(-1) - 1]; this.ordenSel({ tipo: 'formacion', forma: fo.id }); }
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
@@ -470,7 +569,7 @@ export class Batalla {
     if (!sel.length) return;
     const enemigo = this.partida.fase === 'batalla' ? this.formacionEn(px, py, false, true) : null;
     if (enemigo) {
-      for (const f of sel) this.mundo.ordenar(f, { tipo: 'atacar', objetivo: enemigo }, encolar);
+      for (const f of sel) this.ordenar(f, { tipo: 'atacar', objetivo: enemigo }, encolar);
       this.marcaAtaque(enemigo); sonido('clic'); this.firmaSel = null; this.tLineas = 0;
       return;
     }
@@ -521,12 +620,13 @@ export class Batalla {
         const p = this.mapa.puntoLibre(x, z);
         if (d.cols) d.f.cols = d.cols;
         d.f.colocar(p.x, p.z, d.dir);
-        for (const m of d.f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
+        for (const m of d.f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; }
+        if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(d.f), x: p.x, z: p.z, dir: d.dir, cols: d.f.cols });
       }
       sonido('clic');
       return;
     }
-    for (const d of destinos) this.mundo.ordenar(d.f, { tipo: 'mover', x: d.x, z: d.z, dir: d.dir, cols: d.cols }, encolar);
+    for (const d of destinos) this.ordenar(d.f, { tipo: 'mover', x: d.x, z: d.z, dir: d.dir, cols: d.cols }, encolar);
     this.marcaDestino(destinos);
     sonido('clic'); this.firmaSel = null; this.tLineas = 0;
   }
@@ -649,7 +749,7 @@ export class Batalla {
       const bs = modo.sistemas.bases, fs = modo.sistemas.banderas;
       this.spritesBandera = [];
       for (const b of bs.bases) {
-        const col = b.equipo === this.equipo ? 0x4aa3ff : 0xff4a3d;
+        const col = this.colorDe(b.equipo) ? 0xff4a3d : 0x4aa3ff;
         this.marcas.add(E.circuloSuelo(b.x, b.z, b.radioEntrega, col, 0.95));
         this.marcas.add(E.circuloSuelo(b.x, b.z, b.radioEntrega - 0.6, col, 0.5));
         const est = E.sprite(`ui/${RAZA[m.equipos[b.equipo].raza].estandarte}.webp`, 5, 3.4);
@@ -708,7 +808,7 @@ export class Batalla {
     const sx = w / M.ancho, sz = hh / M.alto;
     x.drawImage(this.fondoMini, 0, 0);
     if (this.partida.fase === 'despliegue') {
-      const z = M.zonas.despliegue[0]; x.strokeStyle = '#4aa3ff'; x.lineWidth = 1.5; x.strokeRect(z.x * sx, z.z * sz, z.w * sx, z.h * sz);
+      const z = M.zonas.despliegue[this.equipo]; x.strokeStyle = this.colorDe(this.equipo) ? '#ff4a3d' : '#4aa3ff'; x.lineWidth = 1.5; x.strokeRect(z.x * sx, z.z * sz, z.w * sx, z.h * sz);
     }
     const modo = this.partida.modo;
     if (modo.sistemas.bases) for (const b of modo.sistemas.bases.bases) { x.strokeStyle = b.equipo === this.equipo ? '#4aa3ff' : '#ff4a3d'; x.lineWidth = 2; x.beginPath(); x.arc(b.x * sx, b.z * sz, b.radioEntrega * sx, 0, 7); x.stroke(); }

@@ -11,7 +11,6 @@ export class Terreno3D {
     this.grupo = new THREE.Group(); escena.add(this.grupo);
     this.crearMalla();
     this.crearAgua();
-    this.crearAlrededores();
     this.objetos = new THREE.Group(); this.grupo.add(this.objetos);
   }
 
@@ -46,10 +45,10 @@ export class Terreno3D {
       sh.uniforms.splat1 = { value: this.splat[0] }; sh.uniforms.splat2 = { value: this.splat[1] };
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
       sh.uniforms.marcaAlpha = { value: 0 };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vSplatUv;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSplatUv = uv;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSplatUv = uv; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWPos; varying vec2 vSplatUv;
+varying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;
 uniform sampler2D splat1, splat2, tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.35); }`)
         .replace('#include <map_fragment>', `
@@ -65,7 +64,11 @@ if (w2.g > 0.01) cs += muestra(tx5, tp) * w2.g;
 if (w2.b > 0.01) cs += muestra(tx6, tp) * w2.b;
 if (w2.a > 0.01) cs += muestra(tx7, tp) * w2.a;
 float suma = dot(w1, vec4(1.0)) + dot(w2, vec4(1.0));
-diffuseColor.rgb *= cs / max(suma, 0.001);
+cs /= max(suma, 0.001);
+// las pendientes fuertes (acantilados) se ven siempre de roca, con estratos
+float roca = smoothstep(0.82, 0.6, normalize(vWN).y);
+vec3 cr = muestra(tx5, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * (0.75 + 0.25 * sin(vWPos.y * 2.2));
+diffuseColor.rgb *= mix(cs, cr * 0.85, roca);
 `);
       this.shader = sh;
     };
@@ -75,9 +78,12 @@ diffuseColor.rgb *= cs / max(suma, 0.001);
     this.grupo.add(this.malla);
     this.actualizarAlturas();
     this.actualizarSuelo();
+    let hmin = Infinity; for (const v of this.mapa.alturas) hmin = Math.min(hmin, v);
+    this.grupo.add(this.borde = this.faldon(hmin - 40));
   }
 
   actualizarAlturas() {
+    if (this.borde) { this.grupo.remove(this.borde); this.borde.geometry.dispose(); let hmin = Infinity; for (const v of this.mapa.alturas) hmin = Math.min(hmin, v); this.grupo.add(this.borde = this.faldon(hmin - 40)); }
     const p = this.geo.attributes.position.array, a = this.mapa.alturas;
     for (let k = 0; k < a.length; k++) p[k * 3 + 1] = a[k];
     this.geo.attributes.position.needsUpdate = true;
@@ -126,6 +132,7 @@ diffuseColor.rgb *= cs / max(suma, 0.001);
     if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.01, t * 0.006); m.map.offset.set(t * 0.004, -t * 0.003); }
   }
 
+  // (fuera del mapa todo es negro: no hay plano exterior)
   crearAlrededores() {
     const { ancho, alto } = this.mapa;
     const borde = 400;
@@ -154,7 +161,7 @@ diffuseColor.rgb *= cs / max(suma, 0.001);
       pos.push(ax, ha, az, bx, hb, bz, ax, y0, az, bx, hb, bz, bx, y0, bz, ax, y0, az);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6b5a44, roughness: 1, side: THREE.DoubleSide }));
+    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
   }
 
   // Dibuja los objetos del mapa agrupados por tipo en mallas instanciadas.
