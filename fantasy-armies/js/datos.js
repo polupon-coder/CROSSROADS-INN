@@ -115,9 +115,9 @@ export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el 
 export function alturaModelo(razaId, catId) {
   const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
-    case 'caballeria': return h * 1.4;
+    case 'caballeria': return h * 1.15;
     case 'colosos': return 3.6 * ESCALA_TROPAS;
-    case 'artilleria': return h * 1.35;
+    case 'artilleria': return h * 2;
     case 'general': return razaId === 'silvanos' ? h * 1.75 : h * 1.15; // el modelo silvano va montado
     default: return h;
   }

@@ -428,7 +428,7 @@ export class Batalla {
       this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2 ›' : '¡A la batalla!'),
       this.elEspera = h('p', { class: 'nota oculto' }, 'Esperando a que el rival termine su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
-    this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar el resto automáticamente'), this.btnBatalla);
+    this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar resto'), this.btnBatalla);
     if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 1';
     if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.';
     this.capa.append(this.panelDespliegue);
@@ -452,7 +452,8 @@ export class Batalla {
     if (!quedan[0] && !quedan[1]) {
       this.turnoDespl = -1; this.btnBatalla.disabled = false;
       if (this.tipo === 'local' && this.equipo !== 0) this.cambiarJugador();
-      this.textoTurno('Ejércitos desplegados. Recoloca lo que quieras y empieza la batalla.');
+      this.textoTurno('');
+      const au = this.panelDespliegue.querySelector('.auto'); if (au) au.remove();
       this.seleccion.clear(); this.firmaSel = null; return;
     }
     if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
