@@ -67,10 +67,10 @@ export class Batalla {
     const dir = this.partida.direccionEquipo(this.equipo);
     const anchoVisto = Math.abs(Math.cos(dir)) * this.mapa.ancho + Math.abs(Math.sin(dir)) * this.mapa.alto;
     const aspecto = Math.max(1, this.vista.clientWidth / Math.max(1, this.vista.clientHeight));
-    this.cam.max = tam * 3.4; this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
+    this.cam.max = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 1.15; // poco más que el campo completo this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
     this.cam.centrarEn(this.mapa.ancho / 2 * 0.85 + (zona.x + zona.w / 2) * 0.15, this.mapa.alto / 2 * 0.85 + (zona.z + zona.h / 2) * 0.15);
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;
-    this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
+    this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.35; f.far = d * 2.6; }; // niebla oscura que difumina lo lejano
     this.construirHUD();
     { // límite del campo: línea blanca sobre el terreno
       const M = this.mapa, e = 0.3, b = [{ x: e, z: e }, { x: M.ancho - e, z: e }, { x: M.ancho - e, z: M.alto - e }, { x: e, z: M.alto - e }, { x: e, z: e }];
@@ -731,10 +731,22 @@ export class Batalla {
       if (this.partida.fase === 'despliegue' ? f.equipo !== this.equipo : !this.mundo.esVisible(this.equipo, f)) continue;
       for (const m of f.miembros) {
         if (!m.vivo) continue;
-        const p = this.escena.proyectar(m.x, m.y + 1, m.z); if (!p.visible) continue;
-        const d = (p.x - px) ** 2 + (p.y - py) ** 2;
-        if (d < md) { md = d; mejor = f; }
+        // se prueba a la altura de los pies, el cuerpo y la cabeza (la posición actual, aunque se esté moviendo)
+        for (const hy of [0.2, 1, 1.9]) {
+          const p = this.escena.proyectar(m.x, m.y + hy * (f.cat === 'colosos' ? 2.2 : f.cat === 'caballeria' ? 1.4 : 1), m.z); if (!p.visible) continue;
+          const d = (p.x - px) ** 2 + (p.y - py) ** 2;
+          if (d < md) { md = d; mejor = f; }
+        }
       }
+    }
+    if (mejor) return mejor;
+    // si no hay nadie bajo el cursor, la formación más cercana al punto del suelo pulsado (radio según su tamaño)
+    const q = this.escena.rayoTerreno(px, py); if (!q) return null;
+    let mg = Infinity;
+    for (const f of this.mundo.formaciones) {
+      if (!f.viva || f.colocada === false || (soloPropias && f.equipo !== this.equipo) || (soloEnemigas && f.equipo === this.equipo)) continue;
+      if (this.partida.fase === 'despliegue' && f.equipo !== this.equipo) continue;
+      for (const m of f.miembros) if (m.vivo) { const d = Math.hypot(m.x - q.x, m.z - q.z); if (d < f.s.radio + 2.2 && d < mg) { mg = d; mejor = f; } }
     }
     return mejor;
   }

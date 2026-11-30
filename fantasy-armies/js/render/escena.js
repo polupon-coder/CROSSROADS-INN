@@ -20,8 +20,8 @@ export class Escena {
     contenedor.appendChild(r.domElement);
     this.lienzo = r.domElement;
     const e = this.escena = new THREE.Scene();
-    e.background = new THREE.Color(0x26331f);
-    e.fog = new THREE.Fog(0x26331f, 600, 2000);
+    e.background = new THREE.Color(0x0e0c0a);
+    e.fog = new THREE.Fog(0x0e0c0a, 600, 2000);
     this.camara = new THREE.PerspectiveCamera(18, 1, 2, 4000); // focal larga: aspecto axonométrico
     e.add(new THREE.HemisphereLight(0xdfeeff, 0x5a5040, 1.3));
     const sol = this.sol = new THREE.DirectionalLight(0xfff1d6, 2.6);

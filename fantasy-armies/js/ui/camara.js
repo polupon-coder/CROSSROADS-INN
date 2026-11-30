@@ -46,8 +46,9 @@ export class CamaraRTS {
     this.limitar();
   }
   limitar() {
-    this.obj.x = Math.min(Math.max(this.obj.x, -10), this.mapa.ancho + 10);
-    this.obj.z = Math.min(Math.max(this.obj.z, -10), this.mapa.alto + 10);
+    // el centro de la vista no sale del campo (no se ve más allá del bosque exterior)
+    this.obj.x = Math.min(Math.max(this.obj.x, 6), this.mapa.ancho - 6);
+    this.obj.z = Math.min(Math.max(this.obj.z, 6), this.mapa.alto - 6);
   }
   centrarEn(x, z) { this.obj.x = x; this.obj.z = z; this.limitar(); }
   actualizar(dt) {
