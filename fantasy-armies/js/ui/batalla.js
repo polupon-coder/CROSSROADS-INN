@@ -134,7 +134,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnMapa, this.btnCuad, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, h('b', {}, 'PAUSA TÁCTICA'), ' — da órdenes con calma y pulsa ', h('kbd', {}, 'Espacio'), ' para reanudar');
     capa.append(this.elPausa);
@@ -162,7 +162,7 @@ export class Batalla {
         h('li', {}, h('kbd', {}, 'W A S D'), ' / flechas / bordes: mover cámara · rueda: zoom · ', h('kbd', {}, 'Q'), ' ', h('kbd', {}, 'E'), ': girar'),
         h('li', {}, h('kbd', {}, '1'), '–', h('kbd', {}, '4'), ': formación · ', h('kbd', {}, 'Supr'), ' o ', h('kbd', {}, 'X'), ': detener · ', h('kbd', {}, 'Ctrl'), '+', h('kbd', {}, 'A'), ': todo'),
         h('li', {}, h('kbd', {}, 'G'), ': seleccionar general · ', h('kbd', {}, 'H'), ': habilidad del general'),
-        h('li', {}, h('kbd', {}, 'M'), ': mapa · ', h('kbd', {}, 'C'), ': cuadrícula'),
+        h('li', {}, h('kbd', {}, 'M'), ': mapa'),
         h('li', {}, 'Doble clic en una unidad: centrar la cámara')),
       h('button', { class: 'btn btn-secundario', onclick: () => this.ayuda.classList.add('oculto') }, 'Cerrar'));
     capa.append(this.ayuda);
@@ -623,7 +623,6 @@ export class Batalla {
       else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') { const fo = FORMACIONES[+e.code.slice(-1) - 1]; this.ordenSel({ tipo: 'formacion', forma: fo.id }); }
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
-      else if (e.code === 'KeyC') this.alternarCuadricula();
       else if (e.code === 'KeyM') this.alternarMapa();
       else if (e.code === 'KeyH') this.usarHabilidad();
       else if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.seleccion = new Set(this.mundo.delEquipo(this.equipo)); this.firmaSel = null; }

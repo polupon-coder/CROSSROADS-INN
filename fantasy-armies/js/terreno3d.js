@@ -29,8 +29,7 @@ function ruidoSuave(x, z) { return 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3)) *
 
 export class Terreno3D {
   constructor(mapa, escena) {
-    let c = true; try { c = localStorage.getItem('fa_cuadricula') !== '0'; } catch (e) {}
-    this.uCuadricula = { value: c ? 0.85 : 0 };
+    this.uCuadricula = { value: 0 }; // sin cuadrícula
     this.mapa = mapa; this.escena = escena;
     this.grupo = new THREE.Group(); escena.add(this.grupo);
     this.crearMalla();
