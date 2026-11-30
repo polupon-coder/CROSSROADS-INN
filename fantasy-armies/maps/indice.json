@@ -1,5 +1,13 @@
 [
  {
+  "id": "orco",
+  "archivo": "orco.json",
+  "nombre": "Tierras Orcas",
+  "descripcion": "Páramo orco cruzado por un río de lava. Solo se pasa por dos lenguas de roca; mesetas oscuras a cada lado.",
+  "ancho": 130,
+  "alto": 96
+ },
+ {
   "id": "reino",
   "archivo": "reino.json",
   "nombre": "Tierras del Reino",

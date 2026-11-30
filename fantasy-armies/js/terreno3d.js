@@ -115,12 +115,22 @@ export class Terreno3D {
     mat.onBeforeCompile = sh => {
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
       sh.uniforms.uCuadricula = this.uCuadricula;
+      sh.uniforms.uViento = VIENTO;
+      // la lava brilla por sí misma y late despacio
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if (int(vTipo + 0.5) == 8) {
+  vec2 tl = vWPos.xz / 7.0 * 0.55 * 1.6;
+  vec3 lc = texture2D(tx8, tl + vec2(uViento * 0.012, uViento * 0.007)).rgb;
+  float g = max(0.0, lc.r - 0.35);
+  totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
+}`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo;\nflat varying float vTipo; varying vec3 vWPos;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 flat varying float vTipo; varying vec3 vWPos;
 uniform float uCuadricula;
-uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
+uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
+uniform float uViento;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
         .replace('#include <map_fragment>', `
 vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
@@ -129,7 +139,7 @@ bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
 if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
 else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * vec3(1.12, 0.99, 0.8); // granito en tono beige else if (t == 5) cs = muestra(tx5, tp * 0.6) * vec3(1.1, 0.97, 0.78);
-else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
+else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6).rgb * vec3(0.9, 0.42, 0.2); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
@@ -157,7 +167,7 @@ if (uCuadricula > 0.0) {
   // Altura dibujada en (x, z): la del mapa más el relieve fino según el suelo.
   alturaDibujo(x, z, tipo) {
     const h = this.mapa.altura(x, z);
-    if (tipo === 7) return h;
+    if (tipo === 7 || tipo === 8) return h;
     let d = 0;
     const D = DESPL;
     if (tipo === 4 && D.granito) d = muestraDespl(D.granito, x / 12.7, z / 12.7) * 0.3;
@@ -175,7 +185,7 @@ if (uCuadricula > 0.0) {
     const M = this.mapa, sub = M.gw * M.gh > 6000 ? 2 : 4, paso = CELDA / sub; // triángulos de 0,5 m en los límites
     const nx = M.gw * sub, nz = M.gh * sub;
     // tipo en cada nodo: el más frecuente entre las celdas que lo tocan
-    const tipoNodo = new Uint8Array((nx + 1) * (nz + 1)), cuenta = new Uint8Array(8);
+    const tipoNodo = new Uint8Array((nx + 1) * (nz + 1)), cuenta = new Uint8Array(9);
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       cuenta.fill(0);
       const x = i * paso, z = j * paso;
@@ -183,7 +193,7 @@ if (uCuadricula > 0.0) {
         const ci = Math.floor((x + dx) / CELDA), cj = Math.floor((z + dz) / CELDA);
         if (M.dentro(ci, cj)) cuenta[M.suelo[cj * M.gw + ci]]++;
       }
-      let mejor = 0; for (let t = 1; t < 8; t++) if (cuenta[t] > cuenta[mejor]) mejor = t;
+      let mejor = 0; for (let t = 1; t < 9; t++) if (cuenta[t] > cuenta[mejor]) mejor = t;
       tipoNodo[j * (nx + 1) + i] = mejor;
     }
     const altN = new Float32Array((nx + 1) * (nz + 1));
@@ -256,6 +266,7 @@ if (uCuadricula > 0.0) {
       const x = i * paso, z = j * paso;
       const hmin = Math.min(M.altura(x, z), M.altura(x + paso, z), M.altura(x, z + paso), M.altura(x + paso, z + paso));
       if (hmin > y + 0.02) continue;
+      if (M.tipoSuelo(x + paso / 2, z + paso / 2).lava) continue; // sin agua encima de la lava
       const a = nodo(i, j), b = nodo(i + 1, j), c = nodo(i, j + 1), d = nodo(i + 1, j + 1);
       idx.push(a, c, b, b, c, d);
     }
@@ -345,7 +356,7 @@ if (uCuadricula > 0.0) {
 // Árboles de follaje oscuro: se aclaran para que todos tengan el mismo verde claro.
 // Rocas en el mismo beige que el puente de piedra
 const BEIGE = [1.02, 0.9, 0.72], BEIGE_OSC = [0.86, 0.76, 0.6];
-const TINTE = { roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE,
+const TINTE = { roca_orca_oscura: [0.42, 0.38, 0.4], roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE,
   arbol_normal_01: [0.86, 0.97, 0.74], arbol_normal_03: [0.88, 0.97, 0.7], // copas hacia el verde del césped arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
@@ -373,7 +384,7 @@ function mecer(mat) {
   mat.customProgramCacheKey = () => 'mece';
 }
 // Versiones ligeras: «_mid» para el campo de batalla y «_lod» para el exterior y las piedras pequeñas.
-const LIGEROS = new Set(['roca_alta', 'roca_alta_02', 'rocas_media', 'rocas_pico', 'rocas_normal', 'arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'planta_01', 'planta_base', 'planta_flor_01']);
+const LIGEROS = new Set(['roca_orca_oscura', 'roca_orca_grande', 'roca_alta', 'roca_alta_02', 'rocas_media', 'rocas_pico', 'rocas_normal', 'arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'planta_01', 'planta_base', 'planta_flor_01']);
 export function versionLigera(t, nivel) {
   if (/^arbol/.test(t) && nivel === 'mid') return t; // árboles del campo: modelo completo
   return LIGEROS.has(t) ? `${t}_${nivel}` : t;
@@ -384,10 +395,10 @@ export async function modeloObjeto(t) {
   if (def.puente) op.largo = def.largo || 16;
   else if (def.ancho) op.ancho = def.ancho;
   else op.altura = def.alto || 4;
-  const mod = await modelo(t, op);
+  const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
-  if (/^roca/.test(t)) for (const p of mod.partes) {
+  if (/^roca/.test(t) && !/orca/.test(t)) for (const p of mod.partes) {
     // rocas con la misma piedra y tono que caminos y acantilados (granito beige)
     p.mat.map = textura('tex/granito_claro.webp'); p.mat.color.setRGB(1.12, 0.99, 0.8, THREE.SRGBColorSpace); p.mat.needsUpdate = true;
   }
@@ -398,6 +409,6 @@ export async function modeloObjeto(t) {
     mod.cubierta = ymax || mod.tam.y * 0.6;
   }
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
-  if (TINTE[tk] && !/^roca/.test(tk) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
+  if (TINTE[tk] && !(/^roca/.test(tk) && !/orca/.test(tk)) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
 }

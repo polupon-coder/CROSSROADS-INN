@@ -59,22 +59,22 @@ function piedrasOrilla(m) {
   }
   ORILLAS.length = 0;
 }
-function rio(m, pts, ancho, vados = []) {
-  ORILLAS.push({ pts, ancho, vados });
+function rio(m, pts, ancho, vados = [], lava = false) {
+  if (!lava) ORILLAS.push({ pts, ancho, vados });
   for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
     const x = i * CELDA, z = j * CELDA; let dmin = Infinity;
     for (let k = 0; k < pts.length - 1; k++) dmin = Math.min(dmin, distSeg(x, z, pts[k], pts[k + 1]));
     const k = m.idxV(i, j);
     const enVado = vados.some(v => Math.hypot(x - v[0], z - v[1]) < v[2]);
-    if (dmin < ancho / 2) m.alturas[k] = enVado ? m.nivelAgua + 0.25 : m.nivelAgua - 1.6;
+    if (dmin < ancho / 2) m.alturas[k] = enVado ? m.nivelAgua + 0.25 : lava ? m.nivelAgua - 0.2 : m.nivelAgua - 1.6;
     else if (dmin < ancho / 2 + 6) m.alturas[k] = Math.min(m.alturas[k], m.nivelAgua + 0.3 + (dmin - ancho / 2) * 0.35);
   }
   for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
     const x = (i + 0.5) * CELDA, z = (j + 0.5) * CELDA; let dmin = Infinity;
     for (let k = 0; k < pts.length - 1; k++) dmin = Math.min(dmin, distSeg(x, z, pts[k], pts[k + 1]));
     const enVado = vados.some(v => Math.hypot(x - v[0], z - v[1]) < v[2]);
-    if (dmin < ancho / 2) m.suelo[j * m.gw + i] = enVado ? 6 : 7;
-    else if (dmin < ancho / 2 + 3) m.suelo[j * m.gw + i] = 2; // orillas de arena
+    if (dmin < ancho / 2) m.suelo[j * m.gw + i] = enVado ? (lava ? 5 : 6) : (lava ? 8 : 7);
+    else if (dmin < ancho / 2 + 3) m.suelo[j * m.gw + i] = lava ? 5 : 2; // orillas de arena (o de roca junto a la lava)
   }
 }
 function distSeg(x, z, a, b) {
@@ -131,7 +131,7 @@ function acantilados(m, tipos = ['rocas_desfiladero', 'roca_alta', 'rocas_media'
   const w = m.gw + 1, A = m.alturas;
   for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
     const h = [A[j * w + i], A[j * w + i + 1], A[(j + 1) * w + i], A[(j + 1) * w + i + 1]];
-    if (Math.max(...h) - Math.min(...h) > PENDIENTE_MAX * 0.8 && m.suelo[j * m.gw + i] !== 7) m.suelo[j * m.gw + i] = 5;
+    if (Math.max(...h) - Math.min(...h) > PENDIENTE_MAX * 0.8 && m.suelo[j * m.gw + i] < 7) m.suelo[j * m.gw + i] = 5;
   }
   for (const me of MESETAS) {
     const per = Math.PI * (me.rx + me.rz), n = Math.floor(per / 8);
@@ -185,7 +185,7 @@ function perimetro(m, estilos = ['rocas', 'arboles', 'ruinas']) {
   for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
     const x = (i + 0.5) * CELDA, z = (j + 0.5) * CELDA;
     const cand = [[z, prof(x, 0)], [m.ancho - x, prof(z, 1)], [m.alto - z, prof(m.ancho - x, 2)], [x, prof(m.alto - z, 3)]];
-    if (cand.some(([d, pr]) => d < pr) && m.suelo[j * m.gw + i] !== 7) m.suelo[j * m.gw + i] = cand.some(([d, pr]) => d < pr * 0.5) ? 5 : 1;
+    if (cand.some(([d, pr]) => d < pr) && m.suelo[j * m.gw + i] < 7) m.suelo[j * m.gw + i] = cand.some(([d, pr]) => d < pr * 0.5) ? 5 : 1;
   }
 }
 // Puente de piedra centrado en (x, z) que cruza un río cuya corriente lleva el ángulo 'a'.
@@ -233,10 +233,27 @@ function aplanar(m, x, z, r) { const h = m.altura(x, z); for (let j = 0; j <= m.
 function secar(m) {
   for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
     let agua = false;
-    for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++) { const a = i + di, b = j + dj; if (m.dentro(a, b) && m.suelo[b * m.gw + a] === 7) agua = true; }
+    for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++) { const a = i + di, b = j + dj; if (m.dentro(a, b) && m.suelo[b * m.gw + a] >= 7) agua = true; }
     const k = m.idxV(i, j);
     if (!agua) m.alturas[k] = Math.max(m.alturas[k], m.nivelAgua + 0.35);
   }
+}
+
+// ---------------- Tierras Orcas: río de lava con dos pasos de roca ----------------
+function orco() {
+  semilla = 91; ARBOL = 'arbol_roto'; ROCA = 'roca_orca_oscura';
+  const m = new Mapa(130, 96);
+  m.nombre = 'Tierras Orcas'; m.descripcion = 'Páramo orco cruzado por un río de lava. Solo se pasa por dos lenguas de roca; mesetas oscuras a cada lado.';
+  base(m, 63, 1.8);
+  for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2; // páramo de arena
+  meseta(m, 24, 72, 12, 9, 6, [0]); meseta(m, 106, 24, 12, 9, 6, [Math.PI]);
+  meseta(m, 98, 74, 9, 7, 4, [Math.PI, -Math.PI / 2]); meseta(m, 32, 22, 9, 7, 4, [0, Math.PI / 2]);
+  rio(m, [[0, 44], [24, 52], [48, 42], [72, 52], [100, 44], [130, 50]], 7, [[34, 47, 5], [90, 48, 5]], true);
+  camino(m, [[34, 90], [34, 47], [34, 6]], 4); camino(m, [[90, 90], [90, 48], [90, 6]], 4);
+  for (const [x, z] of [[60, 70], [70, 26], [14, 40], [118, 60], [50, 82], [80, 14]]) obj(m, ROCA, x, z, rnd() * 6, 0.6 + rnd() * 0.3);
+  zonasC(m, 16);
+  acantilados(m, ['roca_orca_oscura']); perimetro(m, ['orcas', 'rocas']);
+  return m;
 }
 
 // ======== ESCENARIOS COMPACTOS (estilo diorama: todo el campo cabe casi en una pantalla) ========
@@ -340,7 +357,7 @@ function llanura() {
 
 const dir = new URL('../maps/', import.meta.url);
 const lista = [];
-for (const [id, fn] of [['reino', reino], ['valle', valle], ['abadia', abadia], ['desfiladero', desfiladero], ['llanura', llanura]]) {
+for (const [id, fn] of [['orco', orco], ['reino', reino], ['valle', valle], ['abadia', abadia], ['desfiladero', desfiladero], ['llanura', llanura]]) {
   const m = fn(); m.arbol = ARBOL; m.roca = ROCA; secar(m);
   // todas las rocas del mapa con el mismo modelo
   for (const o of m.objetos) if (/^roca/.test(o.t)) o.t = ROCA;

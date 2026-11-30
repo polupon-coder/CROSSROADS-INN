@@ -133,6 +133,7 @@ export const SUELOS = [
   { id: 5, clave: 'roca',     nombre: 'Roca',           tex: 'tex/granito_claro.webp',    vel: 0.7,  color: '#7d7466' },
   { id: 6, clave: 'pantano',  nombre: 'Pantano / vado', tex: 'tex/cantos_musgo.webp',     vel: 0.55, color: '#5d6b3a' },
   { id: 7, clave: 'agua',     nombre: 'Agua profunda',  tex: 'tex/arena_rio.webp',        vel: 0,    color: '#3f7fb0', agua: true },
+  { id: 8, clave: 'lava',     nombre: 'Río de lava',    tex: 'tex/lava.webp',             vel: 0,    color: '#e0521c', agua: true, lava: true },
 ];
 
 // Objetos de escenario. archivo: assets/props/<archivo>.glb · alto: altura en metros a escala 1
@@ -168,6 +169,7 @@ export const OBJETOS = [
   { id: 'roca_ipo_b_05', nombre: 'Roca B5', grupo: 'Rocas', alto: 2.4, bloqueo: 1.2 },
   { id: 'roca_tipo_c_pack', nombre: 'Pedregal', grupo: 'Rocas', ancho: 7, bloqueo: 0 },
   { id: 'roca_orca_normal', nombre: 'Roca orca', grupo: 'Rocas', alto: 4, bloqueo: 2 },
+  { id: 'roca_orca_oscura', modelo: 'roca_orca_grande', nombre: 'Roca orca oscura', grupo: 'Rocas', alto: 6, bloqueo: 3 },
   { id: 'roca_orca_grande', nombre: 'Roca orca grande', grupo: 'Rocas', alto: 7, bloqueo: 3.5 },
   { id: 'roca_orca_alta_02', nombre: 'Roca orca alta', grupo: 'Rocas', alto: 9, bloqueo: 2.5 },
   { id: 'roca_orca_plana', nombre: 'Roca orca plana', grupo: 'Rocas', ancho: 9, bloqueo: 3.5 },
