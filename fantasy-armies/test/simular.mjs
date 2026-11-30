@@ -7,7 +7,7 @@ import { MODOS } from '../js/modos/registro.js';
 import { RAZAS } from '../js/datos.js';
 
 const modos = process.argv[2] ? [process.argv[2]] : MODOS.lista().map(m => m.id);
-const mapas = process.argv[3] ? [process.argv[3]] : ['valle', 'abadia', 'desfiladero', 'llanura'];
+const mapas = process.argv[3] ? [process.argv[3]] : ['reino', 'elfos', 'enanos', 'orco', 'gnomos', 'bestiales', 'silvanos'];
 let fallos = 0;
 for (const modo of modos) for (const mapaId of mapas) {
   const mapa = Mapa.desdeJSON(JSON.parse(readFileSync(new URL(`../maps/${mapaId}.json`, import.meta.url))));

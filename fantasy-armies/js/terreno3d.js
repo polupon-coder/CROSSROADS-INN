@@ -59,7 +59,11 @@ export class Terreno3D {
       const x = x0 + i * paso, z = z0 + j * paso;
       pos.push(x, altura(x, z), z);
       const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
-      if (M.tono === 'volcanico') col.push(0.14 * v, 0.055 * v, 0.035 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
+      if (M.tono === 'volcanico') col.push(0.14 * v, 0.055 * v, 0.035 * v);
+      else if (M.tono === 'piedra') col.push(0.42 * v, 0.42 * v, 0.44 * v);
+      else if (M.tono === 'arena') col.push(0.78 * v, 0.66 * v, 0.48 * v);
+      else if (M.tono === 'bosque') col.push(0.36 * v, 0.48 * v, 0.27 * v);
+      else col.push(0.55 * v, 0.62 * v, 0.38 * v);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
@@ -77,7 +81,7 @@ export class Terreno3D {
     malla.receiveShadow = true; malla.position.y = -0.05;
     this.grupo.add(malla); this.entorno = malla;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
-    const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
+    const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
     const rocas = [versionLigera(M.roca || 'roca_alta', 'lod')]; // el mismo tipo de roca que el mapa
     const lista = [], sep = 5.5;
@@ -87,7 +91,8 @@ export class Terreno3D {
       if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
       else if (d < 1.5 && rnd() < 0.4) continue;
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
-      if (M.tono === 'volcanico' || rnd() < 0.07) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
+      const fr = M.rocasExt ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
+      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
@@ -100,7 +105,9 @@ export class Terreno3D {
     await Promise.all([...porTipo].map(async ([t, l]) => {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
-        const im = new THREE.InstancedMesh(p.geo, p.mat, l.length);
+        const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
+        if (matT !== p.mat) matT.color.setRGB(0.78, 0.79, 0.84, THREE.SRGBColorSpace);
+        const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.24 * o.s : /^arbol/.test(t) ? mod.tam.y * 0.07 * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
@@ -120,6 +127,7 @@ export class Terreno3D {
       sh.uniforms.uCuadricula = this.uCuadricula;
       sh.uniforms.uViento = VIENTO;
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
+      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3 }[this.mapa.tono] || 0 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -134,7 +142,7 @@ if (int(vTipo + 0.5) == 8) {
 flat varying float vTipo; varying vec3 vWPos;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan;
+uniform float uViento; uniform float uVolcan; uniform int uTono;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
         .replace('#include <map_fragment>', `
 vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
@@ -151,6 +159,12 @@ vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según l
 vec3 cr = muestra(tx4, pc / 12.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
+if (t != 7 && t != 8) {
+  float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  if (uTono == 1) diffuseColor.rgb = vec3(lt) * vec3(0.86, 0.87, 0.92) * 0.72; // enanos: todo piedra gris
+  else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
+  else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
+}
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -341,7 +355,9 @@ if (uCuadricula > 0.0) {
     await Promise.all([...porTipo].map(async ([t, lista]) => {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
-        const im = new THREE.InstancedMesh(p.geo, p.mat, lista.length);
+        const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
+        if (matT !== p.mat) matT.color.setRGB(0.78, 0.79, 0.84, THREE.SRGBColorSpace);
+        const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
           const def = OBJETO[o.t];

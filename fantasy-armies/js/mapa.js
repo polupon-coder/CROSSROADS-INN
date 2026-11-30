@@ -150,6 +150,7 @@ export class Mapa {
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
+      rocasExt: this.rocasExt ?? null,
     };
   }
   static desdeJSON(d) {
@@ -164,6 +165,7 @@ export class Mapa {
     m.pueblo = d.pueblo || [];
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
+    m.rocasExt = d.rocasExt ?? null;
     m.calcularBloqueo();
     return m;
   }

@@ -168,6 +168,9 @@ export class Menu {
   async elegirEscenario() {
     await this.cargarMapas();
     if (!this.mapas.some(m => m.id === this.cfg.mapa)) this.cfg.mapa = this.mapas[0] && this.mapas[0].id;
+    // cada raza tiene su territorio: se propone el de tu ejército (puedes elegir otro)
+    const deRaza = this.mapas.find(m => m.raza === this.cfg.razas[0]);
+    if (deRaza && this.cfg.razaMapa !== this.cfg.razas[0]) { this.cfg.mapa = deRaza.id; this.cfg.razaMapa = this.cfg.razas[0]; this.guardar(); }
     const vista = h('canvas', { class: 'vista-mapa', width: 360, height: 260 });
     const desc = h('p', { class: 'desc-mapa' });
     const pintarVista = async () => {

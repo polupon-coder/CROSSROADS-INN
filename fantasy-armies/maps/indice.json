@@ -1,14 +1,7 @@
 [
  {
-  "id": "orco",
-  "archivo": "orco.json",
-  "nombre": "Tierras Orcas",
-  "descripcion": "Páramo orco cruzado por un río de lava. Solo se pasa por dos lenguas de roca; mesetas oscuras a cada lado.",
-  "ancho": 130,
-  "alto": 96
- },
- {
   "id": "reino",
+  "raza": "humanos",
   "archivo": "reino.json",
   "nombre": "Tierras del Reino",
   "descripcion": "Territorio humano: un río ancho atraviesa el campo de lado a lado y solo se cruza por tres puentes de piedra. Mesetas con rampas a cada lado.",
@@ -16,35 +9,57 @@
   "alto": 96
  },
  {
-  "id": "valle",
-  "archivo": "valle.json",
-  "nombre": "Valle del Cruce",
-  "descripcion": "Un río cruza el valle: un puente, un vado y dos colinas rocosas con rampas.",
-  "ancho": 120,
-  "alto": 90
- },
- {
-  "id": "abadia",
-  "archivo": "abadia.json",
-  "nombre": "Abadía en Ruinas",
-  "descripcion": "La abadía en una meseta central con cuatro rampas; bosque al oeste y arroyo con vado al este. Ideal para la captura de bandera.",
-  "ancho": 128,
-  "alto": 100
- },
- {
-  "id": "desfiladero",
-  "archivo": "desfiladero.json",
-  "nombre": "Paso del Desfiladero",
-  "descripcion": "Dos mesetas separadas por un cañón rocoso; se baja por tres rampas. Altura y emboscadas.",
-  "ancho": 120,
+  "id": "elfos",
+  "raza": "elfos",
+  "archivo": "elfos.json",
+  "nombre": "Agujas de Plata",
+  "descripcion": "Territorio elfo: un prado abierto salpicado de agujas de roca altas y un mirador elevado en el centro.",
+  "ancho": 130,
   "alto": 96
  },
  {
-  "id": "llanura",
-  "archivo": "llanura.json",
-  "nombre": "Llanura de Hierba",
-  "descripcion": "Campo abierto y pequeño para batallas rápidas, con un montículo en el centro.",
-  "ancho": 100,
-  "alto": 76
+  "id": "enanos",
+  "raza": "enanos",
+  "archivo": "enanos.json",
+  "nombre": "Fortaleza de Piedra",
+  "descripcion": "Territorio enano: roca gris, bastiones altos y terrazas escalonadas a ambos lados de un cañón central.",
+  "ancho": 130,
+  "alto": 96
+ },
+ {
+  "id": "orco",
+  "raza": "orcos",
+  "archivo": "orco.json",
+  "nombre": "Tierras Orcas",
+  "descripcion": "Páramo orco cruzado por un río de lava. Solo se pasa por dos lenguas de roca; mesetas oscuras a cada lado.",
+  "ancho": 130,
+  "alto": 96
+ },
+ {
+  "id": "gnomos",
+  "raza": "gnomos",
+  "archivo": "gnomos.json",
+  "nombre": "Llanos de Arena",
+  "descripcion": "Territorio gnomo: tierra beige sin agua ni árboles, con mesetas bajas en escalera y formaciones de roca ordenadas.",
+  "ancho": 130,
+  "alto": 96
+ },
+ {
+  "id": "bestiales",
+  "raza": "bestiales",
+  "archivo": "bestiales.json",
+  "nombre": "Colinas Salvajes",
+  "descripcion": "Territorio bestial: una sierra de picos al este, colinas onduladas y bosquetes donde emboscar.",
+  "ancho": 130,
+  "alto": 96
+ },
+ {
+  "id": "silvanos",
+  "raza": "silvanos",
+  "archivo": "silvanos.json",
+  "nombre": "Bosque Ancestral",
+  "descripcion": "Territorio silvano: bosque profundo alrededor de un lago central. Claros estrechos y una loma con rampa.",
+  "ancho": 130,
+  "alto": 96
  }
 ]

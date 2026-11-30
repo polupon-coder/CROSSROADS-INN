@@ -333,18 +333,106 @@ function llanura() {
   return m;
 }
 
+
+// ======== UN TERRITORIO PARA CADA RAZA ========
+function lago(m, x, z, rx, rz) {
+  for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
+    const d = Math.hypot((i * CELDA - x) / rx, (j * CELDA - z) / rz), k = m.idxV(i, j);
+    if (d < 1) m.alturas[k] = m.nivelAgua - 1.6 * (1 - d * 0.6);
+    else if (d < 1.35) m.alturas[k] = Math.min(m.alturas[k], m.nivelAgua + 0.3 + (d - 1) * 3);
+  }
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
+    const d = Math.hypot(((i + 0.5) * CELDA - x) / rx, ((j + 0.5) * CELDA - z) / rz);
+    if (d < 1) m.suelo[j * m.gw + i] = 7; else if (d < 1.25) m.suelo[j * m.gw + i] = 2;
+  }
+}
+// Enanos: Fortaleza de Piedra — todo gris, mucho desnivel: cañón central con dos grandes bastiones y terrazas
+function enanos() {
+  semilla = 131; ARBOL = 'arbol_normal_03'; ROCA = 'rocas_media';
+  const m = new Mapa(130, 96); m.tono = 'piedra';
+  m.nombre = 'Fortaleza de Piedra'; m.descripcion = 'Territorio enano: roca gris, bastiones altos y terrazas escalonadas a ambos lados de un cañón central.';
+  base(m, 17, 2.4);
+  for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2; // suelo de piedra (el tono del mapa lo vuelve gris)
+  meseta(m, 22, 48, 14, 22, 9, [0]); meseta(m, 108, 48, 14, 22, 9, [Math.PI]);      // bastiones laterales
+  meseta(m, 65, 22, 16, 9, 5, [Math.PI / 2, 0, Math.PI]); meseta(m, 65, 74, 16, 9, 5, [-Math.PI / 2, 0, Math.PI]); // terrazas
+  meseta(m, 65, 48, 7, 6, 3, [Math.PI / 2, -Math.PI / 2]);                            // otero central
+  for (const [x, z] of [[40, 34], [90, 62], [44, 66], [86, 30], [64, 6], [64, 90], [12, 84], [118, 12]]) obj(m, ROCA, x, z, rnd() * 6, 0.9 + rnd() * 0.6);
+  zonasC(m, 14);
+  acantilados(m, [ROCA]); perimetro(m, ['rocas']);
+  return m;
+}
+// Silvanos: Bosque Ancestral — bosque profundo con un lago central y un claro elevado
+function silvanos() {
+  semilla = 151; ARBOL = 'arbol_diferente'; ROCA = 'rocas_normal';
+  const m = new Mapa(130, 96); m.tono = 'bosque';
+  m.nombre = 'Bosque Ancestral'; m.descripcion = 'Territorio silvano: bosque profundo alrededor de un lago central. Claros estrechos y una loma con rampa.';
+  base(m, 23, 1.4);
+  for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 1;
+  lago(m, 65, 48, 17, 11);
+  meseta(m, 108, 70, 10, 8, 5, [Math.PI, -Math.PI / 2]); meseta(m, 22, 26, 10, 8, 5, [0, Math.PI / 2]);
+  for (const [x, z, r, n] of [[22, 52, 11, 26], [108, 44, 11, 26], [44, 20, 8, 14], [86, 76, 8, 14], [40, 74, 6, 9], [92, 22, 6, 9], [65, 30, 5, 6], [65, 66, 5, 6]]) bosque(m, x, z, r, n);
+  for (let k = 0; k < m.suelo.length; k++) if (m.suelo[k] === 0) m.suelo[k] = 1;
+  lago(m, 65, 48, 17, 11); // se vuelve a marcar el agua después de los bosques
+  zonasC(m, 14);
+  acantilados(m); perimetro(m, ['arboles']);
+  return m;
+}
+// Bestiales: Colinas Salvajes — sierra montañosa al este, colinas y bosquetes dispersos
+function bestiales() {
+  semilla = 171; ARBOL = 'arbol_tipo_c_01'; ROCA = 'roca_alta_02';
+  const m = new Mapa(130, 96);
+  m.nombre = 'Colinas Salvajes'; m.descripcion = 'Territorio bestial: una sierra de picos al este, colinas onduladas y bosquetes donde emboscar.';
+  base(m, 29, 2.8);
+  meseta(m, 112, 30, 12, 16, 10, [Math.PI]); meseta(m, 112, 70, 12, 14, 8, [Math.PI, -Math.PI / 2]); meseta(m, 96, 50, 7, 9, 5, [Math.PI]);
+  elevar(m, 30, 50, 16, 4); elevar(m, 58, 30, 10, 3); elevar(m, 58, 70, 10, 3);
+  for (const [x, z, r, n] of [[20, 24, 8, 12], [26, 74, 8, 12], [48, 50, 6, 8], [74, 18, 6, 8], [74, 80, 6, 8], [84, 50, 5, 6]]) bosque(m, x, z, r, n);
+  for (const [x, z] of [[104, 12], [120, 50], [104, 88], [66, 50]]) obj(m, ROCA, x, z, rnd() * 6, 1 + rnd() * 0.4);
+  zonasC(m, 14); m.zonas.despliegue[0].w = 80; m.zonas.despliegue[1].w = 80; // la sierra queda fuera de los despliegues
+  acantilados(m, [ROCA]); perimetro(m, ['arboles', 'rocas']);
+  return m;
+}
+// Elfos: Agujas de Plata — prado verde con agujas de roca altas y pocos árboles
+function elfos() {
+  semilla = 191; ARBOL = 'arbol_normal_02'; ROCA = 'rocas_pico';
+  const m = new Mapa(130, 96); m.rocasExt = 0.45;
+  m.nombre = 'Agujas de Plata'; m.descripcion = 'Territorio elfo: un prado abierto salpicado de agujas de roca altas y un mirador elevado en el centro.';
+  base(m, 37, 1.2);
+  meseta(m, 65, 48, 12, 8, 6, [Math.PI / 2, -Math.PI / 2]);
+  for (let k = 0; k < 16; k++) { const x = 12 + rnd() * 106, z = 26 + rnd() * 44; if (Math.hypot(x - 65, z - 48) > 16) obj(m, ROCA, x, z, rnd() * 6, 1.2 + rnd() * 0.7); }
+  for (const [x, z] of [[30, 30], [100, 66], [20, 66]]) bosque(m, x, z, 3, 2);
+  zonasC(m, 14);
+  acantilados(m, [ROCA]); perimetro(m, ['rocas', 'arboles']);
+  return m;
+}
+// Gnomos: Llanos de Arena — tierra beige, formaciones de roca beige en rejilla, sin árboles ni agua
+function gnomos() {
+  semilla = 211; ARBOL = 'arbol_normal_01'; ROCA = 'rocas_media';
+  const m = new Mapa(130, 96); m.tono = 'arena';
+  m.nombre = 'Llanos de Arena'; m.descripcion = 'Territorio gnomo: tierra beige sin agua ni árboles, con mesetas bajas en escalera y formaciones de roca ordenadas.';
+  base(m, 43, 1.6);
+  for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2;
+  meseta(m, 32, 48, 10, 12, 4, [0, Math.PI / 2]); meseta(m, 98, 48, 10, 12, 4, [Math.PI, -Math.PI / 2]); meseta(m, 65, 48, 6, 6, 7, [Math.PI / 2, -Math.PI / 2]);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) obj(m, ROCA, 20 + i * 30 + (j ? 15 : 0), 30 + j * 36, rnd() * 6, 0.9 + rnd() * 0.3);
+  camino(m, [[10, 48], [120, 48]], 4);
+  zonasC(m, 14);
+  acantilados(m, [ROCA]); perimetro(m, ['rocas']);
+  return m;
+}
+
 const dir = new URL('../maps/', import.meta.url);
 const lista = [];
-for (const [id, fn] of [['orco', orco], ['reino', reino], ['valle', valle], ['abadia', abadia], ['desfiladero', desfiladero], ['llanura', llanura]]) {
+const RAZA_MAPA = { reino: 'humanos', orco: 'orcos', enanos: 'enanos', silvanos: 'silvanos', bestiales: 'bestiales', elfos: 'elfos', gnomos: 'gnomos' };
+for (const [id, fn] of [['reino', reino], ['elfos', elfos], ['enanos', enanos], ['orco', orco], ['gnomos', gnomos], ['bestiales', bestiales], ['silvanos', silvanos]]) {
   const m = fn(); m.arbol = ARBOL; m.roca = ROCA; secar(m);
   // todas las rocas del mapa con el mismo modelo
   for (const o of m.objetos) if (/^roca/.test(o.t)) o.t = ROCA;
   // nada de rocas, plantas ni árboles sobre caminos, empedrados o rampas
   const enCamino = (x, z, r) => { for (let a = 0; a < 6; a++) for (const d of [0, r]) { const [i, j] = m.celdaDe(x + Math.cos(a) * d, z + Math.sin(a) * d); if (m.dentro(i, j) && (m.suelo[j * m.gw + i] === 3 || m.suelo[j * m.gw + i] === 4)) return true; } return false; };
   m.objetos = m.objetos.filter(o => o.t.startsWith('puente') || /ruina/.test(o.t) || !enCamino(o.x, o.z, 1.2));
+  m.objetos = m.objetos.filter(o => { const [i, j] = m.celdaDe(o.x, o.z); return o.t.startsWith('puente') || !m.dentro(i, j) || m.suelo[j * m.gw + i] < 7; }); // nada dentro del agua
   m.calcularBloqueo();
   writeFileSync(new URL(id + '.json', dir), JSON.stringify(m.aJSON()));
-  lista.push({ id, archivo: id + '.json', nombre: m.nombre, descripcion: m.descripcion, ancho: m.ancho, alto: m.alto });
+  lista.push({ id, raza: RAZA_MAPA[id], archivo: id + '.json', nombre: m.nombre, descripcion: m.descripcion, ancho: m.ancho, alto: m.alto });
   console.log(id, m.objetos.length, 'objetos');
 }
 writeFileSync(new URL('indice.json', dir), JSON.stringify(lista, null, 1));
