@@ -30,3 +30,4 @@
 .ed-campos input, .ed-campos select, .ed-panel textarea { padding: 6px; border-radius: 6px; border: 1px solid #5a4b33; background: #0f0d10; color: var(--texto); font: inherit; }
 .ed-panel textarea { width: 100%; min-height: 54px; resize: vertical; }
 @media (max-width: 760px) { #editor { grid-template-columns: 1fr; grid-template-rows: auto 1fr 40vh; } .ed-panel { grid-row: 3; border-right: 0; border-top: 1px solid #3a3328; } }
+.ed-acciones .peligro { background: #5a1f1a; border-color: #e0705f; }

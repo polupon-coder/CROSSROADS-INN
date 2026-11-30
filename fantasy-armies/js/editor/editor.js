@@ -57,6 +57,7 @@ class Editor {
     this.pincel = null;
     this.conectarRaton();
     this.dibujarZonas();
+    this.marcarLimite();
     this.seleccionado = null; this.panelSeleccion();
     this.textoEstado();
     let ultimo = performance.now();
@@ -157,6 +158,14 @@ class Editor {
       e.target.value = '';
     };
     $('#ed-deshacer').onclick = () => this.deshacerUno();
+    $('#ed-eliminar').onclick = () => {
+      const id = slug(this.mapa.nombre), todos = leerPropios();
+      if (!todos[id]) return this.aviso('Este escenario no está guardado (los incluidos en el juego no se pueden borrar).');
+      if (!confirm(`¿Eliminar «${this.mapa.nombre}»? No se puede deshacer.`)) return;
+      delete todos[id]; localStorage.setItem('fa_mapas', JSON.stringify(todos));
+      this.aviso(`«${this.mapa.nombre}» eliminado.`);
+      this.cargarIncluido('reino');
+    };
     $('#ed-probar').onclick = () => {
       const id = this.guardar(false);
       if (!id) return;
@@ -342,7 +351,7 @@ class Editor {
         m.suelo[j * m.gw + i] = this.suelo;
         for (const [a, b] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) {
           const k = m.idxV(a, b);
-          if (agua) m.alturas[k] = Math.min(m.alturas[k], m.nivelAgua - 1.5);
+          if (agua) m.alturas[k] = Math.min(m.alturas[k], m.nivelAgua - (SUELOS[this.suelo].lava ? 0.2 : 1.5));
           else m.alturas[k] = Math.max(m.alturas[k], this.vecinoAgua(a, b) ? m.alturas[k] : m.nivelAgua + 0.35);
         }
       }
@@ -397,6 +406,13 @@ class Editor {
     const def = OBJETO[o.t];
     this.marca = this.escena.circuloSuelo(o.x, o.z, Math.max(2, (def.bloqueo || 1.5) * o.s), 0x7fd0ff, 1, 40);
     this.capas.add(this.marca);
+  }
+  // Línea dorada que marca el límite del campo de batalla; fuera se ve el entorno igual que en el juego.
+  marcarLimite() {
+    const m = this.mapa, E = this.escena, g = new THREE.Group();
+    const borde = [{ x: 0, z: 0 }, { x: m.ancho, z: 0 }, { x: m.ancho, z: m.alto }, { x: 0, z: m.alto }, { x: 0, z: 0 }];
+    for (const d of [0, 0.4, 0.8]) g.add(E.lineaSuelo(borde.map(p => ({ x: Math.min(Math.max(p.x, d), m.ancho - d), z: Math.min(Math.max(p.z, d), m.alto - d) })), 0xf0b545));
+    E.escena.add(g);
   }
   dibujarZonas() {
     if (this.zonas) this.escena.escena.remove(this.zonas);

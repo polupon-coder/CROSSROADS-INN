@@ -52,7 +52,7 @@ const EN = {
   'en base': 'at base', 'ROBADA': 'STOLEN', '¡Tu general está en peligro!': 'Your general is in danger!', 'Rival': 'Rival',
   'Conexión perdida': 'Connection lost', 'El otro jugador ha abandonado la partida.': 'The other player has left the game.',
   // editor
-  'Nuevo': 'New', 'Abrir': 'Open', 'Guardar': 'Save', 'Exportar': 'Export', 'Importar': 'Import', '↶ Deshacer': '↶ Undo', '▶ Probar': '▶ Test',
+  'Nuevo': 'New', 'Abrir': 'Open', 'Guardar': 'Save', 'Exportar': 'Export', 'Importar': 'Import', '↶ Deshacer': '↶ Undo', '▶ Probar': '▶ Test', '🗑 Eliminar': '🗑 Delete',
   'Herramienta': 'Tool', 'Pincel': 'Brush', 'Tamaño': 'Size', 'Intensidad': 'Strength', '▲ Subir': '▲ Raise', '▼ Bajar': '▼ Lower', '▬ Allanar': '▬ Flatten', '≈ Suavizar': '≈ Smooth',
   '🖌 Suelo': '🖌 Ground', '🌲 Colocar': '🌲 Place', '✋ Editar obj.': '✋ Edit obj.', '✖ Borrar obj.': '✖ Delete obj.', '⚑ Zonas': '⚑ Zones', 'Tipo de suelo': 'Ground type', 'Objeto': 'Object', 'Escala': 'Scale', 'Variación': 'Variation', 'Zonas': 'Zones',
 };
