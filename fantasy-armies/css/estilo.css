@@ -284,3 +284,27 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .error { color: #ff8a7a; min-height: 1em; }
 .btn-jugador { height: 32px; padding: 0 12px; border-radius: 8px; border: 2px solid var(--azul); background: #1d3550; font-weight: 700; }
 .btn-jugador.j2 { border-color: var(--rojo); background: #501d1d; }
+
+/* ---------- móvil: siempre en horizontal ---------- */
+.girar { display: none; }
+@media (orientation: portrait) and (max-width: 900px) and (pointer: coarse) {
+  .girar { display: flex; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: #0c0a08; color: var(--oro-claro); text-align: center; padding: 24px; font-family: var(--titulo); font-size: 22px; }
+  .girar div { font-size: 64px; animation: girarMovil 2s ease-in-out infinite; }
+}
+@keyframes girarMovil { 50% { transform: rotate(90deg); } }
+@media (max-height: 520px) {
+  .barra-sup { top: 4px; padding: 3px 6px; gap: 6px; }
+  .reloj { font-size: 17px; min-width: 52px; }
+  .btn-icono, .btn-vel { min-width: 30px; height: 28px; font-size: 13px; }
+  .modo-hud span, .marcador .vs { display: none; }
+  .panel-sel { left: auto; right: 6px; bottom: 6px; max-width: 62vw; max-height: 36vh; padding: 5px; min-height: 0; }
+  .tarjeta { width: 46px; height: 54px; } .tarjeta img { height: 38px; }
+  .ficha { display: none; }
+  .marco-mini { left: 6px; bottom: 6px; padding: 3px; } .minimapa { max-width: 26vw; }
+  .panel-general { top: 44px; padding: 5px; } .panel-general .retrato { width: 46px; height: 58px; } .datos-general { min-width: 130px; }
+  .panel-despliegue { top: 44px; padding: 8px 12px; } .panel-despliegue p { font-size: 12px; margin: 3px 0; }
+  .avisos { top: 44px; } .aviso { font-size: 12px; padding: 5px 8px; }
+  .pantalla { padding: 0 10px 20px; } .cabecera h2 { font-size: 22px; } .logo-mini { height: 32px; }
+}
+@media (pointer: coarse) { .btn-orden { padding: 8px 12px; } .contador button { width: 44px; height: 44px; } }
+.btn-icono.activo { background: var(--oro); color: #221a0c; }

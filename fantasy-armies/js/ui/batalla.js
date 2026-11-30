@@ -21,6 +21,12 @@ const h = (tag, attrs = {}, ...hijos) => {
 };
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const ui = n => urlActivo(`ui/${n}.webp`);
+// Pantalla completa y orientación horizontal (en móviles que lo permiten).
+export function pantallaCompleta(forzar) {
+  const d = document.documentElement;
+  if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {});
+  else if (document.fullscreenElement && !forzar) document.exitFullscreen();
+}
 
 export class Batalla {
   constructor(contenedor, partida, opciones = {}) {
@@ -54,7 +60,10 @@ export class Batalla {
     await this.escena.prepararTropas(this.mundo);
     this.cam = new CamaraRTS(this.escena.camara, this.escena.lienzo, this.mapa);
     const zona = this.mapa.zonas.despliegue[this.equipo];
-    this.cam.centrarEn(zona.x + zona.w / 2, zona.z + zona.h / 2 - 4);
+    // encuadre tipo diorama: casi todo el campo de batalla a la vista, algo desplazado hacia tu lado
+    const tam = Math.max(this.mapa.ancho, this.mapa.alto);
+    this.cam.max = tam * 3.4; this.cam.dist = tam * 2.5;
+    this.cam.centrarEn(this.mapa.ancho / 2 * 0.6 + (zona.x + zona.w / 2) * 0.4, this.mapa.alto / 2 * 0.6 + (zona.z + zona.h / 2) * 0.4);
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; // diagonal, como una vista axonométrica
     this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
     this.construirHUD();
@@ -110,12 +119,15 @@ export class Batalla {
     this.velos = velos;
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
+    this.btnMulti = ('ontouchstart' in window) ? h('button', { class: 'btn-icono', title: 'Selección múltiple (tocar varias unidades)', onclick: () => { this.multiTactil = !this.multiTactil; this.btnMulti.classList.toggle('activo', this.multiTactil); } }, '⧉') : null;
+    this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
+    const btnPantalla = h('button', { class: 'btn-icono', title: 'Pantalla completa', onclick: () => pantallaCompleta() }, '⛶');
     const btnAyuda = h('button', { class: 'btn-icono', title: 'Controles', onclick: () => this.ayuda.classList.toggle('oculto') }, '?');
     const btnSalir = h('button', { class: 'btn-icono', title: 'Abandonar la batalla', onclick: () => this.confirmarSalida() }, '✕');
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnCuad, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, h('b', {}, 'PAUSA TÁCTICA'), ' — da órdenes con calma y pulsa ', h('kbd', {}, 'Espacio'), ' para reanudar');
     capa.append(this.elPausa);
@@ -176,6 +188,8 @@ export class Batalla {
     if (this.partida.fase === 'despliegue') { const z = this.mapa.zonas.despliegue[this.equipo]; this.cam.centrarEn(z.x + z.w / 2, z.z + z.h / 2); this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; }
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
+
+  alternarCuadricula() { const t = this.escena.terreno; t.cuadricula(!t.conCuadricula); this.btnCuad.classList.toggle('activo', t.conCuadricula); }
 
   cambiarVelocidad(v) {
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'vel', v }); return; }
@@ -373,6 +387,7 @@ export class Batalla {
     this.panelDespliegue.remove();
     this.mundo.on('fin', r => this.fin(r));
     this.conectarEventosMundo();
+    if ('ontouchstart' in window && matchMedia('(max-width: 1000px)').matches) pantallaCompleta(true);
     sonido('cuerno');
     this.aviso('¡Comienza la batalla! Pulsa Espacio para la pausa táctica.', 'info', 'ico_espada');
     this.firmaSel = null;
@@ -509,6 +524,28 @@ export class Batalla {
       }
     });
     L.addEventListener('dblclick', e => { const f = this.formacionEn(e.offsetX, e.offsetY); if (f) this.cam.centrarEn(f.centro.x, f.centro.z); });
+    // pantalla táctil: tocar selecciona u ordena, un dedo arrastra la cámara, dos dedos hacen zoom
+    this.cam.arrastreTactil = true;
+    let toque = null;
+    L.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) { toque = null; return; }
+      const r = L.getBoundingClientRect(), t = e.touches[0];
+      toque = { x: t.clientX - r.left, y: t.clientY - r.top, t0: performance.now(), movido: false };
+    }, { passive: true });
+    L.addEventListener('touchmove', e => { if (toque && e.touches.length === 1) { const r = L.getBoundingClientRect(), t = e.touches[0]; if (Math.hypot(t.clientX - r.left - toque.x, t.clientY - r.top - toque.y) > 12) toque.movido = true; } else toque = null; }, { passive: true });
+    L.addEventListener('touchend', e => {
+      if (!toque) return;
+      e.preventDefault(); // evita los clics de ratón simulados
+      const { x, y, movido, t0 } = toque; toque = null;
+      if (movido) return;
+      if (performance.now() - t0 > 550) { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; return; } // pulsación larga: deseleccionar
+      const f = this.formacionEn(x, y);
+      const sel = [...this.seleccion].filter(q => q.viva && q.equipo === this.equipo);
+      if (f && f.equipo === this.equipo) { if (this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); }
+      else if (sel.length) this.clicOrden(x, y, false);
+      else this.clicSeleccion(x, y, false);
+    }, { passive: false });
+
     // minimapa
     const mini = this.mini;
     const enMini = e => { const r = mini.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * this.mapa.ancho, z: (e.clientY - r.top) / r.height * this.mapa.alto }; };
@@ -525,6 +562,7 @@ export class Batalla {
       else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') { const fo = FORMACIONES[+e.code.slice(-1) - 1]; this.ordenSel({ tipo: 'formacion', forma: fo.id }); }
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
+      else if (e.code === 'KeyC') this.alternarCuadricula();
       else if (e.code === 'KeyH') this.usarHabilidad();
       else if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.seleccion = new Set(this.mundo.delEquipo(this.equipo)); this.firmaSel = null; }
       else if (e.code === 'Escape') { if (!this.ayuda.classList.contains('oculto')) this.ayuda.classList.add('oculto'); else { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; } }

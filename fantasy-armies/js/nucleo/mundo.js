@@ -4,7 +4,7 @@ import { stats, CATEGORIA } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
-const VISION = 48, VISION_BOSQUE = 22;
+const VISION = 34, VISION_BOSQUE = 15;
 
 let SIG_ID = 1;
 

@@ -15,7 +15,7 @@ export class EstrategiaAniquilacion {
     const yo = ia.centroide(tropas), ellos = opciones.objetivo || ia.frenteEnemigo();
     const dir = Math.atan2(ellos.x - yo.x, ellos.z - yo.z);
     const d = ia.dist(yo, ellos);
-    const avance = enem.length ? Math.max(0, d - 34) : Math.min(d - 10, 45);
+    const avance = enem.length ? Math.max(0, d - 26) : Math.min(d - 8, 30);
     const frente = opciones.frente || { x: yo.x + Math.sin(dir) * avance, z: yo.z + Math.cos(dir) * avance };
     this.linea(tropas, frente, dir, enem, opciones);
   }
@@ -39,7 +39,7 @@ export class EstrategiaAniquilacion {
       return ancho;
     };
     const anchoFrente = colocar(cac, 0, 4);
-    colocar(dist, 14, 4); colocar(art, 28, 6);
+    colocar(dist, 10, 3); colocar(art, 20, 5);
     cab.forEach((f, k) => {
       const lado = k % 2 === 0 ? 1 : -1, l = lado * (Math.max(anchoFrente, 20) / 2 + 14 + Math.floor(k / 2) * 12);
       f._puesto = m.puntoLibre(frente.x + rx * l + fx * 4, frente.z + rz * l + fz * 4);
@@ -50,7 +50,7 @@ export class EstrategiaAniquilacion {
   // Decide para una formación: atacar, retroceder (si es tirador acosado) o ir a su puesto.
   actuar(f, enem, dir, op = {}) {
     const ia = this.ia;
-    const radio = op.radio || (f.cat === 'caballeria' ? 55 : f.esDistancia ? f.s.alc + 10 : 30);
+    const radio = op.radio || (f.cat === 'caballeria' ? 40 : f.esDistancia ? f.s.alc + 8 : 24);
     const cerca = enem.filter(g => ia.dist(g.centro, f.centro) < radio + g.anchura() / 2);
     // tiradores: retroceder si el cuerpo a cuerpo enemigo se acerca (dificultad alta)
     if (f.esDistancia && ia.dif.flanqueo) {

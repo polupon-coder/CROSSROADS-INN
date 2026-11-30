@@ -7,6 +7,8 @@ import { CELDA } from './mapa.js';
 
 export class Terreno3D {
   constructor(mapa, escena) {
+    let c = true; try { c = localStorage.getItem('fa_cuadricula') !== '0'; } catch (e) {}
+    this.uCuadricula = { value: c ? 0.55 : 0 };
     this.mapa = mapa; this.escena = escena;
     this.grupo = new THREE.Group(); escena.add(this.grupo);
     this.crearMalla();
@@ -45,10 +47,12 @@ export class Terreno3D {
       sh.uniforms.splat1 = { value: this.splat[0] }; sh.uniforms.splat2 = { value: this.splat[1] };
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
       sh.uniforms.marcaAlpha = { value: 0 };
+      sh.uniforms.uCuadricula = this.uCuadricula;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSplatUv = uv; vWN = normalize(mat3(modelMatrix) * objectNormal);');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;
+uniform float uCuadricula;
 uniform sampler2D splat1, splat2, tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.35); }`)
         .replace('#include <map_fragment>', `
@@ -69,6 +73,13 @@ cs /= max(suma, 0.001);
 float roca = smoothstep(0.82, 0.6, normalize(vWN).y);
 vec3 cr = muestra(tx5, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * (0.75 + 0.25 * sin(vWPos.y * 2.2));
 diffuseColor.rgb *= mix(cs, cr * 0.85, roca);
+// cuadrícula de casillas de 4 m
+if (uCuadricula > 0.0) {
+  vec2 gp = vWPos.xz / 4.0;
+  vec2 gd = abs(fract(gp - 0.5) - 0.5) / (fwidth(gp) * 1.6);
+  float linea = 1.0 - min(min(gd.x, gd.y), 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.62 + vec3(0.06, 0.05, 0.02), linea * uCuadricula * (1.0 - roca));
+}
 `);
       this.shader = sh;
     };
@@ -128,6 +139,8 @@ diffuseColor.rgb *= mix(cs, cr * 0.85, roca);
     this.actualizarAgua();
   }
   actualizarAgua() { this.agua.position.y = this.mapa.nivelAgua; this.agua.visible = true; }
+  cuadricula(v) { this.uCuadricula.value = v ? 0.55 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
+  get conCuadricula() { return this.uCuadricula.value > 0; }
   animar(t) {
     if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.01, t * 0.006); m.map.offset.set(t * 0.004, -t * 0.003); }
   }

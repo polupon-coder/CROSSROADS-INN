@@ -1,0 +1,10 @@
+{
+  "name": "FANTASY ARMIES",
+  "short_name": "Fantasy Armies",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#14110d",
+  "theme_color": "#14110d",
+  "icons": [{ "src": "assets/ui/ico_escudo.webp", "sizes": "384x384", "type": "image/webp" }]
+}
