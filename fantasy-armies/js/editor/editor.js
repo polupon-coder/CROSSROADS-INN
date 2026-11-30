@@ -50,7 +50,7 @@ class Editor {
     this.escena.escena.fog.near = 2000; this.escena.escena.fog.far = 4000;
     this.escena.cargar();
     this.cam = new CamaraRTS(this.escena.camara, this.escena.lienzo, mapa);
-    this.cam.bordes = false; this.cam.centrarEn(mapa.ancho / 2, mapa.alto / 2); this.cam.dist = Math.max(mapa.ancho, mapa.alto) * 1.9; this.cam.yaw = Math.PI / 4;
+    this.cam.bordes = false; this.cam.centrarEn(mapa.ancho / 2, mapa.alto / 2); this.cam.dist = mapa.ancho * 2.4; this.cam.yaw = 0;
     this.cam.max = 900;
     this.capas = new THREE.Group(); this.escena.escena.add(this.capas);
     this.pincel = null;

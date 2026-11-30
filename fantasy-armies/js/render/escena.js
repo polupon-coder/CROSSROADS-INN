@@ -20,8 +20,8 @@ export class Escena {
     contenedor.appendChild(r.domElement);
     this.lienzo = r.domElement;
     const e = this.escena = new THREE.Scene();
-    e.background = new THREE.Color(0x000000);
-    e.fog = new THREE.Fog(0x000000, 600, 2000);
+    e.background = new THREE.Color(0x26331f);
+    e.fog = new THREE.Fog(0x26331f, 600, 2000);
     this.camara = new THREE.PerspectiveCamera(18, 1, 2, 4000); // focal larga: aspecto axonométrico
     e.add(new THREE.HemisphereLight(0xdfeeff, 0x5a5040, 1.3));
     const sol = this.sol = new THREE.DirectionalLight(0xfff1d6, 2.6);
@@ -41,7 +41,7 @@ export class Escena {
     window.addEventListener('resize', () => this.redimensionar());
   }
 
-  async cargar() { await this.terreno.construirObjetos(); }
+  async cargar() { await Promise.all([this.terreno.construirObjetos(), this.terreno.construirDecorado()]); }
 
   redimensionar() {
     const w = this.lienzo.parentElement.clientWidth || window.innerWidth, h = this.lienzo.parentElement.clientHeight || window.innerHeight;

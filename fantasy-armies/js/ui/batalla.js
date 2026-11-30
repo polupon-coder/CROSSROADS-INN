@@ -62,9 +62,13 @@ export class Batalla {
     const zona = this.mapa.zonas.despliegue[this.equipo];
     // encuadre tipo diorama: casi todo el campo de batalla a la vista, algo desplazado hacia tu lado
     const tam = Math.max(this.mapa.ancho, this.mapa.alto);
-    this.cam.max = tam * 3.4; this.cam.dist = tam * 2.5;
-    this.cam.centrarEn(this.mapa.ancho / 2 * 0.6 + (zona.x + zona.w / 2) * 0.4, this.mapa.alto / 2 * 0.6 + (zona.z + zona.h / 2) * 0.4);
-    this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; // diagonal, como una vista axonométrica
+    // vista recta: el lado largo del mapa queda en horizontal y llena la pantalla apaisada
+    const dir = this.partida.direccionEquipo(this.equipo);
+    const anchoVisto = Math.abs(Math.cos(dir)) * this.mapa.ancho + Math.abs(Math.sin(dir)) * this.mapa.alto;
+    const aspecto = Math.max(1, this.vista.clientWidth / Math.max(1, this.vista.clientHeight));
+    this.cam.max = tam * 3.4; this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
+    this.cam.centrarEn(this.mapa.ancho / 2 * 0.85 + (zona.x + zona.w / 2) * 0.15, this.mapa.alto / 2 * 0.85 + (zona.z + zona.h / 2) * 0.15);
+    this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;
     this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
     this.construirHUD();
     this.construirMarcasModo();
@@ -185,7 +189,7 @@ export class Batalla {
     this.btnJugador.textContent = `👤 Jugador ${this.equipo + 1}`;
     this.btnJugador.classList.toggle('j2', this.equipo === 1);
     this.raiz.classList.toggle('jugador2', this.equipo === 1);
-    if (this.partida.fase === 'despliegue') { const z = this.mapa.zonas.despliegue[this.equipo]; this.cam.centrarEn(z.x + z.w / 2, z.z + z.h / 2); this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI + Math.PI / 4; }
+    if (this.partida.fase === 'despliegue') { const z = this.mapa.zonas.despliegue[this.equipo]; this.cam.centrarEn(z.x + z.w / 2, z.z + z.h / 2); this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI; }
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
 

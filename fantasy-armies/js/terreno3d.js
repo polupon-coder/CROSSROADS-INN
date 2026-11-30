@@ -14,6 +14,69 @@ export class Terreno3D {
     this.crearMalla();
     this.crearAgua();
     this.objetos = new THREE.Group(); this.grupo.add(this.objetos);
+    this.crearEntorno();
+  }
+
+  // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
+  crearEntorno() {
+    const M = this.mapa, B = 70, paso = 4;
+    const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
+    let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+    const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
+    const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
+    const altura = (x, z) => {
+      const d = fuera(x, z);
+      const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
+      return M.altura(bx, bz) + Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5) - 0.3;
+    };
+    this.alturaEntorno = altura;
+    const pos = [], idx = [], col = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * paso, z = z0 + j * paso;
+      pos.push(x, altura(x, z), z);
+      const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
+      col.push(0.55 * v, 0.62 * v, 0.38 * v);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const xa = x0 + i * paso, za = z0 + j * paso;
+      if (xa >= paso && za >= paso && xa + paso <= M.ancho - paso && za + paso <= M.alto - paso) continue; // hueco: el mapa
+      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < pos.length / 3; k++) { uv[k * 2] = pos[k * 3] / 8; uv[k * 2 + 1] = pos[k * 3 + 2] / 8; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const t = textura('tex/tierra_bosque.webp');
+    const malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1 }));
+    malla.receiveShadow = true; malla.position.y = -0.05;
+    this.grupo.add(malla); this.entorno = malla;
+    // bosque y rocas
+    const tipos = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_tipo_b_01', 'arbol_tipo_c_01', 'arbol_normal_01', 'arbol_normal_02', 'roca_alta', 'rocas_media', 'roca_tipo_b_02', 'rocas_pico'];
+    const lista = [];
+    for (let k = 0; k < 2600 && lista.length < 340; k++) {
+      const x = x0 + rnd() * (M.ancho + 2 * B), z = z0 + rnd() * (M.alto + 2 * B);
+      const d = fuera(x, z); if (d < 2) continue;
+      if (rnd() > Math.max(0.18, 1 - d / 45)) continue; // más denso junto al borde
+      const tipo = tipos[Math.floor(rnd() * tipos.length)];
+      lista.push({ t: tipo, x, z, r: rnd() * 6.28, s: (tipo.startsWith('arbol') ? 1.1 : 0.9) + rnd() * 0.7 });
+    }
+    this.decorado = lista;
+  }
+  async construirDecorado() {
+    const porTipo = new Map();
+    for (const o of this.decorado) { if (!porTipo.has(o.t)) porTipo.set(o.t, []); porTipo.get(o.t).push(o); }
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+    await Promise.all([...porTipo].map(async ([t, l]) => {
+      const mod = await modeloObjeto(t);
+      for (const p of mod.partes) {
+        const im = new THREE.InstancedMesh(p.geo, p.mat, l.length);
+        im.castShadow = false; im.receiveShadow = false;
+        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - 0.3, o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+        this.grupo.add(im);
+      }
+    }));
   }
 
   crearMalla() {
