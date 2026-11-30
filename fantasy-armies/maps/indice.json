@@ -1,0 +1,42 @@
+[
+ {
+  "id": "reino",
+  "archivo": "reino.json",
+  "nombre": "Tierras del Reino",
+  "descripcion": "Territorio humano: aldea con casas y caminos empedrados, un arroyo con puentes, colinas rocosas y las ruinas de una vieja fortaleza en el centro.",
+  "ancho": 220,
+  "alto": 160
+ },
+ {
+  "id": "valle",
+  "archivo": "valle.json",
+  "nombre": "Valle del Cruce",
+  "descripcion": "Un río cruza el valle. Dos puentes, un vado y colinas boscosas a los lados.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "abadia",
+  "archivo": "abadia.json",
+  "nombre": "Abadía en Ruinas",
+  "descripcion": "Tres rutas: la abadía en el centro, un bosque al oeste y un arroyo con vado al este. Ideal para la captura de bandera.",
+  "ancho": 220,
+  "alto": 160
+ },
+ {
+  "id": "desfiladero",
+  "archivo": "desfiladero.json",
+  "nombre": "Paso del Desfiladero",
+  "descripcion": "Dos mesetas separadas por un cañón rocoso con tres pasos. Altura y emboscadas.",
+  "ancho": 200,
+  "alto": 150
+ },
+ {
+  "id": "llanura",
+  "archivo": "llanura.json",
+  "nombre": "Llanura de Hierba",
+  "descripcion": "Campo abierto y pequeño para batallas rápidas. Pocas coberturas.",
+  "ancho": 170,
+  "alto": 120
+ }
+]

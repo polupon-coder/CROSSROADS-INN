@@ -1,0 +1,116 @@
+// Una partida: une mapa, mundo, modo de juego, condiciones de victoria e IA.
+import { Mundo, PASO } from './nucleo/mundo.js';
+import { CATEGORIAS, CATEGORIA } from './datos.js';
+import { MODOS } from './modos/registro.js';
+import { VictoryConditionSystem } from './modos/VictoryConditionSystem.js';
+import { IA } from './ia/IA.js';
+
+export class Partida {
+  // config: { modo, razas: [jugador, rival], mapa, dificultad, presupuesto, duracion, ejercitos: [[{cat,n}], [{cat,n}]] }
+  constructor(config) {
+    this.config = config;
+    this.mundo = new Mundo(config.mapa, { equipos: config.razas.map(r => ({ raza: r })), semilla: config.semilla || (Date.now() & 0xffff) });
+    this.modo = MODOS.crear(config.modo, this);
+    this.acumulado = 0;
+    this.fase = 'despliegue';
+    for (let e = 0; e < 2; e++) this.desplegar(e, config.ejercitos[e]);
+    this.modo.preparar();
+  }
+
+  direccionEquipo(e) {
+    const z = this.mundo.mapa.zonas.despliegue, a = z[e], b = z[1 - e];
+    return Math.atan2((b.x + b.w / 2) - (a.x + a.w / 2), (b.z + b.h / 2) - (a.z + a.h / 2));
+  }
+
+  // Despliegue automático en la zona: cuerpo a cuerpo delante, tiradores detrás, artillería atrás y caballería en las alas.
+  desplegar(e, lista) {
+    const m = this.mundo, zona = m.mapa.zonas.despliegue[e], raza = m.equipos[e].raza;
+    const dir = this.direccionEquipo(e);
+    const fx = Math.sin(dir), fz = Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir);
+    const cx = zona.x + zona.w / 2, cz = zona.z + zona.h / 2;
+    // profundidad de la zona en la dirección del enemigo
+    const prof = Math.abs(fx) * zona.w + Math.abs(fz) * zona.h, anchoZ = Math.abs(rx) * zona.w + Math.abs(rz) * zona.h;
+    const filas = { frente: [], medio: [], atras: [], alas: [] };
+    const forms = [];
+    for (const { cat, n } of lista) for (let k = 0; k < n; k++) {
+      const f = m.crearFormacion(e, raza, cat, cx, cz, dir);
+      forms.push(f);
+      if (cat === 'caballeria') filas.alas.push(f);
+      else if (cat === 'arqueros' || cat === 'arcanistas') filas.medio.push(f);
+      else if (cat === 'artilleria') filas.atras.push(f);
+      else filas.frente.push(f);
+    }
+    const fila = (lista, adelante) => {
+      const anchos = lista.map(f => f.anchura() + 5), total = anchos.reduce((a, b) => a + b, 0);
+      let x = -total / 2;
+      lista.forEach((f, k) => {
+        const l = x + anchos[k] / 2; x += anchos[k];
+        const ll = Math.max(-anchoZ / 2 + 4, Math.min(anchoZ / 2 - 4, l));
+        const p = m.mapa.puntoLibre(cx + rx * ll + fx * adelante, cz + rz * ll + fz * adelante);
+        f.colocar(p.x, p.z, dir);
+      });
+      return total;
+    };
+    const d = prof / 2;
+    const w = fila(filas.frente, d * 0.55);
+    fila(filas.medio, d * 0.05);
+    fila(filas.atras, -d * 0.55);
+    filas.alas.forEach((f, k) => {
+      const lado = k % 2 ? -1 : 1, l = lado * Math.min(anchoZ / 2 - 6, Math.max(w, 30) / 2 + 10 + Math.floor(k / 2) * 10);
+      const p = m.mapa.puntoLibre(cx + rx * l + fx * d * 0.4, cz + rz * l + fz * d * 0.4);
+      f.colocar(p.x, p.z, dir);
+    });
+    for (const f of forms) for (const mm of f.miembros) mm.y = m.mapa.alturaPaso(mm.x, mm.z);
+  }
+
+  dentroDeZona(e, x, z) {
+    const zn = this.mundo.mapa.zonas.despliegue[e];
+    return x >= zn.x && x <= zn.x + zn.w && z >= zn.z && z <= zn.z + zn.h;
+  }
+
+  iniciar() {
+    this.fase = 'batalla';
+    for (const f of this.mundo.formaciones) { f.puesto = { x: f.pos.x, z: f.pos.z, dir: f.dir }; f.orden = null; f.cola = []; }
+    this.vcs = new VictoryConditionSystem(this.mundo, this.config.duracion);
+    this.modo.configurarVictoria(this.vcs);
+    this.mundo.sistemas.push(this.vcs);
+    this.ia = new IA(this, 1, this.config.dificultad);
+    if (this.config.iaJugador) this.iaJugador = new IA(this, 0, this.config.dificultad);
+  }
+
+  // Avanza la simulación con pasos fijos. Devuelve los pasos dados.
+  avanzar(dt) {
+    if (this.fase !== 'batalla' || this.mundo.terminado) return 0;
+    this.acumulado += Math.min(dt, 0.25);
+    let n = 0;
+    while (this.acumulado >= PASO && !this.mundo.terminado) {
+      this.acumulado -= PASO;
+      this.mundo.paso(); n++;
+      this.ia.actualizar(PASO);
+      if (this.iaJugador) this.iaJugador.actualizar(PASO);
+    }
+    return n;
+  }
+}
+
+// Composición automática de un ejército a partir de una plantilla de pesos y un presupuesto.
+export function componerEjercito(plantilla, presupuesto) {
+  const cats = CATEGORIAS.filter(c => plantilla[c.id] > 0);
+  const total = cats.reduce((s, c) => s + plantilla[c.id], 0);
+  const gastado = {}; cats.forEach(c => gastado[c.id] = 0);
+  let resto = presupuesto, usado = 0;
+  for (;;) {
+    let mejor = null, mv = -Infinity;
+    for (const c of cats) {
+      if (c.coste > resto) continue;
+      const deseo = plantilla[c.id] / total, actual = usado ? gastado[c.id] / usado : 0;
+      const v = deseo - actual + Math.random() * 0.05;
+      if (v > mv) { mv = v; mejor = c; }
+    }
+    if (!mejor) break;
+    gastado[mejor.id] += mejor.coste; usado += mejor.coste; resto -= mejor.coste;
+  }
+  return cats.map(c => ({ cat: c.id, n: Math.round(gastado[c.id] / c.coste) })).filter(x => x.n > 0);
+}
+
+export function costeEjercito(lista) { return lista.reduce((s, x) => s + CATEGORIA[x.cat].coste * x.n, 0); }

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor de mapas · FANTASY ARMIES</title>
+<meta name="theme-color" content="#14110d">
+<link rel="icon" href="assets/ui/ico_escudo.webp" type="image/webp">
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/editor.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+</head>
+<body>
+<div id="editor">
+  <header class="ed-barra">
+    <a class="btn-atras" href="index.html" title="Volver al juego">‹</a>
+    <img class="logo-mini" src="assets/ui/emblema.webp" alt="Fantasy Armies">
+    <input id="ed-nombre" class="ed-nombre" value="Nuevo escenario" aria-label="Nombre del escenario">
+    <div class="ed-acciones">
+      <button id="ed-nuevo">Nuevo</button>
+      <button id="ed-abrir">Abrir</button>
+      <button id="ed-guardar" class="principal">Guardar</button>
+      <button id="ed-exportar">Exportar</button>
+      <label class="boton-archivo">Importar<input id="ed-importar" type="file" accept=".json,application/json" hidden></label>
+      <button id="ed-deshacer" title="Ctrl+Z">↶ Deshacer</button>
+      <button id="ed-probar" class="oro">▶ Probar</button>
+    </div>
+  </header>
+  <aside class="ed-panel" id="ed-panel"></aside>
+  <main class="ed-vista" id="ed-vista"></main>
+  <div class="ed-estado" id="ed-estado"></div>
+</div>
+<script type="module" src="js/editor/editor.js"></script>
+</body>
+</html>

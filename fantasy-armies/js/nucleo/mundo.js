@@ -1,0 +1,521 @@
+// Núcleo de la simulación: formaciones, soldados, movimiento, combate y órdenes.
+// Es común a todos los modos de juego; los modos añaden sistemas encima (ver js/modos).
+import { stats, CATEGORIA } from '../datos.js';
+import { buscarRuta } from './ruta.js';
+
+export const PASO = 1 / 20; // segundos por paso de simulación
+const VISION = 48, VISION_BOSQUE = 22;
+
+let SIG_ID = 1;
+
+// --------- utilidades ---------
+const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+const ang = (dx, dz) => Math.atan2(dx, dz); // ángulo con adelante = (sin, cos)
+const normAng = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+// Generador aleatorio con semilla para que las partidas sean reproducibles.
+export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+// --------- rejilla espacial ---------
+class Rejilla {
+  constructor(tam) { this.tam = tam; this.m = new Map(); }
+  clave(x, z) { return ((Math.floor(x / this.tam) + 500) << 11) | (Math.floor(z / this.tam) + 500); }
+  limpiar() { this.m.clear(); }
+  meter(s) { const k = this.clave(s.x, s.z); let l = this.m.get(k); if (!l) this.m.set(k, l = []); l.push(s); }
+  cerca(x, z, r, fn) {
+    const t = this.tam, i0 = Math.floor((x - r) / t), i1 = Math.floor((x + r) / t), j0 = Math.floor((z - r) / t), j1 = Math.floor((z + r) / t);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const l = this.m.get(((i + 500) << 11) | (j + 500)); if (l) for (const s of l) fn(s); }
+  }
+}
+
+// --------- entidades ---------
+export class Formacion {
+  constructor(mundo, equipo, raza, cat, x, z, dir) {
+    this.id = SIG_ID++;
+    this.mundo = mundo; this.equipo = equipo; this.raza = raza; this.cat = cat;
+    this.s = stats(raza, cat);
+    this.esGeneral = cat === 'general';
+    this.nombre = this.esGeneral ? 'General' : CATEGORIA[cat].nombre;
+    this.pos = { x, z }; this.centro = { x, z }; this.dir = dir; this.dirObjetivo = dir;
+    this.forma = 'linea'; this.cols = this.s.cols; this.postura = 'agresiva';
+    this.orden = null; this.cola = []; this.puesto = { x, z, dir };
+    this.mods = mods1(); this.buffHasta = 0;
+    this.velMult = 1; // lo modifican sistemas (p. ej. portador de bandera)
+    this.miembros = [];
+    for (let k = 0; k < this.s.n; k++) {
+      this.miembros.push({ id: SIG_ID++, f: this, k, x, z, y: 0, ang: dir, vx: 0, vz: 0, hp: this.s.hp, vivo: true, cd: Math.random() * this.s.cad,
+        objetivo: null, reobj: 0, golpe: 0, muerteT: 0, cargaT: 0, rapidez: 0, carga: null });
+    }
+    this.hpTotal = this.s.hp * this.s.n;
+    this.coste = this.s.coste;
+    this.ultimoDanio = -99; this.enCombate = false; this.enemigosCerca = [];
+    this.colocar(x, z, dir);
+  }
+  get vivos() { return this.miembros.filter(m => m.vivo); }
+  get nVivos() { let n = 0; for (const m of this.miembros) if (m.vivo) n++; return n; }
+  get viva() { return this.miembros.some(m => m.vivo); }
+  get hpActual() { let h = 0; for (const m of this.miembros) if (m.vivo) h += m.hp; return h; }
+  get fraccion() { return this.hpActual / this.hpTotal; }
+  get esDistancia() { return this.s.tipo !== 'cac'; }
+
+  // coloca a todos los integrantes en sus puestos (despliegue)
+  colocar(x, z, dir) {
+    this.pos = { x, z }; this.dir = dir; this.dirObjetivo = dir; this.puesto = { x, z, dir };
+    const slots = this.slots();
+    this.miembros.forEach((m, k) => { if (!m.vivo) return; const p = slots[k]; m.x = p.x; m.z = p.z; m.ang = dir; });
+    this.centro = { x, z };
+  }
+  colsEfectivas(n) {
+    switch (this.forma) {
+      case 'columna': return Math.min(n, this.s.n >= 8 ? 3 : 2);
+      case 'bloque': return Math.max(1, Math.ceil(Math.sqrt(n)));
+      default: return Math.max(1, Math.min(n, this.cols));
+    }
+  }
+  sep() { return this.s.sep * (this.forma === 'dispersa' ? 1.9 : 1); }
+  // puestos de los integrantes vivos alrededor de pos según formación y dirección
+  slots(px = this.pos.x, pz = this.pos.z, dir = this.dir) {
+    const vivos = this.miembros.filter(m => m.vivo), n = vivos.length, cols = this.colsEfectivas(n), sep = this.sep();
+    const fx = Math.sin(dir), fz = Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir);
+    const filas = Math.ceil(n / cols), res = {};
+    vivos.forEach((m, k) => {
+      const fila = Math.floor(k / cols), col = k % cols;
+      const enFila = fila === filas - 1 ? n - fila * cols : cols;
+      const lat = (col - (enFila - 1) / 2) * sep, atras = (fila - (filas - 1) / 2) * sep * 0.95;
+      res[m.k] = { x: px + rx * lat - fx * atras, z: pz + rz * lat - fz * atras };
+    });
+    return res;
+  }
+  anchura() { const n = this.nVivos; return (this.colsEfectivas(n) - 1) * this.sep(); }
+}
+
+function mods1() { return { atk: 1, def: 1, vel: 1, prec: 0, atkDist: 1, atkMec: 1, cadMec: 1, carga: 1, regen: 0, regenPct: 0, antiCarga: false }; }
+
+// --------- mundo ---------
+export class Mundo {
+  constructor(mapa, opciones = {}) {
+    this.mapa = mapa; this.t = 0; this.pasos = 0;
+    this.formaciones = []; this.proyectiles = []; this.efectos = [];
+    this.equipos = opciones.equipos || [{ raza: 'humanos' }, { raza: 'orcos' }];
+    this.rand = rng(opciones.semilla || 12345);
+    this.rejilla = new Rejilla(4);
+    this.oyentes = {};
+    this.sistemas = []; // sistemas extra (modos) con alPaso(dt) / antesDelPaso(dt)
+    this.visibles = [new Set(), new Set()];
+    this.tVision = 0; this.tCerca = 0;
+    this.bajas = [0, 0];
+    this.terminado = null;
+  }
+  on(ev, fn) { (this.oyentes[ev] ||= []).push(fn); }
+  emit(ev, d) { const l = this.oyentes[ev]; if (l) for (const fn of l) fn(d); }
+
+  crearFormacion(equipo, raza, cat, x, z, dir) {
+    const f = new Formacion(this, equipo, raza, cat, x, z, dir);
+    for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
+    this.formaciones.push(f);
+    return f;
+  }
+  delEquipo(e) { return this.formaciones.filter(f => f.equipo === e && f.viva); }
+  enemigos(e) { return this.formaciones.filter(f => f.equipo !== e && f.viva); }
+  esVisible(equipo, f) { return f.equipo === equipo || this.visibles[equipo].has(f.id); }
+
+  // valor de las tropas supervivientes: coste × salud restante / salud inicial
+  valorSuperviviente(e) {
+    let v = 0;
+    for (const f of this.formaciones) if (f.equipo === e && !f.esGeneral) v += f.coste * f.hpActual / f.hpTotal;
+    return v;
+  }
+
+  // ---------------- órdenes ----------------
+  ordenar(f, orden, encolar = false) {
+    if (!f.viva) return;
+    if (orden.tipo === 'formacion') { f.forma = orden.forma; if (orden.forma === 'linea') f.cols = f.s.cols; return; }
+    if (orden.tipo === 'postura') { f.postura = orden.postura; return; }
+    if (orden.tipo === 'habilidad') { this.emit('habilidad', { f }); return; }
+    if (encolar && (f.orden || f.cola.length)) { f.cola.push(orden); return; }
+    f.cola = [];
+    this.iniciarOrden(f, orden);
+  }
+  iniciarOrden(f, orden) {
+    f.auto = false;
+    if (orden.tipo === 'detener') { f.orden = null; f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; return; }
+    if (orden.tipo === 'mover') {
+      if (orden.cols) { f.cols = Math.max(1, Math.min(f.s.n, orden.cols)); if (f.forma !== 'dispersa') f.forma = 'linea'; }
+      const destino = this.mapa.puntoLibre(orden.x, orden.z);
+      f.orden = { tipo: 'mover', x: destino.x, z: destino.z, dir: orden.dir, ruta: buscarRuta(this.mapa, f.pos.x, f.pos.z, destino.x, destino.z) };
+      return;
+    }
+    if (orden.tipo === 'atacar') {
+      if (!orden.objetivo || !orden.objetivo.viva || orden.objetivo.equipo === f.equipo) return;
+      f.orden = { tipo: 'atacar', objetivo: orden.objetivo, ruta: null, tRuta: -99 };
+      return;
+    }
+  }
+  siguienteOrden(f) { f.orden = null; if (f.cola.length) this.iniciarOrden(f, f.cola.shift()); }
+
+  // ---------------- simulación ----------------
+  paso() {
+    const dt = PASO; this.t += dt; this.pasos++;
+    for (const s of this.sistemas) s.antesDelPaso && s.antesDelPaso(dt);
+    // rejilla espacial
+    this.rejilla.limpiar();
+    for (const f of this.formaciones) for (const m of f.miembros) if (m.vivo) this.rejilla.meter(m);
+    // centros
+    for (const f of this.formaciones) {
+      if (!f.viva) continue;
+      let x = 0, z = 0, n = 0; for (const m of f.miembros) if (m.vivo) { x += m.x; z += m.z; n++; }
+      f.centro = { x: x / n, z: z / n };
+    }
+    if ((this.tVision -= dt) <= 0) { this.tVision = 0.4; this.calcularVision(); }
+    if ((this.tCerca -= dt) <= 0) { this.tCerca = 0.3; this.calcularCercanias(); }
+    for (const f of this.formaciones) if (f.viva) this.pensarFormacion(f, dt);
+    for (const f of this.formaciones) if (f.viva) this.moverFormacion(f, dt);
+    for (const f of this.formaciones) if (f.viva) for (const m of f.miembros) if (m.vivo) this.actuarSoldado(m, dt);
+    this.moverProyectiles(dt);
+    // muertos que desaparecen
+    for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
+    for (const s of this.sistemas) s.alPaso && s.alPaso(dt);
+  }
+
+  calcularVision() {
+    for (let e = 0; e < 2; e++) {
+      const vis = new Set(), propios = this.formaciones.filter(f => f.equipo === e && f.viva);
+      for (const f of this.formaciones) {
+        if (f.equipo === e || !f.viva) continue;
+        const enBosque = this.mapa.tipoSuelo(f.centro.x, f.centro.z).clave === 'bosque';
+        const r = enBosque ? VISION_BOSQUE : VISION;
+        // si nos acaba de atacar a distancia, también se le ve
+        let ve = false;
+        for (const p of propios) {
+          const rr = r + (p.esGeneral ? 5 : 0) + 6;
+          if (dist2(p.centro, f.centro) < rr * rr) { ve = true; break; }
+        }
+        if (!ve && this.t - (f.ultimoDisparo || -99) < 2.5) ve = true;
+        if (ve) vis.add(f.id);
+      }
+      this.visibles[e] = vis;
+    }
+  }
+  calcularCercanias() {
+    for (const f of this.formaciones) {
+      if (!f.viva) continue;
+      const r = (f.esDistancia ? f.s.alc + 8 : 16) + f.anchura() / 2;
+      f.enemigosCerca = this.formaciones.filter(g => g.viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g.anchura() / 2) ** 2 && this.esVisible(f.equipo, g))
+        .sort((a, b) => dist2(a.centro, f.centro) - dist2(b.centro, f.centro));
+      f.enCombate = this.t - f.ultimoDanio < 3 || f.enemigosCerca.some(g => dist2(g.centro, f.centro) < (6 + f.anchura() / 2 + g.anchura() / 2) ** 2);
+    }
+  }
+
+  // decide la intención de la formación (comportamiento automático según postura)
+  pensarFormacion(f, dt) {
+    if (f.orden && f.orden.tipo === 'atacar' && !f.orden.objetivo.viva) { f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; this.siguienteOrden(f); }
+    if (f.orden && f.orden.tipo === 'atacar' && !this.esVisible(f.equipo, f.orden.objetivo) && !f.orden.auto) {
+      // se ha perdido de vista: seguir a su última posición conocida
+    }
+    if (f.orden) return;
+    if (f.postura === 'mantener') return;
+    const cerca = f.enemigosCerca[0];
+    if (!cerca) {
+      if (f.postura === 'defensiva' && dist2(f.pos, f.puesto) > 4) { f.pos = { ...f.puesto }; f.dirObjetivo = f.puesto.dir; }
+      return;
+    }
+    const d = Math.sqrt(dist2(cerca.centro, f.centro));
+    const radio = f.postura === 'agresiva' ? (f.esDistancia ? f.s.alc + 4 : 26) : (f.esDistancia ? f.s.alc : 10);
+    if (d < radio + cerca.anchura() / 2) f.orden = { tipo: 'atacar', objetivo: cerca, ruta: null, tRuta: -99, auto: true };
+  }
+
+  moverFormacion(f, dt) {
+    const o = f.orden;
+    let vel = f.s.vel * f.mods.vel * f.velMult;
+    let destino = null;
+    if (o && o.tipo === 'mover') {
+      if (o.ruta && o.ruta.length) destino = o.ruta[0];
+      else { if (o.dir != null) f.dirObjetivo = o.dir; f.puesto = { x: f.pos.x, z: f.pos.z, dir: f.dirObjetivo }; this.siguienteOrden(f); }
+    } else if (o && o.tipo === 'atacar') {
+      const obj = o.objetivo, oc = obj.centro;
+      const d = Math.sqrt(dist2(oc, f.centro));
+      if (f.esDistancia) {
+        const alc = f.s.alc * (this.alturaVentaja(f, obj) ? 1.1 : 1);
+        if (d > alc * 0.92) {
+          if (this.t - o.tRuta > 1.5) { o.ruta = buscarRuta(this.mapa, f.pos.x, f.pos.z, oc.x, oc.z); o.tRuta = this.t; }
+          destino = o.ruta && o.ruta[0];
+        } else if (f.s.minAlc && d < f.s.minAlc) {
+          // demasiado cerca: retroceder
+          const dx = f.centro.x - oc.x, dz = f.centro.z - oc.z, l = Math.hypot(dx, dz) || 1;
+          destino = this.mapa.puntoLibre(f.centro.x + dx / l * 10, f.centro.z + dz / l * 10);
+        } else { f.pos = { ...f.centro }; f.dirObjetivo = ang(oc.x - f.centro.x, oc.z - f.centro.z); }
+      } else {
+        if (d > 7 + obj.anchura() / 2) {
+          if (this.t - o.tRuta > 1.0) { o.ruta = buscarRuta(this.mapa, f.pos.x, f.pos.z, oc.x, oc.z); o.tRuta = this.t; }
+          destino = o.ruta && o.ruta[0];
+        } else { f.pos = { x: (f.pos.x * 0.9 + oc.x * 0.1), z: (f.pos.z * 0.9 + oc.z * 0.1) }; f.dirObjetivo = ang(oc.x - f.centro.x, oc.z - f.centro.z); }
+      }
+      // si es automática y el enemigo se aleja demasiado del puesto, abandonar
+      if (o.auto && f.postura === 'defensiva' && dist2(f.centro, f.puesto) > 20 * 20) { f.orden = null; f.pos = { ...f.puesto }; f.dirObjetivo = f.puesto.dir; }
+      if (o.auto && f.postura === 'agresiva' && d > (f.esDistancia ? f.s.alc + 20 : 40)) { f.orden = null; f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; }
+    }
+    if (destino) {
+      // cohesión: si los integrantes se quedan atrás, la formación espera
+      let atraso = 0, n = 0; const slots = f.slots();
+      for (const m of f.miembros) if (m.vivo) { atraso += Math.sqrt(dist2(m, slots[m.k])); n++; }
+      atraso /= n || 1;
+      const coh = atraso > 4 ? Math.max(0.25, 1 - (atraso - 4) / 8) : 1;
+      vel *= this.mapa.velocidadEn(f.pos.x, f.pos.z) * coh;
+      const dx = destino.x - f.pos.x, dz = destino.z - f.pos.z, d = Math.hypot(dx, dz);
+      const paso = vel * dt;
+      if (d <= paso) { f.pos = { x: destino.x, z: destino.z }; if (o.ruta) o.ruta.shift(); }
+      else { f.pos = { x: f.pos.x + dx / d * paso, z: f.pos.z + dz / d * paso }; }
+      if (d > 0.5) f.dirObjetivo = ang(dx, dz);
+      f.movimiento = true;
+    } else f.movimiento = false;
+    // giro suave
+    const dd = normAng(f.dirObjetivo - f.dir);
+    const giro = (f.esDistancia ? 2.0 : 1.6) * dt;
+    f.dir = Math.abs(dd) < giro ? f.dirObjetivo : f.dir + Math.sign(dd) * giro;
+  }
+
+  alturaVentaja(a, b) { return this.mapa.altura(a.centro.x, a.centro.z) - this.mapa.altura(b.centro.x, b.centro.z) > 2; }
+
+  // ---------------- soldados ----------------
+  actuarSoldado(m, dt) {
+    const f = m.f, s = f.s;
+    m.cd -= dt * (s.mecanica ? 1 / f.mods.cadMec : 1);
+    m.golpe = Math.max(0, m.golpe - dt * 3);
+    // regeneración
+    const reg = (s.regen || 0) * (f.enCombate ? 0.25 : 1) + f.mods.regen + f.mods.regenPct * s.hp;
+    if (reg > 0 && m.hp < s.hp) m.hp = Math.min(s.hp, m.hp + reg * dt);
+
+    // ---- elegir objetivo individual ----
+    m.reobj -= dt;
+    if (m.objetivo && (!m.objetivo.vivo)) m.objetivo = null;
+    const o = f.orden;
+    const combate = (o && o.tipo === 'atacar') || f.enemigosCerca.length > 0;
+    if (combate && (m.reobj <= 0 || !m.objetivo)) {
+      m.reobj = 0.6 + this.rand() * 0.5;
+      m.objetivo = this.elegirObjetivo(m);
+    }
+    let tx, tz, quieto = false;
+    const slots = f._slotsCache && f._slotsT === this.pasos ? f._slotsCache : (f._slotsCache = f.slots(), f._slotsT = this.pasos, f._slotsCache);
+    const slot = slots[m.k] || { x: m.x, z: m.z };
+    tx = slot.x; tz = slot.z;
+    const obj = m.objetivo;
+    let atacando = false;
+    if (obj) {
+      const d = Math.sqrt(dist2(m, obj));
+      if (s.tipo === 'cac' || d < 3.2) {
+        const alc = (s.tipo === 'cac' ? s.alc : 1.6) + s.radio + obj.f.s.radio;
+        const libre = f.postura === 'mantener' && !(o && o.tipo === 'atacar') ? 3 : 12;
+        if (d < alc + libre && !(f.movimiento && o && o.tipo === 'mover' && d > alc + 1)) {
+          if (d > alc * 0.92) { tx = obj.x; tz = obj.z; }
+          else { tx = m.x; tz = m.z; quieto = true; }
+          m.ang = ang(obj.x - m.x, obj.z - m.z);
+          if (d <= alc + 0.3 && m.cd <= 0) { this.golpear(m, obj); atacando = true; }
+        }
+      } else if (!f.movimiento || f.postura === 'mantener') {
+        // a distancia: disparar si está en alcance
+        const alc = s.alc * (this.alturaVentaja(f, obj.f) ? 1.1 : 1);
+        if (d <= alc && (!s.minAlc || d >= s.minAlc)) {
+          m.ang = ang(obj.x - m.x, obj.z - m.z);
+          if (m.cd <= 0) { this.disparar(m, obj); atacando = true; }
+        }
+      }
+    }
+    if (atacando) { m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
+
+    // ---- moverse hacia el objetivo con separación ----
+    let dx = tx - m.x, dz = tz - m.z; const d = Math.hypot(dx, dz);
+    const vmax = s.vel * f.mods.vel * f.velMult * this.mapa.velocidadEn(m.x, m.z) * (f.movimiento ? 1.25 : 1.1);
+    let vx = 0, vz = 0;
+    if (!quieto && d > 0.15) { const v = Math.min(vmax, d * 2.5); vx = dx / d * v; vz = dz / d * v; }
+    // separación
+    const R = s.radio;
+    this.rejilla.cerca(m.x, m.z, R + 1.7, o2 => {
+      if (o2 === m) return;
+      const rx = m.x - o2.x, rz = m.z - o2.z, dd = Math.hypot(rx, rz), min = R + o2.f.s.radio;
+      if (dd < min && dd > 0.0001) {
+        const empuje = (min - dd) / min * (o2.f.equipo !== f.equipo ? 6 : 4) * (o2.f.s.masa || 1) / (s.masa || 1);
+        vx += rx / dd * empuje; vz += rz / dd * empuje;
+      } else if (dd <= 0.0001) { vx += (this.rand() - 0.5); vz += (this.rand() - 0.5); }
+    });
+    const nx = m.x + vx * dt, nz = m.z + vz * dt;
+    if (this.mapa.transitable(nx, nz)) { m.x = nx; m.z = nz; }
+    else if (this.mapa.transitable(nx, m.z)) m.x = nx;
+    else if (this.mapa.transitable(m.x, nz)) m.z = nz;
+    else if (!this.mapa.transitable(m.x, m.z)) { const p = this.mapa.puntoLibre(m.x, m.z); m.x += (p.x - m.x) * 0.2; m.z += (p.z - m.z) * 0.2; }
+    m.x = Math.min(Math.max(m.x, 0.5), this.mapa.ancho - 0.5); m.z = Math.min(Math.max(m.z, 0.5), this.mapa.alto - 0.5);
+    const rap = Math.hypot(vx, vz);
+    m.rapidez = rap;
+    if (!obj || s.tipo !== 'cac' || !atacando) {
+      if (rap > 0.4 && !(obj && d < 3)) m.ang = lerpAng(m.ang, ang(vx, vz), Math.min(1, dt * 8));
+      else if (!obj) m.ang = lerpAng(m.ang, f.dir, Math.min(1, dt * 4));
+    }
+    // la carga se prepara al moverse rápido
+    if (s.carga > 1) { if (rap > s.vel * 0.7) m.cargaT = Math.min(2, m.cargaT + dt); else m.cargaT = Math.max(0, m.cargaT - dt * 2); }
+    m.y = this.mapa.alturaPaso(m.x, m.z);
+  }
+
+  elegirObjetivo(m) {
+    const f = m.f, s = f.s, o = f.orden;
+    const pref = o && o.tipo === 'atacar' ? o.objetivo : null;
+    const r = s.tipo === 'cac' ? 14 : s.alc * 1.1;
+    let mejor = null, md = Infinity;
+    this.rejilla.cerca(m.x, m.z, Math.min(r, 30), e => {
+      if (e.f.equipo === f.equipo || !e.vivo) return;
+      if (!this.esVisible(f.equipo, e.f)) return;
+      let d = dist2(m, e);
+      if (s.minAlc && d < s.minAlc * s.minAlc) return;
+      if (pref && e.f !== pref) d *= s.tipo === 'cac' ? 2.2 : 4;
+      if (s.antiCab && e.f.cat === 'caballeria') d *= 0.6;
+      d *= 0.85 + this.rand() * 0.3;
+      if (d < md) { md = d; mejor = e; }
+    });
+    if (!mejor && s.tipo !== 'cac' && r > 30) {
+      // largo alcance: buscar en formaciones enemigas cercanas
+      const cand = (pref && pref.viva ? [pref] : f.enemigosCerca);
+      for (const g of cand) {
+        for (const e of g.miembros) if (e.vivo) {
+          const d = dist2(m, e);
+          if (d < r * r && (!s.minAlc || d > s.minAlc * s.minAlc) && d < md) { md = d; mejor = e; }
+        }
+        if (mejor) break;
+      }
+    }
+    if (!mejor && pref && pref.viva && s.tipo === 'cac') {
+      for (const e of pref.miembros) if (e.vivo) { const d = dist2(m, e); if (d < md) { md = d; mejor = e; } }
+    }
+    return mejor;
+  }
+
+  // multiplicador por flanco (frente 1, lado 1.3, retaguardia 1.6)
+  flanco(atacante, objetivo) {
+    const fo = objetivo.f;
+    if (fo.s.n <= 1 && !fo.esGeneral) return 1;
+    const fx = Math.sin(fo.dir), fz = Math.cos(fo.dir);
+    const dx = atacante.x - fo.centro.x, dz = atacante.z - fo.centro.z, l = Math.hypot(dx, dz) || 1;
+    const c = (dx * fx + dz * fz) / l;
+    return c > 0.4 ? 1 : c < -0.4 ? 1.6 : 1.3;
+  }
+
+  danio(m, obj, base, opciones = {}) {
+    const fo = obj.f;
+    let def = fo.s.def * fo.mods.def;
+    if (fo.raza === 'silvanos' && this.mapa.tipoSuelo(obj.x, obj.z).clave === 'bosque') def *= 1.2;
+    if (opciones.perfora) def *= 1 - opciones.perfora;
+    let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
+    return d;
+  }
+
+  golpear(m, obj) {
+    const f = m.f, s = f.s;
+    let atk = (s.tipo === 'cac' ? s.atk : (s.cac || 3)) * f.mods.atk * (s.mecanica ? f.mods.atkMec : 1);
+    atk *= this.flanco(m, obj);
+    if (m.y - obj.y > 1.5) atk *= 1.15;
+    if (s.antiCab && obj.f.cat === 'caballeria') atk *= s.antiCab;
+    // carga
+    if (s.carga > 1 && m.cargaT > 1.2) {
+      const fo = obj.f;
+      const frontal = this.flanco(m, obj) === 1;
+      if (fo.cat === 'lanceros' && frontal && !fo.enMovimientoRapido) {
+        // los lanceros frenan la carga y devuelven el golpe
+        this.aplicarDanio(m, this.danio(obj, m, fo.s.atk * 2.2 * fo.mods.atk), obj);
+        this.emit('frenazo', { m, obj });
+      } else if (!fo.mods.antiCarga) {
+        atk *= s.carga * f.mods.carga;
+        // empujón
+        const dx = obj.x - m.x, dz = obj.z - m.z, l = Math.hypot(dx, dz) || 1;
+        const px = obj.x + dx / l * 1.4, pz = obj.z + dz / l * 1.4;
+        if (this.mapa.transitable(px, pz)) { obj.x = px; obj.z = pz; }
+        this.emit('carga', { m, obj });
+      }
+      m.cargaT = 0;
+    }
+    this.aplicarDanio(obj, this.danio(m, obj, atk), m);
+    // golpes en arco (colosos)
+    if (s.golpes > 1) {
+      let extra = s.golpes - 1;
+      this.rejilla.cerca(obj.x, obj.z, 2.8, e => {
+        if (extra <= 0 || e === obj || !e.vivo || e.f.equipo === f.equipo) return;
+        this.aplicarDanio(e, this.danio(m, e, atk * 0.8), m); extra--;
+      });
+    }
+    this.emit('golpe', { m, obj });
+  }
+
+  disparar(m, obj) {
+    const f = m.f, s = f.s;
+    const d = Math.sqrt(dist2(m, obj));
+    f.ultimoDisparo = this.t;
+    if (s.tipo === 'arco') {
+      let prec = s.prec + f.mods.prec;
+      prec *= 1 - 0.3 * (d / s.alc);
+      const cob = this.mapa.tipoSuelo(obj.x, obj.z).cobertura || 0;
+      prec *= 1 - cob;
+      const acierta = this.rand() < prec;
+      const vel = 34, t = d / vel + 0.15;
+      const err = acierta ? 0 : 1.5 + this.rand() * 3;
+      const a = this.rand() * Math.PI * 2;
+      this.proyectiles.push({ tipo: 'flecha', de: m, obj: acierta ? obj : null, x0: m.x, z0: m.z, y0: m.y + 1.4,
+        x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1, t: 0, dur: t, arco: d * 0.12,
+        danio: s.atk * f.mods.atk * f.mods.atkDist * (m.y - obj.y > 1.5 ? 1.15 : 1), equipo: f.equipo, raza: f.raza });
+      this.emit('disparo', { m, tipo: 'flecha' });
+    } else if (s.tipo === 'magia') {
+      const prec = s.prec + f.mods.prec;
+      const err = this.rand() < prec ? 0.3 : 2 + this.rand() * 2, a = this.rand() * Math.PI * 2;
+      this.proyectiles.push({ tipo: 'magia', de: m, x0: m.x, z0: m.z, y0: m.y + 1.6, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 0.8,
+        t: 0, dur: d / 22 + 0.1, arco: d * 0.05, danio: s.atk * f.mods.atk * f.mods.atkDist, area: s.area, perfora: s.perfora, equipo: f.equipo, raza: f.raza });
+      this.emit('disparo', { m, tipo: 'magia' });
+    } else if (s.tipo === 'canon') {
+      const prec = s.prec + f.mods.prec * 0.5;
+      const err = (1 - prec) * (2 + d / 8) * this.rand(), a = this.rand() * Math.PI * 2;
+      this.proyectiles.push({ tipo: 'bala', de: m, x0: m.x, z0: m.z, y0: m.y + 1.4, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y,
+        t: 0, dur: d / 30 + 0.6, arco: d * 0.3, danio: s.atk * f.mods.atk * f.mods.atkMec, area: s.area, equipo: f.equipo, raza: f.raza });
+      this.emit('disparo', { m, tipo: 'bala' });
+    }
+  }
+
+  moverProyectiles(dt) {
+    const quedan = [];
+    for (const p of this.proyectiles) {
+      p.t += dt;
+      if (p.t < p.dur) { quedan.push(p); continue; }
+      if (p.tipo === 'flecha') {
+        if (p.obj && p.obj.vivo) this.aplicarDanio(p.obj, this.danio(p.de, p.obj, p.danio), p.de);
+      } else {
+        // explosión de área
+        let n = 0;
+        this.rejilla.cerca(p.x1, p.z1, p.area, e => {
+          if (!e.vivo || e.f.equipo === p.equipo) return;
+          const d = Math.hypot(e.x - p.x1, e.z - p.z1); if (d > p.area) return;
+          const caida = 1 - 0.6 * d / p.area * (e.f.forma === 'dispersa' ? 1.3 : 1);
+          this.aplicarDanio(e, this.danio(p.de, e, p.danio * Math.max(0.1, caida), { perfora: p.perfora }), p.de); n++;
+          if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1; e.x += (e.x - p.x1) / l * 0.8; e.z += (e.z - p.z1) / l * 0.8; }
+        });
+        this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza });
+      }
+      if (p.tipo === 'flecha') this.emit('impacto', { x: p.x1, z: p.z1, acierto: !!p.obj });
+    }
+    this.proyectiles = quedan;
+  }
+
+  aplicarDanio(obj, d, atacante) {
+    if (!obj.vivo) return;
+    obj.hp -= d;
+    const f = obj.f; f.ultimoDanio = this.t;
+    if (atacante && atacante.f) { f.ultimoAtacante = atacante.f; atacante.f.ultimoDisparo = Math.max(atacante.f.ultimoDisparo || -99, this.t - 1.5); }
+    this.emit('danio', { obj, d, atacante });
+    // respuesta: si está quieto sin orden y le atacan, se defiende
+    if (!f.orden && atacante && atacante.f && atacante.f.viva && f.postura !== 'mantener' && !f.esGeneral) {
+      if (!f.enemigosCerca.includes(atacante.f)) f.enemigosCerca.push(atacante.f);
+      this.visibles[f.equipo].add(atacante.f.id);
+    }
+    if (obj.hp <= 0) {
+      obj.hp = 0; obj.vivo = false; obj.muerteT = 0.0001; obj.objetivo = null;
+      this.bajas[f.equipo] += 1;
+      this.emit('muerte', { obj, atacante });
+      if (!f.viva) this.emit('formacionDestruida', { f });
+    }
+  }
+}
+
+function lerpAng(a, b, t) { return a + normAng(b - a) * t; }
+export { normAng, ang, dist2 };

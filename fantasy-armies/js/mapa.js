@@ -1,0 +1,155 @@
+// Datos de un escenario (sin dependencias de dibujo): alturas, suelos, objetos y zonas.
+// Lo usan el juego, la IA, el buscador de rutas y el editor de mapas.
+import { SUELOS, OBJETO } from './datos.js';
+
+export const CELDA = 2; // metros por celda
+
+export class Mapa {
+  constructor(ancho = 200, alto = 140) {
+    this.nombre = 'Nuevo escenario';
+    this.descripcion = '';
+    this.ancho = ancho; this.alto = alto;
+    this.gw = Math.round(ancho / CELDA); this.gh = Math.round(alto / CELDA);
+    this.alturas = new Float32Array((this.gw + 1) * (this.gh + 1));
+    this.suelo = new Uint8Array(this.gw * this.gh);
+    this.nivelAgua = -0.8;
+    this.objetos = []; // { t, x, z, r, s }
+    this.zonas = {
+      despliegue: [{ x: 20, z: this.alto - 40, w: this.ancho - 40, h: 30 }, { x: 20, z: 10, w: this.ancho - 40, h: 30 }],
+      base: [{ x: this.ancho / 2, z: this.alto - 14 }, { x: this.ancho / 2, z: 14 }],
+    };
+    this.bloqueo = null;
+  }
+
+  // ---- consultas ----
+  idxV(i, j) { return j * (this.gw + 1) + i; }
+  celdaDe(x, z) { return [Math.floor(x / CELDA), Math.floor(z / CELDA)]; }
+  dentro(i, j) { return i >= 0 && j >= 0 && i < this.gw && j < this.gh; }
+
+  altura(x, z) {
+    const fx = Math.min(Math.max(x / CELDA, 0), this.gw - 0.0001), fz = Math.min(Math.max(z / CELDA, 0), this.gh - 0.0001);
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    const a = this.alturas, w = this.gw + 1;
+    const h00 = a[j * w + i], h10 = a[j * w + i + 1], h01 = a[(j + 1) * w + i], h11 = a[(j + 1) * w + i + 1];
+    return (h00 * (1 - u) + h10 * u) * (1 - v) + (h01 * (1 - u) + h11 * u) * v;
+  }
+  // Altura sobre la que caminan las tropas (los puentes las elevan por encima del agua).
+  alturaPaso(x, z) {
+    const h = this.altura(x, z);
+    if (this.puentes) for (const p of this.puentes) {
+      const dx = x - p.x, dz = z - p.z, c = Math.cos(p.r), s = Math.sin(p.r);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c; // a coordenadas locales del puente (largo en X)
+      if (Math.abs(lx) < p.largo / 2 && Math.abs(lz) < p.ancho / 2) {
+        const t = 1 - Math.pow(Math.abs(lx) / (p.largo / 2), 2);
+        return Math.max(h, p.y0 + p.alto * t);
+      }
+    }
+    return h;
+  }
+  tipoSuelo(x, z) {
+    const [i, j] = this.celdaDe(x, z);
+    if (!this.dentro(i, j)) return SUELOS[0];
+    return SUELOS[this.suelo[j * this.gw + i]] || SUELOS[0];
+  }
+  transitable(x, z) {
+    const [i, j] = this.celdaDe(x, z);
+    if (!this.dentro(i, j)) return false;
+    return this.bloqueo[j * this.gw + i] === 0;
+  }
+  transitableCelda(i, j) { return this.dentro(i, j) && this.bloqueo[j * this.gw + i] === 0; }
+  velocidadEn(x, z) {
+    const [i, j] = this.celdaDe(x, z);
+    if (!this.dentro(i, j)) return 0.5;
+    if (this.esPuente && this.esPuente[j * this.gw + i]) return 1.1;
+    return SUELOS[this.suelo[j * this.gw + i]].vel || 0.5;
+  }
+
+  // Calcula la rejilla de bloqueo a partir del agua, los objetos y los bordes.
+  calcularBloqueo() {
+    const { gw, gh } = this;
+    const b = new Uint8Array(gw * gh), pu = new Uint8Array(gw * gh);
+    for (let k = 0; k < gw * gh; k++) if (SUELOS[this.suelo[k]] && SUELOS[this.suelo[k]].agua) b[k] = 1;
+    this.puentes = [];
+    for (const o of this.objetos) {
+      const def = OBJETO[o.t]; if (!def) continue;
+      if (def.puente) {
+        const largo = (def.largo || 16) * o.s, ancho = 5 * o.s;
+        const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 1.2 * o.s };
+        // los extremos del puente toman la altura de las orillas
+        const c = Math.cos(p.r), s = Math.sin(p.r);
+        const e1 = this.altura(o.x + c * largo / 2, o.z - s * largo / 2), e2 = this.altura(o.x - c * largo / 2, o.z + s * largo / 2);
+        p.y0 = Math.max(this.nivelAgua + 0.3, Math.min(e1, e2));
+        this.puentes.push(p);
+        this.recorrerRect(p, (i, j) => { b[j * gw + i] = 0; pu[j * gw + i] = 1; });
+        continue;
+      }
+      const rad = (def.bloqueo || 0) * (o.s || 1);
+      if (rad <= 0.5) continue;
+      const i0 = Math.floor((o.x - rad) / CELDA), i1 = Math.floor((o.x + rad) / CELDA);
+      const j0 = Math.floor((o.z - rad) / CELDA), j1 = Math.floor((o.z + rad) / CELDA);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if (!this.dentro(i, j)) continue;
+        const cx = (i + 0.5) * CELDA - o.x, cz = (j + 0.5) * CELDA - o.z;
+        if (cx * cx + cz * cz <= rad * rad) b[j * gw + i] = 1;
+      }
+    }
+    // Los puentes vuelven a abrir el paso aunque haya objetos encima.
+    for (let k = 0; k < gw * gh; k++) if (pu[k]) b[k] = 0;
+    this.bloqueo = b; this.esPuente = pu;
+    return b;
+  }
+  recorrerRect(p, fn) {
+    const c = Math.cos(p.r), s = Math.sin(p.r);
+    const R = Math.hypot(p.largo, p.ancho) / 2;
+    const i0 = Math.floor((p.x - R) / CELDA), i1 = Math.floor((p.x + R) / CELDA);
+    const j0 = Math.floor((p.z - R) / CELDA), j1 = Math.floor((p.z + R) / CELDA);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      if (!this.dentro(i, j)) continue;
+      const dx = (i + 0.5) * CELDA - p.x, dz = (j + 0.5) * CELDA - p.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) <= p.largo / 2 + 0.5 && Math.abs(lz) <= p.ancho / 2) fn(i, j);
+    }
+  }
+
+  // Punto transitable más cercano (búsqueda en anillos).
+  puntoLibre(x, z) {
+    if (this.transitable(x, z)) return { x, z };
+    const [ci, cj] = this.celdaDe(x, z);
+    for (let r = 1; r < 40; r++) {
+      let mejor = null, md = Infinity;
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+        if (!this.transitableCelda(i, j)) continue;
+        const px = (i + 0.5) * CELDA, pz = (j + 0.5) * CELDA, d = (px - x) ** 2 + (pz - z) ** 2;
+        if (d < md) { md = d; mejor = { x: px, z: pz }; }
+      }
+      if (mejor) return mejor;
+    }
+    return { x: this.ancho / 2, z: this.alto / 2 };
+  }
+
+  // ---- guardar / cargar ----
+  aJSON() {
+    const r1 = v => Math.round(v * 10) / 10;
+    return {
+      formato: 'fantasy-armies-mapa', version: 1,
+      nombre: this.nombre, descripcion: this.descripcion,
+      ancho: this.ancho, alto: this.alto, nivelAgua: this.nivelAgua,
+      alturas: Array.from(this.alturas, r1),
+      suelo: Array.from(this.suelo).join(''),
+      objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100 })),
+      zonas: JSON.parse(JSON.stringify(this.zonas)),
+    };
+  }
+  static desdeJSON(d) {
+    const m = new Mapa(d.ancho, d.alto);
+    m.nombre = d.nombre || 'Escenario'; m.descripcion = d.descripcion || '';
+    m.nivelAgua = d.nivelAgua ?? -0.8;
+    if (d.alturas && d.alturas.length === m.alturas.length) m.alturas.set(d.alturas);
+    if (d.suelo && d.suelo.length === m.suelo.length) for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = +d.suelo[k] || 0;
+    m.objetos = (d.objetos || []).filter(o => OBJETO[o.t]).map(o => ({ ...o, s: o.s || 1, r: o.r || 0 }));
+    if (d.zonas) m.zonas = d.zonas;
+    m.calcularBloqueo();
+    return m;
+  }
+}

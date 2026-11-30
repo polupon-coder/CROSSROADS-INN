@@ -1,0 +1,75 @@
+// Inteligencia artificial de un ejército. Da órdenes con la misma interfaz que el jugador
+// (mundo.ordenar), solo conoce las unidades enemigas visibles y delega la estrategia en el modo.
+import { DIFICULTADES } from '../datos.js';
+import { EstrategiaAniquilacion } from './estrategias.js';
+
+export class IA {
+  constructor(partida, equipo, dificultad = 'normal') {
+    this.partida = partida; this.mundo = partida.mundo; this.equipo = equipo;
+    this.dif = DIFICULTADES.find(d => d.id === dificultad) || DIFICULTADES[1];
+    this.t = 0.5;
+    this.estrategia = partida.modo.crearEstrategiaIA(this) || new EstrategiaAniquilacion(this);
+  }
+  actualizar(dt) {
+    if (this.mundo.terminado) return;
+    this.t -= dt;
+    if (this.t > 0) return;
+    this.t = this.dif.reaccion * (0.8 + Math.random() * 0.4);
+    this.estrategia.pensar();
+  }
+
+  // ----- utilidades para las estrategias -----
+  get propias() { return this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva); }
+  get tropas() { return this.propias.filter(f => !f.esGeneral); }
+  get enemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva && this.mundo.esVisible(this.equipo, f)); }
+  get todasEnemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva); }
+  get rival() { return 1 - this.equipo; }
+
+  centroide(lista) {
+    if (!lista.length) return null;
+    let x = 0, z = 0, n = 0;
+    for (const f of lista) { const w = f.nVivos; x += f.centro.x * w; z += f.centro.z * w; n += w; }
+    return { x: x / n, z: z / n };
+  }
+  dist(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
+
+  // Puntúa objetivos según distancia, contrapartidas entre unidades y salud restante.
+  mejorObjetivo(f, candidatos, extra) {
+    let mejor = null, ms = Infinity;
+    for (const g of candidatos) {
+      let s = this.dist(f.centro, g.centro);
+      if (f.cat === 'lanceros' && g.cat === 'caballeria') s *= 0.5;
+      if (f.cat === 'caballeria') { if (['arqueros', 'arcanistas', 'artilleria'].includes(g.cat)) s *= 0.4; if (g.cat === 'lanceros') s *= 2.5; }
+      if (f.cat === 'infanteria' && g.cat === 'lanceros') s *= 0.8;
+      if (f.cat === 'colosos' && (g.cat === 'infanteria' || g.cat === 'lanceros')) s *= 0.8;
+      if (f.cat === 'artilleria') s *= 1 / Math.sqrt(Math.max(1, g.nVivos)) * 2;
+      if (f.esDistancia && g.esGeneral) s *= 0.9;
+      if (this.dif.enfoque) s *= 0.6 + 0.4 * g.fraccion;
+      if (extra) s *= extra(g);
+      if (s < ms) { ms = s; mejor = g; }
+    }
+    return mejor;
+  }
+
+  // Da una orden solo si cambia algo (evita recalcular rutas sin necesidad).
+  mover(f, x, z, dir, cols) {
+    const o = f.orden;
+    if (o && o.tipo === 'mover' && Math.hypot(o.x - x, o.z - z) < 4) return;
+    if (!o && Math.hypot(f.pos.x - x, f.pos.z - z) < 4) { if (dir != null) f.dirObjetivo = dir; return; }
+    this.mundo.ordenar(f, { tipo: 'mover', x, z, dir, cols });
+  }
+  atacar(f, g) {
+    const o = f.orden;
+    if (o && o.tipo === 'atacar' && o.objetivo === g) return;
+    this.mundo.ordenar(f, { tipo: 'atacar', objetivo: g });
+  }
+  detener(f) { if (f.orden) this.mundo.ordenar(f, { tipo: 'detener' }); }
+
+  // Punto de referencia del enemigo: su centroide visible o, si no se ve, su zona de despliegue.
+  frenteEnemigo() {
+    const vis = this.enemigas.filter(f => !f.esGeneral);
+    if (vis.length) return this.centroide(vis);
+    const z = this.mundo.mapa.zonas.despliegue[this.rival];
+    return { x: z.x + z.w / 2, z: z.z + z.h / 2 };
+  }
+}

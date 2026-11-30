@@ -1,0 +1,202 @@
+// FANTASY ARMIES — datos del juego: razas, categorías de unidades, generales, terrenos y objetos de mapa.
+// Todos los valores son configurables: el resto del juego los lee de aquí.
+
+export const RAZAS = [
+  { id: 'humanos',   nombre: 'Humanos',   color: '#3d6fd6', bandera: 'bandera_humanos',   estandarte: 'estandarte_humanos',   desc: 'Equilibrados y disciplinados.',
+    mod: { hp: 1, atk: 1, def: 1, vel: 1, alc: 1, prec: 0 }, altura: 1.8 },
+  { id: 'elfos',     nombre: 'Elfos',     color: '#9b5de5', bandera: 'bandera_elfos',     estandarte: 'estandarte_elfos',     desc: 'Ágiles, precisos y letales a distancia.',
+    mod: { hp: 0.9, atk: 1, def: 0.9, vel: 1.1, alc: 1.15, prec: 0.12 }, altura: 1.9 },
+  { id: 'enanos',    nombre: 'Enanos',    color: '#2bb3c0', bandera: 'bandera_enanos',    estandarte: 'estandarte_enanos',    desc: 'Duros como la roca. Lentos pero resistentes.',
+    mod: { hp: 1.15, atk: 1, def: 1.3, vel: 0.85, alc: 1, prec: 0 }, altura: 1.4 },
+  { id: 'orcos',     nombre: 'Orcos',     color: '#c0392b', bandera: 'bandera_orcos',     estandarte: 'estandarte_orcos',     desc: 'Brutales en el cuerpo a cuerpo.',
+    mod: { hp: 1.1, atk: 1.2, def: 0.85, vel: 1, alc: 1, prec: -0.05 }, altura: 2.1 },
+  { id: 'gnomos',    nombre: 'Gnomos',    color: '#16a596', bandera: 'bandera_gnomos',    estandarte: 'estandarte_gnomos',    desc: 'Ingenieros: artillería y máquinas superiores.',
+    mod: { hp: 0.85, atk: 0.95, def: 0.95, vel: 0.95, alc: 1.05, prec: 0.05 }, altura: 1.15,
+    extra: { artilleria: { atk: 1.25, cad: 0.85 }, colosos: { atk: 1.2, hp: 1.1 }, arcanistas: { atk: 1.1 } } },
+  { id: 'bestiales', nombre: 'Bestiales', color: '#e67e22', bandera: 'bandera_bestiales', estandarte: 'estandarte_bestiales', desc: 'Rápidos y feroces. Cargas devastadoras.',
+    mod: { hp: 1.05, atk: 1.1, def: 0.9, vel: 1.15, alc: 0.95, prec: -0.05, carga: 1.3 }, altura: 2.2 },
+  { id: 'silvanos',  nombre: 'Silvanos',  color: '#7d9b2f', bandera: 'bandera_silvanos',  estandarte: 'estandarte_silvanos',  desc: 'Guardianes del bosque. Se regeneran.',
+    mod: { hp: 1.2, atk: 0.95, def: 1, vel: 0.95, alc: 1, prec: 0, regen: 0.4 }, altura: 2.0 },
+];
+export const RAZA = Object.fromEntries(RAZAS.map(r => [r.id, r]));
+
+// Categorías de unidades. Las estadísticas son por integrante.
+// n: integrantes · coste: puntos · hp: salud · atk: ataque · def: defensa · vel: m/s · alc: alcance (m)
+// cad: segundos entre ataques · tipo: 'cac' cuerpo a cuerpo, 'arco' proyectil, 'magia' área, 'canon' área parabólica
+export const CATEGORIAS = [
+  { id: 'infanteria', nombre: 'Infantería', modelo: 'infanteria', n: 12, coste: 10, hp: 100, atk: 7, def: 5, vel: 3.2, alc: 1.6, cad: 1.2, tipo: 'cac', radio: 0.45, sep: 1.5, cols: 6,
+    desc: 'Línea de batalla versátil.', bandera: true },
+  { id: 'lanceros', nombre: 'Lanceros', modelo: 'lancero', n: 12, coste: 10, hp: 100, atk: 6, def: 6, vel: 3.0, alc: 2.6, cad: 1.3, tipo: 'cac', radio: 0.45, sep: 1.5, cols: 6,
+    antiCab: 2.4, desc: 'Frenan cargas. Letales contra caballería.', bandera: true },
+  { id: 'caballeria', nombre: 'Caballería', modelo: 'caballeria', n: 6, coste: 16, hp: 180, atk: 9, def: 4, vel: 7.0, alc: 1.9, cad: 1.3, tipo: 'cac', radio: 0.95, sep: 2.6, cols: 3,
+    carga: 2.2, masa: 3, desc: 'Rápida. Cargas por los flancos.', bandera: true },
+  { id: 'arqueros', nombre: 'Arqueros', modelo: 'arquero', n: 10, coste: 12, hp: 70, atk: 6, def: 2, vel: 3.2, alc: 28, cad: 2.2, tipo: 'arco', prec: 0.62, cac: 3, radio: 0.45, sep: 1.6, cols: 5,
+    desc: 'Disparan a gran distancia. Frágiles de cerca.', bandera: true },
+  { id: 'arcanistas', nombre: 'Arcanistas', modelo: 'mago', n: 5, coste: 15, hp: 80, atk: 14, def: 2, vel: 3.0, alc: 19, cad: 3.6, tipo: 'magia', area: 2.6, prec: 0.8, perfora: 0.5, cac: 3, radio: 0.5, sep: 2.0, cols: 5,
+    desc: 'Proyectiles arcanos de área que ignoran armadura.', bandera: true },
+  { id: 'artilleria', nombre: 'Artillería', modelo: 'artilleria', n: 2, coste: 18, hp: 220, atk: 38, def: 3, vel: 1.7, alc: 48, minAlc: 10, cad: 7, tipo: 'canon', area: 3.6, prec: 0.5, cac: 2, radio: 1.5, sep: 5, cols: 2,
+    mecanica: true, desc: 'Gran alcance y daño de área. Indefensa de cerca.', bandera: false },
+  { id: 'colosos', nombre: 'Colosos', modelo: 'golem', n: 1, coste: 22, hp: 1100, atk: 30, def: 9, vel: 2.6, alc: 2.9, cad: 2.0, tipo: 'cac', golpes: 3, radio: 1.6, sep: 4, cols: 1,
+    masa: 10, mecanica: true, desc: 'Gigante que arrasa varias filas de un golpe.', bandera: false },
+];
+export const CATEGORIA = Object.fromEntries(CATEGORIAS.map(c => [c.id, c]));
+
+// Octava categoría, exclusiva de ASESINATO DEL GENERAL.
+export const GENERAL_BASE = { id: 'general', nombre: 'General', modelo: 'general', n: 1, coste: 0, hp: 350, atk: 9, def: 6, vel: 3.8, alc: 2, cad: 1.0, tipo: 'cac',
+  radio: 0.7, sep: 2, cols: 1, liderazgo: 12, recarga: 45, bandera: false };
+
+// Generales por raza: modificadores, aura pasiva (radio de liderazgo) y habilidad activa.
+// aura/efecto: multiplicadores aplicados a las tropas aliadas dentro del radio.
+export const GENERALES = {
+  humanos:   { nombre: 'Caballero comandante', mod: { hp: 1, atk: 1, def: 1.1, vel: 1 },
+    aura: { def: 1.15, atk: 1.05 }, habilidad: { nombre: 'Disciplina de batalla', radio: 16, dur: 12, recarga: 45, efecto: { def: 1.35, atk: 1.15 },
+    desc: '+35% defensa y +15% ataque a las tropas cercanas.' } },
+  elfos:     { nombre: 'Comandante elfo', mod: { hp: 0.9, atk: 1, def: 0.9, vel: 1.25 },
+    aura: { prec: 0.1, atkDist: 1.1 }, habilidad: { nombre: 'Precisión ancestral', radio: 20, dur: 12, recarga: 45, efecto: { prec: 0.35, atkDist: 1.3 },
+    desc: 'Los ataques a distancia cercanos aciertan casi siempre y hacen +30% de daño.' } },
+  enanos:    { nombre: 'Señor de la guerra', mod: { hp: 1.3, atk: 1, def: 1.35, vel: 0.85 },
+    aura: { def: 1.2 }, habilidad: { nombre: 'Defensa inquebrantable', radio: 16, dur: 12, recarga: 45, efecto: { def: 1.7, antiCarga: true },
+    desc: '+70% defensa e inmunidad a las cargas.' } },
+  orcos:     { nombre: 'Caudillo', mod: { hp: 1.15, atk: 1.35, def: 0.95, vel: 1 },
+    aura: { atk: 1.12 }, habilidad: { nombre: 'Furia de guerra', radio: 30, dur: 12, recarga: 45, efecto: { atk: 1.45, vel: 1.15 },
+    desc: '+45% ataque y +15% velocidad a todo el ejército cercano.' } },
+  gnomos:    { nombre: 'Comandante ingeniero', mod: { hp: 0.85, atk: 0.9, def: 1, vel: 1 },
+    aura: { atkMec: 1.2, cadMec: 0.9 }, habilidad: { nombre: 'Sobrecarga mecánica', radio: 40, dur: 12, recarga: 45, efecto: { atkMec: 1.3, cadMec: 0.5 },
+    desc: 'La artillería y los colosos atacan el doble de rápido y con +30% de daño.' } },
+  bestiales: { nombre: 'Líder de la manada', mod: { hp: 1.1, atk: 1.15, def: 0.9, vel: 1.3 },
+    aura: { vel: 1.1, carga: 1.2 }, habilidad: { nombre: 'Llamada de la manada', radio: 18, dur: 12, recarga: 45, efecto: { vel: 1.35, carga: 1.6 },
+    desc: '+35% velocidad y cargas un 60% más fuertes.' } },
+  silvanos:  { nombre: 'Guardián ancestral', mod: { hp: 1.3, atk: 0.95, def: 1.1, vel: 0.9 },
+    aura: { regen: 0.8 }, habilidad: { nombre: 'Regeneración natural', radio: 16, dur: 12, recarga: 45, efecto: { regenPct: 0.035, def: 1.15 },
+    desc: 'Las tropas cercanas recuperan un 3,5% de su salud por segundo.' } },
+};
+
+// Estadísticas finales de un integrante de una categoría para una raza.
+export function stats(razaId, catId) {
+  const r = RAZA[razaId];
+  const base = catId === 'general' ? GENERAL_BASE : CATEGORIA[catId];
+  const m = r.mod, x = (r.extra && r.extra[catId]) || {};
+  const s = { ...base };
+  s.hp = Math.round(base.hp * m.hp * (x.hp || 1));
+  s.atk = base.atk * m.atk * (x.atk || 1);
+  s.def = base.def * m.def;
+  s.vel = base.vel * m.vel;
+  s.cad = base.cad * (x.cad || 1);
+  if (base.tipo !== 'cac') s.alc = base.alc * m.alc;
+  s.prec = Math.min(0.97, (base.prec || 0.85) + (m.prec || 0));
+  s.carga = (base.carga || 1) * (base.carga ? (m.carga || 1) : 1);
+  s.regen = m.regen || 0;
+  if (catId === 'general') {
+    const g = GENERALES[razaId].mod;
+    s.hp = Math.round(base.hp * g.hp); s.atk = base.atk * g.atk; s.def = base.def * g.def; s.vel = base.vel * g.vel;
+  }
+  return s;
+}
+
+export function modeloDe(razaId, catId) {
+  const base = catId === 'general' ? GENERAL_BASE : CATEGORIA[catId];
+  return `${razaId}_${base.modelo}`;
+}
+
+// Tamaño en el mundo (metros) de cada modelo.
+export function alturaModelo(razaId, catId) {
+  const h = RAZA[razaId].altura;
+  switch (catId) {
+    case 'caballeria': return Math.max(2.5, h * 1.35);
+    case 'colosos': return 4.8;
+    case 'artilleria': return null; // se escala por longitud
+    case 'general': return h * 1.2;
+    default: return h;
+  }
+}
+
+// Tipos de suelo. vel: multiplicador de velocidad · cobertura: probabilidad de esquivar proyectiles
+export const SUELOS = [
+  { id: 0, clave: 'prado',    nombre: 'Prado',          tex: 'tex/prado.webp',            vel: 1,    color: '#7f9a3e' },
+  { id: 1, clave: 'bosque',   nombre: 'Suelo de bosque', tex: 'tex/tierra_bosque.webp',   vel: 0.8,  cobertura: 0.35, color: '#4e5a2a' },
+  { id: 2, clave: 'tierra',   nombre: 'Tierra seca',    tex: 'tex/tierra_seca.webp',      vel: 1,    color: '#a98a55' },
+  { id: 3, clave: 'camino',   nombre: 'Camino',         tex: 'tex/pbr_camino_arena.webp', vel: 1.2,  color: '#c9ad7c' },
+  { id: 4, clave: 'piedra',   nombre: 'Empedrado',      tex: 'tex/pbr_pavimento_piedra.webp', vel: 1.15, color: '#9b978c' },
+  { id: 5, clave: 'roca',     nombre: 'Roca',           tex: 'tex/granito.webp',          vel: 0.7,  color: '#7d7466' },
+  { id: 6, clave: 'pantano',  nombre: 'Pantano / vado', tex: 'tex/pantano.webp',          vel: 0.55, color: '#5d6b3a' },
+  { id: 7, clave: 'agua',     nombre: 'Agua profunda',  tex: 'tex/arena_rio.webp',        vel: 0,    color: '#3f7fb0', agua: true },
+];
+
+// Objetos de escenario. archivo: assets/props/<archivo>.glb · alto: altura en metros a escala 1
+// ancho: si se da, se escala por la mayor medida horizontal en vez de por la altura
+// bloqueo: radio que bloquea el paso (m, a escala 1); 0 = no bloquea · puente: hace transitable el agua
+export const OBJETOS = [
+  { id: 'arbol_normal_01', nombre: 'Árbol 1', grupo: 'Árboles', alto: 8, bloqueo: 0.8 },
+  { id: 'arbol_normal_02', nombre: 'Árbol 2', grupo: 'Árboles', alto: 8.5, bloqueo: 0.8 },
+  { id: 'arbol_normal_03', nombre: 'Árbol 3', grupo: 'Árboles', alto: 7.5, bloqueo: 0.8 },
+  { id: 'arbol_tipo_b_01', nombre: 'Árbol B', grupo: 'Árboles', alto: 9, bloqueo: 0.8 },
+  { id: 'arbol_tipo_c_01', nombre: 'Árbol C', grupo: 'Árboles', alto: 7, bloqueo: 0.8 },
+  { id: 'arbol_diferente', nombre: 'Árbol singular', grupo: 'Árboles', alto: 10, bloqueo: 1 },
+  { id: 'arbol_diferente_02', nombre: 'Árbol singular 2', grupo: 'Árboles', alto: 8, bloqueo: 0.8 },
+  { id: 'arbol_roto', nombre: 'Árbol roto', grupo: 'Árboles', alto: 5, bloqueo: 0.8 },
+  { id: 'arbol_roto_02', nombre: 'Árbol roto 2', grupo: 'Árboles', alto: 4.5, bloqueo: 0.8 },
+  { id: 'arbol_roto_03', nombre: 'Tronco caído', grupo: 'Árboles', alto: 2.5, bloqueo: 1.2 },
+  { id: 'casa_arbol', nombre: 'Casa árbol', grupo: 'Árboles', alto: 13, bloqueo: 3.5 },
+  { id: 'planta_01', nombre: 'Planta', grupo: 'Plantas', alto: 1.6, bloqueo: 0 },
+  { id: 'planta_base', nombre: 'Matorral', grupo: 'Plantas', alto: 1.2, bloqueo: 0 },
+  { id: 'planta_flor_01', nombre: 'Flores', grupo: 'Plantas', alto: 1.4, bloqueo: 0 },
+  { id: 'planta_palmera', nombre: 'Palmera', grupo: 'Plantas', alto: 9, bloqueo: 0.7 },
+  { id: 'monticulo_verde', nombre: 'Montículo', grupo: 'Plantas', ancho: 8, bloqueo: 3 },
+  { id: 'roca_alta', nombre: 'Roca alta', grupo: 'Rocas', alto: 7, bloqueo: 2.4 },
+  { id: 'roca_alta_02', nombre: 'Roca alta 2', grupo: 'Rocas', alto: 7, bloqueo: 2.4 },
+  { id: 'rocas_normal', nombre: 'Rocas', grupo: 'Rocas', alto: 2.5, bloqueo: 2 },
+  { id: 'rocas_media', nombre: 'Rocas medianas', grupo: 'Rocas', alto: 3.5, bloqueo: 2.5 },
+  { id: 'rocas_pico', nombre: 'Pico rocoso', grupo: 'Rocas', alto: 8, bloqueo: 2.5 },
+  { id: 'rocas_desfiladero', nombre: 'Pared de desfiladero', grupo: 'Rocas', ancho: 16, bloqueo: 5 },
+  { id: 'roca_tipo_b_01', nombre: 'Roca B1', grupo: 'Rocas', alto: 2, bloqueo: 1.2 },
+  { id: 'roca_tipo_b_02', nombre: 'Roca B2', grupo: 'Rocas', alto: 2, bloqueo: 1.2 },
+  { id: 'roca_tipo_b_03', nombre: 'Roca B3', grupo: 'Rocas', alto: 2.2, bloqueo: 1.2 },
+  { id: 'roca_tipo_b_04', nombre: 'Roca B4', grupo: 'Rocas', alto: 2.2, bloqueo: 1.2 },
+  { id: 'roca_ipo_b_05', nombre: 'Roca B5', grupo: 'Rocas', alto: 2.4, bloqueo: 1.2 },
+  { id: 'roca_tipo_c_pack', nombre: 'Pedregal', grupo: 'Rocas', ancho: 7, bloqueo: 0 },
+  { id: 'roca_orca_normal', nombre: 'Roca orca', grupo: 'Rocas', alto: 4, bloqueo: 2 },
+  { id: 'roca_orca_grande', nombre: 'Roca orca grande', grupo: 'Rocas', alto: 7, bloqueo: 3.5 },
+  { id: 'roca_orca_alta_02', nombre: 'Roca orca alta', grupo: 'Rocas', alto: 9, bloqueo: 2.5 },
+  { id: 'roca_orca_plana', nombre: 'Roca orca plana', grupo: 'Rocas', ancho: 9, bloqueo: 3.5 },
+  { id: 'roca_orca_desfiladero', nombre: 'Desfiladero orco', grupo: 'Rocas', ancho: 16, bloqueo: 5.5 },
+  { id: 'roca_orca_especial', nombre: 'Roca orca especial', grupo: 'Rocas', alto: 6, bloqueo: 2.5 },
+  { id: 'puente_01', nombre: 'Puente 1', grupo: 'Puentes', largo: 16, bloqueo: 0, puente: true },
+  { id: 'puente_02', nombre: 'Puente 2', grupo: 'Puentes', largo: 16, bloqueo: 0, puente: true },
+  { id: 'puente_03', nombre: 'Puente 3', grupo: 'Puentes', largo: 16, bloqueo: 0, puente: true },
+  { id: 'ruinas_arcos', nombre: 'Arcos en ruinas', grupo: 'Ruinas', alto: 7, bloqueo: 2 },
+  { id: 'ruinas_muro', nombre: 'Muro en ruinas', grupo: 'Ruinas', ancho: 9, bloqueo: 3 },
+  { id: 'ruinas_muro_02', nombre: 'Muro en ruinas 2', grupo: 'Ruinas', alto: 5, bloqueo: 2.5 },
+  { id: 'ruinas_muro_03', nombre: 'Muro en ruinas 3', grupo: 'Ruinas', ancho: 10, bloqueo: 3 },
+  { id: 'ruinas_pilares', nombre: 'Pilares', grupo: 'Ruinas', alto: 6, bloqueo: 2 },
+  { id: 'ruinas_torre', nombre: 'Torre en ruinas', grupo: 'Ruinas', alto: 11, bloqueo: 3.5 },
+  { id: 'ruinas_zona', nombre: 'Suelo en ruinas', grupo: 'Ruinas', ancho: 22, bloqueo: 0 },
+  { id: 'ruinas_varias', nombre: 'Ruinas varias', grupo: 'Ruinas', ancho: 16, bloqueo: 3 },
+  { id: 'casa_humana', nombre: 'Casa humana', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
+  { id: 'casa_humana_01', nombre: 'Casa humana 1', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
+  { id: 'casa_humana_02', nombre: 'Casa humana 2', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
+  { id: 'casa_humana_03', nombre: 'Casa humana 3', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
+  { id: 'orcos_edificio_01', nombre: 'Fortaleza orca', grupo: 'Edificios', ancho: 16, bloqueo: 6.5 },
+];
+export const OBJETO = Object.fromEntries(OBJETOS.map(o => [o.id, o]));
+
+export const DIFICULTADES = [
+  { id: 'facil', nombre: 'Fácil', reaccion: 3.0, enfoque: false, flanqueo: false, presupuesto: 0.85 },
+  { id: 'normal', nombre: 'Normal', reaccion: 1.6, enfoque: true, flanqueo: false, presupuesto: 1 },
+  { id: 'dificil', nombre: 'Difícil', reaccion: 0.9, enfoque: true, flanqueo: true, presupuesto: 1 },
+  { id: 'experto', nombre: 'Experto', reaccion: 0.5, enfoque: true, flanqueo: true, presupuesto: 1.1 },
+];
+
+export const DURACIONES = [{ s: 300, t: '5 minutos' }, { s: 600, t: '10 minutos' }, { s: 900, t: '15 minutos' }, { s: 0, t: 'Sin límite' }];
+export const PRESUPUESTOS = [50, 100, 150, 200];
+
+export const FORMACIONES = [
+  { id: 'linea', nombre: 'Línea', tecla: '1' },
+  { id: 'bloque', nombre: 'Bloque', tecla: '2' },
+  { id: 'columna', nombre: 'Columna', tecla: '3' },
+  { id: 'dispersa', nombre: 'Dispersa', tecla: '4' },
+];
+export const POSTURAS = [
+  { id: 'agresiva', nombre: 'Agresiva', desc: 'Persigue y ataca a los enemigos cercanos.' },
+  { id: 'defensiva', nombre: 'Defensiva', desc: 'Combate lo que llega y vuelve a su puesto.' },
+  { id: 'mantener', nombre: 'Mantener', desc: 'No se mueve; solo combate en su sitio.' },
+];
