@@ -346,7 +346,7 @@ if (uCuadricula > 0.0) {
 // Rocas en el mismo beige que el puente de piedra
 const BEIGE = [1.02, 0.9, 0.72], BEIGE_OSC = [0.86, 0.76, 0.6];
 const TINTE = { roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE,
-  arbol_normal_01: [1.0, 1.0, 0.95], arbol_normal_03: [1.04, 1.0, 0.86], arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
+  arbol_normal_01: [0.86, 0.97, 0.74], arbol_normal_03: [0.88, 0.97, 0.7], // copas hacia el verde del césped arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
   ruinas_arcos: [1.2, 1.08, 0.88],

@@ -171,6 +171,7 @@ export class Escena {
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);
     this.actualizarEfectos(dt);
+    this.animarFlechas(this.reloj);
     if (this.extra) this.extra(dt);
     this.render();
   }
@@ -218,6 +219,92 @@ export class Escena {
       e.humo.scale.setScalar(e.area * (0.4 + u * 0.9)); e.humo.position.y += dt * 1.2; e.humo.material.opacity = 0.5 * (1 - u);
       return true;
     });
+  }
+
+  // ---------- flechas y anillos de órdenes (animados) ----------
+  texChevrones() {
+    if (this._chev) return this._chev;
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d');
+    x.strokeStyle = '#fff'; x.lineWidth = 11; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(16, 10); x.lineTo(42, 32); x.lineTo(16, 54); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    return (this._chev = t);
+  }
+  matsFlecha(color) {
+    this._mf ||= {};
+    if (this._mf[color]) return this._mf[color];
+    const comun = { transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide };
+    const m = {
+      base: new THREE.MeshBasicMaterial({ color, opacity: 0.45, ...comun }),
+      chev: new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55), map: this.texChevrones(), opacity: 1, ...comun }),
+      punta: new THREE.MeshBasicMaterial({ color, opacity: 0.95, ...comun }),
+      borde: new THREE.MeshBasicMaterial({ color: 0x111111, opacity: 0.35, ...comun }),
+      anillo: new THREE.MeshBasicMaterial({ color, opacity: 0.9, ...comun }),
+    };
+    return (this._mf[color] = m);
+  }
+  animarFlechas(t) {
+    if (this._chev) this._chev.offset.x = -(t * 1.8) % 1; // los chevrones avanzan hacia el destino
+    const p = 0.5 + 0.5 * Math.sin(t * 7);
+    for (const m of Object.values(this._mf || {})) { m.base.opacity = 0.3 + 0.25 * p; m.anillo.opacity = 0.55 + 0.45 * p; m.punta.opacity = 0.75 + 0.25 * p; }
+    for (const c of this.lineasOrden.children) if (c.userData.pulso) { const s = 1 + 0.12 * Math.sin(t * 7 + c.userData.pulso); c.scale.set(s, 1, s); }
+  }
+  // Flecha ancha sobre el terreno: cinta con chevrones animados y punta grande.
+  flechaSuelo(puntos, color, ancho = 1.6) {
+    const M = this.mapa, mats = this.matsFlecha(color);
+    // muestreo de la polilínea cada 0,7 m
+    const pts = [];
+    for (let k = 0; k < puntos.length - 1; k++) {
+      const a = puntos[k], b = puntos[k + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.7));
+      for (let s = 0; s < n; s++) pts.push({ x: a.x + (b.x - a.x) * s / n, z: a.z + (b.z - a.z) * s / n });
+    }
+    pts.push(puntos[puntos.length - 1]);
+    let L = 0; const acc = [0];
+    for (let k = 1; k < pts.length; k++) { L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z); acc.push(L); }
+    const g = new THREE.Group();
+    if (L < 0.5) return g;
+    const largoPunta = Math.min(ancho * 2.2, L * 0.6), cuerpo = L - largoPunta;
+    const y = (x, z) => M.alturaPaso(x, z) + 0.35;
+    const cinta = (w) => {
+      const pos = [], uv = [], idx = [];
+      let fin = 0;
+      for (let k = 0; k < pts.length; k++) {
+        if (acc[k] > cuerpo) { fin = k; break; } fin = k;
+        const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
+        let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+        const p = pts[k], h = y(p.x, p.z);
+        pos.push(p.x - dz * w / 2, h, p.z + dx * w / 2, p.x + dz * w / 2, h, p.z - dx * w / 2);
+        uv.push(acc[k] / ancho, 1, acc[k] / ancho, 0);
+      }
+      const n = pos.length / 6;
+      for (let k = 0; k < n - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      return { geo, ultimo: fin };
+    };
+    const sombra = cinta(ancho * 1.25), base = cinta(ancho), chev = cinta(ancho * 0.8);
+    const add = (geo, mat, orden) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = orden; g.add(m); };
+    add(sombra.geo, mats.borde, 11); add(base.geo, mats.base, 12); add(chev.geo, mats.chev, 13);
+    // punta
+    const k0 = Math.max(0, base.ultimo - 1), pb = pts[k0], pf = pts[pts.length - 1];
+    let dx = pf.x - pb.x, dz = pf.z - pb.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+    const w2 = ancho * 1.35;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([pb.x - dz * w2, y(pb.x, pb.z), pb.z + dx * w2, pb.x + dz * w2, y(pb.x, pb.z), pb.z - dx * w2, pf.x, y(pf.x, pf.z), pf.z], 3));
+    add(geo, mats.punta, 14);
+    return g;
+  }
+  // Anillo grueso y parpadeante sobre el suelo (destino o enemigo objetivo).
+  anilloSuelo(x, z, r, color, conMarcas = false) {
+    const mats = this.matsFlecha(color), g = new THREE.Group();
+    const geo = new THREE.RingGeometry(r - 0.45, r, 40); geo.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(geo, mats.anillo); m.renderOrder = 14; g.add(m);
+    if (conMarcas) for (let k = 0; k < 4; k++) { // muescas de diana
+      const a = k * Math.PI / 2, gm = new THREE.PlaneGeometry(0.4, 1.2); gm.rotateX(-Math.PI / 2); gm.rotateY(-a); gm.translate(Math.cos(a) * (r + 0.3), 0, Math.sin(a) * (r + 0.3));
+      const mm = new THREE.Mesh(gm, mats.anillo); mm.renderOrder = 14; g.add(mm);
+    }
+    g.position.set(x, this.mapa.alturaPaso(x, z) + 0.4, z);
+    g.userData.pulso = (x + z) % 6;
+    return g;
   }
 
   // Línea que sigue el relieve del terreno.

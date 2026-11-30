@@ -125,6 +125,7 @@ export class Batalla {
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
     this.btnMulti = ('ontouchstart' in window) ? h('button', { class: 'btn-icono', title: 'Selección múltiple (tocar varias unidades)', onclick: () => { this.multiTactil = !this.multiTactil; this.btnMulti.classList.toggle('activo', this.multiTactil); } }, '⧉') : null;
+    const btnRotar = h('button', { class: 'btn-icono', title: 'Girar la vista', onclick: () => this.rotarVista() }, '⟳');
     this.btnUnidades = h('button', { class: 'btn-icono activo', title: 'Mostrar u ocultar unidades (U)', onclick: () => this.alternarUnidades() }, '⚔');
     this.btnMapa = h('button', { class: 'btn-icono', title: 'Mapa (M)', onclick: () => this.alternarMapa() }, '🗺');
     this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
@@ -135,7 +136,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnUnidades, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, '⏸ ', h('b', {}, 'PAUSA'));
     capa.append(this.elPausa);
@@ -200,6 +201,12 @@ export class Batalla {
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
 
+  // gira la cámara 90° con una animación corta (útil en móvil, sin teclas Q/E)
+  rotarVista() {
+    const c = this.cam, de = c.yaw, a = de + Math.PI / 2, t0 = performance.now();
+    const paso = () => { const u = Math.min(1, (performance.now() - t0) / 400); c.yaw = de + (a - de) * (1 - Math.pow(1 - u, 3)); if (u < 1) requestAnimationFrame(paso); };
+    paso(); sonido('clic');
+  }
   alternarUnidades() { const oc = this.panelSel.classList.toggle('oculto'); this.btnUnidades.classList.toggle('activo', !oc); }
   alternarMapa() { const oc = this.marcoMini.classList.toggle('oculto'); this.raiz.classList.toggle('sin-mini', oc); if (this.btnMapa) this.btnMapa.classList.toggle('activo', !oc); }
   alternarCuadricula() { const t = this.escena.terreno; t.cuadricula(!t.conCuadricula); this.btnCuad.classList.toggle('activo', t.conCuadricula); }
@@ -337,8 +344,6 @@ export class Batalla {
     this.vista.classList.remove('cursor-mover', 'cursor-atacar');
     if (!this.modoOrden) return;
     this.vista.classList.add('cursor-' + m);
-    this.avisoOrden = h('div', { class: 'aviso-orden ' + m }, m === 'mover' ? 'Elige en el mapa a dónde deben ir (Esc para cancelar)' : 'Elige la unidad enemiga a la que atacar (Esc para cancelar)');
-    this.capa.append(this.avisoOrden);
     sonido('clic');
   }
   ejecutarModoOrden(px, py, encolar) {
@@ -439,6 +444,7 @@ export class Batalla {
     sonido('cuerno');
     this.aviso('¡Comienza la batalla! Pulsa Espacio para la pausa táctica.', 'info', 'ico_espada');
     this.firmaSel = null;
+    if (this.tipo !== 'invitado') this.alternarPausa(true); // la batalla empieza en pausa
   }
 
   // =================== red ===================
@@ -791,7 +797,7 @@ export class Batalla {
   }
   dibujarOrdenes() {
     const g = this.escena.lineasOrden;
-    for (const c of [...g.children]) { g.remove(c); c.geometry.dispose(); }
+    for (const c of [...g.children]) { g.remove(c); c.traverse(o => o.geometry && o.geometry.dispose()); }
     const sel = [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo);
     const mostrarTodo = this.pausa;
     const lista = mostrarTodo ? this.mundo.delEquipo(this.equipo) : sel;
@@ -802,11 +808,16 @@ export class Batalla {
       const trazar = (ord, discontinua) => {
         if (ord.tipo === 'mover') {
           const pts = [desde, ...(ord.ruta && ord.ruta.length ? ord.ruta : [{ x: ord.x, z: ord.z }])];
-          g.add(this.escena.lineaSuelo(pts, esSel ? 0x9fe870 : 0x6fae50, 1, discontinua));
-          desde = pts[pts.length - 1];
+          g.add(this.escena.flechaSuelo(pts, esSel ? 0x8dff5a : 0x6fc94a, discontinua ? 1.1 : 1.6));
+          const fin = pts[pts.length - 1];
+          g.add(this.escena.anilloSuelo(fin.x, fin.z, Math.max(2.2, f.anchura() / 2 + 1), esSel ? 0x8dff5a : 0x6fc94a));
+          desde = fin;
         } else if (ord.tipo === 'atacar' && ord.objetivo.viva) {
-          g.add(this.escena.lineaSuelo([desde, ord.objetivo.centro], esSel ? 0xff5040 : 0xb04030, 1, discontinua));
-          desde = ord.objetivo.centro;
+          const ob = ord.objetivo, ro = ob.anchura() / 2 + 2.2;
+          const dx = ob.centro.x - desde.x, dz = ob.centro.z - desde.z, L = Math.hypot(dx, dz) || 1;
+          g.add(this.escena.flechaSuelo([desde, { x: ob.centro.x - dx / L * ro, z: ob.centro.z - dz / L * ro }], esSel ? 0xff3b2e : 0xc9402f, discontinua ? 1.1 : 1.7));
+          g.add(this.escena.anilloSuelo(ob.centro.x, ob.centro.z, ro, esSel ? 0xff3b2e : 0xc9402f, true));
+          desde = ob.centro;
         }
       };
       if (o && !o.auto) trazar(o, false);

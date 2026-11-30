@@ -186,7 +186,7 @@ export class Menu {
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
     this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos()),
       h('div', { class: 'centrado opciones-juego' },
-        vista, h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas),
+        h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas), vista,
         this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
         selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
         selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),

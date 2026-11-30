@@ -201,7 +201,7 @@ function puenteConCamino(m, x, z, a, destA, destB, s = 0.85) {
   camino(m, [e1, f1, ida], 4, 4); camino(m, [e2, f2, vuelta], 4, 4);
 }
 // Pueblo decorativo fuera del campo de juego (en una esquina): no se puede pisar.
-function pueblo(m, x, z, casas) { (m.pueblo ||= []).push({ x, z, r: 16, casas: casas.map(([t, dx, dz, r, s]) => ({ t, x: x + dx, z: z + dz, r, s })) }); }
+function pueblo(m, x, z, casas) { return; /* casas quitadas por ahora */ (m.pueblo ||= []).push({ x, z, r: 16, casas: casas.map(([t, dx, dz, r, s]) => ({ t, x: x + dx, z: z + dz, r, s })) }); }
 
 let semilla = 1;
 const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
@@ -303,7 +303,7 @@ function abadia() {
   meseta(m, 64, 50, 18, 14, 5, [Math.PI / 2, -Math.PI / 2, 0, Math.PI]); pintar(m, 64, 50, 12, 4);
   bosque(m, 18, 50, 12, 18);
   rio(m, [[106, 0], [102, 34], [108, 60], [104, 100]], 6, [[104, 48, 4]]);
-  obj(m, 'puente_01', 103, 24, 0, 0.6); obj(m, 'rocas_pico', 90, 66, 0, 0.7); obj(m, 'roca_alta_02', 88, 32, 0, 0.7);
+  obj(m, 'rocas_pico', 90, 66, 0, 0.7); obj(m, 'roca_alta_02', 88, 32, 0, 0.7);
   camino(m, [[64, 100], [64, 0]], 4, 4);
   zonasC(m, 18); m.zonas.base = [{ x: 64, z: 92 }, { x: 64, z: 8 }];
   pueblo(m, -12, m.alto + 8, [['casa_humana', 0, 0, 0.6, 0.8], ['casa_humana_03', 12, 6, 0.2, 0.75]]); pueblo(m, m.ancho + 12, -8, [['casa_humana_02', 0, 0, 2.6, 0.8], ['casa_humana_01', -12, -6, 3, 0.75]]);
