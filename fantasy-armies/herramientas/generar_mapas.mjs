@@ -89,7 +89,7 @@ function distSeg(x, z, a, b) {
 const MESETAS = [];
 function meseta(m, x, z, rx, rz, alto, rampas = [], opciones = {}) {
   const ruidoBorde = ruido(Math.round(x * 7 + z * 13));
-  const ANCHO_RAMPA = opciones.anchoRampa || 10, LARGO_RAMPA = alto * 3.4;
+  const ANCHO_RAMPA = opciones.anchoRampa || 8, LARGO_RAMPA = alto * 1.15; // rampa empinada (pendiente justo por debajo del límite), excavada hacia dentro
   const enRampa = (px, pz) => {
     for (const a of rampas) {
       const dx = px - x, dz = pz - z, ca = Math.cos(a), sa = Math.sin(a);
@@ -106,13 +106,23 @@ function meseta(m, x, z, rx, rz, alto, rampas = [], opciones = {}) {
     const k = m.idxV(i, j);
     const ra = enRampa(px, pz);
     let f;
-    if (ra && dist > -2) {
-      f = 1 - Math.min(1, Math.max(0, (dist + 2) / LARGO_RAMPA)); // rampa suave
+    if (ra && dist > -LARGO_RAMPA - 1) {
+      // la rampa se excava en la meseta: empieza al pie del acantilado y sube hacia dentro,
+      // así no invade el terreno de abajo ni corta el paso
+      f = Math.min(1, Math.max(0, (1 - dist) / LARGO_RAMPA));
       const lateral = Math.max(0, ra.lat - ANCHO_RAMPA / 2) / 1.5; // bordes de la rampa: también acantilado
       const fc = dist < 0 ? 1 : dist < 1.6 ? 1 - dist / 1.6 : 0;
       f = f * (1 - Math.min(1, lateral)) + fc * Math.min(1, lateral);
     } else f = dist < 0 ? 1 : dist < 1.6 ? 1 - dist / 1.6 : 0; // acantilado casi vertical
     m.alturas[k] = Math.max(m.alturas[k], (opciones.base ?? 0) + alto * f + (f >= 1 ? (ruidoBorde(px / 9, pz / 9) - 0.5) * 0.8 : 0));
+  }
+  // las rampas se pavimentan en piedra beige para que se vea claro por dónde se sube
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
+    const px = (i + 0.5) * CELDA, pz = (j + 0.5) * CELDA, dx = (px - x) / rx, dz = (pz - z) / rz;
+    const ang = Math.atan2(dz, dx), rr = 1 + (ruidoBorde(Math.cos(ang) * 2 + 5, Math.sin(ang) * 2 + 5) - 0.5) * 0.25;
+    const dist = (Math.hypot(dx, dz) / rr - 1) * Math.min(rx, rz);
+    const ra = enRampa(px, pz);
+    if (ra && ra.lat < ANCHO_RAMPA / 2 - 0.5 && dist < 1.5 && dist > 1 - LARGO_RAMPA) m.suelo[j * m.gw + i] = 4;
   }
   MESETAS.push({ x, z, rx, rz, alto, rampas, ANCHO_RAMPA, LARGO_RAMPA });
 }
@@ -330,7 +340,11 @@ function llanura() {
 const dir = new URL('../maps/', import.meta.url);
 const lista = [];
 for (const [id, fn] of [['reino', reino], ['valle', valle], ['abadia', abadia], ['desfiladero', desfiladero], ['llanura', llanura]]) {
-  const m = fn(); m.arbol = ARBOL; secar(m); m.calcularBloqueo();
+  const m = fn(); m.arbol = ARBOL; secar(m);
+  // nada de rocas, plantas ni árboles sobre caminos, empedrados o rampas
+  const enCamino = (x, z, r) => { for (let a = 0; a < 6; a++) for (const d of [0, r]) { const [i, j] = m.celdaDe(x + Math.cos(a) * d, z + Math.sin(a) * d); if (m.dentro(i, j) && (m.suelo[j * m.gw + i] === 3 || m.suelo[j * m.gw + i] === 4)) return true; } return false; };
+  m.objetos = m.objetos.filter(o => o.t.startsWith('puente') || !enCamino(o.x, o.z, 1.2));
+  m.calcularBloqueo();
   writeFileSync(new URL(id + '.json', dir), JSON.stringify(m.aJSON()));
   lista.push({ id, archivo: id + '.json', nombre: m.nombre, descripcion: m.descripcion, ancho: m.ancho, alto: m.alto });
   console.log(id, m.objetos.length, 'objetos');

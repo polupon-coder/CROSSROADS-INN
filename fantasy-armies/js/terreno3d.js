@@ -128,12 +128,12 @@ vec2 tp = vWPos.xz / 7.0;
 int t = int(vTipo + 0.5);
 vec3 cs;
 if (t == 0) cs = muestra(tx0, tp); else if (t == 1) cs = muestra(tx1, tp); else if (t == 2) cs = muestra(tx2, tp);
-else if (t == 3) cs = muestra(tx3, tp * 0.8); else if (t == 4) cs = muestra(tx4, tp * 0.7); else if (t == 5) cs = muestra(tx5, tp);
+else if (t == 3) cs = muestra(tx3, tp * 0.8) * vec3(1.02, 0.96, 0.84); else if (t == 4) cs = muestra(tx4, tp * 0.7) * vec3(1.12, 0.98, 0.78); else if (t == 5) cs = muestra(tx5, tp) * vec3(1.1, 0.96, 0.78);
 else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
-vec3 cr = muestra(tx5, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * (0.8 + 0.2 * sin(vWPos.y * 2.2));
+vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * vec3(1.08, 0.94, 0.74) * (0.8 + 0.2 * sin(vWPos.y * 2.2));
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -338,12 +338,15 @@ if (uCuadricula > 0.0) {
 }
 
 // Árboles de follaje oscuro: se aclaran para que todos tengan el mismo verde claro.
-const TINTE = { puente_01: [0.86, 0.88, 0.95], puente_02: [0.86, 0.88, 0.95], puente_03: [0.86, 0.88, 0.95], arbol_normal_01: [1.0, 1.0, 0.95], arbol_normal_03: [1.04, 1.0, 0.86], arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
+// Rocas en el mismo beige que el puente de piedra
+const BEIGE = [1.02, 0.9, 0.72], BEIGE_OSC = [0.86, 0.76, 0.6];
+const TINTE = { roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE,
+  arbol_normal_01: [1.0, 1.0, 0.95], arbol_normal_03: [1.04, 1.0, 0.86], arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
   ruinas_arcos: [1.2, 1.08, 0.88],
   // piedras pequeñas de orilla: el modelo es muy claro; se apagan un poco
-  roca_tipo_b_01: [0.72, 0.7, 0.68], roca_tipo_b_02: [0.72, 0.7, 0.68], roca_tipo_b_03: [0.72, 0.7, 0.68], roca_tipo_b_04: [0.72, 0.7, 0.68], roca_ipo_b_05: [0.72, 0.7, 0.68], ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
+  roca_tipo_b_01: BEIGE_OSC, roca_tipo_b_02: BEIGE_OSC, roca_tipo_b_03: BEIGE_OSC, roca_tipo_b_04: BEIGE_OSC, roca_ipo_b_05: BEIGE_OSC, ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
 const tintados = new Set();
 // Viento: las copas de los árboles se mecen ligeramente.
 export const VIENTO = { value: 0 };
