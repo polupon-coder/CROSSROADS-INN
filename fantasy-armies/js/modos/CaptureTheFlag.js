@@ -9,6 +9,7 @@ export class CaptureTheFlag extends GameMode {
   static nombre = 'Captura de bandera';
   static nombreIngles = 'Capture the Flag';
   static descripcion = 'Roba la bandera del ejército enemigo y llévala hasta tu base mientras tu bandera sigue en su sitio. Una sola captura gana la partida.';
+  static frase = 'Roba la bandera enemiga y llévala a tu base.';
   static resumen = 'Prima la movilidad, la infiltración y el control territorial.';
   static victoria = ['Llevar la bandera enemiga a tu zona de entrega con tu bandera en su posición.', 'Eliminar por completo al ejército rival.', 'Si se agota el tiempo sin captura: empate.'];
   static usaBandera = true;

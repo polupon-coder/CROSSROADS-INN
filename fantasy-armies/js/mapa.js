@@ -148,6 +148,7 @@ export class Mapa {
       zonas: JSON.parse(JSON.stringify(this.zonas)),
       arbol: this.arbol || 'arbol_normal_01',
       pueblo: this.pueblo || [],
+      roca: this.roca || 'roca_alta',
     };
   }
   static desdeJSON(d) {
@@ -160,6 +161,7 @@ export class Mapa {
     if (d.zonas) m.zonas = d.zonas;
     m.arbol = d.arbol || 'arbol_normal_01';
     m.pueblo = d.pueblo || [];
+    m.roca = d.roca || 'roca_alta';
     m.calcularBloqueo();
     return m;
   }

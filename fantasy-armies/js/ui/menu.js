@@ -1,4 +1,5 @@
 // Menús: portada, selección de modo, configuración de la partida y composición del ejército.
+import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, stats, modeloDe } from '../datos.js';
 import { MODOS } from '../modos/registro.js';
 import { urlActivo, miniatura } from '../activos.js';
@@ -11,9 +12,9 @@ const ui = n => urlActivo(`ui/${n}.webp`);
 const h = (tag, attrs = {}, ...hijos) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v);
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : (k === 'title' || k === 'placeholder' ? tr(v) : v));
   }
-  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(tr(c)));
   return e;
 };
 
@@ -63,11 +64,11 @@ export class Menu {
       h('div', { class: 'portada-fondo', style: `background-image:url(${ui('portada')})` }),
       h('div', { class: 'portada-contenido' },
         h('img', { class: 'logo', src: ui('emblema'), alt: 'Fantasy Armies' }),
-        h('p', { class: 'lema' }, 'Siete razas · ocho tipos de tropa · tres formas de ganar'),
         h('div', { class: 'menu-principal' },
-          h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.elegirTipo(); } }, 'Jugar'),
+          h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.inicioJuego(); } }, 'Jugar'),
           h('a', { class: 'btn btn-secundario grande', href: 'editor.html' }, 'Editor de mapas'),
           h('button', { class: 'btn btn-secundario grande', onclick: () => this.comoJugar() }, 'Cómo se juega')),
+        h('div', { class: 'idiomas' }, ...['es', 'en'].map(l => h('button', { class: 'btn-idioma' + (idioma() === l ? ' activo' : ''), onclick: () => { cambiarIdioma(l); this.portada(); } }, l.toUpperCase()))),
         h('p', { class: 'creditos' }, h('a', { href: '../' }, '← Volver a la posada')))));
   }
 
@@ -97,28 +98,31 @@ export class Menu {
         h('button', { class: 'btn btn-principal', onclick: () => this.portada() }, 'Entendido')));
   }
 
-  // ---------------- 0. tipo de partida ----------------
+  // ---------------- 0. crear o unirse ----------------
+  inicioJuego() {
+    if (this.red) { this.red.cerrar(); this.red = null; }
+    this.pantalla(h('div', { class: 'panel-central' },
+      h('button', { class: 'btn-atras flotante', onclick: () => this.portada(), title: 'Volver' }, '‹'),
+      h('img', { class: 'logo-mini grande', src: ui('emblema'), alt: 'Fantasy Armies' }),
+      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.elegirTipo(); } }, 'Crear partida'),
+      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = 'invitado'; this.unirse(); } }, 'Unirse')));
+  }
+  // ¿contra quién? (al crear partida)
   elegirTipo() {
     if (this.red) { this.red.cerrar(); this.red = null; }
-    const op = [
-      ['ia', 'Contra la IA', 'Tú contra un ejército dirigido por bots, con cuatro niveles de dificultad.', 'ico_espada'],
-      ['local', 'Dos jugadores · mismo dispositivo', 'Os turnáis el ratón: pausa táctica, cada uno da sus órdenes y se cambia de jugador con Tab.', 'ico_escudo'],
-      ['anfitrion', 'En línea · crear partida', 'Configura la batalla y comparte el código de sala con tu rival.', 'bandera_captura'],
-      ['invitado', 'En línea · unirse', 'Escribe el código de sala que te ha pasado tu rival.', 'ico_diamante'],
-    ];
-    this.pantalla(this.cabecera(-1, '¿Contra quién luchas?', () => this.portada()),
-      h('div', { class: 'rejilla-modos' }, ...op.map(([id, t, d, ico]) => h('button', { class: 'tarjeta-modo' + (this.cfg.tipo === id ? ' elegida' : ''), onclick: () => {
-        sonido('clic'); this.cfg.tipo = id; this.guardar(); if (id === 'invitado') this.unirse(); else this.elegirModo(); } },
-        h('img', { src: ui(ico) }), h('h3', {}, t), h('p', {}, d)))));
+    const op = [['ia', 'Bots', 'Lucha contra un ejército dirigido por un bot.'], ['local', 'Jugador en este dispositivo', 'Os turnáis en la misma pantalla (Tab cambia de jugador).'], ['anfitrion', 'Jugador en línea', 'Comparte un código de sala con tu rival.']];
+    this.pantalla(h('div', { class: 'panel-central' },
+      h('button', { class: 'btn-atras flotante', onclick: () => this.inicioJuego(), title: 'Volver' }, '‹'),
+      h('h2', { class: 'titulo-central' }, '¿Contra quién?'),
+      ...op.map(([id, t, d]) => h('div', { class: 'opcion-central' },
+        h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = id; this.guardar(); this.elegirModo(); } }, t), h('p', {}, d)))));
   }
 
   // ---------------- 1. modo ----------------
   elegirModo() {
     const tarjetas = MODOS.lista().map(M => h('button', { class: 'tarjeta-modo' + (this.cfg.modo === M.id ? ' elegida' : ''),
       onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
-      h('img', { src: ui(M.icono) }), h('h3', {}, M.nombre), h('small', { class: 'ingles' }, M.nombreIngles),
-      h('p', {}, M.descripcion), h('p', { class: 'resumen' }, M.resumen),
-      h('ul', {}, ...M.victoria.map(v => h('li', {}, v)))));
+      h('img', { src: ui(M.icono) }), h('h3', {}, M.nombre), h('p', {}, M.frase)));
     const M = MODOS.lista();
     const comp = h('table', { class: 'comparativa' },
       h('tr', {}, h('th', {}, 'Característica'), ...M.map(m => h('th', {}, m.nombre))),
@@ -129,7 +133,7 @@ export class Menu {
       h('tr', {}, h('td', {}, 'Bandera'), ...M.map(m => h('td', {}, m.usaBandera ? 'Sí' : 'No'))),
       h('tr', {}, h('td', {}, 'Base estratégica'), ...M.map(m => h('td', {}, m.usaBase ? 'Sí' : 'No'))),
       h('tr', {}, h('td', {}, 'Duración máxima'), ...M.map(() => h('td', {}, '10 min'))));
-    this.pantalla(this.cabecera(0, 'Elige el modo de juego', () => this.elegirTipo()), h('div', { class: 'rejilla-modos' }, ...tarjetas), h('details', { class: 'detalles-comp' }, h('summary', {}, 'Comparativa de los tres modos'), comp));
+    this.pantalla(this.cabecera(0, 'Elige el modo de juego', () => this.elegirTipo()), h('div', { class: 'rejilla-modos centrada' }, ...tarjetas));
   }
 
   // ---------------- 2/3. ejércitos ----------------
@@ -137,7 +141,7 @@ export class Menu {
     const fila = (equipo) => h('div', { class: 'fila-razas' }, ...RAZAS.map(r => {
       const b = h('button', { class: 'tarjeta-raza' + (this.cfg.razas[equipo] === r.id ? ' elegida' : ''), style: `--color:${r.color}`,
         onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === 0) this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
-        h('img', { src: ui(r.estandarte) }), h('b', {}, r.nombre), h('small', {}, r.desc));
+        h('img', { class: 'retrato-raza', src: ui('general_' + r.id) }), h('b', {}, r.nombre));
       return b;
     }));
     const M = MODOS.clase(this.cfg.modo);
@@ -146,8 +150,8 @@ export class Menu {
     this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo()),
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
       t === 'anfitrion' ? h('p', { class: 'nota' }, 'Tu rival elegirá su ejército al unirse a la sala.') : [
-        h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (inteligencia artificial)'), fila(1), gen(this.cfg.razas[1])],
-      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente: escenario ›')));
+        h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
+      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente ›')));
   }
 
   // ---------------- 4–7. escenario y opciones ----------------
@@ -170,13 +174,13 @@ export class Menu {
         onclick: e => { this.cfg[clave] = v; if (clave === 'presupuesto') this.cfg.ejercito = null; this.guardar(); [...e.currentTarget.parentNode.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, t))));
     this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos()),
       h('div', { class: 'dos-columnas' },
-        h('div', {}, h('h3', { class: 'subtitulo' }, 'Escenario'), lista, h('p', { class: 'nota' }, 'Puedes crear tus propios escenarios con el ', h('a', { href: 'editor.html' }, 'editor de mapas'), '.')),
+        h('div', {}, lista, h('p', { class: 'nota' }, 'Puedes crear tus propios escenarios con el ', h('a', { href: 'editor.html' }, 'editor de mapas'), '.')),
         h('div', {}, vista, desc,
-          this.cfg.tipo === 'ia' ? selector('Dificultad de la IA', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
+          this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
           selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
           selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
-          h('p', { class: 'nota' }, { ia: '1 jugador contra la IA', local: '2 jugadores en este dispositivo', anfitrion: '2 jugadores en línea' }[this.cfg.tipo] || ''))),
-      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente: composición ›')));
+          h('p', { class: 'nota' }, { ia: '1 jugador contra un bot', local: '2 jugadores en este dispositivo', anfitrion: '2 jugadores en línea' }[this.cfg.tipo] || ''))),
+      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente ›')));
     pintarVista();
   }
 
@@ -192,7 +196,7 @@ export class Menu {
     const txt = h('span', { class: 'txt-puntos' });
     const tipo = this.cfg.tipo;
     const sig = opciones.alTerminar ? opciones.alTerminar : tipo === 'local' && j === 0 ? () => this.componer(1) : tipo === 'anfitrion' ? () => this.salaAnfitrion() : () => this.jugar();
-    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente: ejército del Jugador 2 ›' : tipo === 'anfitrion' ? 'Crear sala en línea ›' : '¡Al campo de batalla! ›');
+    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente ›' : tipo === 'anfitrion' ? 'Crear sala en línea ›' : '¡Al campo de batalla! ›');
     const btnSig = h('button', { class: 'btn btn-principal', onclick: () => sig() }, textoSig);
     const refrescar = () => {
       this.cfg[clave] = CATEGORIAS.map(c => ({ cat: c.id, n: cuenta[c.id] || 0 })).filter(x => x.n > 0);
@@ -327,7 +331,7 @@ export class Menu {
             this.red.enviar({ t: 'composicion', raza: r.id, ejercito: this.cfg.ejercito2 });
             this.pantalla(this.cabecera(3, 'Partida en línea', () => {}), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
           } });
-        } }, h('img', { src: ui(r.estandarte) }), h('b', {}, r.nombre), h('small', {}, r.desc)))));
+        } }, h('img', { class: 'retrato-raza', src: ui('general_' + r.id) }), h('b', {}, r.nombre)))));
   }
 }
 

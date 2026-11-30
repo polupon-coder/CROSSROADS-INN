@@ -40,3 +40,4 @@ async function iniciar(cfg) {
 if (location.hash === '#jugar') { history.replaceState(null, '', location.pathname); menu.elegirModo(); }
 else menu.portada();
 window.__menu = menu;
+import('./i18n.js').then(m => { document.documentElement.lang = m.idioma(); });

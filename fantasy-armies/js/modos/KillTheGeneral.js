@@ -9,6 +9,7 @@ export class KillTheGeneral extends GameMode {
   static nombre = 'Asesinato del general';
   static nombreIngles = 'Kill the General';
   static descripcion = 'Elimina al general enemigo mientras proteges al tuyo. El general es gratuito, no reaparece y su muerte supone la derrota inmediata.';
+  static frase = 'Mata al general enemigo y protege al tuyo.';
   static resumen = 'Prima el posicionamiento, la protección y los ataques selectivos.';
   static victoria = ['Eliminar al general enemigo (derrota inmediata aunque su ejército siga intacto).', 'Si ambos generales mueren en el mismo instante: empate.', 'Si se agota el tiempo: gana el general con más salud; si empatan, el mayor valor de tropas supervivientes.'];
   static usaGeneral = true;

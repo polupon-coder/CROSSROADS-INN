@@ -1,5 +1,6 @@
 // Pantalla de batalla: une la escena 3D, la cámara, el ratón/teclado, el HUD, el minimapa,
 // la pausa táctica y los elementos propios de cada modo de juego.
+import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Escena } from '../render/escena.js';
 import { CamaraRTS } from './camara.js';
@@ -14,9 +15,9 @@ const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const h = (tag, attrs = {}, ...hijos) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
-    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, v);
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null) e.setAttribute(k, k === 'title' ? tr(v) : v);
   }
-  for (const c of hijos.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of hijos.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(tr(c)));
   return e;
 };
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -105,7 +106,7 @@ export class Batalla {
     this.actualizarMarcasModo(dt);
     this.actualizarEtiquetas();
     this.actualizarHUD(dt);
-    this.dibujarMinimapa();
+    if (!this.marcoMini.classList.contains('oculto')) this.dibujarMinimapa();
   }
 
   // =================== HUD ===================
@@ -124,6 +125,7 @@ export class Batalla {
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
     this.btnMulti = ('ontouchstart' in window) ? h('button', { class: 'btn-icono', title: 'Selección múltiple (tocar varias unidades)', onclick: () => { this.multiTactil = !this.multiTactil; this.btnMulti.classList.toggle('activo', this.multiTactil); } }, '⧉') : null;
+    this.btnMapa = h('button', { class: 'btn-icono', title: 'Mapa (M)', onclick: () => this.alternarMapa() }, '🗺');
     this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
     const btnPantalla = h('button', { class: 'btn-icono', title: 'Pantalla completa', onclick: () => pantallaCompleta() }, '⛶');
     const btnAyuda = h('button', { class: 'btn-icono', title: 'Controles', onclick: () => this.ayuda.classList.toggle('oculto') }, '?');
@@ -131,7 +133,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnCuad, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnMapa, this.btnCuad, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, h('b', {}, 'PAUSA TÁCTICA'), ' — da órdenes con calma y pulsa ', h('kbd', {}, 'Espacio'), ' para reanudar');
     capa.append(this.elPausa);
@@ -140,7 +142,9 @@ export class Batalla {
     // minimapa
     const r = this.mapa.alto / this.mapa.ancho;
     this.mini = h('canvas', { class: 'minimapa', width: 240, height: Math.round(240 * r) });
-    capa.append(h('div', { class: 'marco-mini' }, this.mini));
+    this.marcoMini = h('div', { class: 'marco-mini oculto' }, this.mini);
+    capa.append(this.marcoMini);
+    this.raiz.classList.add('sin-mini');
     this.fondoMini = this.pintarFondoMinimapa(240, Math.round(240 * r));
     // panel de selección
     this.panelSel = h('div', { class: 'panel-sel' }); capa.append(this.panelSel);
@@ -157,6 +161,7 @@ export class Batalla {
         h('li', {}, h('kbd', {}, 'W A S D'), ' / flechas / bordes: mover cámara · rueda: zoom · ', h('kbd', {}, 'Q'), ' ', h('kbd', {}, 'E'), ': girar'),
         h('li', {}, h('kbd', {}, '1'), '–', h('kbd', {}, '4'), ': formación · ', h('kbd', {}, 'Supr'), ' o ', h('kbd', {}, 'X'), ': detener · ', h('kbd', {}, 'Ctrl'), '+', h('kbd', {}, 'A'), ': todo'),
         h('li', {}, h('kbd', {}, 'G'), ': seleccionar general · ', h('kbd', {}, 'H'), ': habilidad del general'),
+        h('li', {}, h('kbd', {}, 'M'), ': mapa · ', h('kbd', {}, 'C'), ': cuadrícula'),
         h('li', {}, 'Doble clic en una unidad: centrar la cámara')),
       h('button', { class: 'btn btn-secundario', onclick: () => this.ayuda.classList.add('oculto') }, 'Cerrar'));
     capa.append(this.ayuda);
@@ -193,6 +198,7 @@ export class Batalla {
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
 
+  alternarMapa() { const oc = this.marcoMini.classList.toggle('oculto'); this.raiz.classList.toggle('sin-mini', oc); if (this.btnMapa) this.btnMapa.classList.toggle('activo', !oc); }
   alternarCuadricula() { const t = this.escena.terreno; t.cuadricula(!t.conCuadricula); this.btnCuad.classList.toggle('activo', t.conCuadricula); }
 
   cambiarVelocidad(v) {
@@ -265,41 +271,48 @@ export class Batalla {
   }
 
   // ---------- panel de selección y órdenes ----------
+  // ---------- barra inferior: tu ejército (con su vida) y órdenes de la selección ----------
   actualizarPanelSeleccion() {
+    const propias = this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva);
     const sel = [...this.seleccion].filter(f => f.viva);
-    const firma = sel.map(f => f.id + ':' + f.nVivos + ':' + f.forma + ':' + f.postura + ':' + (f.orden ? f.orden.tipo : '-')).join('|') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id + this.infoEnemiga.nVivos : '') + this.partida.fase + (this.modoOrden || '');
+    const firma = propias.map(f => f.id).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '');
     if (firma === this.firmaSel) { this.refrescarBarrasSel(); return; }
     this.firmaSel = firma;
     const p = this.panelSel; p.innerHTML = '';
-    if (!sel.length && !this.infoEnemiga) {
-      p.append(h('div', { class: 'sin-seleccion' }, this.partida.fase === 'despliegue' ? 'Selecciona tus unidades y recolócalas con clic derecho dentro de tu zona azul.' : 'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica'));
-      return;
+    // todas tus unidades, con su vida
+    const lista = h('div', { class: 'barra-ejercito' });
+    for (const f of propias) lista.append(this.tarjeta(f, true));
+    p.append(lista);
+    // panel de la selección, sencillo
+    const zona = h('div', { class: 'acciones' });
+    const enemiga = !sel.length && this.infoEnemiga && this.infoEnemiga.viva ? this.infoEnemiga : null;
+    if (!sel.length && !enemiga) {
+      zona.append(h('div', { class: 'sin-seleccion' }, this.partida.fase === 'despliegue' ? 'Selecciona tus unidades y recolócalas con clic derecho dentro de tu zona azul.' : 'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica'));
+      p.append(zona); return;
     }
-    const tarjetas = h('div', { class: 'tarjetas' });
-    for (const f of sel.slice(0, 16)) tarjetas.append(this.tarjeta(f, true));
-    if (this.infoEnemiga && this.infoEnemiga.viva && !sel.length) tarjetas.append(this.tarjeta(this.infoEnemiga, false));
-    p.append(tarjetas);
-    if (sel.length === 1 || (!sel.length && this.infoEnemiga)) p.append(this.ficha(sel[0] || this.infoEnemiga));
-    if (!sel.length) return;
-    const unaForma = sel.every(f => f.forma === sel[0].forma) ? sel[0].forma : null;
-    const unaPost = sel.every(f => f.postura === sel[0].postura) ? sel[0].postura : null;
-    const ordenes = h('div', { class: 'ordenes' },
-      this.partida.fase === 'batalla' ? h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Órdenes'),
+    const ref = sel[0] || enemiga;
+    zona.append(h('div', { class: 'nombre-sel' + (enemiga ? ' enemiga' : '') }, sel.length > 1 ? `${sel.length} ×` : null, ' ', ref.nombre, ' · ', RAZA[ref.raza].nombre));
+    if (!enemiga) {
+      const fila = h('div', { class: 'fila-ordenes' });
+      if (this.partida.fase === 'batalla') fila.append(
         h('button', { class: 'btn-orden' + (this.modoOrden === 'mover' ? ' modo' : ''), title: 'Mover: pulsa aquí y luego en el punto del mapa (o clic derecho en el suelo)', onclick: () => this.elegirModoOrden('mover') }, '➜ Mover'),
-        h('button', { class: 'btn-orden peligro' + (this.modoOrden === 'atacar' ? ' modo' : ''), title: 'Atacar: pulsa aquí y luego sobre una unidad enemiga (o clic derecho sobre ella)', onclick: () => this.elegirModoOrden('atacar') }, '⚔ Atacar'),
-        h('button', { class: 'btn-orden', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener')) : null,
-      h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Formación'),
-        ...FORMACIONES.map(fo => h('button', { class: 'btn-orden' + (unaForma === fo.id ? ' activo' : ''), title: `${fo.nombre} (${fo.tecla})`, onclick: () => this.ordenSel({ tipo: 'formacion', forma: fo.id }) }, fo.nombre))),
-      h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Postura'),
-        ...POSTURAS.map(po => h('button', { class: 'btn-orden' + (unaPost === po.id ? ' activo' : ''), title: po.desc, onclick: () => this.ordenSel({ tipo: 'postura', postura: po.id }) }, po.nombre))),
-      h('div', { class: 'grupo-ordenes' },
-        this.partida.fase !== 'batalla' ? null : null,
-        sel.some(f => f.esGeneral) ? h('button', { class: 'btn-orden oro', title: 'Habilidad del general (H)', onclick: () => this.usarHabilidad() }, '★ Habilidad') : null));
-    p.append(ordenes);
+        h('button', { class: 'btn-orden' + (this.modoOrden === 'atacar' ? ' modo' : ''), title: 'Atacar: pulsa aquí y luego sobre una unidad enemiga (o clic derecho sobre ella)', onclick: () => this.elegirModoOrden('atacar') }, '⚔ Atacar'),
+        h('button', { class: 'btn-orden', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener'));
+      const selFormacion = h('select', { class: 'sel-orden', title: 'Formación', onchange: e => this.ordenSel({ tipo: 'formacion', forma: e.target.value }) }, ...FORMACIONES.map(fo => h('option', { value: fo.id }, fo.nombre)));
+      selFormacion.value = ref.forma;
+      const selPostura = h('select', { class: 'sel-orden', title: 'Postura', onchange: e => this.ordenSel({ tipo: 'postura', postura: e.target.value }) }, ...POSTURAS.map(po => h('option', { value: po.id }, po.nombre)));
+      selPostura.value = ref.postura;
+      fila.append(selFormacion, selPostura);
+      if (sel.some(f => f.esGeneral)) fila.append(h('button', { class: 'btn-orden oro', title: 'Habilidad del general (H)', onclick: () => this.usarHabilidad() }, '★ Habilidad'));
+      zona.append(fila);
+    } else {
+      zona.append(h('div', { class: 'barra grande' }, h('i', { class: 'vida', style: `width:${enemiga.fraccion * 100}%` })));
+    }
+    p.append(zona);
   }
   tarjeta(f, propia) {
-    const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : ''), title: f.nombre, 'data-id': f.id,
-      onclick: e => { if (!propia) return; if (e.shiftKey) this.seleccion.delete(f); else { this.seleccion = new Set([f]); } this.firmaSel = null; },
+    const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : ''), title: f.nombre, 'data-id': f.id,
+      onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); },
       ondblclick: () => this.cam.centrarEn(f.centro.x, f.centro.z) });
     const img = h('img', { alt: '' });
     if (f.esGeneral) img.src = ui('general_' + f.raza); else miniatura(modeloDe(f.raza, f.cat)).then(u => img.src = u);
@@ -309,23 +322,14 @@ export class Batalla {
   refrescarBarrasSel() {
     for (const t of this.panelSel.querySelectorAll('.tarjeta')) {
       const f = this.mundo.formaciones.find(x => x.id === +t.dataset.id); if (!f) continue;
-      $('.vida', t).style.width = f.fraccion * 100 + '%';
+      t.querySelector('.vida').style.width = f.fraccion * 100 + '%';
+      const n = t.querySelector('.n'), v = f.esGeneral ? '★' : String(f.nVivos); if (n.textContent !== v) n.textContent = v;
+      t.classList.toggle('combate', f.enCombate);
     }
-  }
-  ficha(f) {
-    const s = f.s, r = RAZA[f.raza];
-    const estado = !f.orden ? (f.enCombate ? 'Combatiendo' : 'En posición') : f.orden.tipo === 'mover' ? 'Moviéndose' : 'Atacando';
-    const filas = [['Integrantes', `${f.nVivos} / ${s.n}`], ['Salud', `${Math.round(f.hpActual)} / ${f.hpTotal}`], ['Ataque', s.atk.toFixed(1)], ['Defensa', s.def.toFixed(1)], ['Velocidad', s.vel.toFixed(1) + ' m/s'],
-      ['Alcance', s.alc.toFixed(0) + ' m'], ['Estado', estado]];
-    if (f.esGeneral) filas.push(['Liderazgo', s.liderazgo + ' m']);
-    const terreno = this.mapa.tipoSuelo(f.centro.x, f.centro.z);
-    filas.push(['Terreno', terreno.nombre]);
-    return h('div', { class: 'ficha' }, h('div', { class: 'titulo-ficha' }, h('img', { src: ui(r.estandarte) }), h('b', {}, f.nombre), h('small', {}, ' · ' + r.nombre)),
-      h('table', {}, ...filas.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
-      f.esGeneral ? h('p', { class: 'desc' }, GENERALES[f.raza].habilidad.nombre + ': ' + GENERALES[f.raza].habilidad.desc) : h('p', { class: 'desc' }, (CATEGORIA[f.cat] || {}).desc || ''));
+    const e = this.infoEnemiga, b = this.panelSel.querySelector('.barra.grande .vida');
+    if (e && b) b.style.width = e.fraccion * 100 + '%';
   }
 
-  // Modo de orden con botones: «Mover» o «Atacar» y luego un clic (o toque) en el mapa.
   elegirModoOrden(m) {
     this.modoOrden = this.modoOrden === m ? null : m;
     this.firmaSel = null;
@@ -598,6 +602,7 @@ export class Batalla {
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
       else if (e.code === 'KeyC') this.alternarCuadricula();
+      else if (e.code === 'KeyM') this.alternarMapa();
       else if (e.code === 'KeyH') this.usarHabilidad();
       else if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.seleccion = new Set(this.mundo.delEquipo(this.equipo)); this.firmaSel = null; }
       else if (e.code === 'Escape' && this.modoOrden) this.elegirModoOrden(this.modoOrden);
@@ -776,6 +781,7 @@ export class Batalla {
 
   // =================== etiquetas de unidad ===================
   actualizarEtiquetas() {
+    if (!this.etiquetasUnidades) return; // la vida va en la barra inferior, no encima del juego
     const vistas = new Set();
     const gs = this.partida.modo.sistemas.generales;
     for (const f of this.mundo.formaciones) {

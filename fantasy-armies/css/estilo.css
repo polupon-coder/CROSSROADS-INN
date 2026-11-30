@@ -323,3 +323,45 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .aviso-orden.atacar { background: rgba(90,25,20,.92); border-color: var(--rojo); }
 .vista3d.cursor-mover canvas { cursor: cell; }
 .vista3d.cursor-atacar canvas { cursor: crosshair; }
+
+/* ---------- azul del título en todos los botones ---------- */
+:root { --azul-titulo: #1d2f6e; --azul-titulo-claro: #2a4391; }
+.btn-secundario, .btn-cancelar, .btn-confirmar { background-image: url(../assets/ui/btn_principal.webp); }
+.btn-atras, .contador button, .btn-icono, .btn-vel, .btn-orden, .segmentos button, .item-mapa, .btn-habilidad, .btn-jugador,
+.ed-acciones button, .boton-archivo, .ed-herramientas button, .ed-suelos button, .tarjeta-raza, .tarjeta-modo, .btn-idioma {
+  background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); border-color: #c9a24e; color: #f3e6c4; }
+.btn-vel.activo, .segmentos button.activo, .btn-orden.activo, .ed-herramientas button.activo, .ed-suelos button.activo, .btn-idioma.activo, .btn-icono.activo {
+  background: linear-gradient(180deg, #f2c86a, #c9963a); color: #1f1608; border-color: #ffe7a6; }
+.tarjeta-raza.elegida, .tarjeta-modo.elegida, .item-mapa.elegido { background: linear-gradient(180deg, #35509f, var(--azul-titulo)); border-color: var(--oro-claro); }
+
+/* ---------- paneles centrados ---------- */
+.panel-central { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; position: relative; padding: 20px; }
+.panel-central .btn.grande { min-width: 340px; }
+.logo-mini.grande { height: auto; width: min(420px, 80vw); margin-bottom: 10px; filter: drop-shadow(0 8px 16px #000); }
+.btn-atras.flotante { position: absolute; top: 16px; left: 16px; }
+.titulo-central { color: var(--oro-claro); font-size: 34px; margin: 0 0 6px; }
+.opcion-central { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.opcion-central p { margin: 0; color: var(--suave); font-size: 14px; }
+.rejilla-modos.centrada .tarjeta-modo { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rejilla-modos.centrada .tarjeta-modo img { float: none; margin: 0; width: 96px; height: 96px; }
+.rejilla-modos.centrada .tarjeta-modo p { margin: 0; color: #f3e6c4; font-size: 16px; }
+.tarjeta-raza .retrato-raza { height: 120px; width: 96px; object-fit: cover; border-radius: 10px; border: 2px solid var(--borde); }
+.tarjeta-raza.elegida .retrato-raza { border-color: var(--oro-claro); }
+.idiomas { display: flex; gap: 8px; margin-top: 10px; }
+.btn-idioma { width: 54px; height: 36px; border-radius: 8px; border: 1px solid; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+
+/* ---------- barra inferior de batalla ---------- */
+.panel-sel { left: 270px; flex-wrap: nowrap; align-items: center; gap: 14px; min-height: 0; padding: 6px 8px; }
+.sin-mini .panel-sel { left: 10px; }
+.barra-ejercito { display: flex; gap: 5px; overflow-x: auto; flex: 1 1 auto; min-width: 0; padding-bottom: 2px; }
+.barra-ejercito .tarjeta { flex: 0 0 auto; width: 56px; height: 64px; }
+.barra-ejercito .tarjeta img { height: 46px; }
+.tarjeta.sel { border-color: #fff6a0; box-shadow: 0 0 10px rgba(255,246,160,.7); }
+.tarjeta.combate { animation: alarma .6s infinite alternate; }
+.acciones { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; max-width: 46%; }
+.nombre-sel { font-family: var(--titulo); font-size: 17px; color: var(--oro-claro); }
+.nombre-sel.enemiga { color: #ffb0a0; }
+.fila-ordenes { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+.sel-orden { height: 30px; padding: 0 6px; border-radius: 7px; border: 1px solid #c9a24e; background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); color: #f3e6c4; font: inherit; font-size: 13px; }
+.barra.grande { height: 10px; width: 220px; }
+@media (max-height: 520px) { .barra-ejercito .tarjeta { width: 44px; height: 52px; } .barra-ejercito .tarjeta img { height: 36px; } .acciones { max-width: 55%; } }

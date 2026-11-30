@@ -206,6 +206,7 @@ function pueblo(m, x, z, casas) { (m.pueblo ||= []).push({ x, z, r: 16, casas: c
 let semilla = 1;
 const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
 let ARBOL = 'arbol_normal_01'; // un único tipo de árbol por mapa
+let ROCA = 'roca_alta'; // y un único tipo de roca
 const ARBOLES = { get length() { return 1; }, 0: null };
 function bosque(m, x, z, r, n) {
   const tipos = [ARBOL];
@@ -248,8 +249,8 @@ function zonasC(m, prof = 20, margen = 14) {
 
 // ---------------- 0. Tierras del Reino (territorio humano) ----------------
 function reino() {
-  semilla = 77; ARBOL = 'arbol_normal_01'; const m = new Mapa(130, 96);
-  m.nombre = 'Tierras del Reino'; m.descripcion = 'Territorio humano: un río ancho atraviesa el campo de lado a lado y solo se cruza por tres puentes de piedra. Mesetas con ruinas y rampas a cada lado.';
+  semilla = 77; ARBOL = 'arbol_normal_01'; ROCA = 'roca_alta'; const m = new Mapa(130, 96);
+  m.nombre = 'Tierras del Reino'; m.descripcion = 'Territorio humano: un río ancho atraviesa el campo de lado a lado y solo se cruza por tres puentes de piedra. Mesetas con rampas a cada lado.';
   base(m, 41, 1.6);
   meseta(m, 22, 72, 12, 10, 6, [0, -Math.PI / 2]);          // meseta suroeste (lado del jugador)
   meseta(m, 108, 24, 12, 10, 6, [Math.PI, Math.PI / 2]);    // meseta noreste (lado rival)
@@ -280,7 +281,7 @@ function reino() {
 
 // ---------------- 1. Valle del Cruce ----------------
 function valle() {
-  semilla = 11; ARBOL = 'arbol_normal_03'; const m = new Mapa(120, 90);
+  semilla = 11; ARBOL = 'arbol_normal_03'; ROCA = 'rocas_media'; const m = new Mapa(120, 90);
   m.nombre = 'Valle del Cruce'; m.descripcion = 'Un río cruza el valle: un puente, un vado y dos colinas rocosas con rampas.';
   base(m, 3, 1.8);
   meseta(m, 24, 46, 12, 10, 6, [0, Math.PI / 2]); meseta(m, 98, 42, 12, 10, 6, [Math.PI, -Math.PI / 2]);
@@ -296,13 +297,13 @@ function valle() {
 
 // ---------------- 2. Abadía en Ruinas (captura de bandera) ----------------
 function abadia() {
-  semilla = 23; ARBOL = 'arbol_normal_01'; const m = new Mapa(128, 100);
+  semilla = 23; ARBOL = 'arbol_normal_01'; ROCA = 'roca_alta_02'; const m = new Mapa(128, 100);
   m.nombre = 'Abadía en Ruinas'; m.descripcion = 'La abadía en una meseta central con cuatro rampas; bosque al oeste y arroyo con vado al este. Ideal para la captura de bandera.';
   base(m, 9, 1.6);
   meseta(m, 64, 50, 18, 14, 5, [Math.PI / 2, -Math.PI / 2, 0, Math.PI]); pintar(m, 64, 50, 12, 4);
   bosque(m, 18, 50, 12, 18);
   rio(m, [[106, 0], [102, 34], [108, 60], [104, 100]], 6, [[104, 48, 4]]);
-  obj(m, 'puente_03', 103, 24, 0, 0.6); obj(m, 'rocas_pico', 90, 66, 0, 0.7); obj(m, 'roca_alta_02', 88, 32, 0, 0.7);
+  obj(m, 'puente_01', 103, 24, 0, 0.6); obj(m, 'rocas_pico', 90, 66, 0, 0.7); obj(m, 'roca_alta_02', 88, 32, 0, 0.7);
   camino(m, [[64, 100], [64, 0]], 4, 4);
   zonasC(m, 18); m.zonas.base = [{ x: 64, z: 92 }, { x: 64, z: 8 }];
   pueblo(m, -12, m.alto + 8, [['casa_humana', 0, 0, 0.6, 0.8], ['casa_humana_03', 12, 6, 0.2, 0.75]]); pueblo(m, m.ancho + 12, -8, [['casa_humana_02', 0, 0, 2.6, 0.8], ['casa_humana_01', -12, -6, 3, 0.75]]);
@@ -312,7 +313,7 @@ function abadia() {
 
 // ---------------- 3. Paso del Desfiladero ----------------
 function desfiladero() {
-  semilla = 37; ARBOL = 'arbol_normal_03'; const m = new Mapa(120, 96);
+  semilla = 37; ARBOL = 'arbol_normal_03'; ROCA = 'rocas_pico'; const m = new Mapa(120, 96);
   m.nombre = 'Paso del Desfiladero'; m.descripcion = 'Dos mesetas separadas por un cañón rocoso; se baja por tres rampas. Altura y emboscadas.';
   base(m, 5, 1.5);
   meseta(m, 60, 82, 52, 14, 6, [-Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6, -Math.PI / 2]);
@@ -327,12 +328,12 @@ function desfiladero() {
 
 // ---------------- 4. Llanura de Hierba ----------------
 function llanura() {
-  semilla = 51; ARBOL = 'arbol_normal_01'; const m = new Mapa(100, 76);
+  semilla = 51; ARBOL = 'arbol_normal_01'; ROCA = 'rocas_normal'; const m = new Mapa(100, 76);
   m.nombre = 'Llanura de Hierba'; m.descripcion = 'Campo abierto y pequeño para batallas rápidas, con un montículo en el centro.';
   base(m, 21, 1.4);
   meseta(m, 50, 38, 8, 6, 3, [0, Math.PI]);
   bosque(m, 14, 38, 6, 6); bosque(m, 86, 38, 6, 6);
-  obj(m, 'roca_tipo_c_pack', 34, 30, 0, 0.8); obj(m, 'roca_tipo_b_01', 66, 46, 0, 1); obj(m, 'casa_arbol', 86, 14, 0, 0.6);
+  obj(m, 'roca_tipo_c_pack', 34, 30, 0, 0.8); obj(m, 'roca_tipo_b_01', 66, 46, 0, 1);
   zonasC(m, 16, 10); piedrasOrilla(m); acantilados(m); perimetro(m, ['arboles', 'rocas']);
   return m;
 }
@@ -340,7 +341,9 @@ function llanura() {
 const dir = new URL('../maps/', import.meta.url);
 const lista = [];
 for (const [id, fn] of [['reino', reino], ['valle', valle], ['abadia', abadia], ['desfiladero', desfiladero], ['llanura', llanura]]) {
-  const m = fn(); m.arbol = ARBOL; secar(m);
+  const m = fn(); m.arbol = ARBOL; m.roca = ROCA; secar(m);
+  // todas las rocas del mapa con el mismo modelo
+  for (const o of m.objetos) if (/^roca/.test(o.t)) o.t = ROCA;
   // nada de rocas, plantas ni árboles sobre caminos, empedrados o rampas
   const enCamino = (x, z, r) => { for (let a = 0; a < 6; a++) for (const d of [0, r]) { const [i, j] = m.celdaDe(x + Math.cos(a) * d, z + Math.sin(a) * d); if (m.dentro(i, j) && (m.suelo[j * m.gw + i] === 3 || m.suelo[j * m.gw + i] === 4)) return true; } return false; };
   m.objetos = m.objetos.filter(o => o.t.startsWith('puente') || !enCamino(o.x, o.z, 1.2));

@@ -1,6 +1,7 @@
 // EDITOR DE MAPAS de FANTASY ARMIES.
 // Relieve (subir, bajar, allanar, suavizar), suelos, objetos (los modelos 3D del juego),
 // zonas de despliegue y bases. Guarda en el navegador, exporta/importa JSON y permite probar el mapa.
+import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Mapa, CELDA } from '../mapa.js';
 import { SUELOS, OBJETOS, OBJETO } from '../datos.js';
@@ -11,8 +12,8 @@ import { urlActivo, miniatura } from '../activos.js';
 const $ = s => document.querySelector(s);
 const h = (tag, attrs = {}, ...hijos) => {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : v); }
-  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v != null && v !== false) e.setAttribute(k, v === true ? '' : (k === 'title' || k === 'placeholder' ? tr(v) : v)); }
+  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(tr(c)));
   return e;
 };
 const leerPropios = () => { try { return JSON.parse(localStorage.getItem('fa_mapas') || '{}'); } catch (e) { return {}; } };
@@ -410,4 +411,6 @@ class Editor {
   }
 }
 
+// textos fijos de editor.html en el idioma elegido
+for (const el of document.querySelectorAll('.ed-acciones button, .boton-archivo')) { const n = el.firstChild; if (n && n.nodeType === 3) n.textContent = tr(n.textContent.trim()); }
 new Editor();

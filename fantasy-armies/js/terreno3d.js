@@ -79,7 +79,7 @@ export class Terreno3D {
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
-    const rocas = ['roca_alta', 'rocas_media', 'rocas_pico', 'roca_alta_02', 'rocas_normal'];
+    const rocas = [M.roca || 'roca_alta']; // el mismo tipo de roca que el mapa
     const lista = [], sep = 4.2;
     for (let z = z0; z < M.alto + B; z += sep) for (let x = x0; x < M.ancho + B; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
