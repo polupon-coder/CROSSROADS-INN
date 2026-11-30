@@ -12,7 +12,7 @@ const EN = {
   '¿Contra quién?': 'Against whom?', 'Bots': 'Bots', 'Jugador en este dispositivo': 'Player on this device', 'Jugador en línea': 'Online player',
   'Lucha contra un ejército dirigido por un bot.': 'Fight an army led by a bot.', 'Os turnáis en la misma pantalla (Tab cambia de jugador).': 'Take turns on the same screen (Tab switches player).',
   'Comparte un código de sala con tu rival.': 'Share a room code with your rival.',
-  'Elige el modo de juego': 'Choose the game mode', 'Elige los ejércitos': 'Choose the armies', 'Escenario y opciones': 'Map and options', 'Composición del ejército': 'Army composition',
+  'Elige el modo de juego': 'Choose the game mode', 'Modo de juego': 'Game mode', 'Elige los ejércitos': 'Choose the armies', 'Escenario y opciones': 'Map and options', 'Composición del ejército': 'Army composition',
   'Modo': 'Mode', 'Ejércitos': 'Armies', 'Escenario': 'Map', 'Composición': 'Army',
   'Tu ejército': 'Your army', 'Ejército rival (bot)': 'Rival army (bot)', 'Ejército del Jugador 1': 'Player 1 army', 'Ejército del Jugador 2': 'Player 2 army',
   'Tu rival elegirá su ejército al unirse a la sala.': 'Your rival will choose their army when joining.',

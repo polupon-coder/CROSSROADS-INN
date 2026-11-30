@@ -99,7 +99,7 @@ export class Terreno3D {
       for (const p of mod.partes) {
         const im = new THREE.InstancedMesh(p.geo, p.mat, l.length);
         im.castShadow = false; im.receiveShadow = false;
-        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.24 * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.24 * o.s : /^arbol/.test(t) ? mod.tam.y * 0.07 * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
       }
     }));
@@ -327,7 +327,7 @@ if (uCuadricula > 0.0) {
             const tablero = (mod.cubierta || mod.tam.y * 0.6) * ey * (o.s || 1);
             y = (pu ? pu.y0 + pu.alto : Math.max(y, this.mapa.nivelAgua) + 0.3) - tablero + 0.05;
           }
-          else y -= (/^roca/.test(o.t) ? Math.max(0.15, mod.tam.y * 0.24) : 0.15) * (o.s || 1); // rocas hundidas: no se ve la base
+          else y -= (/^roca/.test(o.t) ? Math.max(0.15, mod.tam.y * 0.24) : /^arbol/.test(o.t) ? mod.tam.y * 0.07 : 0.15) * (o.s || 1); // base hundida
           q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
           im.setMatrixAt(k, m4);
@@ -386,7 +386,11 @@ export async function modeloObjeto(t) {
   else op.altura = def.alto || 4;
   const mod = await modelo(t, op);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
-  if (/^roca/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
+  if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
+  if (/^roca/.test(t)) for (const p of mod.partes) {
+    // rocas con la misma piedra y tono que caminos y acantilados (granito beige)
+    p.mat.map = textura('tex/granito_claro.webp'); p.mat.color.setRGB(1.12, 0.99, 0.8, THREE.SRGBColorSpace); p.mat.needsUpdate = true;
+  }
   if (def.puente && mod.cubierta === undefined) {
     // altura del tablero en el centro del puente (sin contar barandillas)
     let ymax = 0; const zl = mod.tam.z * 0.2;
@@ -394,6 +398,6 @@ export async function modeloObjeto(t) {
     mod.cubierta = ymax || mod.tam.y * 0.6;
   }
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
-  if (TINTE[tk] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
+  if (TINTE[tk] && !/^roca/.test(tk) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
 }

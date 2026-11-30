@@ -132,7 +132,12 @@ export class Menu {
       h('tr', {}, h('td', {}, 'Bandera'), ...M.map(m => h('td', {}, m.usaBandera ? 'Sí' : 'No'))),
       h('tr', {}, h('td', {}, 'Base estratégica'), ...M.map(m => h('td', {}, m.usaBase ? 'Sí' : 'No'))),
       h('tr', {}, h('td', {}, 'Duración máxima'), ...M.map(() => h('td', {}, '10 min'))));
-    this.pantalla(this.cabecera(0, 'Elige el modo de juego', () => this.elegirTipo()), h('div', { class: 'rejilla-modos centrada' }, ...tarjetas));
+    this.pantalla(h('div', { class: 'panel-central' },
+      h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
+      h('h2', { class: 'titulo-central' }, 'Modo de juego'),
+      ...MODOS.lista().map(M => h('div', { class: 'opcion-central' },
+        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } }, M.nombre),
+        h('p', {}, M.frase)))));
   }
 
   // ---------------- 2/3. ejércitos ----------------

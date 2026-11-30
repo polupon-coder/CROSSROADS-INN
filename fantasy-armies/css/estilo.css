@@ -391,3 +391,9 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .tarjeta-raza.ocupada { opacity: .3; filter: grayscale(1); cursor: not-allowed; }
 .volver-batalla { position: absolute; top: 8px; left: 8px; z-index: 6; }
 .panel-general { left: 62px; }
+.opcion-central { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.opcion-central p { margin: 0 0 6px; color: var(--oro-claro); font-size: 15px; }
+/* selección de raza: sin marco extra; basta con el cambio a general */
+.tarjeta-raza.elegida { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.tarjeta-raza.elegida .retrato-raza, .tarjeta-raza .retrato-raza { border: 0 !important; }
+.tarjeta-raza.elegida b { color: var(--oro-claro); }
