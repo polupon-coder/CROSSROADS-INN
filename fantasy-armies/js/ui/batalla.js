@@ -72,6 +72,7 @@ export class Batalla {
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;
     this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
     this.construirHUD();
+    this.crearRotador();
     this.construirMarcasModo();
     this.conectarEventos();
     this.entrarDespliegue();
@@ -100,7 +101,7 @@ export class Batalla {
       if (this.tRed <= 0) { this.tRed = 0.1; const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
     }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
-    this.escena.actualizar(dt, { equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
+    this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
@@ -201,6 +202,16 @@ export class Batalla {
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
 
+  // Botón grande de giro en la esquina: tocar gira 90°, arrastrar el dedo encima gira libremente.
+  crearRotador() {
+    const b = h('div', { class: 'rotador', title: 'Girar la vista (arrastra para girar libremente)' }, '⟳');
+    let ini = null;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); ini = { x: e.clientX, yaw: this.cam.yaw, movido: false }; b.classList.add('activo'); });
+    b.addEventListener('pointermove', e => { if (!ini) return; const dx = e.clientX - ini.x; if (Math.abs(dx) > 4) ini.movido = true; this.cam.yaw = ini.yaw - dx * 0.012; b.style.transform = `rotate(${-dx * 0.7}deg)`; });
+    const fin = () => { if (!ini) return; if (!ini.movido) this.rotarVista(); ini = null; b.classList.remove('activo'); b.style.transform = ''; };
+    b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
+    this.capa.append(b);
+  }
   // gira la cámara 90° con una animación corta (útil en móvil, sin teclas Q/E)
   rotarVista() {
     const c = this.cam, de = c.yaw, a = de + Math.PI / 2, t0 = performance.now();
@@ -285,7 +296,7 @@ export class Batalla {
   actualizarPanelSeleccion() {
     const propias = this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva);
     const sel = [...this.seleccion].filter(f => f.viva);
-    const firma = propias.map(f => f.id).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '');
+    const firma = propias.map(f => f.id + (f.colocada === false ? 'p' : '')).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '');
     if (firma === this.firmaSel) { this.refrescarBarrasSel(); return; }
     this.firmaSel = firma;
     const p = this.panelSel; p.innerHTML = '';
@@ -318,7 +329,7 @@ export class Batalla {
     p.append(zona);
   }
   tarjeta(f, propia) {
-    const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : ''), title: f.nombre, 'data-id': f.id,
+    const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : '') + (f.colocada === false ? ' por-colocar' : ''), title: f.nombre, 'data-id': f.id,
       onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); },
       ondblclick: () => this.cam.centrarEn(f.centro.x, f.centro.z) });
     const img = h('img', { alt: '' });
@@ -412,12 +423,72 @@ export class Batalla {
       M.usaBandera ? h('p', { class: 'nota' }, '⚑ Defiende tu bandera y lleva la enemiga hasta tu zona de entrega.') : null,
       this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2 ›' : '¡A la batalla!'),
       this.elEspera = h('p', { class: 'nota oculto' }, 'Esperando a que el rival termine su despliegue…'));
+    this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
+    this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar el resto automáticamente'), this.btnBatalla);
     if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 1';
     if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.';
     this.capa.append(this.panelDespliegue);
+    if (this.tipo === 'local') this.btnBatalla.textContent = '¡A la batalla!';
+    this.iniciarTurnos();
     this.firmaSel = null;
   }
+  // ---------- despliegue por turnos: cada bando coloca una tropa cada vez ----------
+  iniciarTurnos() {
+    this.porTurnos = this.tipo === 'ia' || this.tipo === 'local';
+    if (!this.porTurnos) return;
+    for (const f of this.mundo.formaciones) if (!f.esGeneral) f.colocada = false; // el general ya está en su puesto
+    this.turnoDespl = 0;
+    this.btnBatalla.disabled = true;
+    this.panelDespliegue.querySelector('p').textContent = '';
+    this.prepararTurno();
+  }
+  pendientes(e) { return this.mundo.formaciones.filter(f => f.equipo === e && f.colocada === false); }
+  prepararTurno() {
+    const quedan = [this.pendientes(0).length, this.pendientes(1).length];
+    if (!quedan[0] && !quedan[1]) {
+      this.turnoDespl = -1; this.btnBatalla.disabled = false;
+      if (this.tipo === 'local' && this.equipo !== 0) this.cambiarJugador();
+      this.textoTurno('Ejércitos desplegados. Recoloca lo que quieras y empieza la batalla.');
+      this.seleccion.clear(); this.firmaSel = null; return;
+    }
+    if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
+    const e = this.turnoDespl;
+    if (this.tipo === 'ia' && e === 1) { // turno del bot: coloca una tropa a la vista
+      this.textoTurno('El rival coloca una tropa…');
+      setTimeout(() => this.colocaBot(), 650);
+      return;
+    }
+    if (this.tipo === 'local' && this.equipo !== e) this.cambiarJugador();
+    const sig = this.pendientes(e)[0];
+    this.seleccion = new Set([sig]); this.firmaSel = null;
+    this.textoTurno((this.tipo === 'local' ? `Jugador ${e + 1}: ` : 'Tu turno: ') + `coloca ${sig.nombre} en tu zona (${quedan[e]} por colocar)`);
+  }
+  textoTurno(t) { const p = this.panelDespliegue && this.panelDespliegue.querySelector('.turno'); if (p) p.textContent = t; }
+  colocaBot() {
+    if (!this.vivo || this.partida.fase !== 'despliegue') return;
+    const f = this.pendientes(1)[0]; if (!f) return this.finTurnoDespl();
+    const ant = this.equipo; this.equipo = 1;
+    const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(1));
+    this.equipo = ant;
+    if (q) f.colocar(q.x, q.z, f.dir);
+    for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
+    f.colocada = true;
+    this.marcaAtaque(f); sonido('clic');
+    this.finTurnoDespl();
+  }
+  finTurnoDespl() { this.turnoDespl = 1 - this.turnoDespl; this.prepararTurno(); }
+  colocarRestoAuto() {
+    for (const e of [0, 1]) {
+      const ant = this.equipo; this.equipo = e;
+      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; }
+      this.equipo = ant;
+    }
+    this.prepararTurno();
+  }
+
   comenzarBatalla() {
+    if (this.porTurnos && this.turnoDespl !== -1) return;
+    if (this.porTurnos && this.tipo === 'local') { this.arrancar(); return; }
     if (this.tipo === 'local' && this.equipo === 0 && !this.j2Desplegado) {
       this.j2Desplegado = true; this.cambiarJugador();
       this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 2';
@@ -648,7 +719,8 @@ export class Batalla {
     let mejor = null, md = 24 * 24;
     for (const f of this.mundo.formaciones) {
       if (!f.viva || (soloPropias && f.equipo !== this.equipo) || (soloEnemigas && f.equipo === this.equipo)) continue;
-      if (!this.mundo.esVisible(this.equipo, f)) continue;
+      if (f.colocada === false) continue;
+      if (this.partida.fase === 'despliegue' ? f.equipo !== this.equipo : !this.mundo.esVisible(this.equipo, f)) continue;
       for (const m of f.miembros) {
         if (!m.vivo) continue;
         const p = this.escena.proyectar(m.x, m.y + 1, m.z); if (!p.visible) continue;
@@ -749,6 +821,12 @@ export class Batalla {
   ordenarDestinos(destinos, encolar) {
     if (!destinos.length) return;
     if (this.partida.fase === 'despliegue') {
+      if (this.porTurnos) {
+        if (this.turnoDespl !== this.equipo) return; // no es tu turno
+        // solo se coloca una tropa nueva por turno; las ya colocadas se pueden recolocar
+        const nueva = destinos.find(d => d.f.colocada === false);
+        if (nueva) destinos = [nueva];
+      }
       for (const d of destinos) {
         if (d.cols) d.f.cols = d.cols;
         const p = this.sitioLibre(d.f, d.x, d.z, d.dir, destinos.map(q => q.f));
@@ -756,8 +834,9 @@ export class Batalla {
         d.f.colocar(p.x, p.z, d.dir);
         for (const m of d.f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; }
         if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(d.f), x: p.x, z: p.z, dir: d.dir, cols: d.f.cols });
+        if (d.f.colocada === false) { d.f.colocada = true; this.marcaDestino([d]); this.finTurnoDespl(); }
       }
-      sonido('clic');
+      sonido('clic'); this.firmaSel = null;
       return;
     }
     for (const d of destinos) this.ordenar(d.f, { tipo: 'mover', x: d.x, z: d.z, dir: d.dir, cols: d.cols }, encolar);

@@ -128,7 +128,7 @@ export class Escena {
       const giro = 0;
       for (const m of g.soldados) {
         const f = m.f;
-        const visible = mundo.esVisible(equipoJugador, f) || !m.vivo && m.muerteT < 0.1;
+        const visible = f.colocada === false ? false : estado.despliegue ? true : (mundo.esVisible(equipoJugador, f) || !m.vivo && m.muerteT < 0.1);
         let y = m.y;
         if (!m.vivo) {
           if (m.muerteT > 9 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }

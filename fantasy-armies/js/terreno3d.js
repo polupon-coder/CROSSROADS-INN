@@ -123,11 +123,11 @@ uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
         .replace('#include <map_fragment>', `
-vec2 tp = vWPos.xz / 7.0;
+vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
 int t = int(vTipo + 0.5);
 bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
-if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.78); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.78)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
+if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
 else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * vec3(1.12, 0.99, 0.8); // granito en tono beige else if (t == 5) cs = muestra(tx5, tp * 0.6) * vec3(1.1, 0.97, 0.78);
 else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
