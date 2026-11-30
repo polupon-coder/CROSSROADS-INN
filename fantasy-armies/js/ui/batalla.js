@@ -125,6 +125,7 @@ export class Batalla {
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
     this.btnMulti = ('ontouchstart' in window) ? h('button', { class: 'btn-icono', title: 'Selección múltiple (tocar varias unidades)', onclick: () => { this.multiTactil = !this.multiTactil; this.btnMulti.classList.toggle('activo', this.multiTactil); } }, '⧉') : null;
+    this.btnUnidades = h('button', { class: 'btn-icono activo', title: 'Mostrar u ocultar unidades (U)', onclick: () => this.alternarUnidades() }, '⚔');
     this.btnMapa = h('button', { class: 'btn-icono', title: 'Mapa (M)', onclick: () => this.alternarMapa() }, '🗺');
     this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
     const btnPantalla = h('button', { class: 'btn-icono', title: 'Pantalla completa', onclick: () => pantallaCompleta() }, '⛶');
@@ -134,9 +135,9 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, this.btnSonido, this.btnUnidades, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
-    this.elPausa = h('div', { class: 'aviso-pausa oculto' }, h('b', {}, 'PAUSA TÁCTICA'), ' — da órdenes con calma y pulsa ', h('kbd', {}, 'Espacio'), ' para reanudar');
+    this.elPausa = h('div', { class: 'aviso-pausa oculto' }, '⏸ ', h('b', {}, 'PAUSA'));
     capa.append(this.elPausa);
     // avisos
     this.elAvisos = h('div', { class: 'avisos' }); capa.append(this.elAvisos);
@@ -199,6 +200,7 @@ export class Batalla {
     this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
   }
 
+  alternarUnidades() { const oc = this.panelSel.classList.toggle('oculto'); this.btnUnidades.classList.toggle('activo', !oc); }
   alternarMapa() { const oc = this.marcoMini.classList.toggle('oculto'); this.raiz.classList.toggle('sin-mini', oc); if (this.btnMapa) this.btnMapa.classList.toggle('activo', !oc); }
   alternarCuadricula() { const t = this.escena.terreno; t.cuadricula(!t.conCuadricula); this.btnCuad.classList.toggle('activo', t.conCuadricula); }
 
@@ -287,10 +289,7 @@ export class Batalla {
     // panel de la selección, sencillo
     const zona = h('div', { class: 'acciones' });
     const enemiga = !sel.length && this.infoEnemiga && this.infoEnemiga.viva ? this.infoEnemiga : null;
-    if (!sel.length && !enemiga) {
-      zona.append(h('div', { class: 'sin-seleccion' }, this.partida.fase === 'despliegue' ? 'Selecciona tus unidades y recolócalas con clic derecho dentro de tu zona azul.' : 'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica'));
-      p.append(zona); return;
-    }
+    if (!sel.length && !enemiga) return; // sin selección: solo la fila de unidades
     const ref = sel[0] || enemiga;
     zona.append(h('div', { class: 'nombre-sel' + (enemiga ? ' enemiga' : '') }, sel.length > 1 ? `${sel.length} ×` : null, ' ', ref.nombre, ' · ', RAZA[ref.raza].nombre));
     if (!enemiga) {
@@ -624,6 +623,7 @@ export class Batalla {
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
       else if (e.code === 'KeyM') this.alternarMapa();
+      else if (e.code === 'KeyU') this.alternarUnidades();
       else if (e.code === 'KeyH') this.usarHabilidad();
       else if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.seleccion = new Set(this.mundo.delEquipo(this.equipo)); this.firmaSel = null; }
       else if (e.code === 'Escape' && this.modoOrden) this.elegirModoOrden(this.modoOrden);

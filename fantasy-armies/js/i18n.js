@@ -41,7 +41,7 @@ const EN = {
   // batalla
   'Despliegue': 'Deployment', 'Despliegue inicial': 'Initial deployment', '¡A la batalla!': 'To battle!', 'Listo: turno del Jugador 2 ›': 'Ready: Player 2 turn ›',
   'PAUSA TÁCTICA': 'TACTICAL PAUSE', ' — da órdenes con calma y pulsa ': ' — give orders calmly and press ', ' para reanudar': ' to resume',
-  'Órdenes': 'Orders', 'Formación': 'Formation', 'Postura': 'Stance', '➜ Mover': '➜ Move', '⚔ Atacar': '⚔ Attack', '■ Detener': '■ Stop', '★ Habilidad': '★ Ability',
+  'Órdenes': 'Orders', 'PAUSA': 'PAUSED', 'Formación': 'Formation', 'Postura': 'Stance', '➜ Mover': '➜ Move', '⚔ Atacar': '⚔ Attack', '■ Detener': '■ Stop', '★ Habilidad': '★ Ability',
   'Línea': 'Line', 'Bloque': 'Block', 'Columna': 'Column', 'Dispersa': 'Loose', 'Agresiva': 'Aggressive', 'Defensiva': 'Defensive', 'Mantener': 'Hold',
   'Elige en el mapa a dónde deben ir (Esc para cancelar)': 'Pick where they should go on the map (Esc to cancel)', 'Elige la unidad enemiga a la que atacar (Esc para cancelar)': 'Pick the enemy unit to attack (Esc to cancel)',
   'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica': 'Select units with left click · Space: tactical pause',
