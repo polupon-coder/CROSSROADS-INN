@@ -45,14 +45,18 @@ function aFloat(geo) {
 
 // opciones: { altura } escala a esa altura · { ancho } escala a la mayor medida horizontal
 //           { giro } rotación extra en Y · { carpeta } 'units' | 'props'
+// Modelos generados por código (p. ej. las ruinas): clave → función que devuelve [{ geo, mat }]
+export const PROCEDURALES = {};
+
 export async function modelo(clave, opciones = {}) {
   const k = clave + JSON.stringify(opciones);
   if (cacheModelo.has(k)) return cacheModelo.get(k);
   const prom = (async () => {
     const carpeta = opciones.carpeta || 'units';
+    const partes = [];
+    if (PROCEDURALES[clave]) { for (const p of PROCEDURALES[clave]()) partes.push(p); } else {
     const gltf = await cargarGLB(`${carpeta}/${clave}.glb`);
     gltf.scene.updateMatrixWorld(true);
-    const partes = [];
     const giro = (opciones.giro ?? (carpeta === 'units' ? giroModelo(clave) : 0));
     const rot = new THREE.Matrix4().makeRotationY(giro);
     gltf.scene.traverse(o => {
@@ -64,6 +68,7 @@ export async function modelo(clave, opciones = {}) {
       mat.side = THREE.DoubleSide; // evita huecos donde la malla simplificada tiene caras invertidas
       partes.push({ geo: g, mat });
     });
+    }
     // caja total
     const caja = new THREE.Box3();
     for (const p of partes) { p.geo.computeBoundingBox(); caja.union(p.geo.boundingBox); }

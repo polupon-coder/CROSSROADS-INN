@@ -149,6 +149,7 @@ export class Mapa {
       arbol: this.arbol || 'arbol_normal_01',
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
+      tono: this.tono || 'normal',
     };
   }
   static desdeJSON(d) {
@@ -162,6 +163,7 @@ export class Mapa {
     m.arbol = d.arbol || 'arbol_normal_01';
     m.pueblo = d.pueblo || [];
     m.roca = d.roca || 'roca_alta';
+    m.tono = d.tono || 'normal';
     m.calcularBloqueo();
     return m;
   }

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
+import './ruinas.js';
 import { CELDA } from './mapa.js';
 
 // ---------- mapas de desplazamiento (relieve fino) ----------
@@ -58,7 +59,7 @@ export class Terreno3D {
       const x = x0 + i * paso, z = z0 + j * paso;
       pos.push(x, altura(x, z), z);
       const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
-      col.push(0.55 * v, 0.62 * v, 0.38 * v);
+      if (M.tono === 'volcanico') col.push(0.26 * v, 0.2 * v, 0.17 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
@@ -84,7 +85,7 @@ export class Terreno3D {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz); if (d < 1.5) continue;
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
-      if (rnd() < 0.07) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
+      if (M.tono === 'volcanico' || rnd() < 0.07) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
@@ -116,6 +117,7 @@ export class Terreno3D {
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
       sh.uniforms.uCuadricula = this.uCuadricula;
       sh.uniforms.uViento = VIENTO;
+      sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -130,7 +132,7 @@ if (int(vTipo + 0.5) == 8) {
 flat varying float vTipo; varying vec3 vWPos;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento;
+uniform float uViento; uniform float uVolcan;
 vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
         .replace('#include <map_fragment>', `
 vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
@@ -146,6 +148,8 @@ float roca = step(abs(nrm.y), 0.72);
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
 vec3 cr = muestra(tx4, pc / 6.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
+// terreno volcánico: todo negro-marrón (menos la lava, que brilla)
+if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.42, 0.36) * (0.6 + 0.25 * roca); }
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
   vec2 gp = vWPos.xz / 4.0;

@@ -243,6 +243,7 @@ function secar(m) {
 function orco() {
   semilla = 91; ARBOL = 'arbol_roto'; ROCA = 'roca_orca_oscura';
   const m = new Mapa(130, 96);
+  m.tono = 'volcanico';
   m.nombre = 'Tierras Orcas'; m.descripcion = 'Páramo orco cruzado por un río de lava. Solo se pasa por dos lenguas de roca; mesetas oscuras a cada lado.';
   base(m, 63, 1.8);
   for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2; // páramo de arena
@@ -318,6 +319,7 @@ function abadia() {
   m.nombre = 'Abadía en Ruinas'; m.descripcion = 'La abadía en una meseta central con cuatro rampas; bosque al oeste y arroyo con vado al este. Ideal para la captura de bandera.';
   base(m, 9, 1.6);
   meseta(m, 64, 50, 18, 14, 5, [Math.PI / 2, -Math.PI / 2, 0, Math.PI]); pintar(m, 64, 50, 12, 4);
+  obj(m, 'ruina_grande', 62, 46, 0, 1); obj(m, 'columnata_ruina', 70, 57, 0.2, 0.8); obj(m, 'muro_ruina', 30, 76, 0.4, 1); obj(m, 'arco_ruina', 96, 76, -0.3, 1); obj(m, 'esquina_ruina', 30, 24, 2.2, 1);
   bosque(m, 18, 50, 12, 18);
   rio(m, [[106, 0], [102, 34], [108, 60], [104, 100]], 6, [[104, 48, 4]]);
   obj(m, 'rocas_pico', 90, 66, 0, 0.7); obj(m, 'roca_alta_02', 88, 32, 0, 0.7);
@@ -363,7 +365,7 @@ for (const [id, fn] of [['orco', orco], ['reino', reino], ['valle', valle], ['ab
   for (const o of m.objetos) if (/^roca/.test(o.t)) o.t = ROCA;
   // nada de rocas, plantas ni árboles sobre caminos, empedrados o rampas
   const enCamino = (x, z, r) => { for (let a = 0; a < 6; a++) for (const d of [0, r]) { const [i, j] = m.celdaDe(x + Math.cos(a) * d, z + Math.sin(a) * d); if (m.dentro(i, j) && (m.suelo[j * m.gw + i] === 3 || m.suelo[j * m.gw + i] === 4)) return true; } return false; };
-  m.objetos = m.objetos.filter(o => o.t.startsWith('puente') || !enCamino(o.x, o.z, 1.2));
+  m.objetos = m.objetos.filter(o => o.t.startsWith('puente') || /ruina/.test(o.t) || !enCamino(o.x, o.z, 1.2));
   m.calcularBloqueo();
   writeFileSync(new URL(id + '.json', dir), JSON.stringify(m.aJSON()));
   lista.push({ id, archivo: id + '.json', nombre: m.nombre, descripcion: m.descripcion, ancho: m.ancho, alto: m.alto });
