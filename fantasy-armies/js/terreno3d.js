@@ -79,7 +79,7 @@ export class Terreno3D {
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
     const rocas = [versionLigera(M.roca || 'roca_alta', 'lod')]; // el mismo tipo de roca que el mapa
-    const lista = [], sep = 5;
+    const lista = [], sep = 5.5;
     for (let z = z0; z < M.alto + B; z += sep) for (let x = x0; x < M.ancho + B; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz); if (d < 1.5) continue;
@@ -99,7 +99,7 @@ export class Terreno3D {
       for (const p of mod.partes) {
         const im = new THREE.InstancedMesh(p.geo, p.mat, l.length);
         im.castShadow = false; im.receiveShadow = false;
-        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - 0.3, o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.24 * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
       }
     }));
@@ -133,7 +133,8 @@ else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
-vec3 cr = muestra(tx4, vec2(vWPos.x + vWPos.z, vWPos.y * 1.3) / 8.0) * vec3(1.1, 0.97, 0.78) * (0.82 + 0.18 * sin(vWPos.y * 2.2)); // desfiladeros de granito beige
+vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
+vec3 cr = muestra(tx4, pc / 6.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -326,7 +327,7 @@ if (uCuadricula > 0.0) {
             const tablero = (mod.cubierta || mod.tam.y * 0.6) * ey * (o.s || 1);
             y = (pu ? pu.y0 + pu.alto : Math.max(y, this.mapa.nivelAgua) + 0.3) - tablero + 0.05;
           }
-          else y -= 0.15 * (o.s || 1);
+          else y -= (/^roca/.test(o.t) ? Math.max(0.15, mod.tam.y * 0.24) : 0.15) * (o.s || 1); // rocas hundidas: no se ve la base
           q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
           im.setMatrixAt(k, m4);
@@ -373,7 +374,10 @@ function mecer(mat) {
 }
 // Versiones ligeras: «_mid» para el campo de batalla y «_lod» para el exterior y las piedras pequeñas.
 const LIGEROS = new Set(['roca_alta', 'roca_alta_02', 'rocas_media', 'rocas_pico', 'rocas_normal', 'arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'planta_01', 'planta_base', 'planta_flor_01']);
-export function versionLigera(t, nivel) { return LIGEROS.has(t) ? `${t}_${nivel}` : t; }
+export function versionLigera(t, nivel) {
+  if (/^arbol/.test(t) && nivel === 'mid') return t; // árboles del campo: modelo completo
+  return LIGEROS.has(t) ? `${t}_${nivel}` : t;
+}
 export async function modeloObjeto(t) {
   const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];
   const op = { carpeta: 'props' };
@@ -382,6 +386,7 @@ export async function modeloObjeto(t) {
   else op.altura = def.alto || 4;
   const mod = await modelo(t, op);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
+  if (/^roca/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
   if (def.puente && mod.cubierta === undefined) {
     // altura del tablero en el centro del puente (sin contar barandillas)
     let ymax = 0; const zl = mod.tam.z * 0.2;
