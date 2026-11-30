@@ -476,3 +476,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
   .btn-atras { width: 40px !important; height: 40px !important; }
   .tarjeta-raza .retrato-raza { max-width: 58px; }
 }
+/* botones de los paneles centrales: todos del mismo ancho */
+.panel-central .btn.grande, .opcion-central .btn.grande { width: 460px; max-width: 86vw; min-width: 0; }
+@media (max-height: 520px) { .panel-central .btn.grande, .opcion-central .btn.grande { width: 320px; } }
