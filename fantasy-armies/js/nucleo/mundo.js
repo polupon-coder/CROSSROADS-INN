@@ -117,7 +117,7 @@ export class Mundo {
   }
   delEquipo(e) { return this.formaciones.filter(f => f.equipo === e && f.viva); }
   enemigos(e) { return this.formaciones.filter(f => f.equipo !== e && f.viva); }
-  esVisible(equipo, f) { return f.equipo === equipo || this.visibles[equipo].has(f.id); }
+  esVisible(equipo, f) { return true; } // sin niebla de guerra: las tropas enemigas se ven siempre
 
   // valor de las tropas supervivientes: coste × salud restante / salud inicial
   valorSuperviviente(e) {

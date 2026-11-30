@@ -92,7 +92,7 @@ export class Menu {
           h('li', {}, 'Desde una posición elevada se golpea más fuerte y se dispara más lejos.'),
           h('li', {}, 'En el bosque las tropas se ocultan (solo se ven de cerca) y esquivan parte de los proyectiles. Los caminos aceleran la marcha; el pantano la frena; el agua profunda no se puede cruzar salvo por puentes.'),
           h('li', {}, 'La formación dispersa reduce el daño de la artillería y la magia de área.'),
-          h('li', {}, 'Solo ves a los enemigos que están cerca de tus tropas: aprovecha los bosques para emboscar.')),
+          h('li', {}, 'Las tropas enemigas se ven siempre en todo el mapa.')),
         h('h3', {}, 'Modos de juego'),
         ...MODOS.lista().map(M => h('div', {}, h('h4', {}, M.nombre), h('p', {}, M.descripcion), h('ul', {}, ...M.victoria.map(v => h('li', {}, v))))),
         h('button', { class: 'btn btn-principal', onclick: () => this.portada() }, 'Entendido')));
