@@ -479,3 +479,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* botones de los paneles centrales: todos del mismo ancho */
 .panel-central .btn.grande, .opcion-central .btn.grande { width: 460px; max-width: 86vw; min-width: 0; }
 @media (max-height: 520px) { .panel-central .btn.grande, .opcion-central .btn.grande { width: 320px; } }
+/* despliegue: panel discreto; el botón de empezar solo aparece cuando todo está colocado */
+.panel-despliegue h3 { display: none; }
+.panel-despliegue .btn-principal:disabled { display: none; }

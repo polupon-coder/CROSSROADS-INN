@@ -68,8 +68,7 @@ export class Menu {
           h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.inicioJuego(); } }, 'Jugar'),
           h('a', { class: 'btn btn-secundario grande', href: 'editor.html' }, 'Editor de mapas'),
           h('button', { class: 'btn btn-secundario grande', onclick: () => this.comoJugar() }, 'Cómo se juega')),
-        h('div', { class: 'idiomas' }, ...['es', 'en'].map(l => h('button', { class: 'btn-idioma' + (idioma() === l ? ' activo' : ''), onclick: () => { cambiarIdioma(l); this.portada(); } }, l.toUpperCase()))),
-        h('p', { class: 'creditos' }, h('a', { href: '../' }, '← Volver a la posada')))));
+        h('div', { class: 'idiomas' }, ...['es', 'en'].map(l => h('button', { class: 'btn-idioma' + (idioma() === l ? ' activo' : ''), onclick: () => { cambiarIdioma(l); this.portada(); } }, l.toUpperCase()))))));
   }
 
   comoJugar() {

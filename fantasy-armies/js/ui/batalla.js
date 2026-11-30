@@ -517,7 +517,6 @@ export class Batalla {
     this.conectarEventosMundo();
     if ('ontouchstart' in window && matchMedia('(max-width: 1000px)').matches) pantallaCompleta(true);
     sonido('cuerno');
-    this.aviso('¡Comienza la batalla! Pulsa Espacio para la pausa táctica.', 'info', 'ico_espada');
     this.firmaSel = null;
     if (this.tipo !== 'invitado') this.alternarPausa(true); // la batalla empieza en pausa
   }
