@@ -53,7 +53,7 @@ export class Terreno3D {
     malla.receiveShadow = true; malla.position.y = -0.05;
     this.grupo.add(malla); this.entorno = malla;
     // bosque y rocas
-    const tipos = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_tipo_b_01', 'arbol_tipo_c_01', 'arbol_normal_01', 'arbol_normal_02', 'roca_alta', 'rocas_media', 'roca_tipo_b_02', 'rocas_pico'];
+    const tipos = ['arbol_normal_02', 'arbol_normal_03', 'arbol_normal_02', 'arbol_normal_03', 'arbol_normal_01', 'arbol_diferente_02', 'arbol_normal_02', 'roca_alta', 'rocas_media', 'roca_tipo_b_02', 'rocas_pico'];
     const lista = [];
     for (let k = 0; k < 2600 && lista.length < 340; k++) {
       const x = x0 + rnd() * (M.ancho + 2 * B), z = z0 + rnd() * (M.alto + 2 * B);
@@ -270,11 +270,19 @@ if (uCuadricula > 0.0) {
   }
 }
 
-export function modeloObjeto(t) {
+// Árboles de follaje oscuro: se aclaran para que todos tengan el mismo verde claro.
+const TINTE = { arbol_normal_01: [1.12, 1.18, 0.9], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
+  // ruinas: mismo tono de piedra cálida que el puente de piedra
+  ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
+  ruinas_arcos: [1.2, 1.08, 0.88], ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
+const tintados = new Set();
+export async function modeloObjeto(t) {
   const def = OBJETO[t];
   const op = { carpeta: 'props' };
   if (def.puente) op.largo = def.largo || 16;
   else if (def.ancho) op.ancho = def.ancho;
   else op.altura = def.alto || 4;
-  return modelo(t, op);
+  const mod = await modelo(t, op);
+  if (TINTE[t] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[t]); }
+  return mod;
 }

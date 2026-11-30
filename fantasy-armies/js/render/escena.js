@@ -60,7 +60,7 @@ export class Escena {
     this.tropas = [];
     await Promise.all([...grupos.values()].map(async g => {
       const h = alturaModelo(g.raza, g.cat);
-      const mod = await modelo(g.clave, h ? { altura: h } : { ancho: 3.4 });
+      const mod = await modelo(g.clave, h ? { altura: h } : { ancho: 3.4 * 1.2 });
       const mallas = mod.partes.map(p => {
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
         im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
@@ -158,7 +158,7 @@ export class Escena {
         tmpM.compose(tmpP, tmpQ, tmpE);
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
         // anillo
-        const r = f.s.radio * 1.25 + 0.15;
+        const r = f.s.radio * 1.4 + 0.2;
         tmpM.compose(tmpP.set(m.x, m.y + 0.08, m.z), tmpQ.identity(), tmpE.set(r, 1, r));
         this.anillos.setMatrixAt(ia, tmpM);
         const c = COLOR_EQUIPO[estado.colorDe ? estado.colorDe(f.equipo) : (f.equipo === equipoJugador ? 0 : 1)];

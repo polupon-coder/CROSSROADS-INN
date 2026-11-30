@@ -99,11 +99,12 @@ export function modeloDe(razaId, catId) {
 }
 
 // Tamaño en el mundo (metros) de cada modelo.
+export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el juego)
 export function alturaModelo(razaId, catId) {
-  const h = RAZA[razaId].altura;
+  const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
     case 'caballeria': return Math.max(2.5, h * 1.35);
-    case 'colosos': return 4.8;
+    case 'colosos': return 4.2 * ESCALA_TROPAS;
     case 'artilleria': return null; // se escala por longitud
     case 'general': return h * 1.2;
     default: return h;

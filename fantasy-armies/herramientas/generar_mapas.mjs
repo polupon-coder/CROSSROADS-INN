@@ -118,7 +118,7 @@ function acantilados(m, tipos = ['rocas_desfiladero', 'roca_alta', 'rocas_media'
 function perimetro(m, estilos = ['rocas', 'arboles', 'ruinas']) {
   const T = {
     rocas: ['roca_alta', 'rocas_media', 'rocas_pico', 'roca_alta_02', 'rocas_normal', 'roca_tipo_b_01', 'roca_tipo_b_03'],
-    arboles: ['arbol_normal_01', 'arbol_normal_02', 'arbol_tipo_b_01', 'arbol_normal_03', 'arbol_tipo_c_01', 'arbol_roto', 'planta_base'],
+    arboles: ['arbol_normal_02', 'arbol_normal_03', 'arbol_normal_02', 'arbol_normal_01', 'arbol_diferente_02', 'arbol_roto', 'planta_base'],
     ruinas: ['ruinas_muro', 'ruinas_muro_02', 'ruinas_pilares', 'ruinas_muro_03', 'ruinas_torre', 'rocas_normal'],
     orcas: ['roca_orca_grande', 'roca_orca_alta_02', 'roca_orca_normal', 'roca_orca_especial'],
   };
@@ -160,7 +160,7 @@ function puenteEn(m, x, z, a, s = 0.8, t = 'puente_01') { m.objetos.push({ t, x,
 
 let semilla = 1;
 const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
-const ARBOLES = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_tipo_b_01', 'arbol_tipo_c_01'];
+const ARBOLES = ['arbol_normal_02', 'arbol_normal_03', 'arbol_normal_02', 'arbol_normal_01', 'arbol_diferente_02'];
 function bosque(m, x, z, r, n, tipos = ARBOLES) {
   pintar(m, x, z, r, 1);
   for (let k = 0; k < n; k++) {
