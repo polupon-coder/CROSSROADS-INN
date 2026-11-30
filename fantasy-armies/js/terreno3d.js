@@ -2,13 +2,35 @@
 // Lo comparten el juego y el editor de mapas.
 import * as THREE from 'three';
 import { SUELOS, OBJETO } from './datos.js';
-import { textura, modelo } from './activos.js';
+import { textura, modelo, urlActivo } from './activos.js';
 import { CELDA } from './mapa.js';
+
+// ---------- mapas de desplazamiento (relieve fino) ----------
+const DESPL = {};
+let promDespl = null;
+function cargarDesplazamientos() {
+  if (promDespl) return promDespl;
+  const leer = ruta => new Promise(ok => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height).data, v = new Float32Array(c.width * c.height);
+      for (let k = 0; k < v.length; k++) v[k] = d[k * 4] / 255 - 0.5; ok({ w: c.width, h: c.height, v }); };
+    img.onerror = () => ok(null);
+    img.src = urlActivo(ruta);
+  });
+  promDespl = Promise.all([leer('tex/disp_pavimento_piedra.png'), leer('tex/disp_camino_arena.png')]).then(([p, c]) => { DESPL.piedra = p; DESPL.camino = c; });
+  return promDespl;
+}
+function muestraDespl(D, u, v) {
+  const x = ((u % 1) + 1) % 1 * D.w, y = ((v % 1) + 1) % 1 * D.h;
+  return D.v[(Math.floor(y) % D.h) * D.w + (Math.floor(x) % D.w)];
+}
+function ruidoSuave(x, z) { return 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3)) * Math.cos(z * 1.9 - x * 0.4) + 0.25 * Math.sin(x * 3.1 + z * 2.3); }
 
 export class Terreno3D {
   constructor(mapa, escena) {
     let c = true; try { c = localStorage.getItem('fa_cuadricula') !== '0'; } catch (e) {}
-    this.uCuadricula = { value: c ? 0.55 : 0 };
+    this.uCuadricula = { value: c ? 0.85 : 0 };
     this.mapa = mapa; this.escena = escena;
     this.grupo = new THREE.Group(); escena.add(this.grupo);
     this.crearMalla();
@@ -79,130 +101,156 @@ export class Terreno3D {
     }));
   }
 
+  // ---------------- terreno ----------------
+  // Malla facetada (estilo low-poly) a 1 m: cada triángulo tiene un único tipo de suelo, así que los
+  // límites entre suelos siguen la triangulación, sin degradados. El relieve fino sale de los mapas
+  // de desplazamiento (empedrado y camino) y de un ruido suave en el resto.
   crearMalla() {
-    const { gw, gh, ancho, alto } = this.mapa;
-    const n = (gw + 1) * (gh + 1);
-    const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
-    for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) {
-      const k = j * (gw + 1) + i;
-      pos[k * 3] = i * CELDA; pos[k * 3 + 2] = j * CELDA;
-      uv[k * 2] = i / gw; uv[k * 2 + 1] = j / gh;
-    }
-    const idx = [];
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-      const a = j * (gw + 1) + i, b = a + 1, c = a + gw + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    this.geo = g;
-    // texturas de mezcla (pesos por celda)
-    this.splat = [0, 1].map(() => {
-      const t = new THREE.DataTexture(new Uint8Array(gw * gh * 16), gw * 2, gh * 2, THREE.RGBAFormat);
-      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-      return t;
-    });
     const texs = SUELOS.map(s => textura(s.tex));
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, metalness: 0, flatShading: true });
     mat.onBeforeCompile = sh => {
-      sh.uniforms.splat1 = { value: this.splat[0] }; sh.uniforms.splat2 = { value: this.splat[1] };
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
-      sh.uniforms.marcaAlpha = { value: 0 };
       sh.uniforms.uCuadricula = this.uCuadricula;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vSplatUv = uv; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo;\nflat varying float vTipo; varying vec3 vWPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWPos; varying vec2 vSplatUv; varying vec3 vWN;
+flat varying float vTipo; varying vec3 vWPos;
 uniform float uCuadricula;
-uniform sampler2D splat1, splat2, tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
-vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.35); }`)
+uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7;
+vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
         .replace('#include <map_fragment>', `
-vec4 w1 = texture2D(splat1, vSplatUv); vec4 w2 = texture2D(splat2, vSplatUv);
 vec2 tp = vWPos.xz / 7.0;
-vec3 cs = vec3(0.0);
-if (w1.r > 0.01) cs += muestra(tx0, tp) * w1.r;
-if (w1.g > 0.01) cs += muestra(tx1, tp) * w1.g;
-if (w1.b > 0.01) cs += muestra(tx2, tp) * w1.b;
-if (w1.a > 0.01) cs += muestra(tx3, tp * 0.8) * w1.a;
-if (w2.r > 0.01) cs += muestra(tx4, tp * 0.7) * w2.r;
-if (w2.g > 0.01) cs += muestra(tx5, tp) * w2.g;
-if (w2.b > 0.01) cs += muestra(tx6, tp) * w2.b;
-if (w2.a > 0.01) cs += muestra(tx7, tp) * w2.a;
-float suma = dot(w1, vec4(1.0)) + dot(w2, vec4(1.0));
-cs /= max(suma, 0.001);
-// las pendientes fuertes (acantilados) se ven siempre de roca, con estratos
-float roca = smoothstep(0.82, 0.6, normalize(vWN).y);
-vec3 cr = muestra(tx5, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * (0.75 + 0.25 * sin(vWPos.y * 2.2));
-diffuseColor.rgb *= mix(cs, cr * 0.85, roca);
+int t = int(vTipo + 0.5);
+vec3 cs;
+if (t == 0) cs = muestra(tx0, tp); else if (t == 1) cs = muestra(tx1, tp); else if (t == 2) cs = muestra(tx2, tp);
+else if (t == 3) cs = muestra(tx3, tp * 0.8); else if (t == 4) cs = muestra(tx4, tp * 0.7); else if (t == 5) cs = muestra(tx5, tp);
+else if (t == 6) cs = muestra(tx6, tp); else cs = muestra(tx7, tp);
+// acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
+vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
+float roca = step(abs(nrm.y), 0.72);
+vec3 cr = muestra(tx5, vec2(vWPos.x + vWPos.z, vWPos.y * 1.6) / 6.0) * (0.8 + 0.2 * sin(vWPos.y * 2.2));
+diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
   vec2 gp = vWPos.xz / 4.0;
-  vec2 gd = abs(fract(gp - 0.5) - 0.5) / (fwidth(gp) * 1.6);
+  vec2 gd = abs(fract(gp - 0.5) - 0.5) / (fwidth(gp) * 1.4);
   float linea = 1.0 - min(min(gd.x, gd.y), 1.0);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.62 + vec3(0.06, 0.05, 0.02), linea * uCuadricula * (1.0 - roca));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.07, 0.06, 0.03), linea * uCuadricula * (1.0 - roca));
 }
 `);
       this.shader = sh;
     };
-    this.malla = new THREE.Mesh(g, mat);
+    this.malla = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.malla.receiveShadow = true;
     this.malla.name = 'terreno';
     this.grupo.add(this.malla);
-    this.actualizarAlturas();
-    this.actualizarSuelo();
-    let hmin = Infinity; for (const v of this.mapa.alturas) hmin = Math.min(hmin, v);
-    this.grupo.add(this.borde = this.faldon(hmin - 40));
+    this.reconstruir();
+    cargarDesplazamientos().then(() => this.reconstruir());
   }
 
-  actualizarAlturas() {
-    if (this.borde) { this.grupo.remove(this.borde); this.borde.geometry.dispose(); let hmin = Infinity; for (const v of this.mapa.alturas) hmin = Math.min(hmin, v); this.grupo.add(this.borde = this.faldon(hmin - 40)); }
-    const p = this.geo.attributes.position.array, a = this.mapa.alturas;
-    for (let k = 0; k < a.length; k++) p[k * 3 + 1] = a[k];
-    this.geo.attributes.position.needsUpdate = true;
-    this.geo.computeVertexNormals();
-    this.geo.computeBoundingBox(); this.geo.computeBoundingSphere();
+  // Altura dibujada en (x, z): la del mapa más el relieve fino según el suelo.
+  alturaDibujo(x, z, tipo) {
+    const h = this.mapa.altura(x, z);
+    if (tipo === 7) return h;
+    let d = 0;
+    const D = DESPL;
+    if (tipo === 4 && D.piedra) d = muestraDespl(D.piedra, x / 5.6, z / 5.6) * 0.32;
+    else if (tipo === 3 && D.camino) d = muestraDespl(D.camino, x / 5.6, z / 5.6) * 0.22;
+    else if (tipo === 5) d = ruidoSuave(x * 0.9, z * 0.9) * 0.45;
+    else d = ruidoSuave(x * 0.55, z * 0.55) * 0.28;
+    // los bordes del agua y los puentes quedan sin relieve
+    const [ci, cj] = this.mapa.celdaDe(x, z);
+    if (this.mapa.esPuente && this.mapa.dentro(ci, cj) && this.mapa.esPuente[cj * this.mapa.gw + ci]) d *= 0.2;
+    return h + d;
   }
 
-  // Pesos de mezcla a doble resolución con un desenfoque suave para que los bordes no se vean escalonados.
-  actualizarSuelo() {
-    const { gw, gh, suelo } = this.mapa;
-    const W = gw * 2, H = gh * 2;
-    const d1 = this.splat[0].image.data, d2 = this.splat[1].image.data;
-    const w = new Float32Array(8);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      w.fill(0); let tot = 0;
-      const cx = (x + 0.5) / 2, cy = (y + 0.5) / 2; // en celdas
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const sx = cx + dx * 0.6, sy = cy + dy * 0.6;
-        const i = Math.min(gw - 1, Math.max(0, Math.floor(sx))), j = Math.min(gh - 1, Math.max(0, Math.floor(sy)));
-        const p = dx === 0 && dy === 0 ? 2 : 1;
-        w[suelo[j * gw + i]] += p; tot += p;
+  reconstruir() {
+    const M = this.mapa, sub = M.gw * M.gh > 6000 ? 1 : 2, paso = CELDA / sub;
+    const nx = M.gw * sub, nz = M.gh * sub;
+    // tipo en cada nodo: el más frecuente entre las celdas que lo tocan
+    const tipoNodo = new Uint8Array((nx + 1) * (nz + 1)), cuenta = new Uint8Array(8);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      cuenta.fill(0);
+      const x = i * paso, z = j * paso;
+      for (const [dx, dz] of [[-0.01, -0.01], [0.01, -0.01], [-0.01, 0.01], [0.01, 0.01]]) {
+        const ci = Math.floor((x + dx) / CELDA), cj = Math.floor((z + dz) / CELDA);
+        if (M.dentro(ci, cj)) cuenta[M.suelo[cj * M.gw + ci]]++;
       }
-      const k = (y * W + x) * 4;
-      for (let c = 0; c < 4; c++) { d1[k + c] = Math.round(w[c] / tot * 255); d2[k + c] = Math.round(w[c + 4] / tot * 255); }
+      let mejor = 0; for (let t = 1; t < 8; t++) if (cuenta[t] > cuenta[mejor]) mejor = t;
+      tipoNodo[j * (nx + 1) + i] = mejor;
     }
-    this.splat[0].needsUpdate = true; this.splat[1].needsUpdate = true;
+    const altN = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) altN[j * (nx + 1) + i] = this.alturaDibujo(i * paso, j * paso, tipoNodo[j * (nx + 1) + i]);
+    const ntri = nx * nz * 2;
+    const pos = new Float32Array(ntri * 9), tip = new Float32Array(ntri * 3);
+    let k = 0;
+    const tri = (a, b, c) => {
+      const ta = tipoNodo[a[2]], tb = tipoNodo[b[2]], tc = tipoNodo[c[2]];
+      const t = tb === tc ? tb : ta; // mayoría de los tres vértices
+      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = t; k++; }
+    };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const w = nx + 1;
+      const A = [i * paso, j * paso, j * w + i], B = [(i + 1) * paso, j * paso, j * w + i + 1], C = [i * paso, (j + 1) * paso, (j + 1) * w + i], D = [(i + 1) * paso, (j + 1) * paso, (j + 1) * w + i + 1];
+      // diagonal alterna para que el facetado no sea monótono
+      if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('tipo', new THREE.BufferAttribute(tip, 1));
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    this.malla.geometry.dispose(); this.malla.geometry = g;
+    this.geo = g;
+    if (this.borde) { this.grupo.remove(this.borde); this.borde.geometry.dispose(); }
+    let hmin = Infinity; for (const v of M.alturas) hmin = Math.min(hmin, v);
+    this.grupo.add(this.borde = this.faldon(hmin - 40));
     if (this.agua) this.actualizarAgua();
   }
+  // (el editor llama a estas dos al pintar; se agrupan para no rehacer la malla en cada movimiento)
+  actualizarAlturas() { this.programar(); }
+  actualizarSuelo() { this.programar(); }
+  programar() {
+    if (this.tRec) return;
+    this.tRec = setTimeout(() => { this.tRec = null; this.reconstruir(); }, 90);
+  }
 
+  // ---------------- agua ----------------
+  // Lámina de agua solo sobre el cauce; su opacidad crece con la profundidad (orillas transparentes).
   crearAgua() {
-    const { ancho, alto } = this.mapa;
-    const g = new THREE.PlaneGeometry(ancho, alto, 1, 1); g.rotateX(-Math.PI / 2); g.translate(ancho / 2, 0, alto / 2);
     const norm = textura('tex/pbr_agua_n.webp'); norm.colorSpace = THREE.NoColorSpace;
-    norm.repeat.set(ancho / 10, alto / 10);
-    const col = textura('tex/agua_rio.webp'); col.repeat.set(ancho / 12, alto / 12);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x8fc4e6, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.6, 0.6),
-      roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.82, depthWrite: false });
-    this.agua = new THREE.Mesh(g, mat);
-    this.agua.position.y = this.mapa.nivelAgua;
+    const col = textura('tex/agua_rio.webp');
+    const mat = new THREE.MeshStandardMaterial({ color: 0xa6d6f2, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.15, metalness: 0.1, transparent: true, vertexColors: true, depthWrite: false });
+    this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
     this.actualizarAgua();
   }
-  actualizarAgua() { this.agua.position.y = this.mapa.nivelAgua; this.agua.visible = true; }
-  cuadricula(v) { this.uCuadricula.value = v ? 0.55 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
+  actualizarAgua() {
+    const M = this.mapa, paso = 1, nx = Math.round(M.ancho / paso), nz = Math.round(M.alto / paso), y = M.nivelAgua;
+    const pos = [], colr = [], uv = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+    const nodo = (i, j) => {
+      const q = j * (nx + 1) + i; if (id[q] >= 0) return id[q];
+      const x = i * paso, z = j * paso, prof = y - M.altura(x, z);
+      const a = Math.min(0.9, Math.max(0, prof / 1.4)); // 0 en la orilla → 0,9 en lo hondo
+      id[q] = pos.length / 3; pos.push(x, y, z); colr.push(1, 1, 1, a); uv.push(x / 10, z / 10);
+      return id[q];
+    };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = i * paso, z = j * paso;
+      const hmin = Math.min(M.altura(x, z), M.altura(x + paso, z), M.altura(x, z + paso), M.altura(x + paso, z + paso));
+      if (hmin > y + 0.02) continue;
+      const a = nodo(i, j), b = nodo(i + 1, j), c = nodo(i, j + 1), d = nodo(i + 1, j + 1);
+      idx.push(a, c, b, b, c, d);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    this.agua.geometry.dispose(); this.agua.geometry = g;
+  }
+  cuadricula(v) { this.uCuadricula.value = v ? 0.85 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
   get conCuadricula() { return this.uCuadricula.value > 0; }
   animar(t) {
     if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.01, t * 0.006); m.map.offset.set(t * 0.004, -t * 0.003); }
@@ -281,7 +329,9 @@ if (uCuadricula > 0.0) {
 const TINTE = { arbol_normal_01: [1.12, 1.18, 0.9], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
-  ruinas_arcos: [1.2, 1.08, 0.88], ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
+  ruinas_arcos: [1.2, 1.08, 0.88],
+  // piedras pequeñas de orilla: el modelo es muy claro; se apagan un poco
+  roca_tipo_b_01: [0.72, 0.7, 0.68], roca_tipo_b_02: [0.72, 0.7, 0.68], roca_tipo_b_03: [0.72, 0.7, 0.68], roca_tipo_b_04: [0.72, 0.7, 0.68], roca_ipo_b_05: [0.72, 0.7, 0.68], ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
 const tintados = new Set();
 export async function modeloObjeto(t) {
   const def = OBJETO[t];
