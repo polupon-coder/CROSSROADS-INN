@@ -384,6 +384,17 @@ export class Batalla {
 
   // =================== despliegue ===================
   entrarDespliegue() {
+    // despliegue inicial sin solapes: cada unidad se coloca en el primer sitio libre de su zona
+    const equipos = this.tipo === 'local' ? [0, 1] : [this.equipo];
+    for (const e of equipos) {
+      const ant = this.equipo; this.equipo = e;
+      const propias = this.mundo.formaciones.filter(f => f.equipo === e);
+      for (const f of propias) {
+        const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, propias);
+        if (q) { f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); }
+      }
+      this.equipo = ant;
+    }
     const zs = this.mapa.zonas.despliegue;
     this.zonasDespliegue = new THREE.Group();
     this.zonasDespliegue.add(this.escena.zonaSuelo(zs[0], this.colorDe(0) ? 0xff3d3d : 0x3d8bff, 0.16), this.escena.zonaSuelo(zs[1], this.colorDe(1) ? 0xff3d3d : 0x3d8bff, 0.16));
@@ -528,10 +539,18 @@ export class Batalla {
     L.addEventListener('contextmenu', e => e.preventDefault());
     let izq = null, der = null;
     L.addEventListener('mousedown', e => {
-      if (e.button === 0) izq = { x: e.offsetX, y: e.offsetY, caja: false };
+      if (e.button === 0) {
+        izq = { x: e.offsetX, y: e.offsetY, caja: false };
+        // en el despliegue, arrastrar una unidad propia la recoloca
+        if (this.partida.fase === 'despliegue') { const f = this.formacionEn(e.offsetX, e.offsetY, true); if (f) { this.arrastreDespl = f; this.seleccion = new Set([f]); this.firmaSel = null; izq = null; } }
+      }
       if (e.button === 2) der = { x: e.offsetX, y: e.offsetY, arrastre: false, p0: this.escena.rayoTerreno(e.offsetX, e.offsetY) };
     });
     L.addEventListener('mousemove', e => {
+      if (this.arrastreDespl) {
+        const p = this.escena.rayoTerreno(e.offsetX, e.offsetY), f = this.arrastreDespl;
+        if (p) { const q = this.sitioLibre(f, p.x, p.z, f.dir); if (q) { f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; } if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(f), x: q.x, z: q.z, dir: f.dir, cols: f.cols }); } }
+      }
       if (izq && (Math.abs(e.offsetX - izq.x) > 6 || Math.abs(e.offsetY - izq.y) > 6)) {
         izq.caja = true;
         const x = Math.min(izq.x, e.offsetX), y = Math.min(izq.y, e.offsetY), w = Math.abs(e.offsetX - izq.x), hh = Math.abs(e.offsetY - izq.y);
@@ -545,9 +564,11 @@ export class Batalla {
       this.hover = { x: e.offsetX, y: e.offsetY };
     });
     addEventListener('mouseup', e => {
+      if (e.button === 0 && this.arrastreDespl) { this.arrastreDespl = null; sonido('clic'); }
       if (e.button === 0 && izq) {
         this.cajaSel.style.display = 'none';
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
+        else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) { const p = this.escena.rayoTerreno(e.offsetX, e.offsetY); if (p) this.ordenarDestinos(this.destinosGrupo(p), false); }
         else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
         else if (e.target === L) this.clicSeleccion(e.offsetX, e.offsetY, e.shiftKey);
         izq = null;
@@ -690,14 +711,37 @@ export class Batalla {
       return { f, x: a.x + rx * l, z: a.z + rz * l, dir, cols };
     });
   }
+  // Despliegue: busca el punto más cercano dentro de tu zona donde la formación cabe sin pisar
+  // obstáculos ni a otras unidades tuyas.
+  sitioLibre(f, x, z, dir, mueven = []) {
+    const zona = this.mapa.zonas.despliegue[this.equipo];
+    const otras = this.mundo.formaciones.filter(g => g !== f && g.equipo === this.equipo && g.viva && !(mueven.includes(g) && mueven.indexOf(g) > mueven.indexOf(f)));
+    const cabe = (cx, cz) => {
+      const slots = Object.values(f.slots(cx, cz, dir));
+      for (const s of slots) {
+        if (s.x < zona.x || s.x > zona.x + zona.w || s.z < zona.z || s.z > zona.z + zona.h) return false;
+        if (!this.mapa.transitable(s.x, s.z)) return false;
+        for (const g of otras) for (const m of g.miembros) if (m.vivo && Math.hypot(m.x - s.x, m.z - s.z) < f.s.radio + g.s.radio + 0.8) return false;
+      }
+      return true;
+    };
+    for (let r = 0; r <= 40; r += 1.5) {
+      const n = r === 0 ? 1 : Math.ceil(2 * Math.PI * r / 1.5);
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+        if (cabe(cx, cz)) return { x: cx, z: cz };
+      }
+    }
+    return null;
+  }
+
   ordenarDestinos(destinos, encolar) {
     if (!destinos.length) return;
     if (this.partida.fase === 'despliegue') {
-      const zona = this.mapa.zonas.despliegue[this.equipo];
       for (const d of destinos) {
-        const x = Math.min(Math.max(d.x, zona.x + 2), zona.x + zona.w - 2), z = Math.min(Math.max(d.z, zona.z + 2), zona.z + zona.h - 2);
-        const p = this.mapa.puntoLibre(x, z);
         if (d.cols) d.f.cols = d.cols;
+        const p = this.sitioLibre(d.f, d.x, d.z, d.dir, destinos.map(q => q.f));
+        if (!p) continue;
         d.f.colocar(p.x, p.z, d.dir);
         for (const m of d.f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; }
         if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(d.f), x: p.x, z: p.z, dir: d.dir, cols: d.f.cols });

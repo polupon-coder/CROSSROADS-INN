@@ -114,8 +114,7 @@ export class Menu {
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.inicioJuego(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, '¿Contra quién?'),
-      ...op.map(([id, t, d]) => h('div', { class: 'opcion-central' },
-        h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = id; this.guardar(); this.elegirModo(); } }, t), h('p', {}, d)))));
+      ...op.map(([id, t]) => h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = id; this.guardar(); this.elegirModo(); } }, t))));
   }
 
   // ---------------- 1. modo ----------------
@@ -139,19 +138,23 @@ export class Menu {
   // ---------------- 2/3. ejércitos ----------------
   elegirEjercitos() {
     const fila = (equipo) => h('div', { class: 'fila-razas' }, ...RAZAS.map(r => {
-      const b = h('button', { class: 'tarjeta-raza' + (this.cfg.razas[equipo] === r.id ? ' elegida' : ''), style: `--color:${r.color}`,
+      const elegida = this.cfg.razas[equipo] === r.id;
+      const img = h('img', { class: 'retrato-raza' + (elegida ? ' general' : ''), src: ui(elegida ? 'general_' + r.id : r.estandarte) });
+      const b = h('button', { class: 'tarjeta-raza' + (elegida ? ' elegida' : ''), style: `--color:${r.color}`,
+        onmouseenter: () => { img.src = ui('general_' + r.id); img.classList.add('general'); },
+        onmouseleave: () => { if (!elegida) { img.src = ui(r.estandarte); img.classList.remove('general'); } },
         onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === 0) this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
-        h('img', { class: 'retrato-raza', src: ui('general_' + r.id) }), h('b', {}, r.nombre));
+        img, h('b', {}, r.nombre));
       return b;
     }));
     const M = MODOS.clase(this.cfg.modo);
-    const gen = r => M.usaGeneral ? h('div', { class: 'aviso-general' }, h('img', { src: ui('general_' + r) }), h('div', {}, h('b', {}, GENERALES[r].nombre), h('br'), h('i', {}, GENERALES[r].habilidad.nombre), ': ', GENERALES[r].habilidad.desc)) : null;
+    const gen = () => null;
     const t = this.cfg.tipo;
-    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo()),
+    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo()), h('div', { class: 'centrado' },
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
       t === 'anfitrion' ? h('p', { class: 'nota' }, 'Tu rival elegirá su ejército al unirse a la sala.') : [
         h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
-      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente ›')));
+      h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente ›'))));
   }
 
   // ---------------- 4–7. escenario y opciones ----------------
@@ -164,7 +167,6 @@ export class Menu {
       const d = await this.datosMapa(this.cfg.mapa);
       const m = Mapa.desdeJSON(d);
       dibujarMapa(vista, m);
-      desc.textContent = `${m.descripcion || ''} (${m.ancho} × ${m.alto} m)`;
     };
     const lista = h('div', { class: 'lista-mapas' }, ...this.mapas.map(m => h('button', { class: 'item-mapa' + (this.cfg.mapa === m.id ? ' elegido' : ''),
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...lista.children].forEach(c => c.classList.remove('elegido')); e.currentTarget.classList.add('elegido'); pintarVista(); } },
@@ -172,15 +174,15 @@ export class Menu {
     const selector = (titulo, opciones, clave) => h('div', { class: 'opcion' }, h('label', {}, titulo),
       h('div', { class: 'segmentos' }, ...opciones.map(([v, t]) => h('button', { class: this.cfg[clave] === v ? 'activo' : '',
         onclick: e => { this.cfg[clave] = v; if (clave === 'presupuesto') this.cfg.ejercito = null; this.guardar(); [...e.currentTarget.parentNode.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, t))));
+    const mapas = h('div', { class: 'segmentos' }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
+      onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
     this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos()),
-      h('div', { class: 'dos-columnas' },
-        h('div', {}, lista, h('p', { class: 'nota' }, 'Puedes crear tus propios escenarios con el ', h('a', { href: 'editor.html' }, 'editor de mapas'), '.')),
-        h('div', {}, vista, desc,
-          this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
-          selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
-          selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
-          h('p', { class: 'nota' }, { ia: '1 jugador contra un bot', local: '2 jugadores en este dispositivo', anfitrion: '2 jugadores en línea' }[this.cfg.tipo] || ''))),
-      h('div', { class: 'pie' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente ›')));
+      h('div', { class: 'centrado opciones-juego' },
+        vista, h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas),
+        this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
+        selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
+        selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
+        h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente ›'))));
     pintarVista();
   }
 

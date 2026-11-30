@@ -369,3 +369,22 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* ---------- botones: diseño con marco, en el azul marino del fondo del título ---------- */
 :root { --azul-titulo: #18223c; --azul-titulo-claro: #2f3861; }
 .btn-principal, .btn-secundario, .btn-cancelar, .btn-confirmar { background-image: url(../assets/ui/btn_marino.webp); }
+
+/* ---------- todo centrado; tarjetas de raza sin marco si no están elegidas ---------- */
+.centrado { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.centrado .fila-razas { width: 100%; justify-content: center; }
+.subtitulo { text-align: center; }
+.pie.centro { justify-content: center; width: 100%; }
+.cabecera { justify-content: center; }
+.cabecera h2 { flex: 0 1 auto; text-align: center; }
+.tarjeta-raza { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.tarjeta-raza .retrato-raza { border: 0; object-fit: contain; background: transparent; }
+.tarjeta-raza .retrato-raza.general { object-fit: cover; }
+.tarjeta-raza.elegida { background: linear-gradient(180deg, #2f3861, #18223c) !important; border-color: var(--oro-claro) !important; box-shadow: 0 0 0 2px var(--color), 0 0 18px rgba(0,0,0,.5) !important; }
+.tarjeta-raza.elegida .retrato-raza { border: 2px solid var(--oro-claro); }
+.opciones-juego { gap: 6px; }
+.opciones-juego .vista-mapa { margin: 6px auto 4px; max-width: 420px; }
+.opciones-juego .opcion { margin: 8px 0; }
+.opciones-juego .opcion label { text-align: center; }
+.opciones-juego .segmentos { justify-content: center; }
+.rejilla-modos.centrada { justify-content: center; }

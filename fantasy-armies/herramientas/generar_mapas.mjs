@@ -19,7 +19,7 @@ function base(m, seed, relieve = 4) {
   const n = ruido(seed);
   for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) m.alturas[m.idxV(i, j)] = (n(i / 18, j / 18) - 0.5) * relieve * 2;
   const n2 = ruido(seed + 7);
-  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) { const v = n2(i / 10, j / 10); m.suelo[j * m.gw + i] = v > 0.62 ? 2 : 0; }
+  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) { const v = n2(i / 10, j / 10); m.suelo[j * m.gw + i] = 0; // sin manchas de tierra anaranjada }
 }
 const setS = (m, x, z, t) => { const [i, j] = m.celdaDe(x, z); if (m.dentro(i, j)) m.suelo[j * m.gw + i] = t; };
 function pintar(m, x, z, r, t) { for (let dz = -r; dz <= r; dz += 1) for (let dx = -r; dx <= r; dx += 1) if (dx * dx + dz * dz <= r * r) setS(m, x + dx, z + dz, t); }
@@ -318,7 +318,7 @@ function desfiladero() {
   base(m, 5, 1.5);
   meseta(m, 60, 82, 52, 14, 6, [-Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6, -Math.PI / 2]);
   meseta(m, 60, 14, 52, 14, 6, [Math.PI / 2 - 0.6, Math.PI / 2 + 0.6, Math.PI / 2]);
-  pintar(m, 60, 48, 18, 2);
+  pintar(m, 60, 48, 18, 0);
   obj(m, 'roca_alta', 40, 48, 0, 0.7); obj(m, 'rocas_media', 82, 46, 0.5, 0.6); obj(m, 'rocas_normal', 60, 40, 1, 0.7); obj(m, 'rocas_pico', 60, 58, 0, 0.6);
   bosque(m, 20, 80, 6, 6); bosque(m, 100, 16, 6, 6);
   zonasC(m, 16);

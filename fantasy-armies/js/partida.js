@@ -41,7 +41,7 @@ export class Partida {
       else filas.frente.push(f);
     }
     const fila = (lista, adelante) => {
-      const anchos = lista.map(f => f.anchura() + 5), total = anchos.reduce((a, b) => a + b, 0);
+      const anchos = lista.map(f => f.anchura() + f.s.sep + 4), total = anchos.reduce((a, b) => a + b, 0);
       let x = -total / 2;
       lista.forEach((f, k) => {
         const l = x + anchos[k] / 2; x += anchos[k];
