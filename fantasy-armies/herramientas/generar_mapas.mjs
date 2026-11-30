@@ -37,7 +37,30 @@ function camino(m, pts, ancho, t = 3) {
   }
 }
 // río: baja el terreno bajo el nivel del agua y pinta agua; 'vados' quedan someros (pantano)
+const ORILLAS = [];
+// Piedras pequeñas en las orillas (se colocan al final para no tapar puentes ni vados).
+function piedrasOrilla(m) {
+  const tipos = ['roca_tipo_b_01', 'roca_tipo_b_02', 'roca_tipo_b_03', 'roca_tipo_b_04', 'roca_ipo_b_05', 'rocas_normal'];
+  const puentes = m.objetos.filter(o => o.t.startsWith('puente'));
+  for (const { pts, ancho, vados } of ORILLAS) {
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [a, b] = [pts[k], pts[k + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+      for (let s = 0; s < L; s += 2.5 + rnd() * 3) {
+        for (const lado of [-1, 1]) {
+          if (rnd() < 0.35) continue;
+          const d = ancho / 2 + 0.3 + rnd() * 2.2;
+          const x = a[0] + ux * s - uz * d * lado, z = a[1] + uz * s + ux * d * lado;
+          if (x < 3 || z < 3 || x > m.ancho - 3 || z > m.alto - 3) continue;
+          if (puentes.some(p => Math.hypot(p.x - x, p.z - z) < 9) || vados.some(v => Math.hypot(v[0] - x, v[1] - z) < v[2] + 3)) continue;
+          m.objetos.push({ t: tipos[Math.floor(rnd() * tipos.length)], x, z, r: rnd() * 6.28, s: 0.25 + rnd() * 0.3 });
+        }
+      }
+    }
+  }
+  ORILLAS.length = 0;
+}
 function rio(m, pts, ancho, vados = []) {
+  ORILLAS.push({ pts, ancho, vados });
   for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
     const x = i * CELDA, z = j * CELDA; let dmin = Infinity;
     for (let k = 0; k < pts.length - 1; k++) dmin = Math.min(dmin, distSeg(x, z, pts[k], pts[k + 1]));
@@ -228,7 +251,7 @@ function reino() {
   bosque(m, 46, 66, 5, 5); bosque(m, 86, 26, 5, 5); bosque(m, 30, 22, 5, 5); bosque(m, 100, 70, 5, 5);
   m.zonas = { despliegue: [{ x: 36, z: 72, w: 60, h: 16 }, { x: 34, z: 8, w: 60, h: 16 }], base: [{ x: 66, z: 86 }, { x: 64, z: 10 }] };
   aplanar(m, 66, 86, 7); aplanar(m, 64, 10, 7);
-  acantilados(m); perimetro(m, ['rocas', 'arboles', 'ruinas']);
+  piedrasOrilla(m); acantilados(m); perimetro(m, ['rocas', 'arboles', 'ruinas']);
   return m;
 }
 
@@ -243,7 +266,7 @@ function valle() {
   obj(m, 'puente_01', 60, 46, Math.PI / 2, 0.7);
   bosque(m, 40, 70, 7, 8); bosque(m, 82, 20, 7, 8); bosque(m, 24, 44, 5, 4);
   obj(m, 'ruinas_torre', 98, 40, 0, 0.7); obj(m, 'casa_humana_01', 40, 82, 0.2, 0.7); obj(m, 'rocas_media', 78, 66, 1, 0.8);
-  zonasC(m, 18); acantilados(m); perimetro(m, ['arboles', 'rocas', 'arboles']);
+  zonasC(m, 18); piedrasOrilla(m); acantilados(m); perimetro(m, ['arboles', 'rocas', 'arboles']);
   return m;
 }
 
@@ -260,7 +283,7 @@ function abadia() {
   camino(m, [[64, 100], [64, 0]], 4, 4);
   zonasC(m, 18); m.zonas.base = [{ x: 64, z: 92 }, { x: 64, z: 8 }];
   obj(m, 'casa_humana', 44, 90, 0, 0.7); obj(m, 'casa_humana_03', 84, 90, 0, 0.7); obj(m, 'orcos_edificio_01', 86, 8, Math.PI, 0.55); obj(m, 'casa_humana_02', 42, 8, Math.PI, 0.7);
-  acantilados(m); perimetro(m, ['ruinas', 'arboles', 'rocas']);
+  piedrasOrilla(m); acantilados(m); perimetro(m, ['ruinas', 'arboles', 'rocas']);
   return m;
 }
 
@@ -275,7 +298,7 @@ function desfiladero() {
   obj(m, 'roca_orca_alta_02', 40, 48, 0, 0.7); obj(m, 'roca_orca_grande', 82, 46, 0.5, 0.6); obj(m, 'roca_orca_normal', 60, 40, 1, 0.7); obj(m, 'roca_orca_especial', 60, 58, 0, 0.6);
   bosque(m, 20, 80, 6, 6, ['arbol_roto', 'arbol_roto_02', 'arbol_tipo_c_01']); bosque(m, 100, 16, 6, 6, ['arbol_roto', 'arbol_roto_02', 'arbol_diferente_02']);
   zonasC(m, 16);
-  acantilados(m, ['roca_orca_desfiladero', 'roca_orca_grande', 'roca_orca_alta_02']); perimetro(m, ['orcas', 'rocas']);
+  piedrasOrilla(m); acantilados(m, ['roca_orca_desfiladero', 'roca_orca_grande', 'roca_orca_alta_02']); perimetro(m, ['orcas', 'rocas']);
   return m;
 }
 
@@ -287,7 +310,7 @@ function llanura() {
   meseta(m, 50, 38, 8, 6, 3, [0, Math.PI]);
   bosque(m, 14, 38, 6, 6); bosque(m, 86, 38, 6, 6);
   obj(m, 'roca_tipo_c_pack', 34, 30, 0, 0.8); obj(m, 'roca_tipo_b_01', 66, 46, 0, 1); obj(m, 'casa_arbol', 86, 14, 0, 0.6);
-  zonasC(m, 16, 10); acantilados(m); perimetro(m, ['arboles', 'rocas']);
+  zonasC(m, 16, 10); piedrasOrilla(m); acantilados(m); perimetro(m, ['arboles', 'rocas']);
   return m;
 }
 

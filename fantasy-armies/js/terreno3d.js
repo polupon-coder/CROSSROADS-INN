@@ -254,9 +254,16 @@ if (uCuadricula > 0.0) {
         lista.forEach((o, k) => {
           const def = OBJETO[o.t];
           let y = this.mapa.altura(o.x, o.z);
-          if (def.puente) { const pu = (this.mapa.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01); y = pu ? pu.y0 - 0.25 * o.s : Math.max(y, this.mapa.nivelAgua); }
+          let ey = 1;
+          if (def.puente) {
+            // puente aplanado: el tablero queda a ras de las orillas, sin escalón al subir
+            const pu = (this.mapa.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01);
+            ey = 0.45;
+            const tablero = (mod.cubierta || mod.tam.y * 0.6) * ey * (o.s || 1);
+            y = (pu ? pu.y0 + pu.alto : Math.max(y, this.mapa.nivelAgua) + 0.3) - tablero + 0.05;
+          }
           else y -= 0.15 * (o.s || 1);
-          q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, o.s || 1, o.s || 1);
+          q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
           im.setMatrixAt(k, m4);
         });
@@ -283,6 +290,12 @@ export async function modeloObjeto(t) {
   else if (def.ancho) op.ancho = def.ancho;
   else op.altura = def.alto || 4;
   const mod = await modelo(t, op);
+  if (def.puente && mod.cubierta === undefined) {
+    // altura del tablero en el centro del puente (sin contar barandillas)
+    let ymax = 0; const zl = mod.tam.z * 0.2;
+    for (const p of mod.partes) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.5 && Math.abs(a.getZ(i)) < zl) ymax = Math.max(ymax, a.getY(i)); }
+    mod.cubierta = ymax || mod.tam.y * 0.6;
+  }
   if (TINTE[t] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[t]); }
   return mod;
 }

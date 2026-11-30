@@ -81,7 +81,7 @@ export class Mapa {
       const def = OBJETO[o.t]; if (!def) continue;
       if (def.puente) {
         const largo = (def.largo || 16) * o.s, ancho = 5 * o.s;
-        const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 1.2 * o.s };
+        const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 0.35 * o.s };
         // los extremos del puente toman la altura de las orillas
         const c = Math.cos(p.r), s = Math.sin(p.r);
         const e1 = this.altura(o.x + c * largo / 2, o.z - s * largo / 2), e2 = this.altura(o.x - c * largo / 2, o.z + s * largo / 2);
