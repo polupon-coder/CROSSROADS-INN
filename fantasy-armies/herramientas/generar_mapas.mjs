@@ -148,44 +148,20 @@ function acantilados(m, tipos = ['rocas_desfiladero', 'roca_alta', 'rocas_media'
 }
 // Cierra el perímetro del mapa con tramos de rocas, árboles y ruinas, a profundidad irregular
 // (entrantes y salientes) para que el borde no parezca una línea recta.
-function perimetro(m, estilos = ['rocas', 'arboles', 'ruinas']) {
-  const T = {
-    rocas: ['roca_alta', 'rocas_media', 'rocas_pico', 'roca_alta_02', 'rocas_normal', 'roca_tipo_b_01', 'roca_tipo_b_03'],
-    arboles: [null],
-    ruinas: ['ruinas_muro', 'ruinas_muro_02', 'ruinas_pilares', 'ruinas_muro_03', 'ruinas_torre', 'rocas_normal'],
-    orcas: ['roca_orca_grande', 'roca_orca_alta_02', 'roca_orca_normal', 'roca_orca_especial'],
-  };
-  const n = ruido(semilla + 99);
-  const prof = (s, lado) => 2 + 11 * Math.pow(n(s / 22 + lado * 7, lado * 3.1), 1.6); // 2–13 m hacia dentro
+// Borde del mapa: sin filas de rocas. Algunos grupos sueltos e irregulares cerca del límite,
+// para que el campo se funda con el bosque exterior (el límite se marca con una línea blanca).
+function perimetro(m, estilos = ['rocas', 'arboles']) {
   const lados = [[0, 0, 1, 0, m.ancho], [m.ancho, 0, 0, 1, m.alto], [m.ancho, m.alto, -1, 0, m.ancho], [0, m.alto, 0, -1, m.alto]];
-  let tramo = 0;
-  lados.forEach(([x0, z0, dx, dz, L], lado) => {
+  for (const [x0, z0, dx, dz, L] of lados) {
     const nx = -dz, nz = dx;
-    for (let s = 0; s < L; ) {
-      if (rnd() < 0.18) tramo = Math.floor(rnd() * estilos.length);
-      const est = estilos[tramo], lista = est === 'arboles' ? [ARBOL] : T[est];
-      const d = prof(s, lado);
-      // relleno desde el borde hasta la profundidad d (macizo irregular)
-      for (let q = 1.5; q <= d; q += est === 'arboles' ? 4 : 6) {
-        const jit = (rnd() - 0.5) * 3;
-        const x = x0 + dx * (s + jit) + nx * q, z = z0 + dz * (s + jit) + nz * q;
-        const t = lista[Math.floor(rnd() * lista.length)];
-        m.objetos.push({ t, x, z, r: rnd() * 6.28, s: (est === 'arboles' ? 0.8 : 0.6) + rnd() * 0.45 });
+    for (let s = 8 + rnd() * 10; s < L - 6; s += 14 + rnd() * 22) {
+      const est = estilos[Math.floor(rnd() * estilos.length)], n = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < n; k++) {
+        const prof = 1 + rnd() * 6, x = x0 + dx * (s + (rnd() - 0.5) * 6) + nx * prof, z = z0 + dz * (s + (rnd() - 0.5) * 6) + nz * prof;
+        const t = est === 'arboles' ? ARBOL : ROCA;
+        m.objetos.push({ t, x, z, r: rnd() * 6.28, s: (est === 'arboles' ? 0.85 : 0.5) + rnd() * 0.4 });
       }
-      s += est === 'arboles' ? 4 + rnd() * 3 : 6 + rnd() * 4;
     }
-  });
-  // el terreno se eleva y se vuelve abrupto hacia el borde, siguiendo la misma línea irregular
-  for (let j = 0; j <= m.gh; j++) for (let i = 0; i <= m.gw; i++) {
-    const x = i * CELDA, z = j * CELDA;
-    const cand = [[z, prof(x, 0)], [m.ancho - x, prof(z, 1)], [m.alto - z, prof(m.ancho - x, 2)], [x, prof(m.alto - z, 3)]];
-    let sube = 0; for (const [d, pr] of cand) if (d < pr) sube = Math.max(sube, (pr - d) * 0.45);
-    m.alturas[m.idxV(i, j)] += sube;
-  }
-  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
-    const x = (i + 0.5) * CELDA, z = (j + 0.5) * CELDA;
-    const cand = [[z, prof(x, 0)], [m.ancho - x, prof(z, 1)], [m.alto - z, prof(m.ancho - x, 2)], [x, prof(m.alto - z, 3)]];
-    if (cand.some(([d, pr]) => d < pr) && m.suelo[j * m.gw + i] < 7) m.suelo[j * m.gw + i] = cand.some(([d, pr]) => d < pr * 0.5) ? 5 : 1;
   }
 }
 // Puente de piedra centrado en (x, z) que cruza un río cuya corriente lleva el ángulo 'a'.

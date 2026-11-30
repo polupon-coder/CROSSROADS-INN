@@ -59,7 +59,7 @@ export class Terreno3D {
       const x = x0 + i * paso, z = z0 + j * paso;
       pos.push(x, altura(x, z), z);
       const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
-      if (M.tono === 'volcanico') col.push(0.26 * v, 0.2 * v, 0.17 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
+      if (M.tono === 'volcanico') col.push(0.16 * v, 0.09 * v, 0.07 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
@@ -83,7 +83,9 @@ export class Terreno3D {
     const lista = [], sep = 5.5;
     for (let z = z0; z < M.alto + B; z += sep) for (let x = x0; x < M.ancho + B; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
-      const d = fuera(px, pz); if (d < 1.5) continue;
+      const d = fuera(px, pz);
+      if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
+      else if (d < 1.5 && rnd() < 0.4) continue;
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (M.tono === 'volcanico' || rnd() < 0.07) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
@@ -139,17 +141,17 @@ vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
 int t = int(vTipo + 0.5);
 bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
-if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.6);
-else if (t == 3) cs = muestra(tx3, tp * 0.6); else if (t == 4) cs = muestra(tx4, tp * 0.55) * vec3(1.12, 0.99, 0.8); // granito en tono beige else if (t == 5) cs = muestra(tx5, tp * 0.6) * vec3(1.1, 0.97, 0.78);
+if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.35);
+else if (t == 3) cs = muestra(tx3, tp * 0.35); else if (t == 4) cs = muestra(tx4, tp * 0.3) * vec3(1.12, 0.99, 0.8); else if (t == 5) cs = muestra(tx5, tp * 0.32) * vec3(1.1, 0.97, 0.78); // texturas grandes en caminos y roca
 else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6).rgb * vec3(0.9, 0.42, 0.2); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
-vec3 cr = muestra(tx4, pc / 6.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
+vec3 cr = muestra(tx4, pc / 12.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
-if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(l) * vec3(0.55, 0.42, 0.36) * (0.6 + 0.25 * roca); }
+if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.12, 0.068, 0.055) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // marrón negro de la roca orca
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
   vec2 gp = vWPos.xz / 4.0;
@@ -204,12 +206,22 @@ if (uCuadricula > 0.0) {
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) altN[j * (nx + 1) + i] = this.alturaDibujo(i * paso, j * paso, tipoNodo[j * (nx + 1) + i]);
     const ntri = nx * nz * 2;
     const pos = new Float32Array(ntri * 9), tip = new Float32Array(ntri * 3);
+    const crudo = (x, z) => { const ci = Math.min(M.gw - 1, Math.max(0, Math.floor(x / CELDA))), cj = Math.min(M.gh - 1, Math.max(0, Math.floor(z / CELDA))); return M.suelo[cj * M.gw + ci]; };
+    const tipoOrganico = (x, z) => {
+      const t0 = crudo(x, z); if (t0 === 7) return t0; // el agua conserva su borde (la lava se ondula también)
+      // desplazamiento por ruido: los límites se ondulan y se mezclan a dos escalas
+      const wx = Math.sin(z * 0.55 + Math.sin(x * 0.21) * 2) * 1.3 + Math.sin(z * 1.7 + x * 0.9) * 0.55;
+      const wz = Math.cos(x * 0.5 + Math.cos(z * 0.23) * 2) * 1.3 + Math.cos(x * 1.6 - z * 0.8) * 0.55;
+      const t1 = crudo(x + wx, z + wz);
+      return t1 === 7 ? t0 : t1;
+    };
     // zonas de césped a otra escala (variedad): grandes manchas irregulares, con borde por triángulos
     const zonaVar = (x, z) => (Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052 - 0.7) + 0.6 * Math.sin((x + z) * 0.031 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.09)) > 0.25 ? 10 : 0;
     let k = 0;
     const tri = (a, b, c) => {
       const ta = tipoNodo[a[2]], tb = tipoNodo[b[2]], tc = tipoNodo[c[2]];
-      const t = tb === tc ? tb : ta; // mayoría de los tres vértices
+      const cx = (a[0] + b[0] + c[0]) / 3, cz = (a[1] + b[1] + c[1]) / 3;
+      let t = tipoOrganico(cx, cz); // borde ondulado e irregular entre suelos (sin dientes de sierra)
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
       for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; k++; }
     };
@@ -404,7 +416,8 @@ export async function modeloObjeto(t) {
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
   if (/^roca/.test(t) && !/orca/.test(t)) for (const p of mod.partes) {
     // rocas con la misma piedra y tono que caminos y acantilados (granito beige)
-    p.mat.map = textura('tex/granito_claro.webp'); p.mat.color.setRGB(1.12, 0.99, 0.8, THREE.SRGBColorSpace); p.mat.needsUpdate = true;
+    const tg = textura('tex/granito_claro.webp').clone(); tg.repeat.set(0.45, 0.45); tg.needsUpdate = true; // textura más grande en las rocas
+    p.mat.map = tg; p.mat.color.setRGB(1.12, 0.99, 0.8, THREE.SRGBColorSpace); p.mat.needsUpdate = true;
   }
   if (def.puente && mod.cubierta === undefined) {
     // altura del tablero en el centro del puente (sin contar barandillas)

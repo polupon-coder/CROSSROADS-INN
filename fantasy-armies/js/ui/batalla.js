@@ -72,6 +72,10 @@ export class Batalla {
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;
     this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.6; f.far = d * 4; };
     this.construirHUD();
+    { // límite del campo: línea blanca sobre el terreno
+      const M = this.mapa, e = 0.3, b = [{ x: e, z: e }, { x: M.ancho - e, z: e }, { x: M.ancho - e, z: M.alto - e }, { x: e, z: M.alto - e }, { x: e, z: e }];
+      const l = this.escena.lineaSuelo(b, 0xffffff); l.material.opacity = 0.7; this.escena.escena.add(l);
+    }
     this.crearRotador();
     this.construirMarcasModo();
     this.conectarEventos();

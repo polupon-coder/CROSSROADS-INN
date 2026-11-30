@@ -8,7 +8,7 @@ import { DIFICULTADES } from './datos.js';
 
 const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana
-const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1440, innerHeight / 860, 2)).toFixed(3));
+const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1150, innerHeight / 720, 2.2)).toFixed(3));
 escalaUI(); addEventListener('resize', escalaUI);
 const menu = new Menu(raiz, iniciar);
 let batalla = null;

@@ -453,3 +453,26 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .pantalla, .barra-sup, .panel-sel, .panel-despliegue, .panel-general, .rotador, .volver-batalla, .marco-mini, .aviso-pausa, .avisos, .ayuda, .modal .caja-modal { zoom: var(--ui, 1); }
 .pantalla .panel-central { min-height: calc(100vh / var(--ui, 1)); }
 .pantalla { min-height: calc(100% / var(--ui, 1)); }
+/* ---------- botones de menú más grandes ---------- */
+.btn { min-height: 56px; font-size: 22px; padding: 6px 36px 9px; }
+.btn.grande { min-width: 400px; min-height: 78px; font-size: 30px; }
+.panel-central { gap: 20px; }
+.titulo-central { font-size: 42px; }
+.opcion-central p { font-size: 17px; }
+.segmentos button { padding: 10px 18px; font-size: 16px; border-radius: 10px; }
+.opcion label { font-size: 21px; }
+.btn-atras { width: 54px !important; height: 54px !important; }
+.contador button { width: 46px; height: 46px; }
+.tarjeta-raza b { font-size: clamp(13px, 1.7vw, 20px); }
+.tarjeta-raza .retrato-raza { max-width: 116px; }
+.pasos li { font-size: 15px; padding: 6px 12px; }
+.cabecera h2 { font-size: 32px; }
+@media (max-height: 520px) {
+  .btn { min-height: 40px; font-size: 16px; padding: 4px 22px 6px; }
+  .btn.grande { min-width: 260px; min-height: 48px; font-size: 19px; }
+  .titulo-central { font-size: 26px; }
+  .panel-central { gap: 8px; }
+  .segmentos button { padding: 5px 9px; font-size: 12px; }
+  .btn-atras { width: 40px !important; height: 40px !important; }
+  .tarjeta-raza .retrato-raza { max-width: 58px; }
+}

@@ -414,7 +414,7 @@ class Editor {
   marcarLimite() {
     const m = this.mapa, E = this.escena, g = new THREE.Group();
     const borde = [{ x: 0, z: 0 }, { x: m.ancho, z: 0 }, { x: m.ancho, z: m.alto }, { x: 0, z: m.alto }, { x: 0, z: 0 }];
-    for (const d of [0, 0.4, 0.8]) g.add(E.lineaSuelo(borde.map(p => ({ x: Math.min(Math.max(p.x, d), m.ancho - d), z: Math.min(Math.max(p.z, d), m.alto - d) })), 0xf0b545));
+    for (const d of [0.3, 0.6]) g.add(E.lineaSuelo(borde.map(p => ({ x: Math.min(Math.max(p.x, d), m.ancho - d), z: Math.min(Math.max(p.z, d), m.alto - d) })), 0xffffff));
     E.escena.add(g);
   }
   dibujarZonas() {
