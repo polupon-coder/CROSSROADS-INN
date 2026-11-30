@@ -150,7 +150,7 @@ export class Batalla {
       h('h3', {}, 'Controles'),
       h('ul', {},
         h('li', {}, h('b', {}, 'Clic izquierdo'), ': seleccionar · arrastrar: seleccionar varias · ', h('kbd', {}, 'Mayús'), ' añade'),
-        h('li', {}, h('b', {}, 'Clic derecho'), ' en el suelo: mover · sobre un enemigo: atacar'),
+        h('li', {}, h('b', {}, 'Clic derecho'), ' en el suelo: mover · sobre un enemigo: atacar · o usa los botones ', h('b', {}, '➜ Mover'), ' y ', h('b', {}, '⚔ Atacar'), ' y luego un clic'),
         h('li', {}, h('b', {}, 'Arrastrar con clic derecho'), ': colocar en línea (anchura y orientación)'),
         h('li', {}, h('kbd', {}, 'Mayús'), ' + clic derecho: encadenar órdenes'),
         h('li', {}, h('kbd', {}, 'Espacio'), ': pausa táctica — se pueden dar órdenes en pausa'),
@@ -267,7 +267,7 @@ export class Batalla {
   // ---------- panel de selección y órdenes ----------
   actualizarPanelSeleccion() {
     const sel = [...this.seleccion].filter(f => f.viva);
-    const firma = sel.map(f => f.id + ':' + f.nVivos + ':' + f.forma + ':' + f.postura + ':' + (f.orden ? f.orden.tipo : '-')).join('|') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id + this.infoEnemiga.nVivos : '') + this.partida.fase;
+    const firma = sel.map(f => f.id + ':' + f.nVivos + ':' + f.forma + ':' + f.postura + ':' + (f.orden ? f.orden.tipo : '-')).join('|') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id + this.infoEnemiga.nVivos : '') + this.partida.fase + (this.modoOrden || '');
     if (firma === this.firmaSel) { this.refrescarBarrasSel(); return; }
     this.firmaSel = firma;
     const p = this.panelSel; p.innerHTML = '';
@@ -284,12 +284,16 @@ export class Batalla {
     const unaForma = sel.every(f => f.forma === sel[0].forma) ? sel[0].forma : null;
     const unaPost = sel.every(f => f.postura === sel[0].postura) ? sel[0].postura : null;
     const ordenes = h('div', { class: 'ordenes' },
+      this.partida.fase === 'batalla' ? h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Órdenes'),
+        h('button', { class: 'btn-orden' + (this.modoOrden === 'mover' ? ' modo' : ''), title: 'Mover: pulsa aquí y luego en el punto del mapa (o clic derecho en el suelo)', onclick: () => this.elegirModoOrden('mover') }, '➜ Mover'),
+        h('button', { class: 'btn-orden peligro' + (this.modoOrden === 'atacar' ? ' modo' : ''), title: 'Atacar: pulsa aquí y luego sobre una unidad enemiga (o clic derecho sobre ella)', onclick: () => this.elegirModoOrden('atacar') }, '⚔ Atacar'),
+        h('button', { class: 'btn-orden', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener')) : null,
       h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Formación'),
         ...FORMACIONES.map(fo => h('button', { class: 'btn-orden' + (unaForma === fo.id ? ' activo' : ''), title: `${fo.nombre} (${fo.tecla})`, onclick: () => this.ordenSel({ tipo: 'formacion', forma: fo.id }) }, fo.nombre))),
       h('div', { class: 'grupo-ordenes' }, h('span', {}, 'Postura'),
         ...POSTURAS.map(po => h('button', { class: 'btn-orden' + (unaPost === po.id ? ' activo' : ''), title: po.desc, onclick: () => this.ordenSel({ tipo: 'postura', postura: po.id }) }, po.nombre))),
       h('div', { class: 'grupo-ordenes' },
-        h('button', { class: 'btn-orden peligro', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener'),
+        this.partida.fase !== 'batalla' ? null : null,
         sel.some(f => f.esGeneral) ? h('button', { class: 'btn-orden oro', title: 'Habilidad del general (H)', onclick: () => this.usarHabilidad() }, '★ Habilidad') : null));
     p.append(ordenes);
   }
@@ -319,6 +323,31 @@ export class Batalla {
     return h('div', { class: 'ficha' }, h('div', { class: 'titulo-ficha' }, h('img', { src: ui(r.estandarte) }), h('b', {}, f.nombre), h('small', {}, ' · ' + r.nombre)),
       h('table', {}, ...filas.map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b)))),
       f.esGeneral ? h('p', { class: 'desc' }, GENERALES[f.raza].habilidad.nombre + ': ' + GENERALES[f.raza].habilidad.desc) : h('p', { class: 'desc' }, (CATEGORIA[f.cat] || {}).desc || ''));
+  }
+
+  // Modo de orden con botones: «Mover» o «Atacar» y luego un clic (o toque) en el mapa.
+  elegirModoOrden(m) {
+    this.modoOrden = this.modoOrden === m ? null : m;
+    this.firmaSel = null;
+    if (this.avisoOrden) { this.avisoOrden.remove(); this.avisoOrden = null; }
+    this.vista.classList.remove('cursor-mover', 'cursor-atacar');
+    if (!this.modoOrden) return;
+    this.vista.classList.add('cursor-' + m);
+    this.avisoOrden = h('div', { class: 'aviso-orden ' + m }, m === 'mover' ? 'Elige en el mapa a dónde deben ir (Esc para cancelar)' : 'Elige la unidad enemiga a la que atacar (Esc para cancelar)');
+    this.capa.append(this.avisoOrden);
+    sonido('clic');
+  }
+  ejecutarModoOrden(px, py, encolar) {
+    const m = this.modoOrden;
+    if (m === 'atacar') {
+      const e = this.formacionEn(px, py, false, true);
+      if (!e) { this.aviso('Toca o haz clic sobre una unidad enemiga visible.', 'info', 'ico_diana'); return; }
+      this.ordenSel({ tipo: 'atacar', objetivo: e }, encolar); this.marcaAtaque(e);
+    } else {
+      const p = this.escena.rayoTerreno(px, py); if (!p) return;
+      this.ordenarDestinos(this.destinosGrupo(p), encolar);
+    }
+    if (!encolar) this.elegirModoOrden(m); // sale del modo
   }
 
   ordenSel(orden, encolar = false) {
@@ -515,6 +544,7 @@ export class Batalla {
       if (e.button === 0 && izq) {
         this.cajaSel.style.display = 'none';
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
+        else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
         else if (e.target === L) this.clicSeleccion(e.offsetX, e.offsetY, e.shiftKey);
         izq = null;
       }
@@ -543,6 +573,7 @@ export class Batalla {
       const { x, y, movido, t0 } = toque; toque = null;
       if (movido) return;
       if (performance.now() - t0 > 550) { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; return; } // pulsación larga: deseleccionar
+      if (this.modoOrden && this.seleccion.size) { this.ejecutarModoOrden(x, y, false); return; }
       const f = this.formacionEn(x, y);
       const sel = [...this.seleccion].filter(q => q.viva && q.equipo === this.equipo);
       if (f && f.equipo === this.equipo) { if (this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); }
@@ -569,6 +600,7 @@ export class Batalla {
       else if (e.code === 'KeyC') this.alternarCuadricula();
       else if (e.code === 'KeyH') this.usarHabilidad();
       else if (e.code === 'KeyA' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.seleccion = new Set(this.mundo.delEquipo(this.equipo)); this.firmaSel = null; }
+      else if (e.code === 'Escape' && this.modoOrden) this.elegirModoOrden(this.modoOrden);
       else if (e.code === 'Escape') { if (!this.ayuda.classList.contains('oculto')) this.ayuda.classList.add('oculto'); else { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; } }
     };
     addEventListener('keydown', this._tecla);
@@ -761,6 +793,7 @@ export class Batalla {
           h('img', { src: ui(f.esGeneral ? 'general_' + f.raza : r.estandarte) }), h('span', { class: 'cnt' }), h('div', { class: 'barra' }, h('i', { class: 'vida' })));
         e.addEventListener('mousedown', ev => {
           ev.stopPropagation();
+          if (ev.button === 0 && this.modoOrden === 'atacar' && f.equipo !== this.equipo) { this.ordenSel({ tipo: 'atacar', objetivo: f }); this.marcaAtaque(f); this.elegirModoOrden('atacar'); return; }
           if (ev.button === 0) { if (f.equipo === this.equipo) { if (ev.shiftKey) this.seleccion.add(f); else this.seleccion = new Set([f]); this.infoEnemiga = null; } else { this.infoEnemiga = f; } this.firmaSel = null; }
           if (ev.button === 2 && f.equipo !== this.equipo && this.partida.fase === 'batalla') { this.ordenSel({ tipo: 'atacar', objetivo: f }, ev.shiftKey); this.marcaAtaque(f); }
         });

@@ -104,7 +104,7 @@ export function alturaModelo(razaId, catId) {
   const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
     case 'caballeria': return Math.max(2.5, h * 1.35);
-    case 'colosos': return 4.2 * ESCALA_TROPAS;
+    case 'colosos': return 3.6 * ESCALA_TROPAS;
     case 'artilleria': return null; // se escala por longitud
     case 'general': return h * 1.2;
     default: return h;
@@ -114,12 +114,12 @@ export function alturaModelo(razaId, catId) {
 // Tipos de suelo. vel: multiplicador de velocidad · cobertura: probabilidad de esquivar proyectiles
 export const SUELOS = [
   { id: 0, clave: 'prado',    nombre: 'Prado',          tex: 'tex/prado.webp',            vel: 1,    color: '#7f9a3e' },
-  { id: 1, clave: 'bosque',   nombre: 'Suelo de bosque', tex: 'tex/tierra_bosque.webp',   vel: 0.8,  cobertura: 0.35, color: '#4e5a2a' },
+  { id: 1, clave: 'bosque',   nombre: 'Suelo de bosque', tex: 'tex/prado.webp',           vel: 0.8,  cobertura: 0.35, color: '#4e5a2a' },
   { id: 2, clave: 'tierra',   nombre: 'Tierra seca',    tex: 'tex/tierra_seca.webp',      vel: 1,    color: '#a98a55' },
   { id: 3, clave: 'camino',   nombre: 'Camino',         tex: 'tex/pbr_camino_arena.webp', vel: 1.2,  color: '#c9ad7c' },
   { id: 4, clave: 'piedra',   nombre: 'Empedrado',      tex: 'tex/pbr_pavimento_piedra.webp', vel: 1.15, color: '#9b978c' },
   { id: 5, clave: 'roca',     nombre: 'Roca',           tex: 'tex/granito.webp',          vel: 0.7,  color: '#7d7466' },
-  { id: 6, clave: 'pantano',  nombre: 'Pantano / vado', tex: 'tex/pantano.webp',          vel: 0.55, color: '#5d6b3a' },
+  { id: 6, clave: 'pantano',  nombre: 'Pantano / vado', tex: 'tex/cantos_musgo.webp',     vel: 0.55, color: '#5d6b3a' },
   { id: 7, clave: 'agua',     nombre: 'Agua profunda',  tex: 'tex/arena_rio.webp',        vel: 0,    color: '#3f7fb0', agua: true },
 ];
 

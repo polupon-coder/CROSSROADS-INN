@@ -185,7 +185,8 @@ export class Menu {
     const M = MODOS.clase(this.cfg.modo);
     const raza = this.cfg.razas[j], pres = this.cfg.presupuesto;
     const clave = j === 0 ? 'ejercito' : 'ejercito2';
-    if (!this.cfg[clave] || opciones.nuevo) this.cfg[clave] = componerEjercito(M.prototype.plantillaEjercito(), pres);
+    // al empezar a elegir, todo a 0
+    if (!this.cfg[clave] || opciones.nuevo || !opciones.conservar) this.cfg[clave] = [];
     const cuenta = {}; for (const x of this.cfg[clave]) cuenta[x.cat] = x.n;
     const barra = h('div', { class: 'barra-puntos' }, h('i'));
     const txt = h('span', { class: 'txt-puntos' });
@@ -214,7 +215,7 @@ export class Menu {
       miniatura(modeloDe(raza, c.id)).then(u => img.src = u).catch(() => {});
       const fila = h('div', { class: 'fila-tropa' }, img,
         h('div', { class: 'info-tropa' }, h('b', {}, c.nombre), h('small', {}, c.desc),
-          h('div', { class: 'stats' }, `${s.n} integrantes · salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · alcance ${s.alc.toFixed(0)} m`)),
+          h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · alcance ${s.alc.toFixed(0)} m`)),
         h('div', { class: 'coste' }, h('img', { src: ui('ico_monedas') }), c.coste),
         h('div', { class: 'contador' },
           h('button', { class: 'menos', onclick: () => { cuenta[c.id] = Math.max(0, (cuenta[c.id] || 0) - 1); sonido('clic'); refrescar(); } }, '−'),
@@ -231,7 +232,7 @@ export class Menu {
           h('div', { class: 'stats' }, h('i', {}, g.habilidad.nombre), ': ', g.habilidad.desc)),
         h('div', { class: 'coste' }, 'Gratis'), h('div', { class: 'contador' }, h('span', { class: 'cantidad' }, '1')));
     }
-    const atras = opciones.atras || (j === 1 ? () => this.componer(0) : () => this.elegirEscenario());
+    const atras = opciones.atras || (j === 1 ? () => this.componer(0, { conservar: true }) : () => this.elegirEscenario());
     const titulo = tipo === 'local' ? `Composición · Jugador ${j + 1}` : 'Composición del ejército';
     this.pantalla(this.cabecera(3, titulo, atras),
       h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, RAZA[raza].nombre + ' · ' + M.nombre), barra, txt),
@@ -265,7 +266,7 @@ export class Menu {
   }
   async salaAnfitrion() {
     const caja = h('div', { class: 'caja-sala' }, h('p', {}, 'Conectando con el servidor…'));
-    this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.componer(0); }), caja);
+    this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.componer(0, { conservar: true }); }), caja);
     const red = await this.conectar(caja); if (!red) return;
     const codigo = await red.crearSala();
     const M = MODOS.clase(this.cfg.modo);

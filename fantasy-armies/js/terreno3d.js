@@ -41,7 +41,7 @@ export class Terreno3D {
 
   // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
   crearEntorno() {
-    const M = this.mapa, B = 70, paso = 4;
+    const M = this.mapa, B = 48, paso = 4;
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
@@ -49,7 +49,9 @@ export class Terreno3D {
     const altura = (x, z) => {
       const d = fuera(x, z);
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
-      return M.altura(bx, bz) + Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5) - 0.3;
+      let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
+      for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
+      return M.altura(bx, bz) + sube - 0.3;
     };
     this.alturaEntorno = altura;
     const pos = [], idx = [], col = [];
@@ -70,20 +72,23 @@ export class Terreno3D {
     g.setIndex(idx); g.computeVertexNormals();
     const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < pos.length / 3; k++) { uv[k * 2] = pos[k * 3] / 8; uv[k * 2 + 1] = pos[k * 3 + 2] / 8; }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const t = textura('tex/tierra_bosque.webp');
+    const t = textura('tex/prado.webp');
     const malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1 }));
     malla.receiveShadow = true; malla.position.y = -0.05;
     this.grupo.add(malla); this.entorno = malla;
-    // bosque y rocas
-    const tipos = ['arbol_normal_02', 'arbol_normal_03', 'arbol_normal_02', 'arbol_normal_03', 'arbol_normal_01', 'arbol_diferente_02', 'arbol_normal_02', 'roca_alta', 'rocas_media', 'roca_tipo_b_02', 'rocas_pico'];
-    const lista = [];
-    for (let k = 0; k < 2600 && lista.length < 340; k++) {
-      const x = x0 + rnd() * (M.ancho + 2 * B), z = z0 + rnd() * (M.alto + 2 * B);
-      const d = fuera(x, z); if (d < 2) continue;
-      if (rnd() > Math.max(0.18, 1 - d / 45)) continue; // más denso junto al borde
-      const tipo = tipos[Math.floor(rnd() * tipos.length)];
-      lista.push({ t: tipo, x, z, r: rnd() * 6.28, s: (tipo.startsWith('arbol') ? 1.1 : 0.9) + rnd() * 0.7 });
+    // exterior completamente cubierto de copas de árboles, con algunas rocas
+    const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
+    const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
+    const rocas = ['roca_alta', 'rocas_media', 'rocas_pico', 'roca_alta_02', 'rocas_normal'];
+    const lista = [], sep = 4.2;
+    for (let z = z0; z < M.alto + B; z += sep) for (let x = x0; x < M.ancho + B; x += sep) {
+      const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
+      const d = fuera(px, pz); if (d < 1.5) continue;
+      if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
+      if (rnd() < 0.07) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
+      else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
+    for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
     this.decorado = lista;
   }
   async construirDecorado() {
@@ -221,6 +226,12 @@ if (uCuadricula > 0.0) {
     const col = textura('tex/agua_rio.webp');
     const mat = new THREE.MeshStandardMaterial({ color: 0xa6d6f2, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.6, 0.6),
       roughness: 0.15, metalness: 0.1, transparent: true, vertexColors: true, depthWrite: false });
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uViento = VIENTO;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.04 + cos(position.z * 0.9 - uViento * 1.7) * 0.035;`);
+    };
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
@@ -253,7 +264,8 @@ if (uCuadricula > 0.0) {
   cuadricula(v) { this.uCuadricula.value = v ? 0.85 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
   get conCuadricula() { return this.uCuadricula.value > 0; }
   animar(t) {
-    if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.01, t * 0.006); m.map.offset.set(t * 0.004, -t * 0.003); }
+    VIENTO.value = t;
+    if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.06, t * 0.035); m.map.offset.set(t * 0.025, -t * 0.012); }
   }
 
   // (fuera del mapa todo es negro: no hay plano exterior)
@@ -326,26 +338,47 @@ if (uCuadricula > 0.0) {
 }
 
 // Árboles de follaje oscuro: se aclaran para que todos tengan el mismo verde claro.
-const TINTE = { arbol_normal_01: [1.12, 1.18, 0.9], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
+const TINTE = { puente_01: [0.86, 0.88, 0.95], puente_02: [0.86, 0.88, 0.95], puente_03: [0.86, 0.88, 0.95], arbol_normal_01: [1.0, 1.0, 0.95], arbol_normal_03: [1.04, 1.0, 0.86], arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
   ruinas_arcos: [1.2, 1.08, 0.88],
   // piedras pequeñas de orilla: el modelo es muy claro; se apagan un poco
   roca_tipo_b_01: [0.72, 0.7, 0.68], roca_tipo_b_02: [0.72, 0.7, 0.68], roca_tipo_b_03: [0.72, 0.7, 0.68], roca_tipo_b_04: [0.72, 0.7, 0.68], roca_ipo_b_05: [0.72, 0.7, 0.68], ruinas_varias: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
 const tintados = new Set();
+// Viento: las copas de los árboles se mecen ligeramente.
+export const VIENTO = { value: 0 };
+function mecer(mat) {
+  if (mat.userData.mece) return; mat.userData.mece = true;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uViento = VIENTO;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vec2 ip = instanceMatrix[3].xz;
+#else
+  vec2 ip = vec2(0.0);
+#endif
+  float mv = max(0.0, transformed.y - 1.0) * 0.022;
+  transformed.x += sin(uViento * 1.4 + ip.x * 0.35 + ip.y * 0.21) * mv;
+  transformed.z += cos(uViento * 1.1 + ip.x * 0.27 - ip.y * 0.3) * mv * 0.7;`);
+  };
+  mat.customProgramCacheKey = () => 'mece';
+}
 export async function modeloObjeto(t) {
-  const def = OBJETO[t];
+  const def = OBJETO[t] || OBJETO[t.replace(/_lod$/, '')];
   const op = { carpeta: 'props' };
   if (def.puente) op.largo = def.largo || 16;
   else if (def.ancho) op.ancho = def.ancho;
   else op.altura = def.alto || 4;
   const mod = await modelo(t, op);
+  if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (def.puente && mod.cubierta === undefined) {
     // altura del tablero en el centro del puente (sin contar barandillas)
     let ymax = 0; const zl = mod.tam.z * 0.2;
     for (const p of mod.partes) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.5 && Math.abs(a.getZ(i)) < zl) ymax = Math.max(ymax, a.getY(i)); }
     mod.cubierta = ymax || mod.tam.y * 0.6;
   }
-  if (TINTE[t] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[t]); }
+  const tk = TINTE[t] ? t : t.replace(/_lod$/, '');
+  if (TINTE[tk] && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
 }

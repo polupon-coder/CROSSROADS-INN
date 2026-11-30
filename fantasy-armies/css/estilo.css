@@ -308,3 +308,18 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 }
 @media (pointer: coarse) { .btn-orden { padding: 8px 12px; } .contador button { width: 44px; height: 44px; } }
 .btn-icono.activo { background: var(--oro); color: #221a0c; }
+
+/* ---------- textos centrados en todos los botones ---------- */
+.btn, .btn-atras, .contador button, .btn-icono, .btn-vel, .btn-orden, .btn-jugador, .segmentos button, .tarjeta-raza, .item-mapa, .btn-habilidad, .ed-acciones button, .boton-archivo, .ed-herramientas button {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.1; }
+.btn { padding: 4px 30px 7px; } /* el marco del botón es más grueso abajo */
+.btn-atras, .contador button { font-family: var(--cuerpo); padding: 0 0 3px; font-weight: 700; }
+.contador button { font-size: 24px; }
+.item-mapa { justify-content: space-between; }
+.tarjeta-raza { flex-direction: column; }
+.btn-habilidad { justify-content: flex-start; }
+.btn-orden.modo { background: #6b5320; border-color: var(--oro-claro); box-shadow: 0 0 10px rgba(224,182,92,.7); }
+.aviso-orden { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 10px; background: rgba(40,70,30,.92); border: 1px solid var(--verde); box-shadow: var(--sombra); font-size: 15px; pointer-events: none; }
+.aviso-orden.atacar { background: rgba(90,25,20,.92); border-color: var(--rojo); }
+.vista3d.cursor-mover canvas { cursor: cell; }
+.vista3d.cursor-atacar canvas { cursor: crosshair; }

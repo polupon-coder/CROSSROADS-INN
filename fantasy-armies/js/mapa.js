@@ -146,6 +146,8 @@ export class Mapa {
       suelo: Array.from(this.suelo).join(''),
       objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100 })),
       zonas: JSON.parse(JSON.stringify(this.zonas)),
+      arbol: this.arbol || 'arbol_normal_01',
+      pueblo: this.pueblo || [],
     };
   }
   static desdeJSON(d) {
@@ -156,6 +158,8 @@ export class Mapa {
     if (d.suelo && d.suelo.length === m.suelo.length) for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = +d.suelo[k] || 0;
     m.objetos = (d.objetos || []).filter(o => OBJETO[o.t]).map(o => ({ ...o, s: o.s || 1, r: o.r || 0 }));
     if (d.zonas) m.zonas = d.zonas;
+    m.arbol = d.arbol || 'arbol_normal_01';
+    m.pueblo = d.pueblo || [];
     m.calcularBloqueo();
     return m;
   }
