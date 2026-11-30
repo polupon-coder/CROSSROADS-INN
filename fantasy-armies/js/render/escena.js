@@ -82,7 +82,7 @@ export class Escena {
   }
 
   prepararProyectiles() {
-    const flecha = new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4); flecha.rotateX(Math.PI / 2);
+    const flecha = new THREE.CylinderGeometry(0.055, 0.055, 1.3, 5); flecha.rotateX(Math.PI / 2);
     this.flechas = new THREE.InstancedMesh(flecha, new THREE.MeshBasicMaterial({ color: 0x3b2a1a }), 1500);
     const esfera = new THREE.SphereGeometry(1, 10, 8);
     this.balas = new THREE.InstancedMesh(esfera, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), 100);
@@ -172,6 +172,7 @@ export class Escena {
     this.actualizarProyectiles(mundo);
     this.actualizarEfectos(dt);
     this.animarFlechas(this.reloj);
+    this.animarDestellos(dt);
     if (this.extra) this.extra(dt);
     this.render();
   }
@@ -209,6 +210,8 @@ export class Escena {
     const humo = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({ color: tipo === 'bala' ? 0x6b6157 : 0xddeeff, transparent: true, opacity: 0.5, depthWrite: false }));
     humo.position.set(x, y + 0.8, z); this.escena.add(humo);
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
+    const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
+    this.destello(x, y + 1, z, cl, area * 2.6, 0.45); this.luzImpacto(x, y, z, cl, tipo === 'bala' ? 80 : 45, 0.5);
   }
   actualizarEfectos(dt) {
     this.efectos = this.efectos.filter(e => {
@@ -244,67 +247,122 @@ export class Escena {
     return (this._mf[color] = m);
   }
   animarFlechas(t) {
-    if (this._chev) this._chev.offset.x = -(t * 1.8) % 1; // los chevrones avanzan hacia el destino
+    if (this._chev) this._chev.offset.x = -(t * 1.8) % 1; // franjas que avanzan hacia el destino
     const p = 0.5 + 0.5 * Math.sin(t * 7);
-    for (const m of Object.values(this._mf || {})) { m.base.opacity = 0.3 + 0.25 * p; m.anillo.opacity = 0.55 + 0.45 * p; m.punta.opacity = 0.75 + 0.25 * p; }
-    for (const c of this.lineasOrden.children) if (c.userData.pulso) { const s = 1 + 0.12 * Math.sin(t * 7 + c.userData.pulso); c.scale.set(s, 1, s); }
+    for (const m of Object.values(this._mf || {})) {
+      m.tubo.emissiveIntensity = 0.9 + 0.8 * p; m.punta.emissiveIntensity = 1.1 + 0.9 * p;
+      m.halo.opacity = 0.18 + 0.22 * p; m.anillo.emissiveIntensity = 0.9 + 0.9 * p; m.disco.opacity = 0.12 + 0.2 * p;
+    }
+    for (const c of this.lineasOrden.children) {
+      const u = c.userData;
+      if (u.pulso != null) { const s = 1 + 0.14 * Math.sin(t * 7 + u.pulso); c.scale.set(s, 1, s); }
+      if (u.curva) { // chispa que recorre el arco
+        for (let k = 0; k < u.chispas.length; k++) { const v = ((t * 0.55 + k / u.chispas.length) % 1); u.chispas[k].position.copy(u.curva.getPointAt(v)); u.chispas[k].scale.setScalar(u.r * (2.2 + 1.2 * Math.sin(v * Math.PI))); }
+      }
+      if (u.marcas) u.marcas.forEach((mk, k) => { mk.position.y = u.r0 + 1.2 + 0.4 * Math.sin(t * 5 + k); });
+    }
   }
-  // Flecha ancha sobre el terreno: cinta con chevrones animados y punta grande.
+  texBrillo() {
+    if (this._brillo) return this._brillo;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return (this._brillo = new THREE.CanvasTexture(c));
+  }
+  matsFlecha(color) {
+    this._mf ||= {};
+    if (this._mf[color]) return this._mf[color];
+    const c = new THREE.Color(color), claro = c.clone().lerp(new THREE.Color(0xffffff), 0.55);
+    const franjas = this.texChevrones();
+    const m = {
+      tubo: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveMap: franjas, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.2, fog: false }),
+      punta: new THREE.MeshStandardMaterial({ color: claro, emissive: c, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.3, flatShading: true, fog: false }),
+      halo: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      anillo: new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.3, metalness: 0.2, fog: false }),
+      disco: new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      chispa: new THREE.SpriteMaterial({ map: this.texBrillo(), color: claro, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      sombra: new THREE.LineDashedMaterial({ color, dashSize: 0.8, gapSize: 0.6, transparent: true, opacity: 0.55, depthTest: false, fog: false }),
+    };
+    return (this._mf[color] = m);
+  }
+  // Flecha con volumen que traza un arco en el aire desde la tropa hasta su destino,
+  // con franjas luminosas en movimiento, halo, chispas que la recorren y una punta facetada.
   flechaSuelo(puntos, color, ancho = 1.6) {
-    const M = this.mapa, mats = this.matsFlecha(color);
-    // muestreo de la polilínea cada 0,7 m
+    const M = this.mapa, mats = this.matsFlecha(color), g = new THREE.Group();
     const pts = [];
     for (let k = 0; k < puntos.length - 1; k++) {
-      const a = puntos[k], b = puntos[k + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.7));
+      const a = puntos[k], b = puntos[k + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 1.5));
       for (let s = 0; s < n; s++) pts.push({ x: a.x + (b.x - a.x) * s / n, z: a.z + (b.z - a.z) * s / n });
     }
     pts.push(puntos[puntos.length - 1]);
     let L = 0; const acc = [0];
     for (let k = 1; k < pts.length; k++) { L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z); acc.push(L); }
-    const g = new THREE.Group();
-    if (L < 0.5) return g;
-    const largoPunta = Math.min(ancho * 2.2, L * 0.6), cuerpo = L - largoPunta;
-    const y = (x, z) => M.alturaPaso(x, z) + 0.35;
-    const cinta = (w) => {
-      const pos = [], uv = [], idx = [];
-      let fin = 0;
-      for (let k = 0; k < pts.length; k++) {
-        if (acc[k] > cuerpo) { fin = k; break; } fin = k;
-        const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)];
-        let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-        const p = pts[k], h = y(p.x, p.z);
-        pos.push(p.x - dz * w / 2, h, p.z + dx * w / 2, p.x + dz * w / 2, h, p.z - dx * w / 2);
-        uv.push(acc[k] / ancho, 1, acc[k] / ancho, 0);
-      }
-      const n = pos.length / 6;
-      for (let k = 0; k < n - 1; k++) { const a = k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-      return { geo, ultimo: fin };
-    };
-    const sombra = cinta(ancho * 1.25), base = cinta(ancho), chev = cinta(ancho * 0.8);
-    const add = (geo, mat, orden) => { const m = new THREE.Mesh(geo, mat); m.renderOrder = orden; g.add(m); };
-    add(sombra.geo, mats.borde, 11); add(base.geo, mats.base, 12); add(chev.geo, mats.chev, 13);
+    if (L < 1) return g;
+    const H = Math.min(14, 1.5 + L * 0.22), r = ancho * 0.2;
+    const v3 = pts.map((p, k) => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.6 + H * Math.sin(Math.PI * acc[k] / L), p.z));
+    const curva = new THREE.CatmullRomCurve3(v3);
+    // el tubo acaba donde empieza la punta
+    const largoPunta = Math.min(r * 7, L * 0.3), uFin = 1 - largoPunta / curva.getLength();
+    const tramo = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, k) => curva.getPointAt(k / 39 * uFin)));
+    const segs = Math.max(20, Math.round(L * 1.5));
+    const tubo = new THREE.Mesh(new THREE.TubeGeometry(tramo, segs, r, 10), mats.tubo);
+    const uv = tubo.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * L / (ancho * 1.2)); // franjas a escala real
+    g.add(tubo);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(tramo, segs, r * 2.4, 8), mats.halo));
     // punta
-    const k0 = Math.max(0, base.ultimo - 1), pb = pts[k0], pf = pts[pts.length - 1];
-    let dx = pf.x - pb.x, dz = pf.z - pb.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    const w2 = ancho * 1.35;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([pb.x - dz * w2, y(pb.x, pb.z), pb.z + dx * w2, pb.x + dz * w2, y(pb.x, pb.z), pb.z - dx * w2, pf.x, y(pf.x, pf.z), pf.z], 3));
-    add(geo, mats.punta, 14);
+    const pFin = curva.getPointAt(1), pIni = curva.getPointAt(uFin), dir = pFin.clone().sub(pIni).normalize();
+    const cono = new THREE.Mesh(new THREE.ConeGeometry(r * 2.8, largoPunta, 8), mats.punta);
+    cono.position.copy(pIni).addScaledVector(dir, largoPunta / 2);
+    cono.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    g.add(cono);
+    // chispas que recorren el arco
+    const chispas = [0, 1, 2].map(() => { const sp = new THREE.Sprite(mats.chispa); g.add(sp); return sp; });
+    // rastro discontinuo sobre el suelo
+    const sombra = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.3, p.z))), mats.sombra);
+    sombra.computeLineDistances(); sombra.renderOrder = 10; g.add(sombra);
+    g.userData = { curva, chispas, r };
     return g;
   }
-  // Anillo grueso y parpadeante sobre el suelo (destino o enemigo objetivo).
+  // Anillo con volumen (toro luminoso) y disco de luz; con marcas flotantes de diana para el objetivo.
   anilloSuelo(x, z, r, color, conMarcas = false) {
     const mats = this.matsFlecha(color), g = new THREE.Group();
-    const geo = new THREE.RingGeometry(r - 0.45, r, 40); geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, mats.anillo); m.renderOrder = 14; g.add(m);
-    if (conMarcas) for (let k = 0; k < 4; k++) { // muescas de diana
-      const a = k * Math.PI / 2, gm = new THREE.PlaneGeometry(0.4, 1.2); gm.rotateX(-Math.PI / 2); gm.rotateY(-a); gm.translate(Math.cos(a) * (r + 0.3), 0, Math.sin(a) * (r + 0.3));
-      const mm = new THREE.Mesh(gm, mats.anillo); mm.renderOrder = 14; g.add(mm);
+    const y0 = this.mapa.alturaPaso(x, z) + 0.35;
+    const toro = new THREE.Mesh(new THREE.TorusGeometry(r, 0.22, 10, 48), mats.anillo); toro.rotation.x = -Math.PI / 2; g.add(toro);
+    const disco = new THREE.Mesh(new THREE.CircleGeometry(r * 1.15, 40), mats.disco); disco.rotation.x = -Math.PI / 2; disco.position.y = -0.1; g.add(disco);
+    g.position.set(x, y0, z);
+    g.userData = { pulso: (x + z) % 6 };
+    if (conMarcas) {
+      g.userData.marcas = []; g.userData.r0 = 0;
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2, cono = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), mats.punta);
+        cono.rotation.x = Math.PI; cono.position.set(Math.cos(a) * r, 1.2, Math.sin(a) * r);
+        g.add(cono); g.userData.marcas.push(cono);
+      }
     }
-    g.position.set(x, this.mapa.alturaPaso(x, z) + 0.4, z);
-    g.userData.pulso = (x + z) % 6;
     return g;
+  }
+
+  // ---------- destellos de luz (impactos) ----------
+  destello(x, y, z, color = 0xffc070, tam = 1.5, dur = 0.25) {
+    this._destellos ||= [];
+    if (this._destellos.length > 60) return;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texBrillo(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    sp.position.set(x, y, z); sp.scale.setScalar(tam); this.escena.add(sp);
+    this._destellos.push({ sp, t: 0, dur, tam });
+  }
+  luzImpacto(x, y, z, color, intensidad = 40, dur = 0.35) {
+    this._luces ||= [];
+    let l = this._luces.find(q => q.t >= q.dur);
+    if (!l) { if (this._luces.length >= 4) return; const pl = new THREE.PointLight(color, 0, 18, 1.6); this.escena.add(pl); l = { pl }; this._luces.push(l); }
+    l.pl.color.set(color); l.pl.position.set(x, y + 1.5, z); l.t = 0; l.dur = dur; l.i = intensidad;
+  }
+  animarDestellos(dt) {
+    if (this._destellos) this._destellos = this._destellos.filter(d => {
+      d.t += dt; const u = d.t / d.dur;
+      if (u >= 1) { this.escena.remove(d.sp); d.sp.material.dispose(); return false; }
+      d.sp.scale.setScalar(d.tam * (0.6 + u * 0.8)); d.sp.material.opacity = 1 - u; return true;
+    });
+    for (const l of this._luces || []) { l.t += dt; l.pl.intensity = l.t < l.dur ? l.i * (1 - l.t / l.dur) : 0; }
   }
 
   // Línea que sigue el relieve del terreno.

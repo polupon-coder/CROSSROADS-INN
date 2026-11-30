@@ -475,7 +475,7 @@ export class Mundo {
       const err = acierta ? 0 : 1.5 + this.rand() * 3;
       const a = this.rand() * Math.PI * 2;
       this.proyectiles.push({ tipo: 'flecha', de: m, obj: acierta ? obj : null, x0: m.x, z0: m.z, y0: m.y + 1.4,
-        x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1, t: 0, dur: t, arco: d * 0.12,
+        x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1, t: 0, dur: t * 1.15, arco: d * 0.28, // arcos de flecha bien visibles
         danio: s.atk * f.mods.atk * f.mods.atkDist * (m.y - obj.y > 1.5 ? 1.15 : 1), equipo: f.equipo, raza: f.raza });
       this.emit('disparo', { m, tipo: 'flecha' });
     } else if (s.tipo === 'magia') {

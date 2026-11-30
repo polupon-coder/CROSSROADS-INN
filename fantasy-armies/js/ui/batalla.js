@@ -560,7 +560,11 @@ export class Batalla {
   conectarEventosMundo() {
     const m = this.mundo;
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
-    m.on('golpe', ({ m: s }) => sonido('golpe', vol(s.x, s.z) * 0.6));
+    m.on('golpe', ({ m: s, obj }) => {
+      sonido('golpe', vol(s.x, s.z) * 0.6);
+      if (obj && Math.random() < 0.5) this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.1, 0.18); // chispas de acero
+    });
+    m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z)));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
