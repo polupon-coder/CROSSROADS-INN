@@ -806,7 +806,7 @@ export class Batalla {
   // obstáculos ni a otras unidades tuyas.
   sitioLibre(f, x, z, dir, mueven = []) {
     const zona = this.mapa.zonas.despliegue[this.equipo];
-    const otras = this.mundo.formaciones.filter(g => g !== f && g.equipo === this.equipo && g.viva && !(mueven.includes(g) && mueven.indexOf(g) > mueven.indexOf(f)));
+    const otras = this.mundo.formaciones.filter(g => g !== f && g.equipo === this.equipo && g.viva && g.colocada !== false && !(mueven.includes(g) && mueven.indexOf(g) > mueven.indexOf(f))); // las aún sin colocar no estorban
     const cabe = (cx, cz) => {
       const slots = Object.values(f.slots(cx, cz, dir));
       for (const s of slots) {

@@ -59,7 +59,7 @@ export class Terreno3D {
       const x = x0 + i * paso, z = z0 + j * paso;
       pos.push(x, altura(x, z), z);
       const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
-      if (M.tono === 'volcanico') col.push(0.16 * v, 0.09 * v, 0.07 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
+      if (M.tono === 'volcanico') col.push(0.08 * v, 0.045 * v, 0.035 * v); else col.push(0.55 * v, 0.62 * v, 0.38 * v);
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
@@ -151,7 +151,7 @@ vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según l
 vec3 cr = muestra(tx4, pc / 12.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
-if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.12, 0.068, 0.055) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // marrón negro de la roca orca
+if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.06, 0.035, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // marrón negro de la roca orca
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
   vec2 gp = vWPos.xz / 4.0;
