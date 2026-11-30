@@ -49,5 +49,5 @@ export class KillTheGeneral extends GameMode {
   }
   estadoHUD() { return { generales: this.sistemas.generales.generales }; }
   crearEstrategiaIA(ia) { return new EstrategiaGeneral(ia, this); }
-  plantillaEjercito() { return { lanceros: 3, infanteria: 2, caballeria: 2, arqueros: 2, arcanistas: 1, artilleria: 1, colosos: 0.5 }; }
+  plantillaEjercito() { return { lanceros: 3, infanteria: 3, arqueros: 3 }; }
 }

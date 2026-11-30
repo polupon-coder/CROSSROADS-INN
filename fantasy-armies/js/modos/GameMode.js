@@ -39,7 +39,7 @@ export class GameMode {
   // Estrategia de la IA para este modo (ver js/ia/estrategias.js).
   crearEstrategiaIA(ia) { return null; }
   // Plantilla de composición del ejército de la IA: pesos por categoría.
-  plantillaEjercito() { return { infanteria: 3, lanceros: 2, caballeria: 2, arqueros: 2, arcanistas: 1, artilleria: 1, colosos: 1 }; }
+  plantillaEjercito() { return { infanteria: 3, lanceros: 3, arqueros: 3 }; }
   // Despliegue: dónde coloca cada equipo sus formaciones (null = despliegue estándar).
   zonaDespliegue(equipo) { return this.mundo.mapa.zonas.despliegue[equipo]; }
 }

@@ -97,13 +97,18 @@ export class Partida {
 // Composición automática de un ejército a partir de una plantilla de pesos y un presupuesto.
 export function componerEjercito(plantilla, presupuesto) {
   const cats = CATEGORIAS.filter(c => plantilla[c.id] > 0);
-  const total = cats.reduce((s, c) => s + plantilla[c.id], 0);
+  const total = cats.reduce((s, c) => s + (plantilla[c.id] || 0), 0);
   const gastado = {}; cats.forEach(c => gastado[c.id] = 0);
   let resto = presupuesto, usado = 0;
+  // primero, una unidad de cada tipo (si el presupuesto lo permite)
+  const todas = CATEGORIAS.reduce((x, c) => x + c.coste, 0);
+  if (presupuesto >= todas) for (const c of CATEGORIAS) { gastado[c.id] = (gastado[c.id] || 0) + c.coste; usado += c.coste; resto -= c.coste; }
+  if (presupuesto >= todas) for (const c of CATEGORIAS) if (!cats.includes(c)) cats.push(c);
   for (;;) {
     let mejor = null, mv = -Infinity;
     for (const c of cats) {
       if (c.coste > resto) continue;
+      if (!plantilla[c.id]) continue;
       const deseo = plantilla[c.id] / total, actual = usado ? gastado[c.id] / usado : 0;
       const v = deseo - actual + Math.random() * 0.05;
       if (v > mv) { mv = v; mejor = c; }

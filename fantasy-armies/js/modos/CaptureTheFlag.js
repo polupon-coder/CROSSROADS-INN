@@ -31,5 +31,5 @@ export class CaptureTheFlag extends GameMode {
   }
   estadoHUD() { return { banderas: this.sistemas.banderas.banderas }; }
   crearEstrategiaIA(ia) { return new EstrategiaBandera(ia, this); }
-  plantillaEjercito() { return { caballeria: 3, infanteria: 2, lanceros: 2, arqueros: 2, arcanistas: 1, artilleria: 0.5, colosos: 0.5 }; }
+  plantillaEjercito() { return { caballeria: 3, infanteria: 2, lanceros: 2, arqueros: 2 }; }
 }

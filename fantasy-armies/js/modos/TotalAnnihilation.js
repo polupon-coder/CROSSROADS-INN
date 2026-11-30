@@ -20,5 +20,5 @@ export class TotalAnnihilation extends GameMode {
     return { valor: [this.mundo.valorSuperviviente(0), this.mundo.valorSuperviviente(1)] };
   }
   crearEstrategiaIA(ia) { return new EstrategiaAniquilacion(ia); }
-  plantillaEjercito() { return { infanteria: 3, lanceros: 2, caballeria: 2, arqueros: 2, arcanistas: 1, artilleria: 1, colosos: 1 }; }
+  plantillaEjercito() { return { infanteria: 3, lanceros: 3, arqueros: 3 }; }
 }
