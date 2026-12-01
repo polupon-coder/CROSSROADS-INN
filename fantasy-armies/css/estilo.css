@@ -540,3 +540,17 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 
 /* miniatura del mapa: sin marco ni fondo, con las proporciones del mapa */
 .vista-mapa { border: none !important; border-radius: 0 !important; background: none !important; box-shadow: 0 8px 22px rgba(0,0,0,.55); }
+
+/* colocación por turnos: panel compacto (miniatura suelta, selectores y «Colocar resto») */
+.panel-sel.modo-colocar { left: 10px; right: auto; flex-direction: column; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 8px; overflow: visible; max-height: none; }
+.panel-sel.modo-colocar .tarjeta { width: 76px; height: 86px; }
+.panel-sel.modo-colocar .tarjeta img { height: 70px; }
+.panel-sel.modo-colocar .fila-colocar { display: flex; flex-direction: column; gap: 5px; }
+.panel-sel.modo-colocar > .panel-despliegue { max-width: none; align-self: stretch; align-items: center; padding: 0; }
+.panel-sel.modo-colocar > .panel-despliegue .btn-orden.auto { align-self: center; }
+/* sin barras de desplazamiento visibles */
+.barra-ejercito, .panel-sel, .acciones { scrollbar-width: none; }
+.barra-ejercito::-webkit-scrollbar, .panel-sel::-webkit-scrollbar, .acciones::-webkit-scrollbar { display: none; }
+.panel-sel.modo-colocar .nombre-colocar { font-family: var(--titulo); font-size: 16px; color: var(--oro-claro); text-align: center; max-width: 120px; line-height: 1.1; }
+.panel-sel.modo-colocar .tarjeta .barra { display: none; }
+.panel-sel.modo-colocar .tarjeta { border-style: solid !important; opacity: 1 !important; }

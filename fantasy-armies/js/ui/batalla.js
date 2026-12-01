@@ -318,10 +318,26 @@ export class Batalla {
   actualizarPanelSeleccion() {
     const propias = this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva);
     const sel = [...this.seleccion].filter(f => f.viva);
-    const firma = propias.map(f => f.id + (f.colocada === false ? 'p' : '')).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '');
+    const firma = propias.map(f => f.id + (f.colocada === false ? 'p' : '')).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '') + 'T' + this.turnoDespl;
     if (firma === this.firmaSel) { this.refrescarBarrasSel(); return; }
     this.firmaSel = firma;
     const p = this.panelSel; p.innerHTML = '';
+    // colocación por turnos: solo la miniatura de la tropa que toca, sus selectores y «Colocar resto»
+    const colocando = this.partida.fase === 'despliegue' && this.porTurnos && this.turnoDespl !== -1;
+    p.classList.toggle('modo-colocar', colocando);
+    if (colocando) {
+      const f = sel.length === 1 && sel[0].colocada === false && sel[0].equipo === this.equipo ? sel[0] : null;
+      if (f) {
+        p.append(h('div', { class: 'nombre-colocar' }, f.nombre), this.tarjeta(f, true));
+        const selFormacion = h('select', { class: 'sel-orden', title: 'Formación', onchange: e => this.ordenSel({ tipo: 'formacion', forma: e.target.value }) }, ...FORMACIONES.map(fo => h('option', { value: fo.id }, fo.nombre)));
+        selFormacion.value = f.forma;
+        const selPostura = h('select', { class: 'sel-orden', title: 'Postura', onchange: e => this.ordenSel({ tipo: 'postura', postura: e.target.value }) }, ...POSTURAS.map(po => h('option', { value: po.id }, po.nombre)));
+        selPostura.value = f.postura;
+        p.append(h('div', { class: 'fila-colocar' }, selFormacion, selPostura));
+      }
+      if (this.panelDespliegue) p.append(this.panelDespliegue);
+      return;
+    }
     // todas tus unidades, con su vida
     // durante el despliegue, el aviso de turno y sus botones van dentro de este panel (no tapan el mapa)
     if (this.partida.fase === 'despliegue' && this.panelDespliegue) p.append(this.panelDespliegue);
