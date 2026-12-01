@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { Terreno3D } from '../terreno3d.js';
 import { modelo, textura } from '../activos.js';
 import { modeloDe, alturaModelo, RAZA } from '../datos.js';
+import { animarMallas, angulos } from './animacion.js';
+import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 
 const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d)];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -72,7 +74,7 @@ export class Escena {
     this.tropas = [];
     await Promise.all([...grupos.values()].map(async g => {
       const h = alturaModelo(g.raza, g.cat);
-      const mod = await modelo(g.clave, { altura: h });
+      const mod = ANIMADOS[g.clave] ? await modeloAnimado(g.clave, { altura: h }) : await modelo(g.clave, { altura: h });
       const mallas = mod.partes.map(p => {
         if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.45; p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
@@ -81,7 +83,9 @@ export class Escena {
         this.grupoUnidades.add(im);
         return im;
       });
-      this.tropas.push({ ...g, mallas, alto: mod.tam.y });
+      const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
+      const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
+      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat });
     }));
     // anillos bajo cada soldado (color del equipo)
     const total = mundo.formaciones.reduce((s, f) => s + f.miembros.length, 0);
@@ -161,12 +165,19 @@ export class Escena {
         // pequeño balanceo al andar y estocada al golpear (sin animaciones de esqueleto)
         const anda = Math.min(1, m.rapidez / 2);
         const fase = t * 9 + m.id;
-        y += Math.abs(Math.sin(fase)) * 0.09 * anda;
-        const est = m.golpe * m.golpe * 0.35;
+        if (g.animada) angulos(m, t, g.animada.anim, k * 4);
+        if (g.vat) { // ciclo de carrera según lo rápido que se mueve; parado, se asienta en el paso más cercano
+          if (m.animCiclo === undefined) m.animCiclo = (m.id * 0.37) % 1;
+          if (m.rapidez > 0.25) m.animCiclo += dt * m.rapidez / (g.alto * 2.3);
+          else { const obj = Math.round(m.animCiclo * 2) / 2; m.animCiclo += (obj - m.animCiclo) * Math.min(1, dt * 6); }
+          g.vat.ciclo[k] = m.animCiclo;
+        }
+        if (!g.vat) y += Math.abs(Math.sin(fase)) * 0.09 * anda;
+        const est = g.animada ? 0 : m.golpe * m.golpe * 0.35;
         const fx = Math.sin(m.ang), fz = Math.cos(m.ang);
         tmpP.set(m.x + fx * est, y, m.z + fz * est);
         tmpQ.setFromAxisAngle(EJE_Y, m.ang + Math.sin(fase) * 0.04 * anda);
-        if (m.golpe > 0) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, m.golpe * 0.12));
+        if (m.golpe > 0 && !g.animada) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, m.golpe * 0.12));
         tmpE.set(1, 1, 1);
         tmpM.compose(tmpP, tmpQ, tmpE);
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
@@ -180,6 +191,8 @@ export class Escena {
         ia++; k++;
       }
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
+      if (g.animada) g.animada.at.needsUpdate = true;
+      if (g.vat) g.vat.at.needsUpdate = true;
     }
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);

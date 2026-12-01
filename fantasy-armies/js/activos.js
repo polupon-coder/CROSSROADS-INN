@@ -13,7 +13,7 @@ const cacheGLB = new Map(), cacheTex = new Map(), cacheModelo = new Map();
 
 export function urlActivo(ruta) { return RAIZ + ruta; }
 
-function cargarGLB(ruta) {
+export function cargarGLB(ruta) {
   if (!cacheGLB.has(ruta)) cacheGLB.set(ruta, cargador.loadAsync(RAIZ + ruta));
   return cacheGLB.get(ruta);
 }
