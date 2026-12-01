@@ -174,7 +174,7 @@ export class Menu {
     // cada raza tiene su territorio: se propone el de tu ejército (puedes elegir otro)
     const deRaza = this.mapas.find(m => m.raza === this.cfg.razas[0]);
     if (deRaza && this.cfg.razaMapa !== this.cfg.razas[0]) { this.cfg.mapa = deRaza.id; this.cfg.razaMapa = this.cfg.razas[0]; this.guardar(); }
-    const vista = h('canvas', { class: 'vista-mapa', width: 360, height: 260 });
+    const vista = h('canvas', { class: 'vista-mapa', width: 720, height: 520 });
     const desc = h('p', { class: 'desc-mapa' });
     const pintarVista = async () => {
       const d = await this.datosMapa(this.cfg.mapa);
@@ -352,21 +352,56 @@ export class Menu {
 
 // Vista previa de un mapa en un lienzo.
 export function dibujarMapa(lienzo, m) {
-  const x = lienzo.getContext('2d'), w = lienzo.width, hh = lienzo.height;
-  const esc = Math.min(w / m.ancho, hh / m.alto), ox = (w - m.ancho * esc) / 2, oy = (hh - m.alto * esc) / 2;
-  x.fillStyle = '#1a140e'; x.fillRect(0, 0, w, hh);
-  const cols = SUELOS.map(s => s.color);
-  for (let j = 0; j < m.gh; j++) for (let i = 0; i < m.gw; i++) {
-    const t = m.suelo[j * m.gw + i], hgt = m.alturas[m.idxV(i, j)];
-    x.fillStyle = cols[t]; x.globalAlpha = 1; x.fillRect(ox + i * 2 * esc, oy + j * 2 * esc, 2 * esc + 0.6, 2 * esc + 0.6);
-    if (hgt > 0) { x.fillStyle = `rgba(255,255,255,${Math.min(0.3, hgt * 0.04)})`; x.fillRect(ox + i * 2 * esc, oy + j * 2 * esc, 2 * esc + 0.6, 2 * esc + 0.6); }
-    else if (hgt < 0) { x.fillStyle = `rgba(0,0,0,${Math.min(0.3, -hgt * 0.05)})`; x.fillRect(ox + i * 2 * esc, oy + j * 2 * esc, 2 * esc + 0.6, 2 * esc + 0.6); }
+  // Miniatura con la estética del juego: terreno triangulado (low-poly) sombreado por el relieve,
+  // con las proporciones del mapa (sin franjas a los lados) y sin marco.
+  const ancho = lienzo.width;
+  lienzo.height = Math.round(ancho * m.alto / m.ancho);
+  const x = lienzo.getContext('2d'), w = lienzo.width, hh = lienzo.height, esc = w / m.ancho, k = w / 360;
+  const tono = m.tono || 'normal';
+  const hex = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  const base = SUELOS.map(s => hex(s.color));
+  const colorSuelo = t => {
+    let c = base[t] || base[0];
+    if (t === 7 || t === 8) return c;
+    const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11);
+    if (tono === 'volcanico') return [l * 0.55 + 18, l * 0.22 + 6, l * 0.16 + 4];
+    if (tono === 'piedra') return [l * 0.86, l * 0.87, l * 0.92];
+    if (tono === 'arena' && t <= 1) return [l * 1.25, l * 1.05, l * 0.78];
+    if (tono === 'bosque' && t <= 1) return [c[0] * 0.72, c[1] * 0.88, c[2] * 0.66];
+    return c;
+  };
+  const paso = 4; // metros por cuadro (dos triángulos)
+  const nx = Math.ceil(m.ancho / paso), nz = Math.ceil(m.alto / paso);
+  const alt = (px, pz) => m.altura(Math.min(px, m.ancho), Math.min(pz, m.alto));
+  const suelo = (px, pz) => { const [i, j] = m.celdaDe(Math.min(px, m.ancho - 0.01), Math.min(pz, m.alto - 0.01)); return m.suelo[j * m.gw + i]; };
+  let sem = 7; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+  const L = [-0.55, 0.75, -0.45], nl = Math.hypot(...L);
+  const tri = (a, b, c) => {
+    // normal de la cara con la altura exagerada para que se lean las facetas
+    const ux = b[0] - a[0], uy = (b[1] - a[1]) * 2.2, uz = b[2] - a[2], vx = c[0] - a[0], vy = (c[1] - a[1]) * 2.2, vz = c[2] - a[2];
+    let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; if (n[1] < 0) n = n.map(q => -q);
+    const ln = Math.hypot(...n) || 1, luz = Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / ln / nl);
+    const cx = (a[0] + b[0] + c[0]) / 3, cz = (a[2] + b[2] + c[2]) / 3, t = suelo(cx, cz);
+    const col = colorSuelo(t), f = (0.62 + 0.5 * luz) * (0.95 + rnd() * 0.1);
+    x.fillStyle = `rgb(${Math.min(255, col[0] * f) | 0},${Math.min(255, col[1] * f) | 0},${Math.min(255, col[2] * f) | 0})`;
+    x.beginPath(); x.moveTo(a[0] * esc, a[2] * esc); x.lineTo(b[0] * esc, b[2] * esc); x.lineTo(c[0] * esc, c[2] * esc); x.closePath();
+    x.fill(); x.strokeStyle = x.fillStyle; x.lineWidth = 0.6; x.stroke(); // sin rendijas entre triángulos
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const P = (a, b) => { const px = Math.min(a * paso, m.ancho), pz = Math.min(b * paso, m.alto); return [px, alt(px, pz), pz]; };
+    const A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1);
+    if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
   }
-  x.fillStyle = 'rgba(15,25,8,0.6)';
-  for (const o of m.objetos) { x.beginPath(); x.arc(ox + o.x * esc, oy + o.z * esc, Math.max(1.2, 1.6 * (o.s || 1) * esc), 0, 7); x.fill(); }
+  // objetos: árboles y rocas como pequeñas pirámides facetadas
+  for (const o of m.objetos) {
+    const r = Math.max(1.6 * k, 1.3 * (o.s || 1) * esc * (/^arbol|casa/.test(o.t) ? 1.4 : 1.1)), px = o.x * esc, pz = o.z * esc;
+    const arbol = /^arbol|planta/.test(o.t), [c1, c2] = arbol ? (tono === 'bosque' ? ['#3f6a2a', '#28441c'] : ['#5f8f34', '#3a5c22']) : (tono === 'volcanico' ? ['#4a2b22', '#2a1712'] : ['#c7b493', '#8c7a5e']);
+    x.fillStyle = c1; x.beginPath(); x.moveTo(px - r, pz + r * 0.6); x.lineTo(px, pz - r); x.lineTo(px, pz + r * 0.6); x.fill();
+    x.fillStyle = c2; x.beginPath(); x.moveTo(px, pz - r); x.lineTo(px + r, pz + r * 0.6); x.lineTo(px, pz + r * 0.6); x.fill();
+  }
   const z = m.zonas;
   [['#4aa3ff', 0], ['#ff4a3d', 1]].forEach(([c, e]) => {
-    const d = z.despliegue[e]; x.strokeStyle = c; x.lineWidth = 2; x.strokeRect(ox + d.x * esc, oy + d.z * esc, d.w * esc, d.h * esc);
-    const b = z.base[e]; x.fillStyle = c; x.beginPath(); x.arc(ox + b.x * esc, oy + b.z * esc, 4, 0, 7); x.fill();
+    const d = z.despliegue[e]; x.strokeStyle = c; x.lineWidth = 2 * k; x.strokeRect(d.x * esc, d.z * esc, d.w * esc, d.h * esc);
+    const b = z.base[e]; x.fillStyle = c; x.beginPath(); x.arc(b.x * esc, b.z * esc, 4 * k, 0, 7); x.fill();
   });
 }

@@ -537,3 +537,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .segmentos-iguales { display: grid; grid-template-columns: repeat(3, 132px); justify-content: center; gap: 8px; }
 .segmentos-iguales button { width: 100%; justify-content: center; white-space: nowrap; }
 @media (max-width: 900px), (max-height: 600px) { .segmentos-iguales { grid-template-columns: repeat(3, 112px); gap: 6px; } }
+
+/* miniatura del mapa: sin marco ni fondo, con las proporciones del mapa */
+.vista-mapa { border: none !important; border-radius: 0 !important; background: none !important; box-shadow: 0 8px 22px rgba(0,0,0,.55); }
