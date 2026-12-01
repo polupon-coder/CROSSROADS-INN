@@ -1,4 +1,5 @@
-// Sonidos sintetizados con WebAudio (sin archivos): golpes, flechas, cañonazos, alertas y fanfarrias.
+// Sonidos: efectos grabados (assets/sonidos, los mismos de BLIZZARD) y, para lo muy frecuente
+// (golpes, flechas), sonidos sintetizados con WebAudio.
 let ctx = null, maestro = null;
 let silencio = false;
 try { silencio = localStorage.getItem('fa_silencio') === '1'; } catch (e) {}
@@ -6,12 +7,57 @@ const ultimo = {};
 
 function iniciar() {
   if (ctx) return ctx;
-  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); maestro = ctx.createGain(); maestro.gain.value = 0.5; maestro.connect(ctx.destination); } catch (e) { ctx = null; }
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); maestro = ctx.createGain(); maestro.gain.value = silencio ? 0 : 0.5; maestro.connect(ctx.destination); } catch (e) { ctx = null; }
+  if (ctx) cargarMuestras();
   return ctx;
 }
+
+// ---------- efectos grabados ----------
+const ARCHIVOS = ['nota-soplo', 'aviso-viento', 'acorde-runa', 'arpegio-especial', 'rocas', 'rodar', 'caida', 'salto', 'rafaga', 'chispa', 'viento-niebla', 'pasos'];
+const buf = {};
+function cargarMuestras() {
+  for (const n of ARCHIVOS) fetch(new URL(`../../assets/sonidos/${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+    .then(b => ctx.decodeAudioData(b)).then(b => { buf[n] = b; if (n === 'viento-niebla' || n === 'pasos') ajustarBucles(); }).catch(() => {});
+}
+// nombre del juego → [archivo, volumen, velocidad, variación de velocidad, separación mínima en ms]
+const MUESTRAS = {
+  clic: ['nota-soplo', 0.22, 1.25, 0, 60],
+  alerta: ['aviso-viento', 0.55, 1, 0, 1500],
+  bandera: ['acorde-runa', 0.42, 0.8, 0, 300],
+  gema: ['acorde-runa', 0.5, 1, 0, 200],
+  especial: ['arpegio-especial', 0.4, 0.89, 0, 400],
+  explosion: ['rocas', 0.6, 1, 0.24, 180],
+  canon: ['rodar', 0.45, 0.75, 0.15, 150],
+  caida: ['caida', 0.45, 1, 0.1, 300],
+  orden: ['salto', 0.2, 1, 0.06, 120],
+  hielo: ['rafaga', 0.55, 1.2, 0, 300],
+  cura: ['chispa', 0.45, 0.9, 0, 300],
+  veneno: ['chispa', 0.4, 0.32, 0, 300],
+  derrota: ['caida', 0.5, 0.7, 0, 1000],
+};
+function muestra(nombre, vol) {
+  const d = MUESTRAS[nombre]; if (!d || !buf[d[0]]) return false;
+  if (!limitar('m_' + nombre, d[4])) return true;
+  const f = ctx.createBufferSource(), g = ctx.createGain();
+  f.buffer = buf[d[0]]; f.playbackRate.value = d[2] * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
+  f.connect(g); g.connect(maestro); f.start(); return true;
+}
+
+// Bucles de fondo: viento durante la batalla y pasos cuando marchan tus tropas.
+const bucles = {}, nivel = { 'viento-niebla': 0, pasos: 0 };
+function ajustarBucles() {
+  if (!ctx) return;
+  for (const n of ['viento-niebla', 'pasos']) {
+    let b = bucles[n];
+    if (!b && nivel[n] > 0 && buf[n]) { const f = ctx.createBufferSource(), g = ctx.createGain(); f.buffer = buf[n]; f.loop = true; g.gain.value = 0; f.connect(g); g.connect(maestro); f.start(); b = bucles[n] = { f, g }; }
+    if (b) b.g.gain.setTargetAtTime(nivel[n], ctx.currentTime, 0.4);
+  }
+}
+export function ambiente(activo) { nivel['viento-niebla'] = activo ? 0.13 : 0; if (!activo) nivel.pasos = 0; if (ctx) ajustarBucles(); }
+export function marcha(x) { const v = Math.max(0, Math.min(1, x)) * 0.32; if (Math.abs(v - nivel.pasos) < 0.02) return; nivel.pasos = v; if (ctx) ajustarBucles(); }
 addEventListener('pointerdown', () => { iniciar(); if (ctx && ctx.state === 'suspended') ctx.resume(); }, { once: false });
 
-export function silenciar(v) { silencio = v; try { localStorage.setItem('fa_silencio', v ? '1' : '0'); } catch (e) {} }
+export function silenciar(v) { silencio = v; if (maestro) maestro.gain.value = v ? 0 : 0.5; try { localStorage.setItem('fa_silencio', v ? '1' : '0'); } catch (e) {} }
 export function silenciado() { return silencio; }
 
 function ruido(dur) {
@@ -24,6 +70,8 @@ function limitar(nombre, cada) { const t = performance.now(); if (t - (ultimo[no
 // vol: 0..1 (atenuación por distancia a la cámara)
 export function sonido(nombre, vol = 1) {
   if (silencio || vol < 0.03 || !iniciar() || ctx.state !== 'running') return;
+  const grabado = muestra(nombre, vol);
+  if (grabado && !['explosion', 'canon', 'derrota'].includes(nombre)) return; // estos mezclan la grabación con el golpe sintetizado
   const t = ctx.currentTime, g = ctx.createGain(); g.connect(maestro);
   if (nombre === 'golpe') {
     if (!limitar('golpe', 55)) return;

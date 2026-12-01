@@ -4,7 +4,7 @@ import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Escena } from '../render/escena.js';
 import { CamaraRTS } from './camara.js';
-import { sonido, silenciar, silenciado } from './audio.js';
+import { sonido, silenciar, silenciado, ambiente, marcha } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { modeloDe } from '../datos.js';
@@ -48,6 +48,7 @@ export class Batalla {
   colorDe(e) { return this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
   get rival() { return 1 - this.equipo; }
   ordenar(f, orden, encolar = false) {
+    if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonido('orden');
     if (this.tipo === 'invitado') { if (this.red) this.red.enviar(codificarOrden(this.mundo, f, orden, encolar)); if (orden.tipo === 'formacion' || orden.tipo === 'postura') this.mundo.ordenar(f, orden); return; }
     this.mundo.ordenar(f, orden, encolar);
   }
@@ -90,7 +91,7 @@ export class Batalla {
   }
 
   destruir() {
-    this.vivo = false; cancelAnimationFrame(this.raf);
+    this.vivo = false; cancelAnimationFrame(this.raf); ambiente(false);
     removeEventListener('keydown', this._tecla);
     this.escena.renderer.dispose();
     this.raiz.innerHTML = ''; this.raiz.classList.remove('batalla');
@@ -102,6 +103,15 @@ export class Batalla {
     this.cam.actualizar(dt);
     if (this.tipo === 'invitado') suavizar(this.mundo, dt);
     else if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
+    // sonido de fondo: viento en batalla y pasos de las tropas propias que marchan
+    if ((this.tMarcha = (this.tMarcha || 0) - dt) <= 0) {
+      this.tMarcha = 0.3;
+      const enBatalla = this.partida.fase === 'batalla' && !this.mundo.terminado;
+      ambiente(enBatalla);
+      const mias = this.mundo.formaciones.filter(f => f.viva && f.equipo === this.equipo);
+      const andan = mias.filter(f => f.orden && f.orden.tipo !== 'detener' && !f.enCombate).length;
+      marcha(enBatalla && !this.pausa ? Math.min(1, andan / 4) : 0);
+    }
     if (this.tipo === 'anfitrion' && this.red) {
       this.tRed = (this.tRed || 0) - dt;
       if (this.tRed <= 0) { this.tRed = 0.1; const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
@@ -567,7 +577,7 @@ export class Batalla {
   conectarEventosMundo() {
     const m = this.mundo;
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
-    m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('bandera'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
+    m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
     m.on('gemaUsada', d => this.efectoGema(d));
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
@@ -578,11 +588,11 @@ export class Batalla {
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z)));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
-    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); });
+    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
     });
-    m.on('habilidadActivada', ({ f }) => { this.aviso(`${f.equipo === this.equipo ? 'Tu general' : 'El general enemigo'} usa ${f.habilidad.nombre}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('cuerno'); });
+    m.on('habilidadActivada', ({ f }) => { this.aviso(`${f.equipo === this.equipo ? 'Tu general' : 'El general enemigo'} usa ${f.habilidad.nombre}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('especial'); });
     m.on('bandera', ({ tipo, bandera, equipo, motivo }) => {
       const mia = bandera.equipo === this.equipo;
       const textos = {
@@ -1040,7 +1050,7 @@ export class Batalla {
       let t = 0; const anim = () => { t += 0.05; rayo.material.opacity = 0.9 * (1 - t); rayo.scale.set(1 + t, 1, 1 + t); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(rayo); rayo.geometry.dispose(); } }; anim();
     }
     if (g.tipo === 'fuego') for (let k = 0; k < 7; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(x + Math.cos(a) * r, z + Math.sin(a) * r, 'bala', 2.4); }, k * 90);
-    sonido(g.tipo === 'cura' || g.tipo === 'escudo' ? 'bandera' : 'explosion', 1);
+    sonido({ cura: 'cura', escudo: 'cura', hielo: 'hielo', veneno: 'veneno' }[g.tipo] || 'explosion', 1);
   }
 
   construirMarcasModo() {
