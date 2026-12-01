@@ -509,3 +509,11 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .cargando .logo-carga { width: min(520px, 82vw, 70vh); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.8)); }
 .cargando .parpadeo { margin: 0; font-size: 26px; letter-spacing: .06em; color: var(--oro-claro); animation: parpadeo 1.2s ease-in-out infinite; }
 @keyframes parpadeo { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+
+/* portada en pantallas bajas (móvil en horizontal / app): el logo y los botones caben enteros */
+.portada .logo { max-height: 46vh; width: auto; max-width: min(560px, 90vw); }
+@media (max-height: 600px) {
+  .portada-contenido { gap: 6px; padding: 8px 16px; }
+  .portada .logo { max-height: 40vh; }
+  .portada .btn { min-height: 36px; font-size: 16px; padding: 3px 22px 5px; }
+}
