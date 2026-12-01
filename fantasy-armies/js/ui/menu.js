@@ -185,7 +185,7 @@ export class Menu {
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...lista.children].forEach(c => c.classList.remove('elegido')); e.currentTarget.classList.add('elegido'); pintarVista(); } },
       h('b', {}, m.nombre), h('small', {}, m.origen === 'propio' ? 'Creado por ti' : `${m.ancho} × ${m.alto} m`))));
     const selector = (titulo, opciones, clave) => h('div', { class: 'opcion' }, h('label', {}, titulo),
-      h('div', { class: 'segmentos' }, ...opciones.map(([v, t]) => h('button', { class: this.cfg[clave] === v ? 'activo' : '',
+      h('div', { class: 'segmentos segmentos-iguales' }, ...opciones.map(([v, t]) => h('button', { class: this.cfg[clave] === v ? 'activo' : '',
         onclick: e => { this.cfg[clave] = v; if (clave === 'presupuesto') this.cfg.ejercito = null; this.guardar(); [...e.currentTarget.parentNode.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, t))));
     const mapas = h('div', { class: 'segmentos mapas-escenario' }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
