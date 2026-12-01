@@ -30,6 +30,7 @@ export class Menu {
     this.cfg = { ...CONFIG_DEFECTO, ...(guardada || {}) };
     // opciones retiradas (experto, 50 puntos, 5 minutos): se vuelve al valor por defecto
     if (!DIFICULTADES.some(d => d.id === this.cfg.dificultad)) this.cfg.dificultad = 'normal';
+    if (this.cfg.tipo === 'local') this.cfg.tipo = 'ia'; // opción retirada: dos jugadores en el mismo dispositivo
     if (!PRESUPUESTOS.includes(this.cfg.presupuesto)) this.cfg.presupuesto = 100;
     if (!DURACIONES.some(d => d.s === this.cfg.duracion)) this.cfg.duracion = 600;
     this.mapas = [];
@@ -119,7 +120,7 @@ export class Menu {
   // ¿contra quién? (al crear partida)
   elegirTipo() {
     if (this.red) { this.red.cerrar(); this.red = null; }
-    const op = [['ia', 'Bots', 'Lucha contra un ejército dirigido por un bot.'], ['local', 'Jugador en este dispositivo', 'Os turnáis en la misma pantalla (Tab cambia de jugador).'], ['anfitrion', 'Jugador en línea', 'Comparte un código de sala con tu rival.']];
+    const op = [['ia', 'Bots', 'Lucha contra un ejército dirigido por un bot.'], ['anfitrion', 'Jugador en línea', 'Comparte un código de sala con tu rival.']];
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.inicioJuego(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, '¿Contra quién?'),

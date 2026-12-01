@@ -624,3 +624,22 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .clase-gema.ataque { background: rgba(200,40,30,.35); color: #ffb3a8; } .clase-gema.defensa { background: rgba(40,160,80,.3); color: #aef5c0; }
 .fila-gema small { color: var(--suave); }
 .aviso-gema { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 10px; background: rgba(20,22,40,.85); border: 1px solid var(--c, #f0b545); color: #f6e7c1; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 5; }
+
+/* diamante del panel izquierdo: octaedro girando y flotando sobre su círculo, como en el mapa */
+.gema-3d { position: relative; width: 34px; height: 38px; perspective: 160px; display: block; }
+.gema-giro { position: absolute; left: 50%; top: 2px; width: 0; height: 0; transform-style: preserve-3d; animation: gemaGira 3.2s linear infinite, gemaFlota 2.8s ease-in-out infinite; }
+.gema-3d .cara { position: absolute; left: -9px; width: 18px; height: 14px; background: var(--c); clip-path: polygon(50% 0, 100% 100%, 0 100%); backface-visibility: visible; }
+.gema-3d .cara.c0, .gema-3d .cara.c1, .gema-3d .cara.c2, .gema-3d .cara.c3 { top: 0; transform-origin: 50% 100%; }
+.gema-3d .cara.c0 { transform: translateY(0) rotateY(0deg) translateZ(6.4px) rotateX(32deg); filter: brightness(1.25); }
+.gema-3d .cara.c1 { transform: rotateY(90deg) translateZ(6.4px) rotateX(32deg); filter: brightness(.95); }
+.gema-3d .cara.c2 { transform: rotateY(180deg) translateZ(6.4px) rotateX(32deg); filter: brightness(.7); }
+.gema-3d .cara.c3 { transform: rotateY(270deg) translateZ(6.4px) rotateX(32deg); filter: brightness(1.05); }
+.gema-3d .cara.b0, .gema-3d .cara.b1, .gema-3d .cara.b2, .gema-3d .cara.b3 { top: 14px; height: 16px; clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: 50% 0; }
+.gema-3d .cara.b0 { transform: rotateY(0deg) translateZ(6.4px) rotateX(-28deg); filter: brightness(.85); }
+.gema-3d .cara.b1 { transform: rotateY(90deg) translateZ(6.4px) rotateX(-28deg); filter: brightness(.65); }
+.gema-3d .cara.b2 { transform: rotateY(180deg) translateZ(6.4px) rotateX(-28deg); filter: brightness(.5); }
+.gema-3d .cara.b3 { transform: rotateY(270deg) translateZ(6.4px) rotateX(-28deg); filter: brightness(.75); }
+.gema-aro { position: absolute; left: 50%; bottom: 0; width: 26px; height: 9px; transform: translateX(-50%); border: 2px solid var(--c); border-radius: 50%; opacity: .75; box-shadow: 0 0 6px var(--c); }
+@keyframes gemaGira { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+@keyframes gemaFlota { 0%, 100% { top: 1px; } 50% { top: 5px; } }
+@media (max-height: 520px) { .gema-3d { transform: scale(.75); height: 30px; } }

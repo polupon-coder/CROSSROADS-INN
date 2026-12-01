@@ -1102,7 +1102,7 @@ export class Batalla {
     inv.forEach((id, i) => {
       const g = GEMA[id];
       this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: `${g.nombre} · ${tr(claseGema(g))}`,
-        onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-icono' }), h('small', {}, g.nombre.split(' ')[0])));
+        onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-3d' }, h('span', { class: 'gema-giro' }, ...[0, 1, 2, 3].map(k => h('i', { class: 'cara c' + k })), ...[0, 1, 2, 3].map(k => h('i', { class: 'cara b' + k }))), h('span', { class: 'gema-aro' })), h('small', {}, g.nombre.split(' ')[0])));
     });
   }
   // Ventana con lo que hace cada diamante
