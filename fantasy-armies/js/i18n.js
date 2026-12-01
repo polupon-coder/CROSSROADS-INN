@@ -71,5 +71,6 @@ export function tr(s) {
   if ((m = s.match(/^Despliegue · Jugador (\d)$/))) return `Deployment · Player ${m[1]}`;
   if ((m = s.match(/^👤 Jugador (\d)$/))) return `👤 Player ${m[1]}`;
   if ((m = s.match(/^¡GANA EL JUGADOR (\d)!$/))) return `PLAYER ${m[1]} WINS!`;
+  if (/\bsalud \d/.test(s)) return s.replace(/integrantes?/, w => w === 'integrante' ? 'unit' : 'units').replace('salud', 'health').replace('ataque', 'attack').replace('defensa', 'defense').replace('velocidad', 'speed').replace('alcance', 'range').replace('liderazgo', 'leadership').replace('recarga', 'cooldown');
   return s;
 }

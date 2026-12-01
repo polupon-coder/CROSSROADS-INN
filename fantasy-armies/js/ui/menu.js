@@ -19,6 +19,8 @@ const h = (tag, attrs = {}, ...hijos) => {
   return e;
 };
 
+// estadísticas redondeadas para leerlas de un vistazo (solo en pantalla)
+const R = { diez: v => Math.max(5, Math.round(v * 2) * 5), cinco: v => Math.max(5, Math.round(v / 5) * 5), salud: v => Math.max(5, Math.round(v / 50) * 5) };
 export const CONFIG_DEFECTO = { tipo: 'ia', modo: 'TOTAL_ANNIHILATION', razas: ['humanos', 'orcos'], mapa: 'reino', dificultad: 'normal', presupuesto: 100, duracion: 600, ejercito: null };
 
 export class Menu {
@@ -238,7 +240,7 @@ export class Menu {
       const img = h('img', { class: 'mini-tropa retrato', alt: '', src: ui(`mini/mini_${raza}_${c.id}`) });
       const fila = h('div', { class: 'fila-tropa' }, img,
         h('div', { class: 'info-tropa' }, h('b', {}, c.nombre),
-          h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · alcance ${s.alc.toFixed(0)} m`)),
+          h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${R.salud(s.hp)} · ataque ${R.cinco(s.atk)} · defensa ${R.diez(s.def)} · velocidad ${R.diez(s.vel)} · alcance ${R.cinco(s.alc)} m`)),
         h('div', { class: 'coste' }, h('img', { src: ui('ico_monedas') }), c.coste),
         h('div', { class: 'contador' },
           h('button', { class: 'menos', onclick: () => { cuenta[c.id] = Math.max(0, (cuenta[c.id] || 0) - 1); sonido('clic'); refrescar(); } }, '−'),
@@ -251,7 +253,7 @@ export class Menu {
       const g = GENERALES[raza], s = stats(raza, 'general');
       general = h('div', { class: 'fila-tropa general' }, h('img', { class: 'mini-tropa retrato', src: ui(`mini/mini_${raza}_general`) }),
         h('div', { class: 'info-tropa' }, h('b', {}, '★ General — ' + g.nombre),
-          h('div', { class: 'stats' }, `salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · liderazgo ${s.liderazgo} m · recarga ${s.recarga} s`),
+          h('div', { class: 'stats' }, `salud ${R.salud(s.hp)} · ataque ${R.cinco(s.atk)} · defensa ${R.diez(s.def)} · velocidad ${R.diez(s.vel)} · liderazgo ${s.liderazgo} m · recarga ${s.recarga} s`),
           h('div', { class: 'stats' }, h('i', {}, g.habilidad.nombre))),
         h('div', { class: 'coste' }, 'Gratis'), h('div', { class: 'contador' }, h('span', { class: 'cantidad' }, '1')));
     }
