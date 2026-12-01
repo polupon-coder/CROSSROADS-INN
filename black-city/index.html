@@ -1854,7 +1854,7 @@ const ARREST = { t:0, cop:null };
 function updateArrest(dt){ if(ARREST.t <= 0) return; ARREST.t -= dt; const c = ARREST.cop && ARREST.cop.F.g.position, P = player.pos; if(c){ const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz); if(d > 1.5){ c.x += dx/d*4.5*dt; c.z += dz/d*4.5*dt; ARREST.cop.F.g.rotation.y = Math.atan2(dx, dz); civPlay(ARREST.cop.F, 'run', 1); } }
   if(ARREST.t <= 0){ const v = player.inCar; if(v){ player.inCar = null; v.v = 0; v.doorOpen = 0.9; v.doorTarget = 0; placeCarBox(v); } const fine = Math.ceil(COINS*0.25); COINS -= fine; $('coinN').textContent = COINS; coinGoalCheck();
     state.flash = 1; toast(LANG === 'en' ? 'Arrested for car theft · fined ' + fine + ' ¢' : 'Detenido por robar un coche · multa de ' + fine + ' ¢', 3600);
-    player.pos.set(START.x, groundHeight(START.x, START.z, 1), START.z); player.vel.set(0, 0, 0); hero.lock = 0; if(ARREST.cop){ ARREST.cop.held = false; } ARREST.cop = null; } }
+    player.pos.set(START_P.x, groundHeight(START_P.x, START_P.z, 1), START_P.z); player.vel.set(0, 0, 0); hero.lock = 0; if(ARREST.cop){ ARREST.cop.held = false; } ARREST.cop = null; } }
 function enterCar(v){ const p = player; if(v.driver || p.picking || v.moto) return enterCarNow(v);   /* a parked car: first he crouches at the door and works the lock */
   const d = carDoorWorld(v, DOOR_OUT); { const cx = v.g.position.x, cz = v.g.position.z; p.facing = Math.atan2(cx - p.pos.x, cz - p.pos.z); } p.vel.set(0, 0, 0); p.picking = { v, t:1.7, k:0 }; sndOnce('doorforce', 0.4, 1);   /* forcing the car door */
   if(hero.mixer && hero.actions.kneel) heroOneShot({ clip:'kneel', from:0.6, impact:0.6, end:Math.min(2.4, clipDur('kneel')), speed:1.1 }); theftSeen(); }
@@ -6000,11 +6000,12 @@ const sfx = {
 };
 
 /* ================= state & input ================= */
-const START = { x:-(ROAD + 1.4), z:62 };   // on the pavement
-const state = { mode:'title', time:0, kills:0, maxCombo:0, hitstop:0, shake:0, flash:0, bolt:0, nextBolt:12, alerted:new Set(), winAt:0 };
-const player = { pos:new V3(START.x,0,START.z), vel:new V3(), facing:Math.PI, grounded:true, hp:100, invuln:0, attackCD:0, counterCD:0,
+const START = { x:-(ROAD + 1.4), z:62 };   // on the pavement (the flat's street door is placed by it)
+const START_P = { x:0.5, z:56.5 };   /* where the game opens: out in the middle of the street, just past the big puddle, his reflection in it */
+const state = { mode:'title', introCam:true, time:0, kills:0, maxCombo:0, hitstop:0, shake:0, flash:0, bolt:0, nextBolt:12, alerted:new Set(), winAt:0 };
+const player = { pos:new V3(START_P.x,0,START_P.z), vel:new V3(), facing:0, grounded:true, hp:100, invuln:0, attackCD:0, counterCD:0,
   punchT:0, chain:0, chainT:0, heavy:false, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, walk:0, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 };
-const cam = { yaw:0, pitch:0.16, dist:4.6, cur:4.6, target:new V3(START.x,1.6,START.z) };
+const cam = { yaw:0, pitch:0.12, dist:11, cur:11, target:new V3(START_P.x,1.6,START_P.z) };
 
 const keys = {}; let jumpPressed = false, locked = false, dragMode = false, dragging = false;
 addEventListener('keydown', e => {
@@ -6332,7 +6333,7 @@ function resetGame(){
   if(typeof restoreHat === 'function') restoreHat();
   Object.assign(state, { time:0, kills:0, maxCombo:0, hitstop:0, shake:0, winAt:0, fellToDeath:false }); state.alerted = new Set();
   Object.assign(player, { hp:100, invuln:0, attackCD:0, counterCD:0, punchT:0, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, facing:Math.PI, grounded:true, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 });
-  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START.x,0,START.z); player.vel.set(0,0,0); cam.yaw = 0; cam.pitch = touchMode ? 0.3 : 0.16;
+  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 11; cam.pitch = touchMode ? 0.3 : 0.16;
   hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); }
   spawnEnemies(); if(window.__roofSpawn) window.__roofSpawn();
 }
@@ -7148,6 +7149,7 @@ function updateCamera(dt){
   if(IR){ const m = 0.38; p.pos.x = clamp(p.pos.x, IR.o.x - IR.w/2 + m, IR.o.x + IR.w/2 - m); p.pos.z = clamp(p.pos.z, IR.o.z - IR.d/2 + m, IR.o.z + IR.d/2 - m); }   /* the room's walls hold, whatever slips past the boxes */
   const combat = enemies.some(e => !e.dead && e.alert && e.dist < 9);
   let want = (combat ? 6.3 : 5.3) + (touchMode ? 0.9 : 0);
+  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 11; cam.pitch += (0.12 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
   if(IR || (INDOOR && INDOOR !== SEWER && INDOOR.w)) want = touchMode ? 3.6 : 3.2; if(p.inCar){ want = 8.5; if(performance.now() - (cam.lastInput||0) > 1200 && Math.abs(p.inCar.v) > 0.8) cam.yaw += angDiff(p.inCar.heading + (p.inCar.v < 0 ? 0 : Math.PI), cam.yaw)*Math.min(1, dt*2.2); }
   cam.dist += (want-cam.dist)*Math.min(1, dt*2);
   const sh = (combat || camera.aspect < 1 || p.inCar) ? 0.1 : 0.45;
