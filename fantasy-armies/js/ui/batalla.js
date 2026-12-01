@@ -58,6 +58,8 @@ export class Batalla {
     this.raiz.classList.add('batalla');
     const vista = this.vista = h('div', { class: 'vista3d' });
     this.raiz.append(vista);
+    // pantalla de carga con el logo mientras se preparan el terreno y las tropas (juego.js la retira)
+    this.raiz.insertAdjacentHTML('beforeend', '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>');
     this.escena = new Escena(vista, this.mapa);
     await this.escena.cargar();
     await this.escena.prepararTropas(this.mundo);

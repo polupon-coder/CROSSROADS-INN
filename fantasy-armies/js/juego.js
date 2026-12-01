@@ -10,11 +10,12 @@ const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana
 const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1150, innerHeight / 720, 2.2)).toFixed(3));
 escalaUI(); addEventListener('resize', escalaUI);
+export const PANTALLA_CARGA = '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>';
 const menu = new Menu(raiz, iniciar);
 let batalla = null;
 
 async function iniciar(cfg) {
-  raiz.innerHTML = '<div class="cargando"><div class="rueda"></div><p>Preparando el campo de batalla…</p></div>';
+  raiz.innerHTML = PANTALLA_CARGA;
   try {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);
     const M = MODOS.clase(cfg.modo);
@@ -29,6 +30,7 @@ async function iniciar(cfg) {
     batalla = new Batalla(raiz, partida, { red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
     window.__fa = { partida, batalla };
     await batalla.iniciar();
+    for (const c of raiz.querySelectorAll(':scope > .cargando')) c.remove();
   } catch (e) {
     console.error(e);
     raiz.innerHTML = '';

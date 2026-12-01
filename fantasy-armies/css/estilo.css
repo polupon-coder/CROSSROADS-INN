@@ -503,3 +503,9 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel > .panel-despliegue .btn.btn-principal { min-height: 36px; min-width: 0; font-size: 17px; padding: 2px 16px 4px; }
 @media (max-height: 520px) { .panel-sel > .panel-despliegue { max-width: 170px; } .panel-sel > .panel-despliegue .turno { font-size: 11px; } .panel-sel > .panel-despliegue .btn.btn-principal { min-height: 30px; font-size: 14px; } }
 .panel-sel > .panel-despliegue .btn.btn-principal { background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)) !important; border: 2px solid var(--oro-titulo) !important; border-radius: 9px; box-shadow: none; padding: 2px 16px 3px; }
+
+/* pantalla de carga: logo oficial con «Cargando…» parpadeando debajo */
+.cargando { z-index: 60; background: radial-gradient(ellipse at 50% 45%, #1c1a22, #0b0a0d 75%); }
+.cargando .logo-carga { width: min(520px, 82vw, 70vh); height: auto; filter: drop-shadow(0 10px 24px rgba(0,0,0,.8)); }
+.cargando .parpadeo { margin: 0; font-size: 26px; letter-spacing: .06em; color: var(--oro-claro); animation: parpadeo 1.2s ease-in-out infinite; }
+@keyframes parpadeo { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
