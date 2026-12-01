@@ -51,7 +51,7 @@ export class Terreno3D {
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
-      return M.altura(bx, bz) + sube - 0.3;
+      return M.altura(bx, bz) + sube - 0.3 * Math.min(1, d / 6); // en el borde, a ras del campo (sin escalón)
     };
     this.alturaEntorno = altura;
     // El exterior continúa el suelo del mapa: cada triángulo toma el suelo del borde más cercano
@@ -97,8 +97,9 @@ export class Terreno3D {
     g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
     g.computeVertexNormals();
     const malla = new THREE.Mesh(g, this.malla.material);
-    malla.receiveShadow = true; malla.position.y = -0.05;
+    malla.receiveShadow = true; malla.position.y = -0.02;
     this.grupo.add(malla); this.entorno = malla;
+    if (this.borde) this.borde.visible = false;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
@@ -183,7 +184,7 @@ else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp 
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
-vec3 cr = muestra(tx4, pc / 52.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
+vec3 cr = muestra(tx4, pc / 52.0) * vec3(1.16, 1.0, 0.77); // mismo tono que las rocas // desfiladeros de granito beige
 // variación amplia de tono (manchas de decenas de metros) para que caminos y acantilados no se vean iguales
 float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0.037 - vWPos.x * 0.019);
 vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
@@ -375,7 +376,9 @@ if (uCuadricula > 0.0) {
       pos.push(ax, ha, az, bx, hb, bz, ax, y0, az, bx, hb, bz, bx, y0, bz, ax, y0, az);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+    const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
+    f.visible = !this.entorno; // con terreno exterior el faldón negro no hace falta (se veía como una línea negra en el borde)
+    return f;
   }
 
   // Dibuja los objetos del mapa agrupados por tipo en mallas instanciadas.

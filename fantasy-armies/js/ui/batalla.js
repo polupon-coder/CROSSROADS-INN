@@ -85,9 +85,9 @@ export class Batalla {
         const a = b[k], c = b[k + 1], L = Math.hypot(c.x - a.x, c.z - a.z), n = Math.ceil(L);
         const nx = -(c.z - a.z) / L, nz = (c.x - a.x) / L; // hacia dentro del campo
         for (let q = 0; q <= n; q++) {
-          const x = a.x + (c.x - a.x) * q / n, z = a.z + (c.z - a.z) * q / n, y = M.alturaPaso(x, z) + 0.12;
+          const x = a.x + (c.x - a.x) * q / n, z = a.z + (c.z - a.z) * q / n, y = this.escena.terreno.alturaDibujo(x, z, 0) + 0.45;
           const i0 = pos.length / 3;
-          pos.push(x, y, z, x + nx * W, M.alturaPaso(x + nx * W, z + nz * W) + 0.12, z + nz * W);
+          pos.push(x, y, z, x + nx * W, this.escena.terreno.alturaDibujo(x + nx * W, z + nz * W, 0) + 0.45, z + nz * W);
           uv.push((s + L * q / n) / 6, 0, (s + L * q / n) / 6, 1);
           if (q < n) idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2);
         }
@@ -98,7 +98,7 @@ export class Batalla {
       const gr = cx.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0.55)');
       cx.fillStyle = gr; cx.fillRect(0, 0, 128, 8);
       const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping;
-      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); // por encima del terreno, sin cortarse
       const cinta = new THREE.Mesh(g, mat); cinta.renderOrder = 4;
       cinta.onBeforeRender = () => { const t = this.escena.reloj; tex.offset.x = -(t * 0.08) % 1; mat.opacity = 0.6 + 0.2 * Math.sin(t * 2); };
       this.escena.escena.add(cinta);
@@ -129,7 +129,7 @@ export class Batalla {
     const M = this.mapa, E = this.escena, ps = [[0, 0], [M.ancho, 0], [0, M.alto], [M.ancho, M.alto]].map(([x, z]) => E.proyectar(x, M.alturaPaso(Math.min(x, M.ancho - 0.1), Math.min(z, M.alto - 0.1)), z));
     const xs = ps.map(p => p.x), ys = ps.map(p => p.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const st = this.capaDesenfoque.style, k = Math.max(30, (x1 - x0) * 0.06);
+    const st = this.capaDesenfoque.style, k = Math.max(80, (x1 - x0) * 0.22); // transición larga: muy progresivo
     const firma = [x0, x1, y0, y1].map(Math.round).join(); if (firma === this._firmaDes) return; this._firmaDes = firma;
     st.setProperty('--x0', x0 - k * 0.3 + 'px'); st.setProperty('--x1', x1 + k * 0.3 + 'px'); st.setProperty('--y0', y0 - k * 0.3 + 'px'); st.setProperty('--y1', y1 + k * 0.3 + 'px'); st.setProperty('--k', k + 'px');
   }
@@ -180,7 +180,10 @@ export class Batalla {
     btnVel.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.6M9.5 2.8h5M12 2.8V6M18.6 6.4l1.5-1.5"/></svg>';
     const velos = [btnVel];
     this.velos = velos;
-    this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
+    // sonido: icono de línea simple, en el mismo tono que el resto de botones
+    const iconoSonido = () => '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>' + (silenciado() ? '<path d="M16 9.5l5 5M21 9.5l-5 5"/>' : '<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/>') + '</svg>';
+    this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.innerHTML = iconoSonido(); } });
+    this.btnSonido.innerHTML = iconoSonido();
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
     this.btnMulti = ('ontouchstart' in window) ? h('button', { class: 'btn-icono', title: 'Selección múltiple (tocar varias unidades)', onclick: () => { this.multiTactil = !this.multiTactil; this.btnMulti.classList.toggle('activo', this.multiTactil); } }, '⧉') : null;
     const btnRotar = h('button', { class: 'btn-icono', title: 'Girar la vista', onclick: () => this.rotarVista() }, '⟳');
@@ -194,7 +197,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMapa, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, '⏸ ', h('b', {}, 'PAUSA'));
     capa.append(this.elPausa);

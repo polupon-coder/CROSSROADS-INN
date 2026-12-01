@@ -427,10 +427,10 @@ function desierto() {
   base(m, 59, 1.4);
   for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2;
   meseta(m, 4, 48, 26, 56, 11, [0]); meseta(m, 126, 48, 26, 56, 11, [Math.PI]);          // paredes del valle
-  meseta(m, 40, 48, 9, 9, 7, []); meseta(m, 90, 48, 9, 9, 7, []);                         // contrafuertes: estrechamiento
+  meseta(m, 65, 48, 10, 9, 7, []);                                                        // peñón central: divide el valle en dos pasos
   for (let k = 0; k < 26; k++) { const izq = k % 2, x = izq ? 4 + rnd() * 22 : 104 + rnd() * 22, z = 6 + rnd() * 84; obj(m, ROCA, x, z, rnd() * 6, 1.1 + rnd() * 0.8); }
-  for (const [x, z] of [[40, 48], [90, 48]]) for (let k = 0; k < 3; k++) obj(m, ROCA, x + (rnd() - 0.5) * 8, z + (rnd() - 0.5) * 8, rnd() * 6, 1 + rnd() * 0.5);
-  for (const [x, z] of [[58, 30], [72, 66], [65, 48], [52, 70], [78, 26]]) obj(m, ROCA, x, z, rnd() * 6, 0.9 + rnd() * 0.5);
+  for (const [x, z] of [[65, 48]]) for (let k = 0; k < 4; k++) obj(m, ROCA, x + (rnd() - 0.5) * 8, z + (rnd() - 0.5) * 8, rnd() * 6, 1 + rnd() * 0.5);
+  for (const [x, z] of [[52, 30], [78, 66], [44, 58], [86, 38], [60, 72], [70, 24]]) obj(m, ROCA, x, z, rnd() * 6, 0.9 + rnd() * 0.5);
   zonasC(m, 14, 34);
   acantilados(m, [ROCA]); perimetro(m, ['rocas']);
   return m;
