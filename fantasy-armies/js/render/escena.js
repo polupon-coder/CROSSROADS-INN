@@ -32,6 +32,18 @@ export class Escena {
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 400 });
     sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6;
     e.add(sol); e.add(sol.target);
+    // luz ambiental para las tropas (como en el visor de Tripo): cielo claro, horizonte cálido y suelo oscuro
+    {
+      const pm = new THREE.PMREMGenerator(r), cielo = new THREE.Scene();
+      const g = new THREE.SphereGeometry(10, 32, 16), col = [];
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; const c = y > 0 ? new THREE.Color(0xfff4e0).lerp(new THREE.Color(0xbfd8ff), y) : new THREE.Color(0xd9b98a).lerp(new THREE.Color(0x2a2018), -y * 1.6); col.push(c.r, c.g, c.b); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      cielo.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+      const foco = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 5) }));
+      foco.position.set(-5, 6, 4); cielo.add(foco);
+      this.entornoTropas = pm.fromScene(cielo, 0.02).texture; pm.dispose();
+    }
     this.terreno = new Terreno3D(mapa, e);
     this.grupoUnidades = new THREE.Group(); e.add(this.grupoUnidades);
     this.grupoUI = new THREE.Group(); e.add(this.grupoUI);
@@ -62,6 +74,7 @@ export class Escena {
       const h = alturaModelo(g.raza, g.cat);
       const mod = await modelo(g.clave, { altura: h });
       const mallas = mod.partes.map(p => {
+        if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.45; p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
         im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -273,6 +286,7 @@ export class Escena {
     return (this._chev = t);
   }
   animarFlechas(t) {
+    this.tFlechas = t;
     if (this._chev) this._chev.offset.x = -(t * 1.4) % 1; // chevrones que avanzan en bucle hacia el destino
     const p = 0.5 + 0.5 * Math.sin(t * 7);
     for (const m of Object.values(this._mf || {})) {
@@ -329,7 +343,7 @@ export class Escena {
     if (L < 1) return g;
     const H = Math.min(12, 1.2 + L * 0.18), w = ancho * 0.9;
     const curva = new THREE.CatmullRomCurve3(pts.map((p, k) => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.6 + H * Math.sin(Math.PI * acc[k] / L), p.z)));
-    const largoPunta = Math.min(w * 2.6, L * 0.3), uFin = 1 - largoPunta / curva.getLength();
+    const uFin = 1; // sin punta: la cinta llega hasta el círculo
     const n = Math.max(24, Math.round(L * 1.2)), up = new THREE.Vector3(0, 1, 0);
     const cinta = (anchura) => {
       const pos = [], uv = [], idx = [];
@@ -345,12 +359,19 @@ export class Escena {
     };
     const base = new THREE.Mesh(cinta(w), mats.plano); base.renderOrder = 12; g.add(base);
     const fr = new THREE.Mesh(cinta(w * 0.8), mats.franja); fr.renderOrder = 13; g.add(fr);
-    // punta plana
-    const pI = curva.getPointAt(uFin), pF = curva.getPointAt(1), t = pF.clone().sub(pI).normalize();
-    const lado = new THREE.Vector3().crossVectors(t, up).normalize().multiplyScalar(w * 1.2);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([pI.x - lado.x, pI.y, pI.z - lado.z, pI.x + lado.x, pI.y, pI.z + lado.z, pF.x, pF.y, pF.z], 3));
-    const punta = new THREE.Mesh(geo, mats.puntaPlana); punta.renderOrder = 14; g.add(punta);
+    // punto blanco que late cada vez que un chevrón llega al final de la cinta (al círculo)
+    const pF = curva.getPointAt(1), vFin = L / (w * 1.4);
+    const matP = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
+    const punto = new THREE.Mesh(new THREE.CircleGeometry(w * 0.5, 20), matP); punto.rotation.x = -Math.PI / 2; punto.position.copy(pF); punto.position.y += 0.05; punto.renderOrder = 15;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texBrillo(), color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false }));
+    halo.position.copy(pF); halo.position.y += 0.3; halo.renderOrder = 15;
+    punto.onBeforeRender = () => {
+      const ph = (((vFin - 0.7 - (this.tFlechas || 0) * 1.4) % 1) + 1) % 1; // 1 → 0: un chevrón se acerca; al llegar vuelve a 1
+      const pulso = Math.exp(-(1 - ph) * 6); // destello justo al llegar, que se apaga
+      const s = 1 + 0.9 * pulso; punto.scale.set(s, s, s); matP.opacity = 0.55 + 0.45 * pulso;
+      halo.scale.setScalar(w * (1.6 + 2.6 * pulso)); halo.material.opacity = 0.25 + 0.75 * pulso;
+    };
+    g.add(punto, halo);
     // rastro discontinuo sobre el suelo
     const sombra = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.3, p.z))), mats.sombra);
     sombra.computeLineDistances(); sombra.renderOrder = 10; g.add(sombra);

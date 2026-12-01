@@ -71,7 +71,8 @@ export class Batalla {
     const dir = this.partida.direccionEquipo(this.equipo);
     const anchoVisto = Math.abs(Math.cos(dir)) * this.mapa.ancho + Math.abs(Math.sin(dir)) * this.mapa.alto;
     const aspecto = Math.max(1, this.vista.clientWidth / Math.max(1, this.vista.clientHeight));
-    this.cam.max = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 1.15; // poco más que el campo completo this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
+    this.cam.max = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 1.15; // poco más que el campo completo
+    this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
     this.cam.centrarEn(this.mapa.ancho / 2 * 0.85 + (zona.x + zona.w / 2) * 0.15, this.mapa.alto / 2 * 0.85 + (zona.z + zona.h / 2) * 0.15);
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;
     this.cam.alCambiar = d => { const f = this.escena.escena.fog; f.near = d * 1.35; f.far = d * 2.6; }; // niebla oscura que difumina lo lejano
@@ -139,7 +140,10 @@ export class Batalla {
     this.elReloj = h('div', { class: 'reloj' }, '10:00');
     this.elMarcador = h('div', { class: 'marcador' });
     this.btnPausa = h('button', { class: 'btn-icono', title: 'Pausa táctica (Espacio)', onclick: () => this.alternarPausa() }, '⏸');
-    const velos = [0.5, 1, 2, 3].map(v => h('button', { class: 'btn-vel' + (v === 1 ? ' activo' : ''), 'data-v': v, onclick: e => this.cambiarVelocidad(v) }, `×${v}`));
+    // un solo botón de velocidad: alterna entre normal y el doble (encendido = ×2)
+    const btnVel = h('button', { class: 'btn-icono btn-tiempo', 'data-v': 2, title: 'Doble velocidad', onclick: () => this.cambiarVelocidad(this.velocidad === 2 ? 1 : 2) });
+    btnVel.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.6M9.5 2.8h5M12 2.8V6M18.6 6.4l1.5-1.5"/></svg>';
+    const velos = [btnVel];
     this.velos = velos;
     this.btnSonido = h('button', { class: 'btn-icono', title: 'Sonido', onclick: () => { silenciar(!silenciado()); this.btnSonido.textContent = silenciado() ? '🔇' : '🔊'; } }, silenciado() ? '🔇' : '🔊');
     this.btnJugador = this.tipo === 'local' ? h('button', { class: 'btn-jugador', title: 'Cambiar de jugador (Tab)', onclick: () => this.cambiarJugador() }, '👤 Jugador 1') : null;
@@ -933,9 +937,12 @@ export class Batalla {
       const trazar = (ord, discontinua) => {
         if (ord.tipo === 'mover') {
           const pts = [desde, ...(ord.ruta && ord.ruta.length ? ord.ruta : [{ x: ord.x, z: ord.z }])];
-          g.add(this.escena.flechaSuelo(pts, esSel ? 0x8dff5a : 0x6fc94a, discontinua ? 1.1 : 1.6));
-          const fin = pts[pts.length - 1];
-          g.add(this.escena.anilloSuelo(fin.x, fin.z, Math.max(2.2, f.anchura() / 2 + 1), esSel ? 0x8dff5a : 0x6fc94a));
+          const fin = pts[pts.length - 1], rA = Math.max(2.2, f.anchura() / 2 + 1);
+          // la cinta termina en el borde del círculo de destino
+          const ant = pts[pts.length - 2], dl = Math.hypot(fin.x - ant.x, fin.z - ant.z);
+          const ptsC = dl > rA + 0.5 ? [...pts.slice(0, -1), { x: fin.x - (fin.x - ant.x) / dl * rA, z: fin.z - (fin.z - ant.z) / dl * rA }] : pts;
+          g.add(this.escena.flechaSuelo(ptsC, esSel ? 0x8dff5a : 0x6fc94a, discontinua ? 1.1 : 1.6));
+          g.add(this.escena.anilloSuelo(fin.x, fin.z, rA, esSel ? 0x8dff5a : 0x6fc94a));
           desde = fin;
         } else if (ord.tipo === 'atacar' && ord.objetivo.viva) {
           const ob = ord.objetivo, ro = ob.anchura() / 2 + 2.2;

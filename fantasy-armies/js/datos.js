@@ -112,12 +112,16 @@ export function modeloDe(razaId, catId) {
 export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el juego)
 // Tamaño en el mundo (metros) de cada modelo, en proporción con la infantería:
 // el jinete de la caballería y la dotación de la artillería tienen la talla de un soldado de a pie.
+// Ajuste por modelo (cada artillería y cada arcanista tienen proporciones distintas en su archivo)
+const ART_ESCALA = { humanos: 1.19, elfos: 1.19, enanos: 1.2, orcos: 1.75, gnomos: 1.6, bestiales: 1.95, silvanos: 1.85 };
+const ARC_ESCALA = { humanos: 1.26, elfos: 1.26, enanos: 1.3, orcos: 1.1, gnomos: 1.7, bestiales: 1.1, silvanos: 1.45 };
 export function alturaModelo(razaId, catId) {
   const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
     case 'caballeria': return h * 1.15;
     case 'colosos': return 3.6 * ESCALA_TROPAS;
-    case 'artilleria': return h * 2;
+    case 'artilleria': return h * (ART_ESCALA[razaId] || 1.4); // ajustado modelo a modelo: la dotación algo mayor que la infantería
+    case 'arcanistas': return h * (ARC_ESCALA[razaId] || 1.25); // figura única: algo mayor que las tropas, sin exagerar
     case 'general': return razaId === 'silvanos' ? h * 1.75 : h * 1.15; // el modelo silvano va montado
     default: return h;
   }

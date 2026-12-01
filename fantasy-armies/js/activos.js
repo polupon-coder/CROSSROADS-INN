@@ -76,7 +76,19 @@ export async function modelo(clave, opciones = {}) {
     let esc = 1;
     if (opciones.ancho) esc = opciones.ancho / Math.max(tam.x, tam.z);
     else if (opciones.largo) esc = opciones.largo / tam.x;
-    else if (opciones.altura) esc = opciones.altura / tam.y;
+    else if (opciones.altura) {
+      // tropas: si sobresale algo fino por arriba (lanza, bastón, estandarte), la altura se mide hasta
+      // la cabeza (percentil alto de los vértices), para que no encoja el cuerpo
+      let alto = tam.y;
+      if (carpeta === 'units') {
+        const ys = [];
+        for (const p of partes) { const a = p.geo.attributes.position; const paso = Math.max(1, Math.floor(a.count / 4000)); for (let i = 0; i < a.count; i += paso) ys.push(a.getY(i)); }
+        ys.sort((u, v) => u - v);
+        const q = ys[Math.floor(ys.length * 0.975)] - caja.min.y;
+        alto = Math.min(tam.y, q / 0.94);
+      }
+      esc = opciones.altura / alto;
+    }
     const cx = (caja.min.x + caja.max.x) / 2, cz = (caja.min.z + caja.max.z) / 2;
     const m = new THREE.Matrix4().makeScale(esc, esc, esc).multiply(new THREE.Matrix4().makeTranslation(-cx, -caja.min.y, -cz));
     for (const p of partes) { p.geo.applyMatrix4(m); p.geo.computeBoundingSphere(); p.geo.computeBoundingBox(); }

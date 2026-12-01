@@ -4,7 +4,7 @@ export class CamaraRTS {
   constructor(camara, lienzo, mapa) {
     this.c = camara; this.lienzo = lienzo; this.mapa = mapa;
     this.obj = { x: mapa.ancho / 2, z: mapa.alto * 0.72 };
-    this.dist = 170; this.yaw = 0; this.min = 35; this.max = 300;
+    this.dist = 170; this.yaw = 0; this.min = 18; this.max = 300; // min bajo: se puede acercar mucho para ver las tropas
     this.teclas = new Set(); this.raton = { x: -1, y: -1, dentro: false };
     this.bordes = true; this.activa = true;
     addEventListener('keydown', e => { if (!e.target.closest || !e.target.closest('input,select,textarea')) this.teclas.add(e.code); });
