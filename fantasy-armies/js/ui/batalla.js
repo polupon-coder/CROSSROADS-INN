@@ -349,7 +349,7 @@ export class Batalla {
       onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); },
       ondblclick: () => this.cam.centrarEn(f.centro.x, f.centro.z) });
     const img = h('img', { alt: '' });
-    if (f.esGeneral) img.src = ui('general_' + f.raza); else miniatura(modeloDe(f.raza, f.cat)).then(u => img.src = u);
+    img.src = ui(`mini/mini_${f.raza}_${f.esGeneral ? 'general' : f.cat}`);
     t.append(img, h('span', { class: 'n' }, f.esGeneral ? '★' : f.nVivos), h('div', { class: 'barra' }, h('i', { class: 'vida', style: `width:${f.fraccion * 100}%` })));
     return t;
   }

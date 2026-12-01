@@ -227,8 +227,7 @@ export class Menu {
     const filas = {};
     const lista = h('div', { class: 'lista-tropas' }, ...CATEGORIAS.map(c => {
       const s = stats(raza, c.id);
-      const img = h('img', { class: 'mini-tropa', alt: '' });
-      miniatura(modeloDe(raza, c.id)).then(u => img.src = u).catch(() => {});
+      const img = h('img', { class: 'mini-tropa retrato', alt: '', src: ui(`mini/mini_${raza}_${c.id}`) });
       const fila = h('div', { class: 'fila-tropa' }, img,
         h('div', { class: 'info-tropa' }, h('b', {}, c.nombre), h('small', {}, c.desc),
           h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · alcance ${s.alc.toFixed(0)} m`)),
@@ -242,7 +241,7 @@ export class Menu {
     let general = null;
     if (M.usaGeneral) {
       const g = GENERALES[raza], s = stats(raza, 'general');
-      general = h('div', { class: 'fila-tropa general' }, h('img', { class: 'mini-tropa retrato', src: ui('general_' + raza) }),
+      general = h('div', { class: 'fila-tropa general' }, h('img', { class: 'mini-tropa retrato', src: ui(`mini/mini_${raza}_general`) }),
         h('div', { class: 'info-tropa' }, h('b', {}, '★ General — ' + g.nombre), h('small', {}, 'Obligatorio y gratuito. Si muere, pierdes la partida.'),
           h('div', { class: 'stats' }, `salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · liderazgo ${s.liderazgo} m · recarga ${s.recarga} s`),
           h('div', { class: 'stats' }, h('i', {}, g.habilidad.nombre), ': ', g.habilidad.desc)),
