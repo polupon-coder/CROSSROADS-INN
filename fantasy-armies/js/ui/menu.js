@@ -211,7 +211,7 @@ export class Menu {
     const txt = h('span', { class: 'txt-puntos' });
     const tipo = this.cfg.tipo;
     const sig = opciones.alTerminar ? opciones.alTerminar : tipo === 'local' && j === 0 ? () => this.componer(1) : tipo === 'anfitrion' ? () => this.salaAnfitrion() : () => this.jugar();
-    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente ›' : tipo === 'anfitrion' ? 'Crear sala en línea ›' : '¡Al campo de batalla! ›');
+    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente ›' : tipo === 'anfitrion' ? 'Crear sala en línea ›' : '¡A la batalla! ›');
     const btnSig = h('button', { class: 'btn btn-principal', onclick: () => sig() }, textoSig);
     const refrescar = () => {
       this.cfg[clave] = CATEGORIAS.map(c => ({ cat: c.id, n: cuenta[c.id] || 0 })).filter(x => x.n > 0);

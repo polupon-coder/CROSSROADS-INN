@@ -16,7 +16,7 @@ const EN = {
   'Modo': 'Mode', 'Ejércitos': 'Armies', 'Escenario': 'Map', 'Composición': 'Army',
   'Tu ejército': 'Your army', 'Ejército rival (bot)': 'Rival army (bot)', 'Ejército del Jugador 1': 'Player 1 army', 'Ejército del Jugador 2': 'Player 2 army',
   'Tu rival elegirá su ejército al unirse a la sala.': 'Your rival will choose their army when joining.',
-  'Siguiente ›': 'Next ›', '¡Al campo de batalla! ›': 'To the battlefield! ›', 'Crear sala en línea ›': 'Create online room ›', 'Listo ›': 'Ready ›',
+  'Siguiente ›': 'Next ›', '¡A la batalla! ›': 'To battle! ›', 'Crear sala en línea ›': 'Create online room ›', 'Listo ›': 'Ready ›',
   'Dificultad del bot': 'Bot difficulty', 'Presupuesto de tropas': 'Troop budget', 'Duración máxima': 'Time limit',
   '1 jugador contra un bot': '1 player vs bot', '2 jugadores en este dispositivo': '2 players on this device', '2 jugadores en línea': '2 online players',
   'Fácil': 'Easy', 'Normal': 'Normal', 'Difícil': 'Hard', 'Experto': 'Expert', '5 minutos': '5 minutes', '10 minutos': '10 minutes', '15 minutos': '15 minutes', 'Sin límite': 'No limit',
