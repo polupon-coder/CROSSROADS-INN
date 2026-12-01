@@ -79,7 +79,29 @@ export class Batalla {
     this.construirHUD();
     { // límite del campo: línea blanca sobre el terreno
       const M = this.mapa, e = 0.3, b = [{ x: e, z: e }, { x: M.ancho - e, z: e }, { x: M.ancho - e, z: M.alto - e }, { x: e, z: M.alto - e }, { x: e, z: e }];
-      const l = this.escena.lineaSuelo(b, 0xffffff); l.material.opacity = 0.7; this.escena.escena.add(l);
+      // cinta blanca gruesa pegada al terreno, con un brillo que recorre el borde y un latido suave
+      const pos = [], uv = [], idx = [], W = 0.9; let s = 0;
+      for (let k = 0; k < 4; k++) {
+        const a = b[k], c = b[k + 1], L = Math.hypot(c.x - a.x, c.z - a.z), n = Math.ceil(L);
+        const nx = -(c.z - a.z) / L, nz = (c.x - a.x) / L; // hacia dentro del campo
+        for (let q = 0; q <= n; q++) {
+          const x = a.x + (c.x - a.x) * q / n, z = a.z + (c.z - a.z) * q / n, y = M.alturaPaso(x, z) + 0.12;
+          const i0 = pos.length / 3;
+          pos.push(x, y, z, x + nx * W, M.alturaPaso(x + nx * W, z + nz * W) + 0.12, z + nz * W);
+          uv.push((s + L * q / n) / 6, 0, (s + L * q / n) / 6, 1);
+          if (q < n) idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2);
+        }
+        s += L;
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const cx = cv.getContext('2d');
+      const gr = cx.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0.55)');
+      cx.fillStyle = gr; cx.fillRect(0, 0, 128, 8);
+      const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: false });
+      const cinta = new THREE.Mesh(g, mat); cinta.renderOrder = 4;
+      cinta.onBeforeRender = () => { const t = this.escena.reloj; tex.offset.x = -(t * 0.08) % 1; mat.opacity = 0.6 + 0.2 * Math.sin(t * 2); };
+      this.escena.escena.add(cinta);
     }
     this.crearRotador();
     this.crearGemas();
@@ -100,10 +122,23 @@ export class Batalla {
     this.raiz.innerHTML = ''; this.raiz.classList.remove('batalla');
   }
 
+  // Desenfoque y oscurecido progresivos fuera del campo: una capa con backdrop-filter cuya máscara
+  // deja nítido el rectángulo del mapa proyectado en pantalla y difumina cada vez más hacia fuera.
+  ajustarDesenfoque() {
+    if (!this.capaDesenfoque) { this.capaDesenfoque = h('div', { class: 'desenfoque-exterior' }); this.vista.append(this.capaDesenfoque); }
+    const M = this.mapa, E = this.escena, ps = [[0, 0], [M.ancho, 0], [0, M.alto], [M.ancho, M.alto]].map(([x, z]) => E.proyectar(x, M.alturaPaso(Math.min(x, M.ancho - 0.1), Math.min(z, M.alto - 0.1)), z));
+    const xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const st = this.capaDesenfoque.style, k = Math.max(30, (x1 - x0) * 0.06);
+    const firma = [x0, x1, y0, y1].map(Math.round).join(); if (firma === this._firmaDes) return; this._firmaDes = firma;
+    st.setProperty('--x0', x0 - k * 0.3 + 'px'); st.setProperty('--x1', x1 + k * 0.3 + 'px'); st.setProperty('--y0', y0 - k * 0.3 + 'px'); st.setProperty('--y1', y1 + k * 0.3 + 'px'); st.setProperty('--k', k + 'px');
+  }
+
   // =================== bucle ===================
   cuadro() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
     this.cam.actualizar(dt);
+    this.ajustarDesenfoque();
     if (this.tipo === 'invitado') suavizar(this.mundo, dt);
     else if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
     // sonido de fondo: viento en batalla y pasos de las tropas propias que marchan
@@ -1032,7 +1067,7 @@ export class Batalla {
     this.mallasGema = (m.gemas || []).map(g => {
       const c = new THREE.Color(GEMA[g.id].color);
       const grupo = new THREE.Group();
-      const gema = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true }));
+      const gema = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.28, roughness: 0.18, metalness: 0.55, flatShading: true, envMap: this.escena.entornoTropas, envMapIntensity: 1.2 }));
       gema.scale.set(1, 1.5, 1); grupo.add(gema);
       const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); base.rotation.x = -Math.PI / 2; base.position.y = -1.3; grupo.add(base);
       grupo.position.set(g.x, this.mapa.alturaPaso(g.x, g.z) + 1.6, g.z);

@@ -565,3 +565,18 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .marco-mapa .vista-mapa { display: block; width: 100%; max-width: none !important; margin: 0 !important; box-shadow: none !important; clip-path: inset(6px round 4px); }
 .marco-mapa::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 20px solid transparent; border-image: url(../assets/ui/marco_mapa.webp) 64 / 20px stretch; }
 @media (max-width: 900px), (max-height: 600px) { .marco-mapa { max-width: 230px; } .marco-mapa::after { border-width: 14px; border-image-width: 14px; } .marco-mapa .vista-mapa { clip-path: inset(4px round 3px); } }
+/* colocación: miniatura sin doble marco ni contador; selectores y «Colocar resto» del mismo tamaño */
+.panel-sel.modo-colocar .tarjeta { box-shadow: none !important; border: 2px solid var(--oro-titulo) !important; }
+.panel-sel.modo-colocar .tarjeta .n { display: none; }
+.panel-sel.modo-colocar .sel-orden, .panel-sel.modo-colocar .btn-orden.auto { width: 112px; height: 30px; padding: 0 8px; font-size: 13px; box-sizing: border-box; margin: 0; }
+.panel-sel.modo-colocar .btn-orden.auto { background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); border: 1px solid #c9a24e; color: #f3e6c4; justify-content: center; }
+.panel-sel.modo-colocar .fila-colocar, .panel-sel.modo-colocar > .panel-despliegue { gap: 5px; }
+
+/* fuera del campo: se desenfoca y oscurece cada vez más al alejarse del mapa */
+.desenfoque-exterior { position: absolute; inset: 0; pointer-events: none;
+  backdrop-filter: blur(5px) brightness(.72); -webkit-backdrop-filter: blur(5px) brightness(.72);
+  --m: linear-gradient(90deg, #000 calc(var(--x0) - var(--k)), transparent var(--x0), transparent var(--x1), #000 calc(var(--x1) + var(--k))),
+       linear-gradient(180deg, #000 calc(var(--y0) - var(--k)), transparent var(--y0), transparent var(--y1), #000 calc(var(--y1) + var(--k)));
+  -webkit-mask-image: var(--m); mask-image: var(--m); -webkit-mask-composite: source-over; mask-composite: add; }
+.panel-sel.modo-colocar .tarjeta { padding: 0 !important; overflow: hidden; background: none; border-radius: 8px; width: 78px; height: 78px; }
+.panel-sel.modo-colocar .tarjeta img { width: 100%; height: 100% !important; object-fit: cover; border-radius: 6px; display: block; }

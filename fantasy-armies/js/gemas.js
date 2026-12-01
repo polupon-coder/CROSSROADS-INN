@@ -1,13 +1,13 @@
 // Diamantes mágicos: 7 tipos repartidos por el mapa. La primera tropa que pasa por encima de uno
 // lo recoge para su ejército, que puede usarlo una vez: ataques mágicos sobre el enemigo o curación.
 export const GEMAS = [
-  { id: 'rubi',      nombre: 'Rubí de fuego',      color: '#ff3b2e', tipo: 'fuego',  radio: 7,  dano: 85,  desc: 'Lluvia de fuego: gran daño en área.' },
-  { id: 'zafiro',    nombre: 'Zafiro de escarcha', color: '#3b8bff', tipo: 'hielo',  radio: 8,  dano: 30,  dur: 7, desc: 'Escarcha: daña y frena mucho a los enemigos.' },
-  { id: 'esmeralda', nombre: 'Esmeralda vital',    color: '#36e86a', tipo: 'cura',   radio: 9,  cura: 140, desc: 'Curación: sana a tus tropas en área.' },
-  { id: 'topacio',   nombre: 'Topacio del rayo',   color: '#ffd23b', tipo: 'rayo',   radio: 4,  dano: 170, desc: 'Rayo: daño enorme en un punto.' },
-  { id: 'amatista',  nombre: 'Amatista maldita',   color: '#b03bff', tipo: 'veneno', radio: 8,  dano: 14,  dur: 7, desc: 'Maldición: daño continuo durante unos segundos.' },
-  { id: 'diamante',  nombre: 'Diamante protector', color: '#dff0ff', tipo: 'escudo', radio: 10, dur: 12, desc: 'Escudo: tus tropas reciben la mitad de daño.' },
-  { id: 'onice',     nombre: 'Ónice sísmico',      color: '#ff8a3b', tipo: 'sismo',  radio: 10, dano: 55,  desc: 'Terremoto: daña y derriba en un área grande.' },
+  { id: 'rubi',      nombre: 'Rubí de fuego',      color: '#c4141c', tipo: 'fuego',  radio: 7,  dano: 85,  desc: 'Lluvia de fuego: gran daño en área.' },
+  { id: 'zafiro',    nombre: 'Zafiro de escarcha', color: '#1c4cc0', tipo: 'hielo',  radio: 8,  dano: 30,  dur: 7, desc: 'Escarcha: daña y frena mucho a los enemigos.' },
+  { id: 'esmeralda', nombre: 'Esmeralda vital',    color: '#0f8f45', tipo: 'cura',   radio: 9,  cura: 140, desc: 'Curación: sana a tus tropas en área.' },
+  { id: 'topacio',   nombre: 'Topacio del rayo',   color: '#e09a0c', tipo: 'rayo',   radio: 4,  dano: 170, desc: 'Rayo: daño enorme en un punto.' },
+  { id: 'amatista',  nombre: 'Amatista maldita',   color: '#7420b4', tipo: 'veneno', radio: 8,  dano: 14,  dur: 7, desc: 'Maldición: daño continuo durante unos segundos.' },
+  { id: 'diamante',  nombre: 'Diamante protector', color: '#8fbde6', tipo: 'escudo', radio: 10, dur: 12, desc: 'Escudo: tus tropas reciben la mitad de daño.' },
+  { id: 'onice',     nombre: 'Ónice sísmico',      color: '#c0521a', tipo: 'sismo',  radio: 10, dano: 55,  desc: 'Terremoto: daña y derriba en un área grande.' },
 ];
 export const GEMA = Object.fromEntries(GEMAS.map(g => [g.id, g]));
 const RADIO_RECOGIDA = 2.6;

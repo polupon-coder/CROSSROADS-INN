@@ -112,7 +112,9 @@ export class Terreno3D {
       else if (d > 34 && rnd() < (d - 34) / 18) continue; // el bosque se aclara hacia lo lejos
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       const fr = M.rocasExt ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
-      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: 0.7 + rnd() * 0.6 });
+      // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
+      const crece = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1;
+      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece });
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
@@ -175,13 +177,17 @@ int t = int(vTipo + 0.5);
 bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
 if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.18);
-else if (t == 3) cs = muestra(tx3, tp * 0.18); else if (t == 4) cs = muestra(tx4, tp * 0.15) * vec3(1.12, 0.99, 0.8); else if (t == 5) cs = muestra(tx5, tp * 0.16) * vec3(1.1, 0.97, 0.78); // texturas grandes en caminos y roca
+else if (t == 3) cs = muestra(tx3, tp * 0.085); else if (t == 4) cs = muestra(tx4, tp * 0.07) * vec3(1.12, 0.99, 0.8); else if (t == 5) cs = muestra(tx5, tp * 0.075) * vec3(1.1, 0.97, 0.78); // texturas grandes en caminos y roca
 else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6).rgb * vec3(0.9, 0.42, 0.2); else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
-vec3 cr = muestra(tx4, pc / 24.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
+vec3 cr = muestra(tx4, pc / 52.0) * vec3(1.1, 0.97, 0.78) * 0.92; // desfiladeros de granito beige
+// variación amplia de tono (manchas de decenas de metros) para que caminos y acantilados no se vean iguales
+float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0.037 - vWPos.x * 0.019);
+vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
+cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.08, 1.0), 0.5 + 0.5 * var1);
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
@@ -415,7 +421,7 @@ if (uCuadricula > 0.0) {
 // Rocas en el mismo beige que el puente de piedra
 const BEIGE = [1.02, 0.9, 0.72], BEIGE_OSC = [0.86, 0.76, 0.6];
 const TINTE = { roca_orca_oscura: [0.42, 0.38, 0.4], roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE, piedra_01: BEIGE, piedra_02: BEIGE, piedra_03: BEIGE, piedra_04: BEIGE, piedra_05: BEIGE, piedra_06: BEIGE, piedra_07: BEIGE, piedra_08: BEIGE, piedra_09: BEIGE, piedra_10: BEIGE, piedra_11: BEIGE, piedra_12: BEIGE, piedra_13: BEIGE, piedra_14: BEIGE, piedra_15: BEIGE, piedra_16: BEIGE,
-  arbol_normal_01: [0.86, 0.97, 0.74], arbol_normal_03: [0.88, 0.97, 0.7], // copas hacia el verde del césped arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
+  arbol_normal_01: [0.64, 0.84, 0.52], arbol_normal_03: [0.88, 0.97, 0.7], // copas hacia el verde del césped arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
   // ruinas: mismo tono de piedra cálida que el puente de piedra
   ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
   ruinas_arcos: [1.2, 1.08, 0.88],
