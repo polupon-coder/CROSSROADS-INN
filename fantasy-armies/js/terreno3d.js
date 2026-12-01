@@ -147,7 +147,12 @@ flat varying float vTipo; varying vec3 vWPos;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
-vec3 muestra(sampler2D t, vec2 p) { return mix(texture2D(t, p).rgb, texture2D(t, p * 0.31 + vec2(0.37, 0.71)).rgb, 0.3); }`)
+// mezcla a tres escalas con un peso que varía por el terreno: rompe la repetición
+vec3 muestra(sampler2D t, vec2 p) {
+  float w1 = 0.5 + 0.5 * sin(p.x * 0.9 + sin(p.y * 0.7) * 2.0), w2 = 0.5 + 0.5 * cos(p.y * 0.6 - p.x * 0.4);
+  vec3 a = texture2D(t, p).rgb, b = texture2D(t, p * 0.43 + vec2(0.37, 0.71)).rgb, c = texture2D(t, p * 2.1 + vec2(0.13, 0.29)).rgb;
+  return mix(mix(a, b, 0.25 + 0.5 * w1), c, 0.15 + 0.2 * w2);
+}`)
         .replace('#include <map_fragment>', `
 vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
 int t = int(vTipo + 0.5);
@@ -194,10 +199,10 @@ if (uCuadricula > 0.0) {
     if (tipo === 7 || tipo === 8) return h;
     let d = 0;
     const D = DESPL;
-    if (tipo === 4 && D.granito) d = muestraDespl(D.granito, x / 12.7, z / 12.7) * 0.3;
-    else if ((tipo === 2 || tipo === 3) && D.arena) d = muestraDespl(D.arena, x / 8, z / 8) * 0.2;
-    else if (tipo === 5 && D.granito) d = muestraDespl(D.granito, x / 11.7, z / 11.7) * 0.5;
-    else if ((tipo === 0 || tipo === 1) && D.cesped) d = muestraDespl(D.cesped, x / 9, z / 9) * 0.22;
+    if (tipo === 4 && D.granito) d = muestraDespl(D.granito, x / 30, z / 30) * 0.45;
+    else if ((tipo === 2 || tipo === 3) && D.arena) d = (muestraDespl(D.arena, x / 31, z / 31) * 0.7 + muestraDespl(D.arena, x / 13, z / 13) * 0.3) * 0.3;
+    else if (tipo === 5 && D.granito) d = muestraDespl(D.granito, x / 26, z / 26) * 0.6;
+    else if ((tipo === 0 || tipo === 1) && D.cesped) d = (muestraDespl(D.cesped, x / 27, z / 27) * 0.7 + muestraDespl(D.cesped, x / 11, z / 11) * 0.3) * 0.26;
     else d = ruidoSuave(x * 0.55, z * 0.55) * 0.28;
     // los bordes del agua y los puentes quedan sin relieve
     const [ci, cj] = this.mapa.celdaDe(x, z);

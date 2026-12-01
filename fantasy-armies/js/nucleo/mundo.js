@@ -171,6 +171,7 @@ export class Mundo {
     for (const f of this.formaciones) if (f.viva) this.pensarFormacion(f, dt);
     for (const f of this.formaciones) if (f.viva) this.moverFormacion(f, dt);
     for (const f of this.formaciones) if (f.viva) for (const m of f.miembros) if (m.vivo) this.actuarSoldado(m, dt);
+    this.resolverChoques();
     this.moverProyectiles(dt);
     // muertos que desaparecen
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
@@ -354,6 +355,27 @@ export class Mundo {
     // la carga se prepara al moverse rápido
     if (s.carga > 1) { if (rap > s.vel * 0.7) m.cargaT = Math.min(2, m.cargaT + dt); else m.cargaT = Math.max(0, m.cargaT - dt * 2); }
     m.y = this.mapa.alturaPaso(m.x, m.z);
+  }
+
+  // Choques: ningún soldado puede solaparse con otro (se separan del todo, el más pesado empuja más)
+  resolverChoques() {
+    this.rejilla.limpiar();
+    for (const f of this.formaciones) for (const m of f.miembros) if (m.vivo) this.rejilla.meter(m);
+    for (let it = 0; it < 2; it++) for (const f of this.formaciones) for (const m of f.miembros) {
+      if (!m.vivo) continue;
+      const R = f.s.radio;
+      this.rejilla.cerca(m.x, m.z, R + 1.7, o => {
+        if (o === m || !o.vivo || o.id < m.id) return;
+        const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz), min = R + o.f.s.radio;
+        if (d >= min) return;
+        const ux = d > 1e-4 ? dx / d : Math.cos(m.id), uz = d > 1e-4 ? dz / d : Math.sin(m.id);
+        const ma = f.s.masa || 1, mb = o.f.s.masa || 1, sol = min - d;
+        const pa = sol * mb / (ma + mb), pb = sol * ma / (ma + mb);
+        const ax = m.x + ux * pa, az = m.z + uz * pa, bx = o.x - ux * pb, bz = o.z - uz * pb;
+        if (this.mapa.transitable(ax, az)) { m.x = ax; m.z = az; }
+        if (this.mapa.transitable(bx, bz)) { o.x = bx; o.z = bz; }
+      });
+    }
   }
 
   elegirObjetivo(m) {
