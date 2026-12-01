@@ -105,14 +105,14 @@ class Editor {
         h('img', { src: urlActivo(s.tex) }), s.nombre))),
         h('p', { class: 'ed-ayuda' }, 'El agua profunda hunde el terreno y no se puede cruzar (salvo con puentes). El pantano / vado se cruza despacio. El bosque oculta a las tropas y las protege de las flechas; el camino acelera la marcha.'));
     } else if (this.herr === 'objeto') {
-      const grupos = [...new Set(OBJETOS.map(o => o.grupo))];
+      const visibles = OBJETOS.filter(o => !o.oculto), grupos = [...new Set(visibles.map(o => o.grupo))];
       p.append(h('h3', {}, 'Objeto'),
         h('label', { class: 'ed-deslizador' }, 'Escala', h('input', { type: 'range', min: 0.4, max: 2.5, step: 0.05, value: this.objEscala, oninput: e => { this.objEscala = +e.target.value; e.target.nextSibling.textContent = this.objEscala.toFixed(2); } }), h('span', {}, this.objEscala.toFixed(2))),
         h('label', { class: 'ed-deslizador' }, 'Variación', h('input', { type: 'checkbox', checked: this.objAzar, onchange: e => this.objAzar = e.target.checked }), h('span')),
         h('p', { class: 'ed-ayuda' }, 'Clic para colocar. Mantén Mayús y arrastra para sembrar varios (bosques, pedregales).'));
       for (const g of grupos) {
         p.append(h('div', { class: 'ed-grupo' }, g));
-        p.append(h('div', { class: 'ed-objetos' }, ...OBJETOS.filter(o => o.grupo === g).map(o => {
+        p.append(h('div', { class: 'ed-objetos' }, ...visibles.filter(o => o.grupo === g).map(o => {
           const img = h('img', { alt: '' });
           miniatura(o.id, { carpeta: 'props' }, 128).then(u => img.src = u).catch(() => {});
           return h('button', { class: 'ed-objeto' + (this.objTipo === o.id ? ' activo' : ''), title: o.nombre, onclick: e => { this.objTipo = o.id; document.querySelectorAll('.ed-objeto').forEach(b => b.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, img, o.nombre);
