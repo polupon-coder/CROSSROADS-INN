@@ -74,7 +74,7 @@ export class Menu {
         h('img', { class: 'logo', src: ui('emblema'), alt: 'Fantasy Armies' }),
         h('div', { class: 'menu-principal' },
           h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.inicioJuego(); } }, 'Jugar'),
-          h('a', { class: 'btn btn-secundario grande', href: 'editor.html' }, 'Editor de mapas'),
+          // (editor de mapas retirado por ahora; editor.html sigue en el proyecto)
           h('button', { class: 'btn btn-secundario grande', onclick: () => this.comoJugar() }, 'Cómo se juega')),
         h('div', { class: 'idiomas' }, ...['es', 'en'].map(l => h('button', { class: 'btn-idioma' + (idioma() === l ? ' activo' : ''), onclick: () => { cambiarIdioma(l); this.portada(); } }, l.toUpperCase()))))));
   }
