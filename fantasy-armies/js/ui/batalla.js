@@ -201,7 +201,7 @@ export class Batalla {
         h('button', { class: 'btn-habilidad', title: GENERALES[g.raza].habilidad.desc + ' (tecla H)', onclick: () => this.usarHabilidad() }, h('span', { class: 'nombre-hab' }, GENERALES[g.raza].habilidad.nombre), h('i', { class: 'recarga' })),
         h('div', { class: 'peligro oculto' }, h('img', { src: ui('ico_alerta') }), '¡Tu general está en peligro!')),
       h('div', { class: 'general-rival', title: 'General enemigo' }, h('img', { src: ui('general_' + ge.raza) }), h('div', { class: 'barra pequena' }, h('i', { class: 'vida' })), h('small', {}, 'Rival')));
-    this.capa.append(this.panelGeneral);
+    // (panel flotante del general retirado: el general está en la barra de unidades y su habilidad en las órdenes al seleccionarlo)
   }
   // Mismo dispositivo: pasa el mando al otro jugador.
   cambiarJugador() {
@@ -317,6 +317,8 @@ export class Batalla {
     this.firmaSel = firma;
     const p = this.panelSel; p.innerHTML = '';
     // todas tus unidades, con su vida
+    // durante el despliegue, el aviso de turno y sus botones van dentro de este panel (no tapan el mapa)
+    if (this.partida.fase === 'despliegue' && this.panelDespliegue) p.append(this.panelDespliegue);
     const lista = h('div', { class: 'barra-ejercito' });
     for (const f of propias) lista.append(this.tarjeta(f, true));
     p.append(lista);
@@ -438,12 +440,11 @@ export class Batalla {
       M.usaGeneral ? h('p', { class: 'nota' }, '★ Protege a tu general: si muere, pierdes la partida.') : null,
       M.usaBandera ? h('p', { class: 'nota' }, '⚑ Defiende tu bandera y lleva la enemiga hasta tu zona de entrega.') : null,
       this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2 ›' : '¡A la batalla!'),
-      this.elEspera = h('p', { class: 'nota oculto' }, 'Esperando a que el rival termine su despliegue…'));
+      this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que el rival termine su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
     this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar resto'), this.btnBatalla);
     if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 1';
     if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.';
-    this.capa.append(this.panelDespliegue);
     if (this.tipo === 'local') this.btnBatalla.textContent = '¡A la batalla!';
     this.iniciarTurnos();
     this.firmaSel = null;
@@ -480,7 +481,7 @@ export class Batalla {
     this.seleccion = new Set([sig]); this.firmaSel = null;
     this.textoTurno((this.tipo === 'local' ? `Jugador ${e + 1}: ` : 'Tu turno: ') + `coloca ${sig.nombre} en tu zona (${quedan[e]} por colocar)`);
   }
-  textoTurno(t) { const p = this.panelDespliegue && this.panelDespliegue.querySelector('.turno'); if (p) p.textContent = t; }
+  textoTurno() {} // sin textos explicativos: la tropa a colocar ya sale seleccionada
   colocaBot() {
     if (!this.vivo || this.partida.fase !== 'despliegue') return;
     const f = this.pendientes(1)[0]; if (!f) return this.finTurnoDespl();
@@ -1008,7 +1009,6 @@ export class Batalla {
       const grupo = new THREE.Group();
       const gema = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true }));
       gema.scale.set(1, 1.5, 1); grupo.add(gema);
-      const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: E.texBrillo(), color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); brillo.scale.setScalar(3.4); grupo.add(brillo);
       const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); base.rotation.x = -Math.PI / 2; base.position.y = -1.3; grupo.add(base);
       grupo.position.set(g.x, this.mapa.alturaPaso(g.x, g.z) + 1.6, g.z);
       E.escena.add(grupo); return { g, grupo, gema, y0: grupo.position.y };
@@ -1021,7 +1021,7 @@ export class Batalla {
     for (const o of this.mallasGema || []) {
       o.grupo.visible = !o.g.cogida;
       if (!o.grupo.visible) continue;
-      o.gema.rotation.y = t * 1.6; o.grupo.position.y = o.y0 + 0.25 * Math.sin(t * 2.2 + o.g.i);
+      o.gema.rotation.y = t * 1.6; o.gema.position.y = 0.25 * Math.sin(t * 2.2 + o.g.i); // el círculo se queda en el suelo
     }
     const inv = (this.mundo.inventario || [[], []])[this.equipo];
     const firma = inv.join(',') + '|' + this.gemaSel;
@@ -1029,7 +1029,7 @@ export class Batalla {
     this.barraGemas.innerHTML = '';
     inv.forEach((id, i) => {
       const g = GEMA[id];
-      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: `${g.nombre}: ${g.desc}`,
+      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: g.nombre,
         onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-icono' }), h('small', {}, g.nombre.split(' ')[0])));
     });
   }

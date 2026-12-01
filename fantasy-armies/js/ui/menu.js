@@ -120,7 +120,7 @@ export class Menu {
   elegirModo() {
     const tarjetas = MODOS.lista().map(M => h('button', { class: 'tarjeta-modo' + (this.cfg.modo === M.id ? ' elegida' : ''),
       onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
-      h('img', { src: ui(M.icono) }), h('h3', {}, M.nombre), h('p', {}, M.frase)));
+      h('img', { src: ui(M.icono) }), h('h3', {}, M.nombre)));
     const M = MODOS.lista();
     const comp = h('table', { class: 'comparativa' },
       h('tr', {}, h('th', {}, 'Característica'), ...M.map(m => h('th', {}, m.nombre))),
@@ -135,8 +135,7 @@ export class Menu {
       h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, 'Modo de juego'),
       ...MODOS.lista().map(M => h('div', { class: 'opcion-central' },
-        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } }, M.nombre),
-        h('p', {}, M.frase)))));
+        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } }, M.nombre)))));
   }
 
   // ---------------- 2/3. ejércitos ----------------
@@ -159,7 +158,7 @@ export class Menu {
     const t = this.cfg.tipo;
     this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo()), h('div', { class: 'centrado' },
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
-      t === 'anfitrion' ? h('p', { class: 'nota' }, 'Tu rival elegirá su ejército al unirse a la sala.') : [
+      t === 'anfitrion' ? null : [
         h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
       h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente ›'))));
   }
@@ -229,7 +228,7 @@ export class Menu {
       const s = stats(raza, c.id);
       const img = h('img', { class: 'mini-tropa retrato', alt: '', src: ui(`mini/mini_${raza}_${c.id}`) });
       const fila = h('div', { class: 'fila-tropa' }, img,
-        h('div', { class: 'info-tropa' }, h('b', {}, c.nombre), h('small', {}, c.desc),
+        h('div', { class: 'info-tropa' }, h('b', {}, c.nombre),
           h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · alcance ${s.alc.toFixed(0)} m`)),
         h('div', { class: 'coste' }, h('img', { src: ui('ico_monedas') }), c.coste),
         h('div', { class: 'contador' },
@@ -242,9 +241,9 @@ export class Menu {
     if (M.usaGeneral) {
       const g = GENERALES[raza], s = stats(raza, 'general');
       general = h('div', { class: 'fila-tropa general' }, h('img', { class: 'mini-tropa retrato', src: ui(`mini/mini_${raza}_general`) }),
-        h('div', { class: 'info-tropa' }, h('b', {}, '★ General — ' + g.nombre), h('small', {}, 'Obligatorio y gratuito. Si muere, pierdes la partida.'),
+        h('div', { class: 'info-tropa' }, h('b', {}, '★ General — ' + g.nombre),
           h('div', { class: 'stats' }, `salud ${s.hp} · ataque ${s.atk.toFixed(0)} · defensa ${s.def.toFixed(0)} · velocidad ${s.vel.toFixed(1)} · liderazgo ${s.liderazgo} m · recarga ${s.recarga} s`),
-          h('div', { class: 'stats' }, h('i', {}, g.habilidad.nombre), ': ', g.habilidad.desc)),
+          h('div', { class: 'stats' }, h('i', {}, g.habilidad.nombre))),
         h('div', { class: 'coste' }, 'Gratis'), h('div', { class: 'contador' }, h('span', { class: 'cantidad' }, '1')));
     }
     const atras = opciones.atras || (j === 1 ? () => this.componer(0, { conservar: true }) : () => this.elegirEscenario());
@@ -254,7 +253,7 @@ export class Menu {
         h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Composición recomendada'),
         h('button', { class: 'btn btn-secundario', onclick: () => { for (const c of CATEGORIAS) cuenta[c.id] = 0; refrescar(); } }, 'Vaciar')),
       general, lista,
-      h('div', { class: 'pie' }, h('span', { class: 'nota' }, 'Después podrás colocar tus tropas en tu zona de despliegue.'), btnSig));
+      h('div', { class: 'pie' }, h('span'), btnSig));
     refrescar();
   }
 

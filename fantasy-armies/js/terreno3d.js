@@ -54,33 +54,49 @@ export class Terreno3D {
       return M.altura(bx, bz) + sube - 0.3;
     };
     this.alturaEntorno = altura;
-    const pos = [], idx = [], col = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const x = x0 + i * paso, z = z0 + j * paso;
-      pos.push(x, altura(x, z), z);
-      const v = 0.75 + 0.25 * ruido(x * 1.7, z * 1.3);
-      if (M.tono === 'volcanico') col.push(0.14 * v, 0.055 * v, 0.035 * v);
-      else if (M.tono === 'piedra') col.push(0.42 * v, 0.42 * v, 0.44 * v);
-      else if (M.tono === 'arena') col.push(0.78 * v, 0.66 * v, 0.48 * v);
-      else if (M.tono === 'bosque') col.push(0.36 * v, 0.48 * v, 0.27 * v);
-      else col.push(0.55 * v, 0.62 * v, 0.38 * v);
-      // desvanecido hacia el fondo oscuro al alejarse del campo
-      const df = fuera(x, z), fade = Math.min(1, Math.max(0, (df - 22) / 40)), n = col.length;
-      for (let c = 0; c < 3; c++) col[n - 3 + c] = col[n - 3 + c] * (1 - fade) + [0.055, 0.05, 0.042][c] * fade;
+    // El exterior continúa el suelo del mapa: cada triángulo toma el suelo del borde más cercano
+    // (ondulado como dentro) y, lejos, el suelo dominante del borde. Usa el mismo material que el campo.
+    const cuentaB = new Array(9).fill(0);
+    for (let cj = 0; cj < M.gh; cj++) for (let ci = 0; ci < M.gw; ci++) {
+      if (Math.min(ci, cj, M.gw - 1 - ci, M.gh - 1 - cj) > 3) continue;
+      const t = M.suelo[cj * M.gw + ci]; if (t !== 7 && t !== 8 && t !== 3) cuentaB[t]++;
     }
+    const orden = cuentaB.map((c, t) => [c, t]).sort((a, b) => b[0] - a[0]);
+    const dom = orden[0][0] ? orden[0][1] : 0, seg = orden[1] && orden[1][0] > orden[0][0] * 0.15 ? orden[1][1] : dom;
+    const sueloEnBorde = (x, z) => {
+      const wx = Math.sin(z * 0.15 + Math.sin(x * 0.07) * 2) * 4, wz = Math.cos(x * 0.13 + Math.cos(z * 0.06) * 2) * 4;
+      const bx = Math.min(Math.max(x + wx, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z + wz, 0.5), M.alto - 0.5);
+      const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)];
+      return t === 7 || t === 8 || t === 3 ? dom : t;
+    };
+    const sueloFuera = (x, z) => {
+      const d = fuera(x, z);
+      const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
+      if (d < 10) return sueloEnBorde(x, z);
+      if (d < 18) return ruido(x * 0.9, z * 0.9) * 4 + 10 > d ? sueloEnBorde(x, z) : lejos;
+      return lejos;
+    };
+    const H = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = altura(x0 + i * paso, z0 + j * paso);
+    const pos = [], tip = [], osc = [];
+    const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - 22) / 40)); // se funde con el fondo oscuro al alejarse
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
       if (xa >= paso && za >= paso && xa + paso <= M.ancho - paso && za + paso <= M.alto - paso) continue; // hueco: el mapa
-      const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-      idx.push(a, c, b, b, c, d);
+      const v = [[xa, za, H[j * (nx + 1) + i]], [xa + paso, za, H[j * (nx + 1) + i + 1]], [xa, za + paso, H[(j + 1) * (nx + 1) + i]], [xa + paso, za + paso, H[(j + 1) * (nx + 1) + i + 1]]];
+      const tris = (i + j) % 2 ? [[0, 2, 1], [1, 2, 3]] : [[0, 2, 3], [0, 3, 1]];
+      for (const tr of tris) {
+        const cx = (v[tr[0]][0] + v[tr[1]][0] + v[tr[2]][0]) / 3, cz = (v[tr[0]][1] + v[tr[1]][1] + v[tr[2]][1]) / 3;
+        const t = sueloFuera(cx, cz);
+        for (const q of tr) { pos.push(v[q][0], v[q][2], v[q][1]); tip.push(t); osc.push(oscuro(v[q][0], v[q][1])); }
+      }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx); g.computeVertexNormals();
-    const uv = new Float32Array(pos.length / 3 * 2); for (let k = 0; k < pos.length / 3; k++) { uv[k * 2] = pos[k * 3] / 8; uv[k * 2 + 1] = pos[k * 3 + 2] / 8; }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    const t = textura('tex/cesped.webp');
-    const malla = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 1 }));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1));
+    g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
+    g.computeVertexNormals();
+    const malla = new THREE.Mesh(g, this.malla.material);
     malla.receiveShadow = true; malla.position.y = -0.05;
     this.grupo.add(malla); this.entorno = malla;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
@@ -140,10 +156,10 @@ if (int(vTipo + 0.5) == 8) {
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
 }`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo;\nflat varying float vTipo; varying vec3 vWPos;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-flat varying float vTipo; varying vec3 vWPos;
+flat varying float vTipo; varying vec3 vWPos; varying float vOscuro;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
@@ -175,6 +191,7 @@ if (t != 7 && t != 8) {
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
   vec2 gp = vWPos.xz / 4.0;
