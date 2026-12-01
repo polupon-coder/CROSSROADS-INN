@@ -10,12 +10,18 @@ const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana
 const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1150, innerHeight / 720, 2.2)).toFixed(3));
 escalaUI(); addEventListener('resize', escalaUI);
+const DUELO_LISTO = new Set(['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos']); // ilustraciones disponibles en assets/ui/duelo
 export const PANTALLA_CARGA = '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>';
 const menu = new Menu(raiz, iniciar);
 let batalla = null;
 
 async function iniciar(cfg) {
-  raiz.innerHTML = PANTALLA_CARGA;
+  // carga de la batalla: los dos campeones frente a frente (el rival volteado) con el logo encima
+  const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
+  const [ra, rb] = cfg.razas || [];
+  raiz.innerHTML = DUELO.includes(ra) && DUELO.includes(rb)
+    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><img class="duelista" src="assets/ui/duelo/${ra}.webp" alt=""><span class="vs">VS</span><img class="duelista volteado" src="assets/ui/duelo/${rb}.webp" alt=""></div><p class="parpadeo">Cargando…</p></div>`
+    : PANTALLA_CARGA;
   try {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);
     const M = MODOS.clase(cfg.modo);

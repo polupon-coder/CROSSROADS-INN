@@ -581,3 +581,13 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel.modo-colocar .tarjeta { padding: 0 !important; overflow: hidden; background: none; border-radius: 8px; width: 78px; height: 78px; }
 .panel-sel.modo-colocar .tarjeta img { width: 100%; height: 100% !important; object-fit: cover; border-radius: 6px; display: block; }
 .panel-sel.modo-colocar .tarjeta { margin-bottom: 8px; }
+
+/* carga de la batalla: duelo de campeones */
+.cargando.duelo { gap: 6px; background: radial-gradient(ellipse at 50% 55%, #2a2530, #0b0a0d 75%); }
+.cargando.duelo .logo-carga { width: min(360px, 55vw, 30vh); }
+.duelistas { display: flex; align-items: flex-end; justify-content: center; gap: 2vw; width: min(1100px, 96vw); }
+.duelista { height: min(46vh, 40vw); width: auto; max-width: 44vw; object-fit: contain; filter: drop-shadow(0 10px 18px rgba(0,0,0,.7)); animation: entraIzq .7s ease-out both; }
+.duelista.volteado { transform: scaleX(-1); animation-name: entraDer; }
+.duelistas .vs { font-family: var(--titulo); font-size: clamp(28px, 6vh, 56px); color: var(--oro-titulo); text-shadow: 0 3px 10px #000; align-self: center; }
+@keyframes entraIzq { from { opacity: 0; translate: -40px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes entraDer { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
