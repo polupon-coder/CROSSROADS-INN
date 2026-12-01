@@ -478,6 +478,12 @@ export async function modeloObjeto(t) {
     for (const p of mod.partes) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.5 && Math.abs(a.getZ(i)) < zl) ymax = Math.max(ymax, a.getY(i)); }
     mod.cubierta = ymax || mod.tam.y * 0.6;
   }
+  // árboles: las caras que reciben el sol algo más claras, para remarcar el volumen de las copas
+  if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {
+    p.mat.userData.luzCopa = true;
+    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38;'); };
+    p.mat.customProgramCacheKey = () => 'luzCopa'; p.mat.needsUpdate = true;
+  }
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
   if (TINTE[tk] && !(/^roca/.test(tk) && !/orca/.test(tk)) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
