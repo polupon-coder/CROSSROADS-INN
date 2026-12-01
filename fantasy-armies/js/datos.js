@@ -148,7 +148,7 @@ export const OBJETOS = [
   { id: 'arbol_normal_02', nombre: 'Árbol 2', grupo: 'Árboles', alto: 8.5, bloqueo: 0.8 },
   { id: 'arbol_normal_03', nombre: 'Árbol 3', grupo: 'Árboles', alto: 7.5, bloqueo: 0.8 },
   { id: 'arbol_tipo_b_01', nombre: 'Árbol B', grupo: 'Árboles', alto: 9, bloqueo: 0.8 },
-  { id: 'arbol_tipo_c_01', nombre: 'Árbol C', grupo: 'Árboles', alto: 7, bloqueo: 0.8 },
+  { id: 'arbol_tipo_c_01', nombre: 'Árbol C', grupo: 'Árboles', alto: 9.5, bloqueo: 0.9 },
   { id: 'arbol_diferente', nombre: 'Árbol singular', grupo: 'Árboles', alto: 10, bloqueo: 1 },
   { id: 'arbol_diferente_02', nombre: 'Árbol singular 2', grupo: 'Árboles', alto: 8, bloqueo: 0.8 },
   { id: 'arbol_roto', nombre: 'Árbol roto', grupo: 'Árboles', alto: 5, bloqueo: 0.8 },

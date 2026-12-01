@@ -614,3 +614,4 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 @media (min-width: 901px) and (min-height: 601px) { .panel-sel:not(.modo-colocar) { width: max-content; max-width: calc(100vw - 180px); } .panel-sel .barra-ejercito { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; } .panel-sel:not(.modo-colocar) { flex-wrap: nowrap; } }
 /* el aviso de pausa por encima del panel de tropas, sin taparlas */
 .aviso-pausa { bottom: auto !important; top: 64px !important; }
+@media (min-width: 901px) and (min-height: 601px) { .panel-sel:not(.modo-colocar) { max-width: calc((100vw - 250px) / var(--ui, 1)) !important; } .panel-sel:not(.modo-colocar) .barra-ejercito { flex: 0 1 auto; min-width: 0; } .panel-sel:not(.modo-colocar) .acciones { flex: 0 0 auto; } }

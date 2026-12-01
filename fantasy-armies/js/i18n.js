@@ -16,7 +16,7 @@ const EN = {
   'Modo': 'Mode', 'Ejércitos': 'Armies', 'Escenario': 'Map', 'Composición': 'Army',
   'Tu ejército': 'Your army', 'Ejército rival (bot)': 'Rival army (bot)', 'Ejército del Jugador 1': 'Player 1 army', 'Ejército del Jugador 2': 'Player 2 army',
   'Tu rival elegirá su ejército al unirse a la sala.': 'Your rival will choose their army when joining.',
-  'Siguiente ›': 'Next ›', '¡A la batalla! ›': 'To battle! ›', 'Crear sala en línea ›': 'Create online room ›', 'Listo ›': 'Ready ›',
+  'Siguiente': 'Next', '¡A la batalla!': 'To battle!', 'Crear sala en línea': 'Create online room', 'Listo': 'Ready',
   'Dificultad del bot': 'Bot difficulty', 'Presupuesto de tropas': 'Troop budget', 'Duración máxima': 'Time limit',
   '1 jugador contra un bot': '1 player vs bot', '2 jugadores en este dispositivo': '2 players on this device', '2 jugadores en línea': '2 online players',
   'Fácil': 'Easy', 'Normal': 'Normal', 'Difícil': 'Hard', 'Experto': 'Expert', '5 minutos': '5 minutes', '10 minutos': '10 minutes', '15 minutos': '15 minutes', 'Sin límite': 'No limit',
@@ -39,7 +39,7 @@ const EN = {
   'Disparan a gran distancia. Frágiles de cerca.': 'Long-range shots. Fragile up close.', 'Un hechicero solitario: proyectiles arcanos de área que ignoran armadura.': 'A lone sorcerer: area arcane bolts that ignore armour.',
   'Gran alcance y daño de área. Indefensa de cerca.': 'Long range, area damage. Helpless up close.', 'Gigante que arrasa varias filas de un golpe.': 'A giant that smashes several ranks at once.',
   // batalla
-  'Despliegue': 'Deployment', 'Despliegue inicial': 'Initial deployment', '¡A la batalla!': 'To battle!', 'Listo: turno del Jugador 2 ›': 'Ready: Player 2 turn ›',
+  'Despliegue': 'Deployment', 'Despliegue inicial': 'Initial deployment', '¡A la batalla!': 'To battle!', 'Listo: turno del Jugador 2': 'Ready: Player 2 turn',
   'PAUSA TÁCTICA': 'TACTICAL PAUSE', ' — da órdenes con calma y pulsa ': ' — give orders calmly and press ', ' para reanudar': ' to resume',
   'Órdenes': 'Orders', 'Colocar resto': 'Place the rest', 'PAUSA': 'PAUSED', 'Formación': 'Formation', 'Postura': 'Stance', '➜ Mover': '➜ Move', '⚔ Atacar': '⚔ Attack', '■ Detener': '■ Stop', '★ Habilidad': '★ Ability',
   'Línea': 'Line', 'Bloque': 'Block', 'Columna': 'Column', 'Dispersa': 'Loose', 'Agresiva': 'Aggressive', 'Defensiva': 'Defensive', 'Mantener': 'Hold',

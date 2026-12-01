@@ -363,7 +363,7 @@ function enanos() {
 }
 // Silvanos: Bosque Ancestral — bosque profundo con un lago central y un claro elevado
 function silvanos() {
-  semilla = 151; ARBOL = 'arbol_diferente'; ROCA = 'rocas_normal';
+  semilla = 151; ARBOL = 'arbol_tipo_c_01'; ROCA = 'rocas_normal';
   const m = new Mapa(130, 96); m.tono = 'bosque';
   m.nombre = 'Bosque Ancestral'; m.descripcion = 'Territorio silvano: bosque profundo alrededor de un lago central. Claros estrechos y una loma con rampa.';
   base(m, 23, 1.4);
@@ -381,13 +381,16 @@ function silvanos() {
 function bestiales() {
   semilla = 171; ARBOL = 'arbol_tipo_c_01'; ROCA = 'roca_alta_02';
   const m = new Mapa(130, 96);
-  m.nombre = 'Colinas Salvajes'; m.descripcion = 'Territorio bestial: una sierra de picos al este, colinas onduladas y bosquetes donde emboscar.';
+  m.nombre = 'Colinas Salvajes'; m.descripcion = 'Territorio bestial: dos colinas en los extremos y una tercera hacia el centro, entre bosquetes donde emboscar.';
   base(m, 29, 2.8);
-  meseta(m, 112, 30, 12, 16, 10, [Math.PI]); meseta(m, 112, 70, 12, 14, 8, [Math.PI, -Math.PI / 2]); meseta(m, 96, 50, 7, 9, 5, [Math.PI]);
-  elevar(m, 30, 50, 16, 4); elevar(m, 58, 30, 10, 3); elevar(m, 58, 70, 10, 3);
-  for (const [x, z, r, n] of [[20, 24, 8, 12], [26, 74, 8, 12], [48, 50, 6, 8], [74, 18, 6, 8], [74, 80, 6, 8], [84, 50, 5, 6]]) bosque(m, x, z, r, n);
-  for (const [x, z] of [[104, 12], [120, 50], [104, 88], [66, 50]]) obj(m, ROCA, x, z, rnd() * 6, 1 + rnd() * 0.4);
-  zonasC(m, 14); m.zonas.despliegue[0].w = 80; m.zonas.despliegue[1].w = 80; // la sierra queda fuera de los despliegues
+  // composición a tercios: dos colinas en los extremos y una tercera hacia el centro, sin estar en él
+  meseta(m, 20, 40, 13, 14, 9, [0, -Math.PI / 2]);           // extremo oeste
+  meseta(m, 110, 56, 13, 14, 9, [Math.PI, Math.PI / 2]);     // extremo este
+  meseta(m, 78, 36, 11, 10, 7, [Math.PI, Math.PI / 2]);      // tercera, en el tercio derecho
+  elevar(m, 46, 60, 14, 2.5); elevar(m, 60, 26, 10, 2);
+  for (const [x, z, r, n] of [[44, 62, 7, 10], [92, 76, 6, 8], [36, 20, 6, 8], [62, 50, 5, 6], [104, 22, 6, 8], [16, 70, 6, 8]]) bosque(m, x, z, r, n);
+  for (const [x, z] of [[58, 42], [94, 52], [30, 58]]) obj(m, ROCA, x, z, rnd() * 6, 1 + rnd() * 0.4);
+  zonasC(m, 14);
   acantilados(m, [ROCA]); perimetro(m, ['arboles', 'rocas']);
   return m;
 }

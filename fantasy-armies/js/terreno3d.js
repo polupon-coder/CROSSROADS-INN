@@ -211,7 +211,7 @@ else if (t == 3) cs = muestra(tx3, tp * 0.085); else if (t == 4) cs = muestra(tx
 else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6 + vec2(uViento * 0.045, uViento * 0.026)).rgb * vec3(0.9, 0.42, 0.2); // la lava fluye else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
-float roca = step(abs(nrm.y), 0.72);
+float roca = (t == 7) ? 0.0 : step(abs(nrm.y), 0.72); // el lecho del agua nunca es roca oscura
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
 vec3 cr = muestra(tx4, pc / 52.0) * vec3(1.16, 1.0, 0.77); // mismo tono que las rocas // desfiladeros de granito beige
 // variación amplia de tono (manchas de decenas de metros) para que caminos y acantilados no se vean iguales
@@ -219,6 +219,7 @@ float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0
 vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
 cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.08, 1.0), 0.5 + 0.5 * var1);
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
+if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
   float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -516,7 +517,11 @@ export async function modeloObjeto(t) {
   if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {
     p.mat.userData.luzCopa = true;
     p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.8); }'); };
-    p.mat.customProgramCacheKey = () => 'luzCopa'; p.mat.needsUpdate = true;
+    if (/^arbol_tipo_c/.test(t)) { // tronco más claro: los tonos marrones (no verdes) se aclaran
+      const prev = p.mat.onBeforeCompile;
+      p.mat.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; float verde = c.g - max(c.r, c.b) * 0.92; float tronco = 1.0 - smoothstep(0.01, 0.06, verde); diffuseColor.rgb = mix(c, vec3(0.5, 0.37, 0.25) * (0.8 + 2.4 * dot(c, vec3(0.33))), tronco); }'); };
+    }
+    p.mat.customProgramCacheKey = () => 'luzCopa' + (/^arbol_tipo_c/.test(t) ? 'c' : ''); p.mat.needsUpdate = true;
   }
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
   if (TINTE[tk] && !(/^roca/.test(tk) && !/orca/.test(tk)) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }

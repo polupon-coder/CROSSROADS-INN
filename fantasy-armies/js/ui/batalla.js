@@ -502,7 +502,7 @@ export class Batalla {
       h('p', {}, 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona azul. Cambia formación y postura con los botones de abajo.'),
       M.usaGeneral ? h('p', { class: 'nota' }, '★ Protege a tu general: si muere, pierdes la partida.') : null,
       M.usaBandera ? h('p', { class: 'nota' }, '⚑ Defiende tu bandera y lleva la enemiga hasta tu zona de entrega.') : null,
-      this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2 ›' : '¡A la batalla!'),
+      this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2' : '¡A la batalla!'),
       this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que el rival termine su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
     this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar resto'), this.btnBatalla);
@@ -901,11 +901,13 @@ export class Batalla {
   sitioLibre(f, x, z, dir, mueven = []) {
     const zona = this.mapa.zonas.despliegue[this.equipo];
     const otras = this.mundo.formaciones.filter(g => g !== f && g.equipo === this.equipo && g.viva && g.colocada !== false && !(mueven.includes(g) && mueven.indexOf(g) > mueven.indexOf(f))); // las aún sin colocar no estorban
+    const copas = (this.mapa.objetos || []).filter(o => /^arbol|casa_arbol/.test(o.t)).map(o => ({ x: o.x, z: o.z, r: 3.2 * (o.s || 1) + f.s.radio }));
     const cabe = (cx, cz) => {
       const slots = Object.values(f.slots(cx, cz, dir));
       for (const s of slots) {
         if (s.x < zona.x || s.x > zona.x + zona.w || s.z < zona.z || s.z > zona.z + zona.h) return false;
         if (!this.mapa.transitable(s.x, s.z)) return false;
+        if (copas.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r)) return false; // nunca bajo las copas de los árboles
         for (const g of otras) for (const m of g.miembros) if (m.vivo && Math.hypot(m.x - s.x, m.z - s.z) < f.s.radio + g.s.radio + 0.8) return false;
       }
       return true;

@@ -345,6 +345,7 @@ export class Escena {
   // que avanzan en bucle y punta plana.
   flechaSuelo(puntos, color, ancho = 1.6) {
     const M = this.mapa, mats = this.matsFlecha(color), g = new THREE.Group();
+    puntos = [puntos[0], puntos[puntos.length - 1]]; // un solo arco de origen a destino (sin codos)
     const pts = [];
     for (let k = 0; k < puntos.length - 1; k++) {
       const a = puntos[k], b = puntos[k + 1], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 1.5));
@@ -355,7 +356,11 @@ export class Escena {
     for (let k = 1; k < pts.length; k++) { L += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z); acc.push(L); }
     if (L < 1) return g;
     const H = Math.min(12, 1.2 + L * 0.18), w = ancho * 0.9;
-    const curva = new THREE.CatmullRomCurve3(pts.map((p, k) => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.6 + H * Math.sin(Math.PI * acc[k] / L), p.z)));
+    // arco vertical liso: base recta entre los extremos, elevado lo justo para pasar por encima del relieve
+    const y0 = M.alturaPaso(pts[0].x, pts[0].z) + 0.6, y1 = M.alturaPaso(pts[pts.length - 1].x, pts[pts.length - 1].z) + 0.6;
+    let alza = 0; pts.forEach((p, k) => { const u = acc[k] / L, sb = Math.sin(Math.PI * u); if (sb > 0.05) alza = Math.max(alza, (M.alturaPaso(p.x, p.z) + 1.2 - (y0 + (y1 - y0) * u)) / sb - H); });
+    const Hf = H + Math.max(0, alza);
+    const curva = new THREE.CatmullRomCurve3(pts.map((p, k) => new THREE.Vector3(p.x, y0 + (y1 - y0) * acc[k] / L + Hf * Math.sin(Math.PI * acc[k] / L), p.z)));
     const uFin = 1; // sin punta: la cinta llega hasta el círculo
     const n = Math.max(24, Math.round(L * 1.2)), up = new THREE.Vector3(0, 1, 0);
     const cinta = (anchura) => {
@@ -371,7 +376,6 @@ export class Escena {
       return geo;
     };
     const base = new THREE.Mesh(cinta(w), mats.plano); base.renderOrder = 12; g.add(base);
-    const fr = new THREE.Mesh(cinta(w * 0.8), mats.franja); fr.renderOrder = 13; g.add(fr);
     // punto blanco que late cada vez que un chevrón llega al final de la cinta (al círculo)
     const pF = curva.getPointAt(1), vFin = L / (w * 1.4);
     const matP = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
@@ -384,10 +388,7 @@ export class Escena {
       const s = 1 + 0.9 * pulso; punto.scale.set(s, s, s); matP.opacity = 0.55 + 0.45 * pulso;
       halo.scale.setScalar(w * (1.6 + 2.6 * pulso)); halo.material.opacity = 0.25 + 0.75 * pulso;
     };
-    g.add(punto, halo);
-    // rastro discontinuo sobre el suelo
-    const sombra = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, M.alturaPaso(p.x, p.z) + 0.3, p.z))), mats.sombra);
-    sombra.computeLineDistances(); sombra.renderOrder = 10; g.add(sombra);
+    // (sin punto blanco al final: flecha simple)
     return g;
   }
   // Anillo con volumen (toro luminoso) y disco de luz; con marcas flotantes de diana para el objetivo.

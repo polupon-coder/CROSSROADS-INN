@@ -164,7 +164,7 @@ export class Menu {
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
       t === 'anfitrion' ? null : [
         h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
-      h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente ›'))));
+      h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente'))));
   }
 
   // ---------------- 4–7. escenario y opciones ----------------
@@ -195,7 +195,7 @@ export class Menu {
         this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
         selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
         selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
-        h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente ›'))));
+        h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente'))));
     pintarVista();
   }
 
@@ -211,7 +211,7 @@ export class Menu {
     const txt = h('span', { class: 'txt-puntos' });
     const tipo = this.cfg.tipo;
     const sig = opciones.alTerminar ? opciones.alTerminar : tipo === 'local' && j === 0 ? () => this.componer(1) : tipo === 'anfitrion' ? () => this.salaAnfitrion() : () => this.jugar();
-    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente ›' : tipo === 'anfitrion' ? 'Crear sala en línea ›' : '¡A la batalla! ›');
+    const textoSig = opciones.textoBoton || (tipo === 'local' && j === 0 ? 'Siguiente' : tipo === 'anfitrion' ? 'Crear sala en línea' : '¡A la batalla!');
     const btnSig = h('button', { class: 'btn btn-principal', onclick: () => sig() }, textoSig);
     const refrescar = () => {
       this.cfg[clave] = CATEGORIAS.map(c => ({ cat: c.id, n: cuenta[c.id] || 0 })).filter(x => x.n > 0);
@@ -341,7 +341,7 @@ export class Menu {
       h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza' + (r.id === p.razaAnfitrion ? ' ocupada' : ''), disabled: r.id === p.razaAnfitrion, style: `--color:${r.color}`,
         onclick: () => {
           this.cfg.razas[1] = r.id; sonido('clic');
-          this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo ›', alTerminar: () => {
+          this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo', alTerminar: () => {
             this.red.enviar({ t: 'composicion', raza: r.id, ejercito: this.cfg.ejercito2 });
             this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.inicioJuego(); }), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
           } });
