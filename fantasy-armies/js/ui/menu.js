@@ -255,10 +255,9 @@ export class Menu {
     const titulo = tipo === 'local' ? `Composición · Jugador ${j + 1}` : 'Composición del ejército';
     this.pantalla(this.cabecera(3, titulo, atras, () => sig()),
       h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, RAZA[raza].nombre + ' · ' + M.nombre), barra, txt),
-        h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Composición recomendada'),
-        h('button', { class: 'btn btn-secundario', onclick: () => { for (const c of CATEGORIAS) cuenta[c.id] = 0; refrescar(); } }, 'Vaciar')),
-      general, lista,
-      h('div', { class: 'pie' }, h('span'), btnSig));
+        h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Completar'),
+        btnSig),
+      general, lista);
     refrescar();
   }
 

@@ -21,7 +21,7 @@ const EN = {
   '1 jugador contra un bot': '1 player vs bot', '2 jugadores en este dispositivo': '2 players on this device', '2 jugadores en línea': '2 online players',
   'Fácil': 'Easy', 'Normal': 'Normal', 'Difícil': 'Hard', 'Experto': 'Expert', '5 minutos': '5 minutes', '10 minutos': '10 minutes', '15 minutos': '15 minutes', 'Sin límite': 'No limit',
   'Puedes crear tus propios escenarios con el ': 'You can create your own maps with the ', 'editor de mapas': 'map editor', 'Creado por ti': 'Made by you',
-  'Composición recomendada': 'Recommended army', 'Vaciar': 'Clear', 'Después podrás colocar tus tropas en tu zona de despliegue.': 'Then you will place your troops in your deployment zone.',
+  'Composición recomendada': 'Recommended army', 'Completar': 'Complete', 'Vaciar': 'Clear', 'Después podrás colocar tus tropas en tu zona de despliegue.': 'Then you will place your troops in your deployment zone.',
   'Gratis': 'Free', 'Obligatorio y gratuito. Si muere, pierdes la partida.': 'Mandatory and free. If it dies, you lose.',
   'Pásale este código a tu rival:': 'Give this code to your rival:', 'Copiar código': 'Copy code', 'Esperando a que se una tu rival…': 'Waiting for your rival to join…',
   'Escribe el código de sala que te ha dado tu rival:': 'Type the room code your rival gave you:', 'Conectando con el servidor…': 'Connecting to the server…',
