@@ -102,7 +102,7 @@ export class Batalla {
       const tex = new THREE.CanvasTexture(cv); tex.wrapS = THREE.RepeatWrapping;
       const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); // por encima del terreno, sin cortarse
       const cinta = new THREE.Mesh(g, mat); cinta.renderOrder = 4;
-      cinta.onBeforeRender = () => { const t = this.escena.reloj; tex.offset.x = -(t * 0.08) % 1; mat.opacity = 0.6 + 0.2 * Math.sin(t * 2); };
+      cinta.onBeforeRender = () => { const t = this.escena.reloj; tex.offset.x = -(t * 0.08) % 1; mat.opacity = 0.8 * Math.pow(0.5 + 0.5 * Math.sin(t * 2), 1.4); }; // late hasta casi desaparecer
       this.escena.escena.add(cinta);
     }
     this.crearRotador();

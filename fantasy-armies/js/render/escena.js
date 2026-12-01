@@ -449,8 +449,7 @@ export class Escena {
     m.renderOrder = 4;
     const grupo = new THREE.Group(); grupo.add(m);
     const b = [{ x: rect.x, z: rect.z }, { x: rect.x + rect.w, z: rect.z }, { x: rect.x + rect.w, z: rect.z + rect.h }, { x: rect.x, z: rect.z + rect.h }, { x: rect.x, z: rect.z }];
-    grupo.add(this.lineaSuelo(b, color));
-    return grupo;
+    return grupo; // sin línea de contorno en la zona de despliegue
   }
   sprite(rutaTex, alto, ancho) {
     const t = textura(rutaTex, false);

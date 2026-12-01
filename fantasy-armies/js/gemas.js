@@ -1,3 +1,4 @@
+import { buscarRuta } from './nucleo/ruta.js';
 // Diamantes mágicos: 7 tipos repartidos por el mapa. La primera tropa que pasa por encima de uno
 // lo recoge para su ejército, que puede usarlo una vez: ataques mágicos sobre el enemigo o curación.
 export const GEMAS = [
@@ -12,17 +13,40 @@ export const GEMAS = [
 export const GEMA = Object.fromEntries(GEMAS.map(g => [g.id, g]));
 const RADIO_RECOGIDA = 2.6;
 
-// Reparte los 7 diamantes por la franja central del mapa (fuera de las zonas de despliegue).
+// Reparte los 7 diamantes de forma justa: tres parejas simétricas respecto al centro del mapa
+// (cada diamante tiene su gemelo a la misma distancia del otro ejército) y uno central, elegido
+// para que el camino real desde ambas bases sea lo más parecido posible.
 export function repartirGemas(mundo, semilla = 1) {
   let s = semilla >>> 0 || 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const M = mundo.mapa, z0 = M.zonas.despliegue, ymin = Math.min(z0[0].z, z0[1].z) + Math.min(z0[0].h, z0[1].h), ymax = Math.max(z0[0].z, z0[1].z);
+  const M = mundo.mapa, cx = M.ancho / 2, cz = M.alto / 2, Z = M.zonas.despliegue;
+  const base = e => ({ x: Z[e].x + Z[e].w / 2, z: Z[e].z + Z[e].h / 2 });
+  const largo = (a, b) => { const r = buscarRuta(M, a.x, a.z, b.x, b.z); if (!r) return Infinity; let L = 0, p = a; for (const q of r) { L += Math.hypot(q.x - p.x, q.z - p.z); p = q; } return L; };
+  const b0 = base(0), b1 = base(1);
   const orden = GEMAS.map(g => g.id).sort(() => rnd() - 0.5);
-  mundo.gemas = orden.map((id, k) => {
-    const x = M.ancho * (k + 0.5) / 7 + (rnd() - 0.5) * M.ancho / 10;
-    const z = ymin + 4 + rnd() * Math.max(4, ymax - ymin - 8);
-    const p = M.puntoLibre(x, z);
-    return { i: k, id, x: p.x, z: p.z, cogida: false };
-  });
+  const puntos = [];
+  // diamante central: el punto libre cerca del centro con caminos más parecidos desde las dos bases
+  let mejor = null, md = Infinity;
+  for (let k = 0; k < 40; k++) {
+    const a = rnd() * Math.PI * 2, r = k < 4 ? k * 3 : 4 + rnd() * Math.min(cx, cz) * 0.6;
+    const p = M.puntoLibre(cx + Math.cos(a) * r * 1.6, cz + Math.sin(a) * r * 0.5);
+    const l0 = largo(b0, p), l1 = largo(b1, p); if (!isFinite(l0) || !isFinite(l1)) continue;
+    const v = Math.abs(l0 - l1) + Math.hypot(p.x - cx, p.z - cz) * 0.15; if (v < md) { md = v; mejor = p; }
+  }
+  puntos.push(mejor || M.puntoLibre(cx, cz));
+  // tres parejas espejo (giro de 180° sobre el centro), en la franja entre los ejércitos
+  const ymin = Math.min(Z[0].z, Z[1].z) + Math.min(Z[0].h, Z[1].h), ymax = Math.max(Z[0].z, Z[1].z);
+  for (let k = 0; k < 3; k++) {
+    let par = null;
+    for (let intento = 0; intento < 30 && !par; intento++) {
+      const x = M.ancho * (0.14 + 0.36 * (k + rnd() * 0.8) / 3), z = ymin + 6 + rnd() * Math.max(4, (ymax - ymin) / 2 - 8);
+      const p = M.puntoLibre(x, z), q = M.puntoLibre(M.ancho - p.x, M.alto - p.z);
+      if (Math.hypot(q.x - (M.ancho - p.x), q.z - (M.alto - p.z)) > 4) continue; // el gemelo tiene que caer en su sitio
+      if (!isFinite(largo(b0, p)) || !isFinite(largo(b1, q))) continue;
+      par = [p, q];
+    }
+    if (par) puntos.push(...par);
+  }
+  mundo.gemas = puntos.slice(0, 7).map((p, k) => ({ i: k, id: orden[k], x: p.x, z: p.z, cogida: false }));
   mundo.inventario = [[], []];
   mundo.areas = [];
 }

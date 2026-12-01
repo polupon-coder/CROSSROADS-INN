@@ -46,10 +46,21 @@ export class Terreno3D {
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
+    // ríos, lagos y lava que tocan el borde continúan fuera del mapa en línea recta
+    const fluidoEn = (x, z) => { const bx = Math.min(Math.max(x, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z, 0.5), M.alto - 0.5); const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)]; return t === 7 || t === 8 ? t : 0; };
+    const cauce = (x, z) => { // 0..1: cuánto cauce hay en la proyección sobre el borde (orillas suaves)
+      if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
+      const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; // dirección a lo largo del borde
+      let n = 0; for (let k = -6; k <= 6; k++) if (fluidoEn(x + ex * k * 2, z + ez * k * 2)) n++;
+      return n / 13; // orillas anchas y suaves (sin paredes oscuras)
+    };
+    this.cauceExterior = cauce;
     const altura = (x, z) => {
       const d = fuera(x, z);
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
+      const cc = cauce(x, z); sube *= 1 - Math.min(1, cc * 1.3); // el cauce sigue llano, con orillas en rampa suave
+      if (cc > 0) return Math.min(M.altura(bx, bz), M.nivelAgua + 0.6) * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
       return M.altura(bx, bz) + sube - 0.3 * Math.min(1, d / 6); // en el borde, a ras del campo (sin escalón)
     };
@@ -71,6 +82,7 @@ export class Terreno3D {
     };
     const sueloFuera = (x, z) => {
       const d = fuera(x, z);
+      if (d > 0 && d < 90) { const fl = fluidoEn(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
       const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
       if (d < 10) return sueloEnBorde(x, z);
       if (d < 18) return ruido(x * 0.9, z * 0.9) * 4 + 10 > d ? sueloEnBorde(x, z) : lejos;
@@ -98,8 +110,24 @@ export class Terreno3D {
     g.computeVertexNormals();
     const malla = new THREE.Mesh(g, this.malla.material);
     malla.receiveShadow = true; malla.position.y = -0.02;
+    // lámina de agua sobre los cauces exteriores
+    if (this.agua) {
+      const ap = [];
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
+        if (fuera(cx, cz) === 0 || fluidoEn(cx, cz) !== 7 || cauce(cx, cz) < 0.3) continue;
+        const y = M.nivelAgua;
+        ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
+      }
+      if (ap.length) {
+        const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
+        const uv = new Float32Array(ap.length / 3 * 2); for (let k = 0; k < ap.length / 3; k++) { uv[k * 2] = ap[k * 3] / 8; uv[k * 2 + 1] = ap[k * 3 + 2] / 8; }
+        ga.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); ga.computeVertexNormals();
+        const ma = this.agua.material.clone(); ma.vertexColors = false; ma.opacity = 0.85;
+        const lam = new THREE.Mesh(ga, ma); lam.renderOrder = 2; this.grupo.add(lam);
+      }
+    }
     this.grupo.add(malla); this.entorno = malla;
-    if (this.borde) this.borde.visible = false;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
@@ -111,6 +139,7 @@ export class Terreno3D {
       if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
       else if (d < 1.5 && rnd() < 0.4) continue;
       else if (d > 34 && rnd() < (d - 34) / 18) continue; // el bosque se aclara hacia lo lejos
+      if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       const fr = M.rocasExt ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
@@ -155,7 +184,7 @@ export class Terreno3D {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
   vec2 tl = vWPos.xz / 7.0 * 0.55 * 1.6;
-  vec3 lc = texture2D(tx8, tl + vec2(uViento * 0.012, uViento * 0.007)).rgb;
+  vec3 lc = texture2D(tx8, tl + vec2(uViento * 0.045, uViento * 0.026)).rgb;
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
 }`);
@@ -179,7 +208,7 @@ bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
 if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.18);
 else if (t == 3) cs = muestra(tx3, tp * 0.085); else if (t == 4) cs = muestra(tx4, tp * 0.07) * vec3(1.12, 0.99, 0.8); else if (t == 5) cs = muestra(tx5, tp * 0.075) * vec3(1.1, 0.97, 0.78); // texturas grandes en caminos y roca
-else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6).rgb * vec3(0.9, 0.42, 0.2); else cs = muestra(tx7, tp);
+else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6 + vec2(uViento * 0.045, uViento * 0.026)).rgb * vec3(0.9, 0.42, 0.2); // la lava fluye else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = step(abs(nrm.y), 0.72);
@@ -363,7 +392,7 @@ if (uCuadricula > 0.0) {
   }
 
   faldon(y0) {
-    const { gw, gh } = this.mapa, pts = [];
+    const { gw, gh } = this.mapa, pts = [], tip = [];
     for (let i = 0; i <= gw; i++) pts.push([i, 0]);
     for (let j = 0; j <= gh; j++) pts.push([gw, j]);
     for (let i = gw; i >= 0; i--) pts.push([i, gh]);
@@ -374,10 +403,12 @@ if (uCuadricula > 0.0) {
       const ha = this.mapa.alturas[this.mapa.idxV(a[0], a[1])], hb = this.mapa.alturas[this.mapa.idxV(b[0], b[1])];
       const ax = a[0] * CELDA, az = a[1] * CELDA, bx = b[0] * CELDA, bz = b[1] * CELDA;
       pos.push(ax, ha, az, bx, hb, bz, ax, y0, az, bx, hb, bz, bx, y0, bz, ax, y0, az);
+      const ci = Math.min(gw - 1, Math.min(a[0], b[0])), cj = Math.min(gh - 1, Math.min(a[1], b[1]));
+      const t = this.mapa.suelo[cj * gw + ci]; for (let q = 0; q < 6; q++) tip.push(t === 7 ? 6 : t);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide }));
-    f.visible = !this.entorno; // con terreno exterior el faldón negro no hace falta (se veía como una línea negra en el borde)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1)); g.computeVertexNormals();
+    // faldón con el mismo suelo que el borde (tapa los huecos donde el cauce sale del mapa, sin verse negro)
+    const f = new THREE.Mesh(g, this.malla.material);
     return f;
   }
 
