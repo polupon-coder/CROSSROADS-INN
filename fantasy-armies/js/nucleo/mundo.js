@@ -426,6 +426,7 @@ export class Mundo {
     if (fo.raza === 'silvanos' && this.mapa.tipoSuelo(obj.x, obj.z).clave === 'bosque') def *= 1.2;
     if (opciones.perfora) def *= 1 - opciones.perfora;
     let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
+    if (m && m.f && this.fuerza) d *= this.fuerza[m.f.equipo] ?? 1;
     const deb = m && m.f && DEBILIDADES[fo.cat]; if (deb && deb[m.f.cat]) d *= deb[m.f.cat];
     // la caballería que golpea a lanceros de frente hace poco daño
     if (m && m.f && m.f.cat === 'caballeria' && fo.cat === 'lanceros') d *= 0.6;
