@@ -6,6 +6,7 @@ import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
 import { Mapa } from '../mapa.js';
 import { sonido } from './audio.js';
+import { GEMAS, claseGema } from '../gemas.js';
 import { Red, direccionServidor, guardarServidor } from '../red/red.js';
 
 const ui = n => urlActivo(`ui/${n}.webp`);
@@ -96,6 +97,9 @@ export class Menu {
           h('li', {}, 'En el bosque las tropas se ocultan (solo se ven de cerca) y esquivan parte de los proyectiles. Los caminos aceleran la marcha; el pantano la frena; el agua profunda no se puede cruzar salvo por puentes.'),
           h('li', {}, 'La formación dispersa reduce el daño de la artillería y la magia de área.'),
           h('li', {}, 'Las tropas enemigas se ven siempre en todo el mapa.')),
+        h('h3', {}, 'Diamantes'),
+        h('p', {}, 'Por el campo hay 7 diamantes. La primera tropa que pasa por encima de uno lo gana para su ejército. Se usa una vez: púlsalo en la barra de la izquierda y luego el punto del mapa. Los de ataque dañan al enemigo; los de defensa ayudan a tus tropas.'),
+        h('ul', {}, ...GEMAS.map(g => h('li', {}, h('b', {}, g.nombre), ' (', claseGema(g), '): ', g.desc))),
         h('h3', {}, 'Modos de juego'),
         ...MODOS.lista().map(M => h('div', {}, h('h4', {}, M.nombre), h('p', {}, M.descripcion), h('ul', {}, ...M.victoria.map(v => h('li', {}, v))))),
         h('button', { class: 'btn btn-principal', onclick: () => this.portada() }, 'Entendido')));

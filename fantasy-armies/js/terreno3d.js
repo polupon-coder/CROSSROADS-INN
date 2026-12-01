@@ -55,10 +55,13 @@ export class Terreno3D {
       return n / 13; // orillas anchas y suaves (sin paredes oscuras)
     };
     this.cauceExterior = cauce;
+    // relieve del mapa → altura de los montículos exteriores
+    let hm = 0, hm2 = 0; for (const v of M.alturas) { hm += v; hm2 += v * v; } hm /= M.alturas.length; const MONTES = 4 + Math.sqrt(Math.max(0, hm2 / M.alturas.length - hm * hm)) * 5;
     const altura = (x, z) => {
       const d = fuera(x, z);
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
+      sube += Math.min(1, d / 8) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
       const cc = cauce(x, z); sube *= 1 - Math.min(1, cc * 1.3); // el cauce sigue llano, con orillas en rampa suave
       if (cc > 0) return Math.min(M.altura(bx, bz), M.nivelAgua + 0.6) * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
@@ -133,6 +136,10 @@ export class Terreno3D {
     const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
     const rocas = [versionLigera(M.roca || 'roca_alta', 'lod')]; // el mismo tipo de roca que el mapa
     const lista = [], sep = 5.5;
+    // el exterior imita al mapa: misma proporción de rocas y árboles y densidad parecida
+    const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;
+    const densidad = (nR + nA) / (M.ancho * M.alto / (sep * sep)), conserva = Math.min(1, 0.22 + densidad * 4);
+    const frMapa = nR + nA ? nR / (nR + nA) : null;
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz);
@@ -141,7 +148,8 @@ export class Terreno3D {
       else if (d > 34 && rnd() < (d - 34) / 18) continue; // el bosque se aclara hacia lo lejos
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
-      const fr = M.rocasExt ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
+      if (rnd() > conserva) continue; // tan despejado como el propio mapa
+      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1;
       if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece });

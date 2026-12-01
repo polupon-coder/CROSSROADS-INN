@@ -6,6 +6,10 @@ export function idioma() { return lang; }
 export function cambiarIdioma(l) { lang = l; try { localStorage.setItem('fa_idioma', l); } catch (e) {} document.documentElement.lang = l; }
 
 const EN = {
+  'vida': 'health', 'Diamantes': 'Diamonds', 'Ataque': 'Attack', 'Defensa': 'Defense',
+  'Rubí de fuego': 'Fire Ruby', 'Zafiro de escarcha': 'Frost Sapphire', 'Esmeralda vital': 'Life Emerald', 'Topacio del rayo': 'Lightning Topaz', 'Amatista maldita': 'Cursed Amethyst', 'Diamante protector': 'Warding Diamond', 'Ónice sísmico': 'Seismic Onyx',
+  'Lluvia de fuego: gran daño en área.': 'Rain of fire: heavy area damage.', 'Escarcha: daña y frena mucho a los enemigos.': 'Frost: damages and greatly slows enemies.', 'Curación: sana a tus tropas en área.': 'Healing: heals your troops in an area.', 'Rayo: daño enorme en un punto.': 'Lightning: huge damage on one spot.', 'Maldición: daño continuo durante unos segundos.': 'Curse: damage over a few seconds.', 'Escudo: tus tropas reciben la mitad de daño.': 'Shield: your troops take half damage.', 'Terremoto: daña y derriba en un área grande.': 'Earthquake: damages and knocks back in a large area.',
+  'Por el campo hay 7 diamantes. La primera tropa que pasa por encima de uno lo gana para su ejército. Se usa una vez: púlsalo en la barra de la izquierda y luego el punto del mapa. Los de ataque dañan al enemigo; los de defensa ayudan a tus tropas.': 'There are 7 diamonds on the field. The first unit to walk over one wins it for its army. Each can be used once: tap it on the left bar and then the spot on the map. Attack diamonds hurt the enemy; defense diamonds help your troops.',
   // portada y menús
   'Jugar': 'Play', 'Editor de mapas': 'Map editor', 'Cómo se juega': 'How to play', '← Volver a la posada': '← Back to the inn',
   'Crear partida': 'Create game', 'Unirse': 'Join', 'Unirse a una partida': 'Join a game',

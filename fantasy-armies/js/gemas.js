@@ -12,6 +12,8 @@ export const GEMAS = [
   { id: 'onice',     nombre: 'Ónice sísmico',      color: '#c0521a', tipo: 'sismo',  radio: 10, dano: 55,  desc: 'Terremoto: daña y derriba en un área grande.' },
 ];
 export const GEMA = Object.fromEntries(GEMAS.map(g => [g.id, g]));
+export const esDefensa = g => g.tipo === 'cura' || g.tipo === 'escudo';
+export const claseGema = g => esDefensa(g) ? 'Defensa' : 'Ataque';
 const RADIO_RECOGIDA = 2.6;
 
 // Reparte los 7 diamantes de forma justa: tres parejas simétricas respecto al centro del mapa

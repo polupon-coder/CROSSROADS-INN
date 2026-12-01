@@ -9,7 +9,7 @@ import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../da
 import { urlActivo, miniatura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
-import { GEMA, usarGema } from '../gemas.js';
+import { GEMA, GEMAS, usarGema, claseGema } from '../gemas.js';
 import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -193,13 +193,15 @@ export class Batalla {
     this.btnMapa = h('button', { class: 'btn-icono', title: 'Mapa (M)', onclick: () => this.alternarMapa() }, '🗺');
     this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
     const btnPantalla = h('button', { class: 'btn-icono', title: 'Pantalla completa', onclick: () => pantallaCompleta() }, '⛶');
+    const btnGemas = h('button', { class: 'btn-icono btn-rombo', title: 'Diamantes', onclick: () => this.explicarGemas() });
+    btnGemas.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2.5 21 12l-9 9.5L3 12z"/><path d="M3 12h18M12 2.5 8.5 12 12 21.5 15.5 12z" stroke-width="1.4"/></svg>';
     const btnAyuda = h('button', { class: 'btn-icono', title: 'Controles', onclick: () => this.ayuda.classList.toggle('oculto') }, '?');
     const btnSalir = h('button', { class: 'btn-icono', title: 'Abandonar la batalla', onclick: () => this.confirmarSalida() }, '✕');
     capa.append(h('button', { class: 'btn-atras volver-batalla', title: 'Volver al menú', onclick: () => this.confirmarSalida() }, '‹'));
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnGemas, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, '⏸ ', h('b', {}, 'PAUSA'));
     capa.append(this.elPausa);
@@ -713,6 +715,7 @@ export class Batalla {
       if (e.button === 2) der = { x: e.offsetX, y: e.offsetY, arrastre: false, p0: this.escena.rayoTerreno(e.offsetX, e.offsetY) };
     });
     L.addEventListener('mousemove', e => {
+      this.avisoGemaEn(e.offsetX, e.offsetY);
       if (this.arrastreDespl) {
         const p = this.escena.rayoTerreno(e.offsetX, e.offsetY), f = this.arrastreDespl;
         if (p) { const q = this.sitioLibre(f, p.x, p.z, f.dir); if (q) { f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; } if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(f), x: q.x, z: q.z, dir: f.dir, cols: f.cols }); } }
@@ -758,6 +761,7 @@ export class Batalla {
     this.cam.arrastreTactil = true;
     let toque = null;
     L.addEventListener('touchstart', e => {
+      { const r = L.getBoundingClientRect(), t0 = e.touches[0]; if (t0 && e.touches.length === 1) { this.avisoGemaEn(t0.clientX - r.left, t0.clientY - r.top); clearTimeout(this.tAvisoT); this.tAvisoT = setTimeout(() => this.elAvisoGema && this.elAvisoGema.classList.add('oculto'), 1800); } }
       if (e.touches.length !== 1) { toque = null; return; }
       const r = L.getBoundingClientRect(), t = e.touches[0];
       toque = { x: t.clientX - r.left, y: t.clientY - r.top, t0: performance.now(), movido: false };
@@ -1097,9 +1101,38 @@ export class Batalla {
     this.barraGemas.innerHTML = '';
     inv.forEach((id, i) => {
       const g = GEMA[id];
-      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: g.nombre,
+      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: `${g.nombre} · ${tr(claseGema(g))}`,
         onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-icono' }), h('small', {}, g.nombre.split(' ')[0])));
     });
+  }
+  // Ventana con lo que hace cada diamante
+  explicarGemas() {
+    if (this.raiz.querySelector('.modal.gemas')) return;
+    const fondo = h('div', { class: 'modal gemas', onclick: e => { if (e.target === fondo) fondo.remove(); } }, h('div', { class: 'caja-modal' },
+      h('h2', {}, 'Diamantes'),
+      h('div', { class: 'lista-gemas' }, ...GEMAS.map(g => h('div', { class: 'fila-gema' },
+        h('i', { class: 'gema-icono', style: `--c:${g.color}` }), h('b', {}, g.nombre), h('span', { class: 'clase-gema ' + (claseGema(g) === 'Ataque' ? 'ataque' : 'defensa') }, claseGema(g)), h('small', {}, g.desc)))),
+      h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: () => fondo.remove() }, 'Entendido'))));
+    this.raiz.append(fondo);
+  }
+  // Aviso al pasar el ratón sobre un diamante del mapa: nombre y si es de ataque o defensa
+  avisoGemaEn(px, py) {
+    if (!this.mundo.gemas) return;
+    let mejor = null, md = 26;
+    for (const g of this.mundo.gemas) { if (g.cogida) continue; const q = this.escena.proyectar(g.x, this.mapa.alturaPaso(g.x, g.z) + 1.6, g.z); const d = Math.hypot(q.x - px, q.y - py); if (d < md) { md = d; mejor = g; } }
+    if (!this.elAvisoGema) { this.elAvisoGema = h('div', { class: 'aviso-gema oculto' }); this.capa.append(this.elAvisoGema); }
+    const el = this.elAvisoGema;
+    if (!mejor) {
+      // tropa enemiga bajo el puntero: su nombre y su vida
+      let f = null, mf = 22 * 22;
+      for (const g of this.mundo.formaciones) { if (!g.viva || g.equipo === this.equipo || g.colocada === false) continue;
+        for (const m of g.miembros) { if (!m.vivo) continue; const q = this.escena.proyectar(m.x, m.y + 1, m.z); if (!q.visible) continue; const dd = (q.x - px) ** 2 + (q.y - py) ** 2; if (dd < mf) { mf = dd; f = g; } } }
+      if (!f || !f.viva) { el.classList.add('oculto'); return; }
+      el.textContent = `${tr(f.nombre)} · ${tr('vida')} ${Math.max(1, Math.round(f.fraccion * 100))}% (${Math.round(f.hpActual)})`;
+      el.style.setProperty('--c', '#ff6a5a'); el.style.left = px + 'px'; el.style.top = (py - 34) + 'px'; el.classList.remove('oculto'); return;
+    }
+    const d = GEMA[mejor.id]; el.textContent = `${tr(d.nombre)} · ${tr(claseGema(d))}`; el.style.setProperty('--c', d.color);
+    el.style.left = px + 'px'; el.style.top = (py - 34) + 'px'; el.classList.remove('oculto');
   }
   lanzarGema(px, py) {
     const p = this.escena.rayoTerreno(px, py); const i = this.gemaSel; this.gemaSel = null; this.firmaGemas = '';

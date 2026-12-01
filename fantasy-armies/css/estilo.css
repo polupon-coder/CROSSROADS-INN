@@ -615,3 +615,12 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* el aviso de pausa por encima del panel de tropas, sin taparlas */
 .aviso-pausa { bottom: auto !important; top: 64px !important; }
 @media (min-width: 901px) and (min-height: 601px) { .panel-sel:not(.modo-colocar) { max-width: calc((100vw - 250px) / var(--ui, 1)) !important; } .panel-sel:not(.modo-colocar) .barra-ejercito { flex: 0 1 auto; min-width: 0; } .panel-sel:not(.modo-colocar) .acciones { flex: 0 0 auto; } }
+
+/* diamantes: ventana de explicación y aviso al pasar el ratón */
+.lista-gemas { display: grid; grid-template-columns: auto auto auto 1fr; gap: 8px 10px; align-items: center; text-align: left; margin: 10px 0 14px; }
+.fila-gema { display: contents; }
+.fila-gema .gema-icono { width: 18px; height: 22px; }
+.clase-gema { font-size: 12px; padding: 1px 8px; border-radius: 10px; }
+.clase-gema.ataque { background: rgba(200,40,30,.35); color: #ffb3a8; } .clase-gema.defensa { background: rgba(40,160,80,.3); color: #aef5c0; }
+.fila-gema small { color: var(--suave); }
+.aviso-gema { position: absolute; transform: translate(-50%, -100%); padding: 3px 10px; border-radius: 10px; background: rgba(20,22,40,.85); border: 1px solid var(--c, #f0b545); color: #f6e7c1; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 5; }
