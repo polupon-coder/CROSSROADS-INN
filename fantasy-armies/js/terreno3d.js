@@ -110,6 +110,7 @@ export class Terreno3D {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1));
     g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
+    g.setAttribute('aFuera', new THREE.Float32BufferAttribute(new Float32Array(osc.length).fill(1), 1)); // exterior: textura algo más fina
     g.computeVertexNormals();
     const malla = new THREE.Mesh(g, this.malla.material);
     malla.receiveShadow = true; malla.position.y = -0.02;
@@ -166,7 +167,7 @@ export class Terreno3D {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
         const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.9, 0.95, 1.1, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
+        if (matT !== p.mat) matT.color.setRGB(0.93, 0.95, 1.0, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
@@ -196,10 +197,10 @@ if (int(vTipo + 0.5) == 8) {
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
 }`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-flat varying float vTipo; varying vec3 vWPos; varying float vOscuro;
+flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
@@ -210,7 +211,7 @@ vec3 muestra(sampler2D t, vec2 p) {
   return mix(mix(a, b, 0.25 + 0.5 * w1), c, 0.15 + 0.2 * w2);
 }`)
         .replace('#include <map_fragment>', `
-vec2 tp = vWPos.xz / 7.0 * 0.55; // texturas a escala grande (menos repetición)
+vec2 tp = vWPos.xz / 7.0 * 0.55 * (1.0 + 0.45 * vFuera); // texturas a escala grande (menos repetición)
 int t = int(vTipo + 0.5);
 bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
@@ -221,7 +222,7 @@ else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp 
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = (t == 7) ? 0.0 : step(abs(nrm.y), 0.72); // el lecho del agua nunca es roca oscura
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
-vec3 cr = muestra(tx4, pc / 52.0) * vec3(1.16, 1.0, 0.77); // mismo tono que las rocas // desfiladeros de granito beige
+vec3 cr = muestra(tx4, pc / 78.0) * vec3(1.16, 1.0, 0.77); // mismo tono que las rocas // desfiladeros de granito beige
 // variación amplia de tono (manchas de decenas de metros) para que caminos y acantilados no se vean iguales
 float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0.037 - vWPos.x * 0.019);
 vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
@@ -431,7 +432,7 @@ if (uCuadricula > 0.0) {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
         const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.9, 0.95, 1.1, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
+        if (matT !== p.mat) matT.color.setRGB(0.93, 0.95, 1.0, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
         const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
