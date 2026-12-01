@@ -11,7 +11,7 @@ const crypto = require('node:crypto');
 const RAIZ = __dirname;
 const PUERTO = +process.env.PORT || 8080;
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
-  '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon' };
+  '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 
 // ---------- archivos ----------
 function servir(req, res) {
