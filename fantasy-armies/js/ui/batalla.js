@@ -309,7 +309,7 @@ export class Batalla {
 
   actualizarHUD(dt) {
     const vcs = this.partida.vcs, m = this.mundo, modo = this.partida.modo;
-    if (this.partida.fase === 'despliegue') this.elReloj.textContent = 'Despliegue';
+    if (this.partida.fase === 'despliegue') this.elReloj.textContent = tr('Despliegue');
     else this.elReloj.textContent = vcs && vcs.duracion ? fmtT(vcs.restante) : fmtT(m.t);
     this.elReloj.classList.toggle('urgente', !!(vcs && vcs.duracion && vcs.restante < 30));
     // marcador según el modo
@@ -506,9 +506,9 @@ export class Batalla {
       this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que el rival termine su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
     this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar resto'), this.btnBatalla);
-    if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 1';
-    if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.';
-    if (this.tipo === 'local') this.btnBatalla.textContent = '¡A la batalla!';
+    if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = tr('Despliegue · Jugador 1');
+    if (this.tipo === 'local' || this.tipo === 'anfitrion' || this.tipo === 'invitado') this.panelDespliegue.querySelector('p').textContent = tr('Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona. Cambia formación y postura con los botones de abajo.');
+    if (this.tipo === 'local') this.btnBatalla.textContent = tr('¡A la batalla!');
     this.iniciarTurnos();
     this.firmaSel = null;
   }
@@ -572,8 +572,8 @@ export class Batalla {
     if (this.porTurnos && this.tipo === 'local') { this.arrancar(); return; }
     if (this.tipo === 'local' && this.equipo === 0 && !this.j2Desplegado) {
       this.j2Desplegado = true; this.cambiarJugador();
-      this.panelDespliegue.querySelector('h3').textContent = 'Despliegue · Jugador 2';
-      this.btnBatalla.textContent = '¡A la batalla!';
+      this.panelDespliegue.querySelector('h3').textContent = tr('Despliegue · Jugador 2');
+      this.btnBatalla.textContent = tr('¡A la batalla!');
       return;
     }
     if (this.tipo === 'anfitrion' || this.tipo === 'invitado') {

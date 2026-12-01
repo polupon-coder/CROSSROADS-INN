@@ -295,9 +295,9 @@ export class Menu {
       h('p', { class: 'nota' }, `${M.nombre} · ${RAZA[this.cfg.razas[0]].nombre} · ${this.cfg.presupuesto} puntos`), estado);
     const datos = await this.datosMapa(this.cfg.mapa);
     red.on('rival', ({ conectado }) => {
-      if (conectado) { estado.textContent = 'Tu rival se ha unido. Está eligiendo su ejército…'; sonido('bandera');
+      if (conectado) { estado.textContent = tr('Tu rival se ha unido. Está eligiendo su ejército…'); sonido('bandera');
         red.enviar({ t: 'propuesta', modo: this.cfg.modo, presupuesto: this.cfg.presupuesto, duracion: this.cfg.duracion, razaAnfitrion: this.cfg.razas[0], datosMapa: datos }); }
-      else estado.textContent = 'Tu rival se ha ido. Esperando a otro jugador…';
+      else estado.textContent = tr('Tu rival se ha ido. Esperando a otro jugador…');
     });
     red.on('composicion', m => {
       const ej = (m.ejercito || []).filter(x => CATEGORIA[x.cat] && x.n > 0);

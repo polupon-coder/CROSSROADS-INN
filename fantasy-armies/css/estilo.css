@@ -607,3 +607,10 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* territorios siempre en dos filas (4 + 4), del mismo ancho */
 .mapas-escenario { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: center; gap: 6px; width: min(860px, 96vw); margin: 0 auto; }
 .mapas-escenario button { white-space: nowrap; width: 100%; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
+
+/* panel inferior: las tarjetas de tropas no se cortan (envuelven en varias filas en ordenador) y se arrastran con el dedo en móvil */
+.panel-sel .barra-ejercito { touch-action: pan-x; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.panel-sel .barra-ejercito .tarjeta { scroll-snap-align: start; }
+@media (min-width: 901px) and (min-height: 601px) { .panel-sel:not(.modo-colocar) { width: max-content; max-width: calc(100vw - 180px); } .panel-sel .barra-ejercito { flex: 0 0 auto; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; } .panel-sel:not(.modo-colocar) { flex-wrap: nowrap; } }
+/* el aviso de pausa por encima del panel de tropas, sin taparlas */
+.aviso-pausa { bottom: auto !important; top: 64px !important; }

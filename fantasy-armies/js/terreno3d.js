@@ -515,7 +515,7 @@ export async function modeloObjeto(t) {
   // árboles: las caras que reciben el sol algo más claras, para remarcar el volumen de las copas
   if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {
     p.mat.userData.luzCopa = true;
-    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38;'); };
+    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.8); }'); };
     p.mat.customProgramCacheKey = () => 'luzCopa'; p.mat.needsUpdate = true;
   }
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
