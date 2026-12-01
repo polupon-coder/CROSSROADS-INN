@@ -41,7 +41,7 @@ export class Terreno3D {
 
   // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
   crearEntorno() {
-    const M = this.mapa, B = 150, paso = 4, BOSQUE = 52; // el suelo exterior llega lejos y se funde con el fondo
+    const M = this.mapa, B = 150, paso = 2.5, BOSQUE = 52; // el suelo exterior llega lejos y se funde con el fondo
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
@@ -152,7 +152,7 @@ export class Terreno3D {
       const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1;
-      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece });
+      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece * (rnd() < 0.15 ? 2.2 + rnd() * 1.2 : 1) }); // algunas rocas mucho mayores
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
@@ -166,7 +166,7 @@ export class Terreno3D {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
         const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.78, 0.79, 0.84, THREE.SRGBColorSpace);
+        if (matT !== p.mat) matT.color.setRGB(0.9, 0.95, 1.1, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
@@ -431,7 +431,7 @@ if (uCuadricula > 0.0) {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
         const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.78, 0.79, 0.84, THREE.SRGBColorSpace);
+        if (matT !== p.mat) matT.color.setRGB(0.9, 0.95, 1.1, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
         const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
