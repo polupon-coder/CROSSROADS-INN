@@ -564,9 +564,10 @@ export class Batalla {
   conectarEventosMundo() {
     const m = this.mundo;
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
+    m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6);
-      if (obj && Math.random() < 0.5) this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.1, 0.18); // chispas de acero
+      if (obj) { this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.4, 0.18); this.escena.chispas(obj.x, obj.y + 1.1, obj.z, Math.random() < 0.5 ? 0xffe2a0 : 0xffa040, 5, 5, 0.3, 0.4); } // chispas de acero
     });
     m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z)));

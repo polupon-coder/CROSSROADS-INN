@@ -85,7 +85,7 @@ export class Escena {
     const flecha = new THREE.CylinderGeometry(0.055, 0.055, 1.3, 5); flecha.rotateX(Math.PI / 2);
     this.flechas = new THREE.InstancedMesh(flecha, new THREE.MeshBasicMaterial({ color: 0x3b2a1a }), 1500);
     const esfera = new THREE.SphereGeometry(1, 10, 8);
-    this.balas = new THREE.InstancedMesh(esfera, new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.5 }), 100);
+    this.balas = new THREE.InstancedMesh(esfera, new THREE.MeshStandardMaterial({ color: 0x3a1a08, emissive: 0xff6a10, emissiveIntensity: 2.2, roughness: 0.4 }), 100); // bolas de fuego
     this.magias = new THREE.InstancedMesh(esfera, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), 300);
     this.magias.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(300 * 3), 3);
     for (const im of [this.flechas, this.balas, this.magias]) { im.frustumCulled = false; im.count = 0; this.escena.add(im); }
@@ -173,6 +173,7 @@ export class Escena {
     this.actualizarEfectos(dt);
     this.animarFlechas(this.reloj);
     this.animarDestellos(dt);
+    this.animarParticulas(dt);
     if (this.extra) this.extra(dt);
     this.render();
   }
@@ -189,7 +190,8 @@ export class Escena {
         tmpM.lookAt(tmpP.set(x2, y2, z2), tmpE.set(x, y, z), EJE_Y); tmpM.setPosition(x, y, z);
         this.flechas.setMatrixAt(nf++, tmpM);
       } else if (p.tipo === 'bala' && nb < 100) {
-        tmpM.makeScale(0.35, 0.35, 0.35).setPosition(x, y, z); this.balas.setMatrixAt(nb++, tmpM);
+        const sb = 0.6 + 0.08 * Math.sin(this.reloj * 30 + p.x0); tmpM.makeScale(sb, sb, sb).setPosition(x, y, z); this.balas.setMatrixAt(nb++, tmpM);
+        if (Math.random() < 0.8) this.particula(x, y, z, Math.random() < 0.5 ? 0xffb040 : 0xff5a10, 0, 0.6, 0, 1.4, 0.5, -0.5); // estela de fuego
       } else if ((p.tipo === 'magia' || p.tipo === 'cura') && nm < 300) {
         const s = 0.35 + 0.08 * Math.sin(this.reloj * 20 + p.x0);
         tmpM.makeScale(s, s, s).setPosition(x, y, z); this.magias.setMatrixAt(nm, tmpM);
@@ -202,6 +204,36 @@ export class Escena {
   }
 
   // ---------- efectos ----------
+  // ---------- partículas (chispas, fuego, escombros) ----------
+  matParticula(color) {
+    this._mp ||= {};
+    return this._mp[color] ||= new THREE.SpriteMaterial({ map: this.texBrillo(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  }
+  particula(x, y, z, color, vx, vy, vz, tam, dur, grav = 9) {
+    this._parts ||= [];
+    if (this._parts.length > 500) return;
+    const sp = new THREE.Sprite(this.matParticula(color)); sp.position.set(x, y, z); sp.scale.setScalar(tam); this.escena.add(sp);
+    this._parts.push({ sp, vx, vy, vz, t: 0, dur, tam, grav });
+  }
+  chispas(x, y, z, color, n = 6, vel = 5, tam = 0.35, dur = 0.45) {
+    for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, e = Math.random(); this.particula(x, y, z, color, Math.cos(a) * vel * e, vel * (0.4 + Math.random() * 0.8), Math.sin(a) * vel * e, tam * (0.6 + Math.random() * 0.8), dur * (0.6 + Math.random() * 0.8)); }
+  }
+  animarParticulas(dt) {
+    if (!this._parts) return;
+    this._parts = this._parts.filter(p => {
+      p.t += dt; const u = p.t / p.dur;
+      if (u >= 1) { this.escena.remove(p.sp); return false; }
+      p.vy -= p.grav * dt; p.sp.position.x += p.vx * dt; p.sp.position.y += p.vy * dt; p.sp.position.z += p.vz * dt;
+      p.sp.scale.setScalar(p.tam * (1 - u * 0.7)); return true;
+    });
+  }
+  // Onda expansiva plana sobre el suelo
+  onda(x, y, z, r, color, dur = 0.6) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.3, z); this.escena.add(m);
+    this.efectos.push({ m, humo: null, t: 0, dur, area: r, onda: true });
+  }
+
   explosion(x, z, tipo, area, color) {
     const y = this.mapa.alturaPaso(x, z);
     const mat = new THREE.MeshBasicMaterial({ color: tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff), transparent: true, opacity: 0.85, depthWrite: false });
@@ -212,10 +244,17 @@ export class Escena {
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
     const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
     this.destello(x, y + 1, z, cl, area * 2.6, 0.45); this.luzImpacto(x, y, z, cl, tipo === 'bala' ? 80 : 45, 0.5);
+    if (tipo === 'bala') { // impacto de artillería: onda, fuego, escombros y polvo
+      this.onda(x, y, z, area * 2.4, 0xffa040, 0.7);
+      this.chispas(x, y + 0.6, z, 0xffc060, 22, 11, 0.7, 0.8);
+      this.chispas(x, y + 0.4, z, 0xff4a10, 14, 7, 1.1, 0.6);
+      for (let k = 0; k < 10; k++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 6; this.particula(x, y + 0.5, z, 0x6b5a48, Math.cos(a) * v, 6 + Math.random() * 6, Math.sin(a) * v, 0.5, 1.1, 14); }
+    } else { this.onda(x, y, z, area * 1.6, cl, 0.5); this.chispas(x, y + 0.8, z, cl, 12, 6, 0.55, 0.6); }
   }
   actualizarEfectos(dt) {
     this.efectos = this.efectos.filter(e => {
       e.t += dt; const u = e.t / e.dur;
+      if (e.onda) { if (u >= 1) { this.escena.remove(e.m); e.m.geometry.dispose(); e.m.material.dispose(); return false; } e.m.scale.setScalar(e.area * (0.15 + u)); e.m.material.opacity = 0.85 * (1 - u); return true; }
       if (u >= 1) { this.escena.remove(e.m); this.escena.remove(e.humo); e.m.geometry.dispose(); e.humo.geometry.dispose(); return false; }
       const s = e.area * Math.min(1, u * 4) * 0.8;
       e.m.scale.setScalar(Math.max(0.01, s)); e.m.material.opacity = 0.85 * (1 - Math.min(1, u * 2.5));
