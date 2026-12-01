@@ -10,7 +10,9 @@ const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana
 const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1150, innerHeight / 720, 2.2)).toFixed(3));
 escalaUI(); addEventListener('resize', escalaUI);
-const DUELO_LISTO = new Set(['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos']); // ilustraciones disponibles en assets/ui/duelo
+const DUELO_LISTO = new Set(['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos']);
+// altura de cada campeón en pantalla (en vh), proporcional a la talla de su raza
+const TALLA = { humanos: 42, elfos: 41, orcos: 47, bestiales: 46, silvanos: 50, enanos: 34, gnomos: 30 }; // ilustraciones disponibles en assets/ui/duelo
 export const PANTALLA_CARGA = '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>';
 const menu = new Menu(raiz, iniciar);
 let batalla = null;
@@ -20,7 +22,7 @@ async function iniciar(cfg) {
   const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
   const [ra, rb] = cfg.razas || [];
   raiz.innerHTML = DUELO.includes(ra) && DUELO.includes(rb)
-    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><img class="duelista" src="assets/ui/duelo/${ra}.webp" alt=""><span class="vs">VS</span><img class="duelista volteado" src="assets/ui/duelo/${rb}.webp" alt=""></div><p class="parpadeo">Cargando…</p></div>`
+    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""><span class="vs">VS</span><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
   try {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);
