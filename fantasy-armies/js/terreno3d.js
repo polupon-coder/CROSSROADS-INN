@@ -152,8 +152,9 @@ export class Terreno3D {
       if (rnd() > conserva) continue; // tan despejado como el propio mapa
       const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
-      const crece = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1;
-      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece * (rnd() < 0.15 ? 2.2 + rnd() * 1.2 : 1) }); // algunas rocas mucho mayores
+      const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
+      const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
+      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) * (alta && crece === 1 ? 0.65 : 1) }); // algunas rocas mucho mayores
       else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
