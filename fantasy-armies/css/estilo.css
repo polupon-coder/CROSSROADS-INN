@@ -604,3 +604,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .duelista-c::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -1.2vh; height: 3.2vh; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,0)); z-index: -1; }
 .duelista { filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
 .panel-sel:not(.modo-colocar) { left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: calc(100vw - 170px); }
+/* territorios siempre en dos filas (4 + 4), del mismo ancho */
+.mapas-escenario { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: center; gap: 6px; width: min(860px, 96vw); margin: 0 auto; }
+.mapas-escenario button { white-space: nowrap; width: 100%; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
