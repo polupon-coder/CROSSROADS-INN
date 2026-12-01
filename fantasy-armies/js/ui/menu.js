@@ -191,7 +191,7 @@ export class Menu {
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
     this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos(), () => this.componer()),
       h('div', { class: 'centrado opciones-juego' },
-        h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas), vista,
+        h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas), h('div', { class: 'marco-mapa' }, vista),
         this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
         selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
         selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
@@ -403,9 +403,4 @@ export function dibujarMapa(lienzo, m) {
     const A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1);
     if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
   }
-  const z = m.zonas;
-  [['#4aa3ff', 0], ['#ff4a3d', 1]].forEach(([c, e]) => {
-    const d = z.despliegue[e]; x.strokeStyle = c; x.lineWidth = 2 * k; x.strokeRect(d.x * esc, d.z * esc, d.w * esc, d.h * esc);
-    const b = z.base[e]; x.fillStyle = c; x.beginPath(); x.arc(b.x * esc, b.z * esc, 4 * k, 0, 7); x.fill();
-  });
 }

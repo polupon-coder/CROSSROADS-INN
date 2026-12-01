@@ -560,4 +560,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 #app:not(.batalla) .cabecera { background: none; }
 .portada-fondo { filter: saturate(.95) brightness(.62); }
 /* miniatura del mapa con el marco dorado facetado de los botones */
-.vista-mapa { border: 11px solid transparent !important; border-image: url(../assets/ui/btn_marino.webp) 62 / 11px / 0 stretch !important; box-sizing: border-box; }
+/* miniatura del mapa: el mapa llena todo el marco y el marco dorado (esquinas intactas, tramos estirados) va encima */
+.marco-mapa { position: relative; width: 100%; max-width: 420px; margin: 6px auto 4px; filter: drop-shadow(0 8px 18px rgba(0,0,0,.6)); }
+.marco-mapa .vista-mapa { display: block; width: 100%; max-width: none !important; margin: 0 !important; box-shadow: none !important; clip-path: inset(6px round 4px); }
+.marco-mapa::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: 20px solid transparent; border-image: url(../assets/ui/marco_mapa.webp) 64 / 20px stretch; }
+@media (max-width: 900px), (max-height: 600px) { .marco-mapa { max-width: 230px; } .marco-mapa::after { border-width: 14px; border-image-width: 14px; } .marco-mapa .vista-mapa { clip-path: inset(4px round 3px); } }
