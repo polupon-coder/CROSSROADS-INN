@@ -1101,8 +1101,8 @@ export class Batalla {
     this.barraGemas.innerHTML = '';
     inv.forEach((id, i) => {
       const g = GEMA[id];
-      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: `${g.nombre} · ${tr(claseGema(g))}`,
-        onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-3d' }, h('span', { class: 'gema-giro' }, ...[0, 1, 2, 3].map(k => h('i', { class: 'cara c' + k })), ...[0, 1, 2, 3].map(k => h('i', { class: 'cara b' + k }))), h('span', { class: 'gema-aro' })), h('small', {}, g.nombre.split(' ')[0])));
+      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: tr(claseGema(g)),
+        onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-3d' }, h('span', { class: 'gema-giro' }, ...[0, 1, 2, 3].map(k => h('i', { class: 'cara c' + k })), ...[0, 1, 2, 3].map(k => h('i', { class: 'cara b' + k }))), h('span', { class: 'gema-aro' })), h('small', {}, claseGema(g))));
     });
   }
   // Ventana con lo que hace cada diamante
@@ -1131,7 +1131,7 @@ export class Batalla {
       el.textContent = `${tr(f.nombre)} · ${tr('vida')} ${Math.max(1, Math.round(f.fraccion * 100))}% (${Math.round(f.hpActual)})`;
       el.style.setProperty('--c', '#ff6a5a'); el.style.left = px + 'px'; el.style.top = (py - 34) + 'px'; el.classList.remove('oculto'); return;
     }
-    const d = GEMA[mejor.id]; el.textContent = `${tr(d.nombre)} · ${tr(claseGema(d))}`; el.style.setProperty('--c', d.color);
+    const d = GEMA[mejor.id]; el.textContent = tr(claseGema(d)); el.style.setProperty('--c', d.color);
     el.style.left = px + 'px'; el.style.top = (py - 34) + 'px'; el.classList.remove('oculto');
   }
   lanzarGema(px, py) {
