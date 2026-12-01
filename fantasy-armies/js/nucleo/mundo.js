@@ -2,6 +2,7 @@
 // Es común a todos los modos de juego; los modos añaden sistemas encima (ver js/modos).
 import { stats, CATEGORIA, DEBILIDADES } from '../datos.js';
 import { buscarRuta } from './ruta.js';
+import { pasoGemas } from '../gemas.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
 const VISION = 34, VISION_BOSQUE = 15;
@@ -175,6 +176,7 @@ export class Mundo {
     this.moverProyectiles(dt);
     // muertos que desaparecen
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
+    pasoGemas(this, dt);
     for (const s of this.sistemas) s.alPaso && s.alPaso(dt);
   }
 
@@ -227,7 +229,7 @@ export class Mundo {
 
   moverFormacion(f, dt) {
     const o = f.orden;
-    let vel = f.s.vel * f.mods.vel * f.velMult;
+    let vel = f.s.vel * f.mods.vel * f.velMult * (f.lentoHasta > this.t ? 0.4 : 1);
     let destino = null;
     if (o && o.tipo === 'mover') {
       if (o.ruta && o.ruta.length) destino = o.ruta[0];
@@ -327,7 +329,7 @@ export class Mundo {
 
     // ---- moverse hacia el objetivo con separación ----
     let dx = tx - m.x, dz = tz - m.z; const d = Math.hypot(dx, dz);
-    const vmax = s.vel * f.mods.vel * f.velMult * this.mapa.velocidadEn(m.x, m.z) * (f.movimiento ? 1.25 : 1.1);
+    const vmax = s.vel * f.mods.vel * f.velMult * (f.lentoHasta > this.t ? 0.4 : 1) * this.mapa.velocidadEn(m.x, m.z) * (f.movimiento ? 1.25 : 1.1);
     let vx = 0, vz = 0;
     if (!quieto && d > 0.15) { const v = Math.min(vmax, d * 2.5); vx = dx / d * v; vz = dz / d * v; }
     // separación
@@ -427,6 +429,7 @@ export class Mundo {
     if (opciones.perfora) def *= 1 - opciones.perfora;
     let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
     if (m && m.f && this.fuerza) d *= this.fuerza[m.f.equipo] ?? 1;
+    if (fo.escudoHasta > this.t) d *= 0.5; // diamante protector
     const deb = m && m.f && DEBILIDADES[fo.cat]; if (deb && deb[m.f.cat]) d *= deb[m.f.cat];
     // la caballería que golpea a lanceros de frente hace poco daño
     if (m && m.f && m.f.cat === 'caballeria' && fo.cat === 'lanceros') d *= 0.6;
@@ -545,6 +548,7 @@ export class Mundo {
 
   aplicarDanio(obj, d, atacante) {
     if (!obj.vivo) return;
+    if (!atacante && obj.f.escudoHasta > this.t) d *= 0.5;
     obj.hp -= d;
     const f = obj.f; f.ultimoDanio = this.t;
     if (atacante && atacante.f) { f.ultimoAtacante = atacante.f; atacante.f.ultimoDisparo = Math.max(atacante.f.ultimoDisparo || -99, this.t - 1.5); }

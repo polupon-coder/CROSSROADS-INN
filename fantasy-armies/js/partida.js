@@ -4,6 +4,7 @@ import { CATEGORIAS, CATEGORIA } from './datos.js';
 import { MODOS } from './modos/registro.js';
 import { VictoryConditionSystem } from './modos/VictoryConditionSystem.js';
 import { IA } from './ia/IA.js';
+import { repartirGemas, usarGema, GEMA } from './gemas.js';
 
 export class Partida {
   // config: { modo, razas: [jugador, rival], mapa, dificultad, presupuesto, duracion, ejercitos: [[{cat,n}], [{cat,n}]] }
@@ -15,6 +16,7 @@ export class Partida {
     this.fase = 'despliegue';
     for (let e = 0; e < 2; e++) this.desplegar(e, config.ejercitos[e]);
     this.modo.preparar();
+    repartirGemas(this.mundo, (config.semilla || 99) + 3);
   }
 
   direccionEquipo(e) {

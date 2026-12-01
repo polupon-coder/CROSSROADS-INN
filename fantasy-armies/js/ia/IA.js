@@ -2,6 +2,7 @@
 // (mundo.ordenar), solo conoce las unidades enemigas visibles y delega la estrategia en el modo.
 import { DIFICULTADES } from '../datos.js';
 import { EstrategiaAniquilacion } from './estrategias.js';
+import { usarGema, GEMA } from '../gemas.js';
 
 export class IA {
   constructor(partida, equipo, dificultad = 'normal') {
@@ -16,6 +17,26 @@ export class IA {
     if (this.t > 0) return;
     this.t = this.dif.reaccion * (0.8 + Math.random() * 0.4);
     this.estrategia.pensar();
+    this.pensarGemas();
+  }
+
+  // Diamantes: ir a por los cercanos y usarlos con criterio
+  pensarGemas() {
+    const m = this.mundo; if (!m.gemas) return;
+    const libres = m.gemas.filter(g => !g.cogida);
+    for (const g of libres) {
+      const cerca = this.tropas.filter(f => !f.enCombate && f.cat !== 'artilleria').sort((a, b) => this.dist(a.centro, g) - this.dist(b.centro, g))[0];
+      if (cerca && this.dist(cerca.centro, g) < 28 && Math.random() < 0.5) { this.mover(cerca, g.x, g.z); break; }
+    }
+    const inv = m.inventario[this.equipo]; if (!inv.length || Math.random() < 0.4) return;
+    const id = inv[0], g = GEMA[id];
+    if (g.tipo === 'cura' || g.tipo === 'escudo') {
+      const herida = this.tropas.filter(f => (g.tipo === 'cura' ? f.fraccion < 0.6 : f.enCombate)).sort((a, b) => a.fraccion - b.fraccion)[0];
+      if (herida) usarGema(m, this.equipo, 0, herida.centro.x, herida.centro.z);
+    } else {
+      const blanco = this.enemigas.filter(f => !f.esGeneral || g.tipo === 'rayo').sort((a, b) => b.nVivos * (b.enCombate ? 1.5 : 1) - a.nVivos * (a.enCombate ? 1.5 : 1))[0];
+      if (blanco && this.tropas.some(f => this.dist(f.centro, blanco.centro) < 45)) usarGema(m, this.equipo, 0, blanco.centro.x, blanco.centro.z);
+    }
   }
 
   // ----- utilidades para las estrategias -----
