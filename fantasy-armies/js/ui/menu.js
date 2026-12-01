@@ -1,6 +1,6 @@
 // Menús: portada, selección de modo, configuración de la partida y composición del ejército.
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
-import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, stats, modeloDe } from '../datos.js';
+import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, OBJETO, stats, modeloDe } from '../datos.js';
 import { MODOS } from '../modos/registro.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
@@ -375,6 +375,17 @@ export function dibujarMapa(lienzo, m) {
   const alt = (px, pz) => m.altura(Math.min(px, m.ancho), Math.min(pz, m.alto));
   const suelo = (px, pz) => { const [i, j] = m.celdaDe(Math.min(px, m.ancho - 0.01), Math.min(pz, m.alto - 0.01)); return m.suelo[j * m.gw + i]; };
   let sem = 7; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
+  // árboles y rocas: tiñen los mismos triángulos del terreno que cubren (misma estética facetada)
+  const cubre = [];
+  for (const o of m.objetos) {
+    const def = OBJETO[o.t] || {}, arbol = /^arbol|casa_arbol|planta_palmera/.test(o.t), roca = /roca|ruina|muro|esquina|arco|columnata|piedra/.test(o.t);
+    if (!arbol && !roca && !/casa|edificio|monticulo/.test(o.t)) continue;
+    const r = (def.ancho ? def.ancho / 2 : arbol ? 3 : Math.max(1.6, (def.bloqueo || 1.5) + 0.6)) * (o.s || 1);
+    cubre.push({ x: o.x, z: o.z, r, tipo: arbol ? 'arbol' : 'roca' });
+  }
+  const colObj = { arbol: tono === 'bosque' ? [52, 92, 34] : tono === 'volcanico' ? [70, 48, 30] : [72, 118, 40],
+    roca: tono === 'volcanico' ? [104, 60, 44] : tono === 'piedra' ? [150, 152, 160] : [196, 178, 146] };
+  const objetoEn = (px, pz) => { for (const c of cubre) if ((px - c.x) ** 2 + (pz - c.z) ** 2 < c.r * c.r) return c.tipo; return null; };
   const L = [-0.55, 0.75, -0.45], nl = Math.hypot(...L);
   const tri = (a, b, c) => {
     // normal de la cara con la altura exagerada para que se lean las facetas
@@ -382,7 +393,8 @@ export function dibujarMapa(lienzo, m) {
     let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; if (n[1] < 0) n = n.map(q => -q);
     const ln = Math.hypot(...n) || 1, luz = Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / ln / nl);
     const cx = (a[0] + b[0] + c[0]) / 3, cz = (a[2] + b[2] + c[2]) / 3, t = suelo(cx, cz);
-    const col = colorSuelo(t), f = (0.62 + 0.5 * luz) * (0.95 + rnd() * 0.1);
+    const ob = t === 7 || t === 8 ? null : objetoEn(cx, cz);
+    const col = ob ? colObj[ob] : colorSuelo(t), f = (ob ? 0.55 + 0.75 * luz * (0.6 + rnd() * 0.8) : 0.62 + 0.5 * luz) * (0.95 + rnd() * 0.1);
     x.fillStyle = `rgb(${Math.min(255, col[0] * f) | 0},${Math.min(255, col[1] * f) | 0},${Math.min(255, col[2] * f) | 0})`;
     x.beginPath(); x.moveTo(a[0] * esc, a[2] * esc); x.lineTo(b[0] * esc, b[2] * esc); x.lineTo(c[0] * esc, c[2] * esc); x.closePath();
     x.fill(); x.strokeStyle = x.fillStyle; x.lineWidth = 0.6; x.stroke(); // sin rendijas entre triángulos
@@ -391,13 +403,6 @@ export function dibujarMapa(lienzo, m) {
     const P = (a, b) => { const px = Math.min(a * paso, m.ancho), pz = Math.min(b * paso, m.alto); return [px, alt(px, pz), pz]; };
     const A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1);
     if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
-  }
-  // objetos: árboles y rocas como pequeñas pirámides facetadas
-  for (const o of m.objetos) {
-    const r = Math.max(1.6 * k, 1.3 * (o.s || 1) * esc * (/^arbol|casa/.test(o.t) ? 1.4 : 1.1)), px = o.x * esc, pz = o.z * esc;
-    const arbol = /^arbol|planta/.test(o.t), [c1, c2] = arbol ? (tono === 'bosque' ? ['#3f6a2a', '#28441c'] : ['#5f8f34', '#3a5c22']) : (tono === 'volcanico' ? ['#4a2b22', '#2a1712'] : ['#c7b493', '#8c7a5e']);
-    x.fillStyle = c1; x.beginPath(); x.moveTo(px - r, pz + r * 0.6); x.lineTo(px, pz - r); x.lineTo(px, pz + r * 0.6); x.fill();
-    x.fillStyle = c2; x.beginPath(); x.moveTo(px, pz - r); x.lineTo(px + r, pz + r * 0.6); x.lineTo(px, pz + r * 0.6); x.fill();
   }
   const z = m.zonas;
   [['#4aa3ff', 0], ['#ff4a3d', 1]].forEach(([c, e]) => {
