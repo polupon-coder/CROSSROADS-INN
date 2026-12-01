@@ -48,6 +48,8 @@ export function usarGema(mundo, equipo, i, x, z) {
   const id = mundo.inventario && mundo.inventario[equipo][i]; if (!id) return false;
   const g = GEMA[id];
   mundo.inventario[equipo].splice(i, 1);
+  mundo.rejilla.limpiar();
+  for (const f of mundo.formaciones) for (const m of f.miembros) if (m.vivo) mundo.rejilla.meter(m);
   const enArea = (r, fn, amigos = false) => mundo.rejilla.cerca(x, z, r, s => {
     if (!s.vivo || (amigos ? s.f.equipo !== equipo : s.f.equipo === equipo)) return;
     const d = Math.hypot(s.x - x, s.z - z); if (d < r) fn(s, d / r);

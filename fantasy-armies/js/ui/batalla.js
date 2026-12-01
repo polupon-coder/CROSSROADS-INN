@@ -9,6 +9,7 @@ import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../da
 import { urlActivo, miniatura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
+import { GEMA, usarGema } from '../gemas.js';
 import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -77,6 +78,7 @@ export class Batalla {
       const l = this.escena.lineaSuelo(b, 0xffffff); l.material.opacity = 0.7; this.escena.escena.add(l);
     }
     this.crearRotador();
+    this.crearGemas();
     this.construirMarcasModo();
     this.conectarEventos();
     this.entrarDespliegue();
@@ -546,6 +548,7 @@ export class Batalla {
         for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
       });
       r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
+      r.on('gema', msg => usarGema(this.mundo, 1, msg.i, msg.x, msg.z));
       r.on('vel', msg => this.cambiarVelocidad(+msg.v || 1));
       r.on('listo', () => { this.rivalListo = true; if (this.listoYo) { r.enviar({ t: 'empieza' }); this.arrancar(); } else this.aviso('El rival ya ha desplegado su ejército.', 'info', 'ico_activada'); });
     } else {
@@ -564,6 +567,8 @@ export class Batalla {
   conectarEventosMundo() {
     const m = this.mundo;
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
+    m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('bandera'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
+    m.on('gemaUsada', d => this.efectoGema(d));
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6);
@@ -655,6 +660,7 @@ export class Batalla {
       if (e.button === 0 && izq) {
         this.cajaSel.style.display = 'none';
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
+        else if (e.target === L && this.gemaSel != null) this.lanzarGema(e.offsetX, e.offsetY);
         else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) { const p = this.escena.rayoTerreno(e.offsetX, e.offsetY); if (p) this.ordenarDestinos(this.destinosGrupo(p), false); }
         else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
         else if (e.target === L && this.partida.fase === 'batalla' && !e.shiftKey && [...this.seleccion].some(f => f.viva && f.equipo === this.equipo) && !this.formacionEn(e.offsetX, e.offsetY, true)) {
@@ -689,6 +695,7 @@ export class Batalla {
       const { x, y, movido, t0 } = toque; toque = null;
       if (movido) return;
       if (performance.now() - t0 > 550) { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; return; } // pulsación larga: deseleccionar
+      if (this.gemaSel != null) { this.lanzarGema(x, y); return; }
       if (this.modoOrden && this.seleccion.size) { this.ejecutarModoOrden(x, y, false); return; }
       const f = this.formacionEn(x, y);
       const sel = [...this.seleccion].filter(q => q.viva && q.equipo === this.equipo);
@@ -983,6 +990,59 @@ export class Batalla {
   }
 
   // =================== elementos de cada modo ===================
+  // ---------- diamantes mágicos ----------
+  crearGemas() {
+    const E = this.escena, m = this.mundo;
+    this.mallasGema = (m.gemas || []).map(g => {
+      const c = new THREE.Color(GEMA[g.id].color);
+      const grupo = new THREE.Group();
+      const gema = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.9, roughness: 0.15, metalness: 0.3, flatShading: true }));
+      gema.scale.set(1, 1.5, 1); grupo.add(gema);
+      const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: E.texBrillo(), color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); brillo.scale.setScalar(3.4); grupo.add(brillo);
+      const base = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 28), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })); base.rotation.x = -Math.PI / 2; base.position.y = -1.3; grupo.add(base);
+      grupo.position.set(g.x, this.mapa.alturaPaso(g.x, g.z) + 1.6, g.z);
+      E.escena.add(grupo); return { g, grupo, gema, y0: grupo.position.y };
+    });
+    this.barraGemas = h('div', { class: 'barra-gemas' }); this.capa.append(this.barraGemas);
+    this.firmaGemas = '';
+  }
+  actualizarGemas() {
+    const t = this.escena.reloj;
+    for (const o of this.mallasGema || []) {
+      o.grupo.visible = !o.g.cogida;
+      if (!o.grupo.visible) continue;
+      o.gema.rotation.y = t * 1.6; o.grupo.position.y = o.y0 + 0.25 * Math.sin(t * 2.2 + o.g.i);
+    }
+    const inv = (this.mundo.inventario || [[], []])[this.equipo];
+    const firma = inv.join(',') + '|' + this.gemaSel;
+    if (firma === this.firmaGemas) return; this.firmaGemas = firma;
+    this.barraGemas.innerHTML = '';
+    inv.forEach((id, i) => {
+      const g = GEMA[id];
+      this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: `${g.nombre}: ${g.desc}`,
+        onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-icono' }), h('small', {}, g.nombre.split(' ')[0])));
+    });
+  }
+  lanzarGema(px, py) {
+    const p = this.escena.rayoTerreno(px, py); const i = this.gemaSel; this.gemaSel = null; this.firmaGemas = '';
+    if (!p || i == null) return;
+    if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'gema', i, x: p.x, z: p.z }); return; }
+    usarGema(this.mundo, this.equipo, i, p.x, p.z);
+  }
+  efectoGema({ id, x, z, radio }) {
+    const g = GEMA[id], c = new THREE.Color(g.color).getHex(), E = this.escena, y = this.mapa.alturaPaso(x, z);
+    E.onda(x, y, z, radio, c, 0.8); E.onda(x, y, z, radio * 0.6, 0xffffff, 0.5);
+    E.destello(x, y + 2, z, c, radio * 1.6, 0.6); E.luzImpacto(x, y, z, c, 90, 0.8);
+    E.chispas(x, y + 1, z, c, 30, 8, 0.8, 1);
+    if (g.tipo === 'rayo') { // columna de luz desde el cielo
+      const rayo = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      rayo.position.set(x, y + 20, z); E.escena.add(rayo);
+      let t = 0; const anim = () => { t += 0.05; rayo.material.opacity = 0.9 * (1 - t); rayo.scale.set(1 + t, 1, 1 + t); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(rayo); rayo.geometry.dispose(); } }; anim();
+    }
+    if (g.tipo === 'fuego') for (let k = 0; k < 7; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(x + Math.cos(a) * r, z + Math.sin(a) * r, 'bala', 2.4); }, k * 90);
+    sonido(g.tipo === 'cura' || g.tipo === 'escudo' ? 'bandera' : 'explosion', 1);
+  }
+
   construirMarcasModo() {
     const modo = this.partida.modo, E = this.escena, m = this.mundo;
     this.marcas = new THREE.Group(); E.escena.add(this.marcas);
@@ -1009,6 +1069,7 @@ export class Batalla {
     }
   }
   actualizarMarcasModo() {
+    this.actualizarGemas();
     const modo = this.partida.modo, m = this.mundo;
     if (modo.sistemas.banderas) {
       const fs = modo.sistemas.banderas;
