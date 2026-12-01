@@ -592,3 +592,15 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 @keyframes entraIzq { from { opacity: 0; translate: -40px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes entraDer { from { opacity: 0; translate: 40px 0; } to { opacity: 1; translate: 0 0; } }
 .duelista { object-position: center bottom; }
+
+/* panel de tropas en batalla: miniaturas centradas y cruz para ocultarlo (se vuelve a abrir con ⚔) */
+.panel-sel:not(.modo-colocar) { justify-content: center; position: absolute; }
+.panel-sel:not(.modo-colocar) .barra-ejercito { flex: 0 1 auto; justify-content: center; }
+.cerrar-panel { position: absolute; top: -12px; right: -12px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--oro-titulo); background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); color: #f3e6c4; font-size: 14px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; z-index: 2; }
+.panel-sel { overflow: visible !important; }
+
+/* sombra propia bajo los pies de los campeones */
+.duelista-c { position: relative; display: inline-flex; align-items: flex-end; }
+.duelista-c::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -1.2vh; height: 3.2vh; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,0)); z-index: -1; }
+.duelista { filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+.panel-sel:not(.modo-colocar) { left: 50% !important; right: auto !important; transform: translateX(-50%); max-width: calc(100vw - 170px); }

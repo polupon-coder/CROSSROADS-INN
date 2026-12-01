@@ -395,10 +395,10 @@ function bestiales() {
 function elfos() {
   semilla = 191; ARBOL = 'arbol_normal_02'; ROCA = 'rocas_pico';
   const m = new Mapa(130, 96); m.rocasExt = 0.45;
-  m.nombre = 'Agujas de Plata'; m.descripcion = 'Territorio elfo: un prado abierto salpicado de agujas de roca altas y un mirador elevado en el centro.';
+  m.nombre = 'Prados del Alba'; m.descripcion = 'Territorio elfo: un prado abierto salpicado de rocas altas y un gran mirador elevado en el centro.';
   base(m, 37, 1.2);
-  meseta(m, 65, 48, 12, 8, 6, [Math.PI / 2, -Math.PI / 2]);
-  for (let k = 0; k < 16; k++) { const x = 12 + rnd() * 106, z = 26 + rnd() * 44; if (Math.hypot(x - 65, z - 48) > 16) obj(m, ROCA, x, z, rnd() * 6, 1.2 + rnd() * 0.7); }
+  meseta(m, 65, 48, 24, 16, 6, [Math.PI / 2, -Math.PI / 2]);
+  for (let k = 0; k < 16; k++) { const x = 12 + rnd() * 106, z = 26 + rnd() * 44; if (Math.hypot((x - 65) / 1.5, z - 48) > 22) obj(m, ROCA, x, z, rnd() * 6, 1.2 + rnd() * 0.7); }
   for (const [x, z] of [[30, 30], [100, 66], [20, 66]]) bosque(m, x, z, 3, 2);
   zonasC(m, 14);
   acantilados(m, [ROCA]); perimetro(m, ['rocas', 'arboles']);

@@ -22,7 +22,7 @@ async function iniciar(cfg) {
   const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
   const [ra, rb] = cfg.razas || [];
   raiz.innerHTML = DUELO.includes(ra) && DUELO.includes(rb)
-    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""><span class="vs">VS</span><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></div><p class="parpadeo">Cargando…</p></div>`
+    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c"><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></span></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
   try {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);

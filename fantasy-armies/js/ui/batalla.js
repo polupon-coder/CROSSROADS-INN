@@ -384,6 +384,7 @@ export class Batalla {
     const lista = h('div', { class: 'barra-ejercito' });
     for (const f of propias) lista.append(this.tarjeta(f, true));
     p.append(lista);
+    if (this.partida.fase === 'batalla') p.append(h('button', { class: 'cerrar-panel', title: 'Ocultar (U)', onclick: () => this.alternarUnidades() }, '✕'));
     // panel de la selección, sencillo
     const zona = h('div', { class: 'acciones' });
     const enemiga = !sel.length && this.infoEnemiga && this.infoEnemiga.viva ? this.infoEnemiga : null;
