@@ -517,3 +517,14 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
   .portada .logo { max-height: 40vh; }
   .portada .btn { min-height: 36px; font-size: 16px; padding: 3px 22px 5px; }
 }
+
+/* cabecera de los menús: flecha atrás y flecha adelante simétricas en los extremos */
+.cabecera > .btn-atras:first-child { margin-right: auto; }
+.cabecera > .btn-adelante, .cabecera > .hueco-cabecera { margin-left: auto; }
+.btn-adelante::before { transform: translateX(6%) scaleX(-1) !important; }
+.btn-adelante:disabled { opacity: .35; }
+.hueco-cabecera { width: 54px; height: 1px; flex: 0 0 auto; }
+@media (max-width: 900px), (max-height: 600px) { .hueco-cabecera { width: 40px; } .cabecera { flex-wrap: nowrap; } .cabecera h2 { min-width: 0; } }
+
+/* en móvil, los escenarios en dos filas */
+@media (max-width: 900px), (max-height: 600px) { .mapas-escenario { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; gap: 6px; } .mapas-escenario button { white-space: nowrap; } }

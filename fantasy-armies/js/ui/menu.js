@@ -25,6 +25,10 @@ export class Menu {
     this.raiz = raiz; this.alJugar = alJugar;
     let guardada = null; try { guardada = JSON.parse(localStorage.getItem('fa_config')); } catch (e) {}
     this.cfg = { ...CONFIG_DEFECTO, ...(guardada || {}) };
+    // opciones retiradas (experto, 50 puntos, 5 minutos): se vuelve al valor por defecto
+    if (!DIFICULTADES.some(d => d.id === this.cfg.dificultad)) this.cfg.dificultad = 'normal';
+    if (!PRESUPUESTOS.includes(this.cfg.presupuesto)) this.cfg.presupuesto = 100;
+    if (!DURACIONES.some(d => d.s === this.cfg.duracion)) this.cfg.duracion = 600;
     this.mapas = [];
   }
   guardar() { try { localStorage.setItem('fa_config', JSON.stringify(this.cfg)); } catch (e) {} }
@@ -49,13 +53,14 @@ export class Menu {
     this.raiz.scrollTop = 0;
     return p;
   }
-  cabecera(paso, titulo, atras) {
-    const pasos = ['Modo', 'Ejércitos', 'Escenario', 'Composición'];
+  // cabecera: flecha atrás a la izquierda y, si hay paso siguiente, flecha adelante simétrica a la derecha
+  cabecera(paso, titulo, atras, adelante) {
+    this.btnAdelante = adelante ? h('button', { class: 'btn-atras btn-adelante', onclick: () => { sonido('clic'); adelante(); }, title: 'Siguiente' }, '›') : h('span', { class: 'hueco-cabecera' });
     return h('header', { class: 'cabecera' },
       h('button', { class: 'btn-atras', onclick: atras, title: 'Volver' }, '‹'),
       h('img', { class: 'logo-mini', src: ui('emblema'), alt: 'Fantasy Armies' }),
       h('h2', {}, titulo),
-      h('ol', { class: 'pasos' }, ...pasos.map((t, k) => h('li', { class: k === paso ? 'actual' : k < paso ? 'hecho' : '' }, t))));
+      this.btnAdelante);
   }
 
   // ---------------- portada ----------------
@@ -156,7 +161,7 @@ export class Menu {
     const M = MODOS.clase(this.cfg.modo);
     const gen = () => null;
     const t = this.cfg.tipo;
-    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo()), h('div', { class: 'centrado' },
+    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo(), () => this.elegirEscenario()), h('div', { class: 'centrado' },
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
       t === 'anfitrion' ? null : [
         h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
@@ -183,9 +188,9 @@ export class Menu {
     const selector = (titulo, opciones, clave) => h('div', { class: 'opcion' }, h('label', {}, titulo),
       h('div', { class: 'segmentos' }, ...opciones.map(([v, t]) => h('button', { class: this.cfg[clave] === v ? 'activo' : '',
         onclick: e => { this.cfg[clave] = v; if (clave === 'presupuesto') this.cfg.ejercito = null; this.guardar(); [...e.currentTarget.parentNode.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, t))));
-    const mapas = h('div', { class: 'segmentos' }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
+    const mapas = h('div', { class: 'segmentos mapas-escenario' }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
-    this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos()),
+    this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos(), () => this.componer()),
       h('div', { class: 'centrado opciones-juego' },
         h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas), vista,
         this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
@@ -215,6 +220,7 @@ export class Menu {
       barra.firstChild.style.width = Math.min(100, coste / pres * 100) + '%';
       txt.textContent = `${coste} / ${pres} puntos`;
       btnSig.disabled = !this.cfg[clave].length;
+      if (this.btnAdelante) this.btnAdelante.disabled = btnSig.disabled;
       for (const c of CATEGORIAS) {
         const fila = filas[c.id];
         fila.querySelector('.cantidad').textContent = cuenta[c.id] || 0;
@@ -248,7 +254,7 @@ export class Menu {
     }
     const atras = opciones.atras || (j === 1 ? () => this.componer(0, { conservar: true }) : () => this.elegirEscenario());
     const titulo = tipo === 'local' ? `Composición · Jugador ${j + 1}` : 'Composición del ejército';
-    this.pantalla(this.cabecera(3, titulo, atras),
+    this.pantalla(this.cabecera(3, titulo, atras, () => sig()),
       h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, RAZA[raza].nombre + ' · ' + M.nombre), barra, txt),
         h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Composición recomendada'),
         h('button', { class: 'btn btn-secundario', onclick: () => { for (const c of CATEGORIAS) cuenta[c.id] = 0; refrescar(); } }, 'Vaciar')),

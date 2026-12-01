@@ -224,11 +224,10 @@ export const DIFICULTADES = [
   { id: 'facil', nombre: 'Fácil', reaccion: 3.2, enfoque: false, flanqueo: false, presupuesto: 0.7, fuerza: 0.75 },
   { id: 'normal', nombre: 'Normal', reaccion: 2.2, enfoque: false, flanqueo: false, presupuesto: 0.85, fuerza: 0.88 },
   { id: 'dificil', nombre: 'Difícil', reaccion: 1.0, enfoque: true, flanqueo: true, presupuesto: 1, fuerza: 1 },
-  { id: 'experto', nombre: 'Experto', reaccion: 0.5, enfoque: true, flanqueo: true, presupuesto: 1.1, fuerza: 1.1 },
 ];
 
-export const DURACIONES = [{ s: 300, t: '5 minutos' }, { s: 600, t: '10 minutos' }, { s: 900, t: '15 minutos' }, { s: 0, t: 'Sin límite' }];
-export const PRESUPUESTOS = [50, 100, 150, 200];
+export const DURACIONES = [{ s: 600, t: '10 minutos' }, { s: 900, t: '15 minutos' }, { s: 0, t: 'Sin límite' }];
+export const PRESUPUESTOS = [100, 150, 200];
 
 export const FORMACIONES = [
   { id: 'linea', nombre: 'Línea', tecla: '1' },
