@@ -131,7 +131,7 @@ export class Terreno3D {
         if (matT !== p.mat) matT.color.setRGB(0.78, 0.79, 0.84, THREE.SRGBColorSpace);
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
-        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.24 * o.s : /^arbol/.test(t) ? mod.tam.y * 0.07 * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
       }
     }));
@@ -402,7 +402,12 @@ if (uCuadricula > 0.0) {
             const tablero = (mod.cubierta || mod.tam.y * 0.6) * ey * (o.s || 1);
             y = (pu ? pu.y0 + pu.alto : Math.max(y, this.mapa.nivelAgua) + 0.3) - tablero + 0.05;
           }
-          else y -= (/^roca/.test(o.t) ? Math.max(0.15, mod.tam.y * 0.24) : /^arbol/.test(o.t) ? mod.tam.y * 0.07 : 0.15) * (o.s || 1); // base hundida
+          else {
+            // en pendiente, se apoya en el punto más bajo bajo su base para que no asome la peana
+            const rb = Math.min(3, Math.max(mod.tam.x, mod.tam.z) * 0.35 * (o.s || 1));
+            for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; y = Math.min(y, this.mapa.altura(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
+            y -= (/^roca|^piedra/.test(o.t) ? Math.max(0.2, mod.tam.y * 0.26) : /^arbol|^casa_arbol/.test(o.t) ? Math.max(0.25, mod.tam.y * 0.12) : /^planta/.test(o.t) ? 0.2 : 0.15) * (o.s || 1); // base hundida
+          }
           q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
           im.setMatrixAt(k, m4);
