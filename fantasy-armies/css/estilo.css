@@ -554,3 +554,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel.modo-colocar .nombre-colocar { font-family: var(--titulo); font-size: 16px; color: var(--oro-claro); text-align: center; max-width: 120px; line-height: 1.1; }
 .panel-sel.modo-colocar .tarjeta .barra { display: none; }
 .panel-sel.modo-colocar .tarjeta { border-style: solid !important; opacity: 1 !important; }
+/* fondo ilustrado (apagado) en los menús previos a la batalla */
+#app:not(.batalla)::before { content: ""; position: fixed; inset: 0; z-index: -1; background: url(../assets/ui/portada.webp) center / cover no-repeat; filter: saturate(.75) brightness(.28) blur(1.5px); transform: scale(1.03); }
+#app:not(.batalla) { position: relative; z-index: 0; }
+#app:not(.batalla) .cabecera { background: none; }
+.portada-fondo { filter: saturate(.95) brightness(.62); }
