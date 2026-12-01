@@ -419,10 +419,27 @@ function gnomos() {
   return m;
 }
 
+// Desierto: Valle de las Agujas — cañón de arena entre dos paredes altas cubiertas de agujas de roca
+function desierto() {
+  semilla = 263; ARBOL = 'arbol_roto'; ROCA = 'roca_alta';
+  const m = new Mapa(130, 96); m.tono = 'arena'; m.rocasExt = 1;
+  m.nombre = 'Valle de las Agujas'; m.descripcion = 'Desierto: un valle de arena encajonado entre dos paredes de roca alta, con un estrechamiento en el centro.';
+  base(m, 59, 1.4);
+  for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = 2;
+  meseta(m, 4, 48, 26, 56, 11, [0]); meseta(m, 126, 48, 26, 56, 11, [Math.PI]);          // paredes del valle
+  meseta(m, 40, 48, 9, 9, 7, []); meseta(m, 90, 48, 9, 9, 7, []);                         // contrafuertes: estrechamiento
+  for (let k = 0; k < 26; k++) { const izq = k % 2, x = izq ? 4 + rnd() * 22 : 104 + rnd() * 22, z = 6 + rnd() * 84; obj(m, ROCA, x, z, rnd() * 6, 1.1 + rnd() * 0.8); }
+  for (const [x, z] of [[40, 48], [90, 48]]) for (let k = 0; k < 3; k++) obj(m, ROCA, x + (rnd() - 0.5) * 8, z + (rnd() - 0.5) * 8, rnd() * 6, 1 + rnd() * 0.5);
+  for (const [x, z] of [[58, 30], [72, 66], [65, 48], [52, 70], [78, 26]]) obj(m, ROCA, x, z, rnd() * 6, 0.9 + rnd() * 0.5);
+  zonasC(m, 14, 34);
+  acantilados(m, [ROCA]); perimetro(m, ['rocas']);
+  return m;
+}
+
 const dir = new URL('../maps/', import.meta.url);
 const lista = [];
-const RAZA_MAPA = { reino: 'humanos', orco: 'orcos', enanos: 'enanos', silvanos: 'silvanos', bestiales: 'bestiales', elfos: 'elfos', gnomos: 'gnomos' };
-for (const [id, fn] of [['reino', reino], ['elfos', elfos], ['enanos', enanos], ['orco', orco], ['gnomos', gnomos], ['bestiales', bestiales], ['silvanos', silvanos]]) {
+const RAZA_MAPA = { reino: 'humanos', orco: 'orcos', enanos: 'enanos', silvanos: 'silvanos', bestiales: 'bestiales', elfos: 'elfos', gnomos: 'gnomos', desierto: null };
+for (const [id, fn] of [['reino', reino], ['elfos', elfos], ['enanos', enanos], ['orco', orco], ['gnomos', gnomos], ['bestiales', bestiales], ['silvanos', silvanos], ['desierto', desierto]].filter(([id]) => !process.env.SOLO || process.env.SOLO.split(',').includes(id))) {
   const m = fn(); m.arbol = ARBOL; m.roca = ROCA; secar(m);
   // todas las rocas del mapa con el mismo modelo
   for (const o of m.objetos) if (/^roca/.test(o.t)) o.t = ROCA;
@@ -435,4 +452,8 @@ for (const [id, fn] of [['reino', reino], ['elfos', elfos], ['enanos', enanos], 
   lista.push({ id, raza: RAZA_MAPA[id], archivo: id + '.json', nombre: m.nombre, descripcion: m.descripcion, ancho: m.ancho, alto: m.alto });
   console.log(id, m.objetos.length, 'objetos');
 }
-writeFileSync(new URL('indice.json', dir), JSON.stringify(lista, null, 1));
+if (process.env.SOLO) { // solo algunos mapas: se actualizan en el índice existente sin tocar los demás
+  const prev = JSON.parse((await import('fs')).readFileSync(new URL('indice.json', dir), 'utf8'));
+  for (const e of lista) { const k = prev.findIndex(p => p.id === e.id); if (k >= 0) prev[k] = e; else prev.push(e); }
+  writeFileSync(new URL('indice.json', dir), JSON.stringify(prev, null, 1));
+} else writeFileSync(new URL('indice.json', dir), JSON.stringify(lista, null, 1));

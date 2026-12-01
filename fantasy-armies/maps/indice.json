@@ -61,5 +61,14 @@
   "descripcion": "Territorio silvano: bosque profundo alrededor de un lago central. Claros estrechos y una loma con rampa.",
   "ancho": 130,
   "alto": 96
+ },
+ {
+  "id": "desierto",
+  "raza": null,
+  "archivo": "desierto.json",
+  "nombre": "Valle de las Agujas",
+  "descripcion": "Desierto: un valle de arena encajonado entre dos paredes de roca alta, con un estrechamiento en el centro.",
+  "ancho": 130,
+  "alto": 96
  }
 ]
