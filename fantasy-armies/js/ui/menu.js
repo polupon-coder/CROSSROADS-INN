@@ -58,8 +58,7 @@ export class Menu {
     this.btnAdelante = adelante ? h('button', { class: 'btn-atras btn-adelante', onclick: () => { sonido('clic'); adelante(); }, title: 'Siguiente' }, '›') : h('span', { class: 'hueco-cabecera' });
     return h('header', { class: 'cabecera' },
       h('button', { class: 'btn-atras', onclick: atras, title: 'Volver' }, '‹'),
-      h('img', { class: 'logo-mini', src: ui('emblema'), alt: 'Fantasy Armies' }),
-      h('h2', {}, titulo),
+      h('img', { class: 'logo-mini logo-cabecera', src: ui('emblema'), alt: titulo, title: titulo }), // sin título: el logo centrado
       this.btnAdelante);
   }
 

@@ -528,3 +528,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 
 /* en móvil, los escenarios en dos filas */
 @media (max-width: 900px), (max-height: 600px) { .mapas-escenario { display: grid; grid-template-columns: repeat(4, auto); justify-content: center; gap: 6px; } .mapas-escenario button { white-space: nowrap; } }
+
+/* cabecera de los menús: solo el logo, centrado entre las dos flechas */
+.cabecera .logo-cabecera { height: 64px; width: auto; margin: 0 auto; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
+@media (max-width: 900px), (max-height: 600px) { .cabecera .logo-cabecera { height: 54px; } .cabecera { padding: 6px 0; } }
