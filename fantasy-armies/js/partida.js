@@ -14,7 +14,7 @@ export class Partida {
     this.modo = MODOS.crear(config.modo, this);
     this.acumulado = 0;
     this.fase = 'despliegue';
-    for (let e = 0; e < 2; e++) this.desplegar(e, config.ejercitos[e]);
+    for (let e = 0; e < 2; e++) this.desplegar(e, config.ejercitos[e], (config.despliegues || [])[e]);
     this.modo.preparar();
     repartirGemas(this.mundo, (config.semilla || 99) + 3);
   }
@@ -25,7 +25,8 @@ export class Partida {
   }
 
   // Despliegue automático en la zona: cuerpo a cuerpo delante, tiradores detrás, artillería atrás y caballería en las alas.
-  desplegar(e, lista) {
+  desplegar(e, lista, plan) {
+    plan = plan || { frente: 0.55, medio: 0.05, atras: -0.55, lado: 0, alas: 'ambas' };
     const m = this.mundo, zona = m.mapa.zonas.despliegue[e], raza = m.equipos[e].raza;
     const dir = this.direccionEquipo(e);
     const fx = Math.sin(dir), fz = Math.cos(dir), rx = Math.cos(dir), rz = -Math.sin(dir);
@@ -60,9 +61,10 @@ export class Partida {
       return M.puntoLibre(x, z);
     };
     const poner = (f, x, z) => { const p = sitio(f, x, z); f.colocar(p.x, p.z, dir); puestas.push(f); };
+    const desp = plan.lado * anchoZ; // desplazamiento lateral (cargar un flanco)
     const fila = (lista, adelante) => {
       const anchos = lista.map(f => f.anchura() + f.s.sep + 4), total = anchos.reduce((a, b) => a + b, 0);
-      let x = -total / 2;
+      let x = -total / 2 + desp;
       lista.forEach((f, k) => {
         const l = x + anchos[k] / 2; x += anchos[k];
         const ll = Math.max(-anchoZ / 2 + 4, Math.min(anchoZ / 2 - 4, l));
@@ -71,11 +73,13 @@ export class Partida {
       return total;
     };
     const d = prof / 2;
-    const w = fila(filas.frente, d * 0.55);
-    fila(filas.medio, d * 0.05);
-    fila(filas.atras, -d * 0.55);
-    filas.alas.forEach((f, k) => {
-      const lado = k % 2 ? -1 : 1, l = lado * Math.min(anchoZ / 2 - 6, Math.max(w, 30) / 2 + 10 + Math.floor(k / 2) * 10);
+    const w = fila(filas.frente, d * plan.frente);
+    fila(filas.medio, d * plan.medio);
+    fila(filas.atras, d * plan.atras);
+    if (plan.alas === 'atras') fila(filas.alas, d * Math.max(-0.85, plan.atras - 0.25)); // caballería en reserva
+    else filas.alas.forEach((f, k) => {
+      const lado = plan.alas === 'una' ? Math.sign(plan.lado) || 1 : k % 2 ? -1 : 1, kk = plan.alas === 'una' ? k : Math.floor(k / 2);
+      const l = Math.max(-anchoZ / 2 + 6, Math.min(anchoZ / 2 - 6, desp + lado * (Math.max(w, 30) / 2 + 10 + kk * 10)));
       poner(f, cx + rx * l + fx * d * 0.4, cz + rz * l + fz * d * 0.4);
     });
     for (const f of forms) for (const mm of f.miembros) mm.y = m.mapa.alturaPaso(mm.x, mm.z);
@@ -114,15 +118,15 @@ export class Partida {
 }
 
 // Composición automática de un ejército a partir de una plantilla de pesos y un presupuesto.
-export function componerEjercito(plantilla, presupuesto) {
+export function componerEjercito(plantilla, presupuesto, unoDeCada = true) {
   const cats = CATEGORIAS.filter(c => plantilla[c.id] > 0);
   const total = cats.reduce((s, c) => s + (plantilla[c.id] || 0), 0);
   const gastado = {}; cats.forEach(c => gastado[c.id] = 0);
   let resto = presupuesto, usado = 0;
   // primero, una unidad de cada tipo (si el presupuesto lo permite)
   const todas = CATEGORIAS.reduce((x, c) => x + c.coste, 0);
-  if (presupuesto >= todas) for (const c of CATEGORIAS) { gastado[c.id] = (gastado[c.id] || 0) + c.coste; usado += c.coste; resto -= c.coste; }
-  if (presupuesto >= todas) for (const c of CATEGORIAS) if (!cats.includes(c)) cats.push(c);
+  if (unoDeCada && presupuesto >= todas) for (const c of CATEGORIAS) { gastado[c.id] = (gastado[c.id] || 0) + c.coste; usado += c.coste; resto -= c.coste; }
+  if (unoDeCada && presupuesto >= todas) for (const c of CATEGORIAS) if (!cats.includes(c)) cats.push(c);
   for (;;) {
     let mejor = null, mv = -Infinity;
     for (const c of cats) {

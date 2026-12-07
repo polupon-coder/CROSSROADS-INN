@@ -5,6 +5,7 @@ import { Partida, componerEjercito } from './partida.js';
 import { Mapa } from './mapa.js';
 import { MODOS } from './modos/registro.js';
 import { DIFICULTADES } from './datos.js';
+import { ejercitoRival } from './ia/ejercitoIA.js';
 import { subirMapasPropios } from './nube.js';
 setTimeout(subirMapasPropios, 1500);
 
@@ -31,11 +32,14 @@ async function iniciar(cfg) {
     const M = MODOS.clase(cfg.modo);
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];
     const tipo = cfg.tipo || 'ia';
-    let ejercitos;
+    let ejercitos, despliegues;
     if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
     else if (tipo === 'anfitrion' || tipo === 'invitado') ejercitos = cfg.ejercitos;
-    else ejercitos = [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), Math.round(cfg.presupuesto * dif.presupuesto))];
-    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, semilla: cfg.semilla });
+    else { // rival de la IA: ejército y despliegue variados según raza, mapa y dificultad
+      const r = ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza: cfg.razas[1], dificultad: dif.id, mapa, presupuesto: Math.round(cfg.presupuesto * dif.presupuesto), rival: cfg.ejercito });
+      ejercitos = [cfg.ejercito, r.ejercito]; despliegues = [null, r.despliegue];
+    }
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
     batalla = new Batalla(raiz, partida, { red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
     window.__fa = { partida, batalla };
