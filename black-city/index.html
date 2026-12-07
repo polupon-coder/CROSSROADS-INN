@@ -5358,7 +5358,7 @@ function nearDoor(){
 const INDOOR_FOG = 0x0b0907;
 function setIndoorLook(on){
   if(on){ ink.mat.uniforms.uShade.value.set(0.22, 0.04, 0.08); const sw = INDOOR === SEWER, fc = sw ? 0x343c2e : INDOOR_FOG; scene.background.setHex(fc); scene.fog.color.setHex(fc); scene.fog.near = sw ? 0.3 : 4; scene.fog.far = sw ? 15 : 55; moon.intensity = 0.08; hemi.intensity = INDOOR.amb ?? 0.45; rain.visible = false;
-    ink.mat.uniforms.uInk.value = INDOOR.proc || INDOOR.name ? 0.6 : 1;   /* lighter ink on the furniture indoors */
+    ink.mat.uniforms.uInk.value = 1; ink.mat.uniforms.uComic.value = INDOOR !== SEWER && (INDOOR.proc || INDOOR.name) ? 1 : 0;   /* the rooms drawn like a comic panel: bold ink, flat tones, halftone */
     ink.mat.uniforms.uGam.value = INDOOR.proc ? 1 : INDOOR === SEWER ? 0.72 : 1;   /* no lift indoors: on a phone screen the rooms read bright enough as they are */ SEWER.litT = 0;
     if(INDOOR.proc){ hemi.color.setHex(0xd8c6a4); hemi.groundColor.setHex(DAY ? 0x7a6650 : 0x4a3a2c); moon.color.setHex(DAY ? 0xfff0d8 : 0x8a96aa); moon.intensity = DAY ? 0.85 : 0.15; moon.castShadow = true; Object.assign(moon.shadow.camera, { left:-13, right:13, top:13, bottom:-13 }); moon.shadow.camera.updateProjectionMatrix();   /* the sun, low through the shop windows, is the main light by day: sharp shadows of the glazing bars on the floor */ scene.fog.near = 14; scene.fog.far = 70;   /* light bounces off the floor and walls: the ceiling and the tops of the walls are lit from below, never black */
       const L = INDOOR.lampPts || [], pick2 = L.length > 1 ? [L[0], L[L.length - 1]] : L.length ? [L[0], L[0]] : [];   /* the light comes from the room's own lamps: warm, falling off with distance */
@@ -5366,7 +5366,7 @@ function setIndoorLook(on){
       if(INDOOR.o){ const LP = (INDOOR.lampPts || []).concat(INDOOR.sconces || []), pts = LP.length ? [LP[0], LP[Math.floor((INDOOR.lampPts || LP).length/2)] || LP[0], (INDOOR.lampPts || LP)[(INDOOR.lampPts || LP).length - 1] || LP[0]] : [];   /* the lamps really light the room: three of them carry a warm point light that falls off over a few metres */
         pts.forEach((p, i) => { const l = ILIGHTS[i]; l.position.copy(p); l.position.y -= 0.15; l.color.setHex(0xffc080); l.intensity = DAY ? 0.5 : 0.9; l.distance = Math.max(8, Math.max(INDOOR.w, INDOOR.d)*0.8); l.decay = 1.5; });
         const l = ILIGHTS[3]; l.position.set(INDOOR.o.x, 1.9, INDOOR.o.z + INDOOR.d/2 + 3.5); l.color.setHex(DAY ? 0xfff2dc : 0x9aa6b8); l.intensity = DAY ? 1.0 : 0; l.distance = INDOOR.d*2.2 + 4; l.decay = 1.2; } } }   /* and the daylight (moonlight, street glow at night) comes in sideways through the shop windows */
-  else { ink.mat.uniforms.uGam.value = 1; ink.mat.uniforms.uInk.value = 1; ILIGHTS.forEach(l => { l.intensity = 0; l.position.set(0, -100, 0); }); setDayMode(DAY); }
+  else { ink.mat.uniforms.uGam.value = 1; ink.mat.uniforms.uInk.value = 1; ink.mat.uniforms.uComic.value = 0; ILIGHTS.forEach(l => { l.intensity = 0; l.position.set(0, -100, 0); }); setDayMode(DAY); }
 }
 function useDoor(){
   const p = player, nd = nearDoor(); if(!nd) return;
@@ -8851,10 +8851,10 @@ window.__keys = keys; window.__simStep = (n, dt = 1/30) => { for(let i = 0; i < 
 /* ----- comic ink: depth-edge outlines, a little tonal posterising and hatching in the shadows ----- */
 const ink = { rt:null, mat:null, scene:new THREE.Scene(), cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1) };
 ink.mat = new THREE.ShaderMaterial({
-  uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 } },
+  uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 }, uComic:{ value:0 } },
   vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader:`
-    uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float pr; uniform vec3 uShade; uniform float uExpo; uniform float uGam; uniform float uInk;
+    uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float pr; uniform vec3 uShade; uniform float uExpo; uniform float uGam; uniform float uInk; uniform float uComic;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.0-1.0; return 2.0*near*far/(far+near - z*(far-near)); }
     float idp(vec2 uv){ return 1.0/lin(texture2D(tDepth, uv).r); }
@@ -8865,7 +8865,7 @@ ink.mat = new THREE.ShaderMaterial({
       float wl = idp(vUv-vec2(t.x,0.0)), wr = idp(vUv+vec2(t.x,0.0)), wd = idp(vUv-vec2(0.0,t.y)), wu = idp(vUv+vec2(0.0,t.y));
       float lap = (abs(wl+wr-2.0*wc) + abs(wu+wd-2.0*wc)) / wc;
       float dist = 1.0/wc;
-      float edgeD = smoothstep(0.022, 0.09, lap);   /* mouldings and cornices inked a little harder */   /* sensitive enough to catch the small steps of mouldings and cornices */
+      float edgeD = smoothstep(mix(0.022, 0.012, uComic), mix(0.09, 0.05, uComic), lap);   /* mouldings and cornices inked a little harder */   /* sensitive enough to catch the small steps of mouldings and cornices */
       vec3 c = texture2D(tColor, vUv).rgb;
       float l00 = lum(texture2D(tColor, vUv+vec2(-t.x, t.y)).rgb), l10 = lum(texture2D(tColor, vUv+vec2(0.0, t.y)).rgb), l20 = lum(texture2D(tColor, vUv+vec2(t.x, t.y)).rgb);
       float l01 = lum(texture2D(tColor, vUv+vec2(-t.x, 0.0)).rgb), l21 = lum(texture2D(tColor, vUv+vec2(t.x, 0.0)).rgb);
@@ -8873,16 +8873,16 @@ ink.mat = new THREE.ShaderMaterial({
       float gx = (l20+2.0*l21+l22) - (l00+2.0*l01+l02), gy = (l00+2.0*l10+l20) - (l02+2.0*l12+l22);
       float edgeC = smoothstep(0.22, 0.5, length(vec2(gx, gy)));
       float fade = 1.0 - smoothstep(18.0, 50.0, dist);
-      edgeC *= smoothstep(2.5, 6.0, dist);
+      edgeC *= smoothstep(mix(2.5, 1.1, uComic), mix(6.0, 2.4, uComic), dist);   /* indoors (uComic) the room is close: it is inked from much nearer */
       float isChar = 1.0 - step(0.75, texture2D(tColor, vUv).a);   /* people are marked in the alpha: no ink on eyes, nose and mouth, only their outline */
       edgeC *= 1.0 - isChar;   /* no ink on the texture detail close to the camera: faces and eyes stay clean */
       float aN = max(max(texture2D(tColor, vUv - vec2(t.x, 0.0)).a, texture2D(tColor, vUv + vec2(t.x, 0.0)).a), max(texture2D(tColor, vUv - vec2(0.0, t.y)).a, texture2D(tColor, vUv + vec2(0.0, t.y)).a));
       float charIn = isChar * (1.0 - step(0.75, aN));   /* a pixel of a person with people all round it: inside the figure, never inked */
       float eD = edgeD * (1.0 - charIn);   /* on people only the outline: no ink inside the face, eyes or clothes folds */
-      float inkAmt = clamp(max(eD*1.0, edgeC*0.9) * fade, 0.0, 0.92) * 0.44 * uInk;   /* fine lines; the textures' own detail inked more */   /* half the old strength; texture detail inked lightly too */
+      float inkAmt = clamp(max(eD*1.0, edgeC*0.9) * fade, 0.0, 0.92) * mix(0.44, 0.8, uComic) * uInk;   /* fine lines; the textures' own detail inked more */   /* half the old strength; texture detail inked lightly too */
       float l = lum(c);
       float q = floor(l*6.0 + 0.5)/6.0;
-      vec3 post = mix(c, c*(q/max(l, 0.001)), 0.06*(1.0 - isChar));
+      vec3 post = mix(c, c*(q/max(l, 0.001)), mix(0.06, 0.38, uComic)*(1.0 - isChar));   /* indoors flatter colour bands, like printed ink */
       vec2 p = gl_FragCoord.xy / pr;
       float shade = 1.0 - smoothstep(0.03, 0.12, l);
       float h1 = step(0.55, fract((p.x + p.y)/5.0));
@@ -8893,13 +8893,13 @@ ink.mat = new THREE.ShaderMaterial({
       float dark = 1.0 - smoothstep(0.08, 0.55, l);
       float dots = (1.0 - smoothstep(0.0, 0.06, dd - 0.42*dark)) * smoothstep(0.0, 0.25, dark);
       float lines = h1 * (1.0 - smoothstep(0.06, 0.2, l));
-      float tone = smoothstep(2.0, 4.0, dist) * (1.0 - smoothstep(30.0, 60.0, dist));
-      float hatch = (dots*0.09 + lines*0.07) * tone * (1.0 - isChar);
+      float tone = smoothstep(mix(2.0, 0.8, uComic), mix(4.0, 1.8, uComic), dist) * (1.0 - smoothstep(30.0, 60.0, dist));
+      float hatch = (dots*mix(0.09, 0.22, uComic) + lines*mix(0.07, 0.18, uComic)) * tone * (1.0 - isChar);   /* indoors a bolder halftone and hatching */
       vec3 col = post*(1.0 - hatch);
       { vec2 sc = vUv - 0.5; sc.x *= res.x/res.y; float er = smoothstep(0.42, 0.98, length(sc));   /* a halftone vignette: the dots swell towards the corners of the frame, like a printed comic panel */
         vec2 rq = vec2(p.x + p.y, p.x - p.y)*0.7071/6.5; float dq = length(fract(rq) - 0.5); float dt2 = 1.0 - smoothstep(0.0, 0.06, dq - 0.5*er); col *= 1.0 - dt2*er*0.2; }
       // the side turned away from the light becomes a flat inked shadow (stronger by day)
-      float sh = (1.0 - smoothstep(uShade.y, uShade.z, l)) * uShade.x * fade * 0.35 * (1.0 - isChar);
+      float sh = (1.0 - smoothstep(uShade.y, uShade.z, l)) * uShade.x * fade * mix(0.35, 0.65, uComic) * (1.0 - isChar);
       col = mix(col, vec3(0.05, 0.036, 0.026), sh);
       col = mix(col, vec3(0.035, 0.025, 0.018), inkAmt);
       gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(uGam))*uExpo, 1.0);   /* indoors a gamma lift: lamplight fills the room as the eye sees it */   // comic ink at half strength, thinner with distance; day exposure held down   // comic ink: outlines from depth and colour edges, a touch of posterising, inked shadow sides; exposure held down by day
