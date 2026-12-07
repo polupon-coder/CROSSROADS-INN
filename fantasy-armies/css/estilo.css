@@ -772,10 +772,10 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .aviso-pausa.inicio .pista-inicio { display: block; font-size: 14px; }
 /* formación y postura: botones sueltos en columna a la izquierda (junto a los diamantes) */
 .col-ordenes { position: absolute; left: 70px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 5px; z-index: 6; pointer-events: auto; zoom: var(--ui, 1); }
-.col-ordenes .btn-col { min-width: 92px; height: 30px; padding: 0 10px; border-radius: 8px; font-family: var(--titulo); font-size: 14px; color: #f3e6c4; background: rgba(20,22,34,.85); border: 1px solid rgba(240,181,69,.55); cursor: pointer; }
+.col-ordenes .btn-col { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 9px; color: #f3e6c4; background: rgba(20,22,34,.85); border: 1px solid rgba(240,181,69,.55); cursor: pointer; }
 .col-ordenes .btn-col.activo { background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); border-color: #f0b545; color: #ffe9b0; box-shadow: 0 0 0 1px #f0b545 inset; }
 .col-ordenes .sep-col { height: 4px; }
-@media (max-height: 520px) { .col-ordenes { left: 60px; gap: 3px; } .col-ordenes .btn-col { height: 25px; min-width: 80px; font-size: 12px; } }
+@media (max-height: 520px) { .col-ordenes { left: 60px; gap: 3px; } .col-ordenes .btn-col { width: 34px; height: 34px; } .col-ordenes .btn-col svg { width: 19px; height: 19px; } }
 /* fondo de «gira el móvil» girado: la imagen se ve en horizontal, como quedará al girar el móvil */
 @media (orientation: portrait) and (max-width: 900px) {
   .girar { background: #0c0a08 !important; overflow: hidden; isolation: isolate; }

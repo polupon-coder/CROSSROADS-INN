@@ -31,6 +31,19 @@ export function pantallaCompleta(forzar) {
   else if (document.fullscreenElement && !forzar) document.exitFullscreen();
 }
 
+// Iconos de formación y postura (columna izquierda)
+const svgI = d => `<svg viewBox="0 0 32 32" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const pt = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" stroke="none"/>`;
+const ICONO_ORDEN = {
+  linea: svgI([4, 10, 16, 22, 28].map(x => pt(x, 16)).join('')),
+  bloque: svgI([9, 16, 23].flatMap(x => [9, 16, 23].map(y => pt(x, y))).join('')),
+  columna: svgI([4, 10, 16, 22, 28].map(y => pt(16, y)).join('')),
+  dispersa: svgI([[6, 7], [19, 5], [27, 14], [11, 17], [22, 24], [5, 27], [15, 28]].map(([x, y]) => pt(x, y)).join('')),
+  agresiva: svgI('<path fill="none" d="M6 6l14 14M26 6L12 20M8 22l4 4M24 22l-4 4M5 25l3-3M27 25l-3-3"/>'),
+  defensiva: svgI('<path fill="none" d="M16 4l10 4v7c0 7-5 11-10 13C11 26 6 22 6 15V8z"/>'),
+  mantener: svgI('<path fill="none" d="M16 7v20M10 13h12M7 20c1 5 5 7 9 7s8-2 9-7"/><circle cx="16" cy="6" r="2.5" fill="none"/>'),
+};
+
 export class Batalla {
   constructor(contenedor, partida, opciones = {}) {
     this.raiz = contenedor; this.partida = partida; this.mundo = partida.mundo; this.mapa = partida.mundo.mapa;
@@ -235,7 +248,7 @@ export class Batalla {
       h('h3', {}, 'Controles'),
       h('ul', {},
         h('li', {}, h('b', {}, 'Clic izquierdo'), ': seleccionar · arrastrar: seleccionar varias · ', h('kbd', {}, 'Mayús'), ' añade'),
-        h('li', {}, h('b', {}, 'Clic derecho'), ' en el suelo: mover · sobre un enemigo: atacar · o usa los botones ', h('b', {}, '➜ Mover'), ' y ', h('b', {}, '⚔ Atacar'), ' y luego un clic'),
+        h('li', {}, h('b', {}, 'Clic derecho'), ' en el suelo: mover · sobre un enemigo: atacar'),
         h('li', {}, h('b', {}, 'Arrastrar con clic derecho'), ': colocar en línea (anchura y orientación)'),
         h('li', {}, h('kbd', {}, 'Mayús'), ' + clic derecho: encadenar órdenes'),
         h('li', {}, h('kbd', {}, 'Espacio'), ': pausa táctica — se pueden dar órdenes en pausa'),
@@ -424,8 +437,6 @@ export class Batalla {
     if (!enemiga) {
       const fila = h('div', { class: 'fila-ordenes' });
       if (this.partida.fase === 'batalla') fila.append(
-        h('button', { class: 'btn-orden' + (this.modoOrden === 'mover' ? ' modo' : ''), title: 'Mover: pulsa aquí y luego en el punto del mapa (o clic derecho en el suelo)', onclick: () => this.elegirModoOrden('mover') }, '➜ Mover'),
-        h('button', { class: 'btn-orden' + (this.modoOrden === 'atacar' ? ' modo' : ''), title: 'Atacar: pulsa aquí y luego sobre una unidad enemiga (o clic derecho sobre ella)', onclick: () => this.elegirModoOrden('atacar') }, '⚔ Atacar'),
         h('button', { class: 'btn-orden', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener'));
       const selFormacion = h('select', { class: 'sel-orden', title: 'Formación', onchange: e => this.ordenSel({ tipo: 'formacion', forma: e.target.value }) }, ...FORMACIONES.map(fo => h('option', { value: fo.id }, fo.nombre)));
       selFormacion.value = ref.forma;
@@ -445,9 +456,10 @@ export class Batalla {
     const c = this.colOrdenes; c.innerHTML = '';
     c.classList.toggle('oculto', !ref);
     if (!ref) return;
-    for (const fo of FORMACIONES) c.append(h('button', { class: 'btn-col' + (ref.forma === fo.id ? ' activo' : ''), title: tr('Formación') + ' (' + fo.tecla + ')', onclick: () => { sonido('clic'); this.ordenSel({ tipo: 'formacion', forma: fo.id }); this.firmaSel = null; } }, fo.nombre));
+    const boton = (activo, titulo, icono, fn) => { const b = h('button', { class: 'btn-col' + (activo ? ' activo' : ''), title: titulo, onclick: () => { sonido('clic'); fn(); this.firmaSel = null; } }); b.innerHTML = icono; c.append(b); };
+    for (const fo of FORMACIONES) boton(ref.forma === fo.id, tr(fo.nombre) + ' (' + fo.tecla + ')', ICONO_ORDEN[fo.id], () => this.ordenSel({ tipo: 'formacion', forma: fo.id }));
     c.append(h('i', { class: 'sep-col' }));
-    for (const po of POSTURAS) c.append(h('button', { class: 'btn-col postura' + (ref.postura === po.id ? ' activo' : ''), title: tr(po.desc), onclick: () => { sonido('clic'); this.ordenSel({ tipo: 'postura', postura: po.id }); this.firmaSel = null; } }, po.nombre));
+    for (const po of POSTURAS) boton(ref.postura === po.id, tr(po.nombre), ICONO_ORDEN[po.id], () => this.ordenSel({ tipo: 'postura', postura: po.id }));
   }
   tarjeta(f, propia) {
     const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : '') + (f.colocada === false ? ' por-colocar' : ''), title: f.nombre, 'data-id': f.id,
