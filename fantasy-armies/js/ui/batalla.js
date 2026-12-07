@@ -391,15 +391,10 @@ export class Batalla {
     p.classList.toggle('modo-colocar', colocando);
     if (colocando) {
       const f = sel.length === 1 && sel[0].colocada === false && sel[0].equipo === this.equipo ? sel[0] : null;
-      if (f) {
-        p.append(h('div', { class: 'nombre-colocar' }, f.nombre), this.tarjeta(f, true));
-        const selFormacion = h('select', { class: 'sel-orden', title: 'Formación', onchange: e => this.ordenSel({ tipo: 'formacion', forma: e.target.value }) }, ...FORMACIONES.map(fo => h('option', { value: fo.id }, fo.nombre)));
-        selFormacion.value = f.forma;
-        const selPostura = h('select', { class: 'sel-orden', title: 'Postura', onchange: e => this.ordenSel({ tipo: 'postura', postura: e.target.value }) }, ...POSTURAS.map(po => h('option', { value: po.id }, po.nombre)));
-        selPostura.value = f.postura;
-        // (panel simple: la formación y la postura se cambian después, en la batalla)
-      }
-      if (this.panelDespliegue) p.append(this.panelDespliegue);
+      const col = h('div', { class: 'col-colocar' });
+      if (f) { p.append(this.tarjeta(f, true)); col.append(h('div', { class: 'nombre-colocar' }, f.nombre)); }
+      if (this.panelDespliegue) col.append(this.panelDespliegue);
+      p.append(col);
       return;
     }
     // todas tus unidades, con su vida

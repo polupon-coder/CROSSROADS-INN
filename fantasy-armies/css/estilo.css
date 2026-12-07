@@ -712,3 +712,15 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel.modo-colocar { top: 50% !important; bottom: auto !important; transform: translate(-50%, -50%) !important; background: rgba(20,22,34,.82) !important; border: 1px solid rgba(240,181,69,.45) !important; }
 .panel-sel.modo-colocar .nombre-colocar { font-size: 18px; }
 .rotador { color: #f6e7c1; }
+/* colocar: nombre encima de «Colocar resto», compacto */
+.panel-sel.modo-colocar { gap: 8px !important; padding: 6px 8px !important; }
+.panel-sel.modo-colocar .col-colocar { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.panel-sel.modo-colocar .nombre-colocar { font-size: 16px; max-width: 112px; }
+.panel-sel.modo-colocar .tarjeta { width: 58px !important; height: 58px !important; }
+.panel-sel.modo-colocar .btn-orden.auto { height: 28px; }
+.panel-sel.modo-colocar .col-colocar > .panel-despliegue { max-width: none; padding: 0; margin: 0; align-items: stretch; gap: 0; }
+.panel-sel.modo-colocar .col-colocar .btn-orden.auto { width: 100%; }
+.panel-sel.modo-colocar .col-colocar > .panel-despliegue { position: static !important; transform: none !important; top: auto; left: auto; width: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; display: flex; flex-direction: column; }
+.panel-sel.modo-colocar .col-colocar > .panel-despliegue > :not(.btn-orden) { display: none; }
+.panel-sel.modo-colocar .col-colocar .btn-orden.auto { white-space: nowrap; }
+.panel-sel.modo-colocar .nombre-colocar { white-space: nowrap; }
