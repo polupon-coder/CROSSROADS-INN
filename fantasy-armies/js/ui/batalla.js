@@ -1208,7 +1208,8 @@ export class Batalla {
     if (!cambios) return;
     this.flotantes ||= [];
     for (const c of cambios.slice(0, 24)) {
-      const txt = c.txt || (c.v > 0 ? '+' + c.v : '−' + Math.abs(c.v));
+      const red = v => { const a = Math.abs(v), paso = a >= 100 ? 10 : 5; return Math.max(paso, Math.round(a / paso) * paso); };
+      const txt = c.txt || (c.v > 0 ? '+' : '−') + red(c.v);
       const el = h('div', { class: 'num-flotante ' + (c.txt || c.v > 0 ? 'mas' : 'menos') }, txt);
       this.capa.append(el); this.flotantes.push({ el, x: c.x, z: c.z, t: 0 });
     }

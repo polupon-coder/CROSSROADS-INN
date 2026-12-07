@@ -2,12 +2,12 @@
 // tarda en recargarse. Los de «objetivo» se apuntan en el mapa (como los diamantes); los de
 // «tropa» se aplican al momento sobre todas tus formaciones de ese tipo.
 export const ESPECIALES = [
-  { cat: 'infanteria', nombre: 'Muro de escudos', modo: 'tropa',    recarga: 45, dur: 8,  color: '#9fc4ff', desc: 'Tu infantería recibe la mitad de daño unos segundos.' },
-  { cat: 'lanceros',   nombre: 'Carga de picas',  modo: 'tropa',    recarga: 45, dur: 8,  color: '#ffd36a', desc: 'Tus lanceros golpean más fuerte unos segundos.' },
+  { cat: 'infanteria', nombre: 'Muro de escudos', modo: 'objetivo', sobre: 'tropa', sel: 10, recarga: 45, dur: 8,  color: '#9fc4ff', desc: 'Tu infantería en la zona elegida recibe la mitad de daño unos segundos.' },
+  { cat: 'lanceros',   nombre: 'Carga de picas',  modo: 'objetivo', sobre: 'tropa', sel: 10, recarga: 45, dur: 8,  color: '#ffd36a', desc: 'Tus lanceros en la zona elegida golpean más fuerte unos segundos.' },
   { cat: 'arqueros',   nombre: 'Lluvia de flechas', modo: 'objetivo', recarga: 40, radio: 7, dano: 55, color: '#ffe9a8', desc: 'Una andanada de flechas cae sobre una zona.' },
-  { cat: 'caballeria', nombre: 'Galope',          modo: 'tropa',    recarga: 40, dur: 7,  color: '#ffffff', desc: 'Tu caballería corre mucho más y carga con más fuerza.' },
+  { cat: 'caballeria', nombre: 'Galope',          modo: 'objetivo', sobre: 'tropa', sel: 10, recarga: 40, dur: 7,  color: '#ffffff', desc: 'Tu caballería en la zona elegida corre mucho más y carga con más fuerza.' },
   { cat: 'arcanistas', nombre: 'Tormenta arcana', modo: 'objetivo', recarga: 50, radio: 6, dano: 80, color: '#c77dff', desc: 'Una explosión mágica en la zona elegida.' },
-  { cat: 'colosos',    nombre: 'Pisotón',         modo: 'tropa',    recarga: 45, radio: 6, dano: 60, color: '#e0b070', desc: 'Tus colosos golpean el suelo: dañan y apartan a los enemigos cercanos.' },
+  { cat: 'colosos',    nombre: 'Pisotón',         modo: 'objetivo', sobre: 'tropa', sel: 10, recarga: 45, radio: 6, dano: 60, color: '#e0b070', desc: 'Tus colosos en la zona elegida golpean el suelo: dañan y apartan a los enemigos cercanos.' },
   { cat: 'artilleria', nombre: 'Andanada',        modo: 'objetivo', recarga: 55, radio: 6, dano: 70, color: '#ff8a3b', desc: 'Varias balas caen a la vez sobre la zona elegida.' },
 ];
 export const ESPECIAL = Object.fromEntries(ESPECIALES.map(e => [e.cat, e]));
@@ -37,14 +37,16 @@ export function fotoVida(mundo) {
 export function aDistanciaDeAtaque(mundo, equipo, x, z, r, cat = null) {
   return mundo.formaciones.some(f => f.viva && f.equipo === equipo && (!cat || f.cat === cat) && f.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) <= f.s.alc + r + 1.5));
 }
+const tropasEnZona = (lista, x, z, r) => lista.filter(f => f.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) < r));
 export const LEJOS = 'Demasiado lejos: tus tropas deben estar a distancia de ataque del enemigo.';
 
 // ¿Tendría efecto el ataque especial? Devuelve null si sí, o el motivo por el que no.
 export function motivoEspecialInutil(mundo, equipo, cat, x, z) {
   const e = ESPECIAL[cat]; if (!e) return 'Ataque desconocido.';
   if ((mundo.recargaEsp && mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return 'Aún se está recargando.';
-  const mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
+  let mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
   if (!mias.length) return 'No te quedan tropas de ese tipo.';
+  if (e.sobre === 'tropa') { mias = tropasEnZona(mias, x, z, e.sel); if (!mias.length) return 'No hay tropas tuyas de ese tipo en esa zona.'; }
   const enemigoCerca = (cx, cz, r) => mundo.formaciones.some(f => f.viva && f.equipo !== equipo && f.miembros.some(s => s.vivo && Math.hypot(s.x - cx, s.z - cz) < r));
   switch (cat) {
     case 'infanteria': case 'lanceros': return mias.some(f => f.enCombate) ? null : 'Tus tropas de ese tipo no están combatiendo ahora.';
@@ -59,7 +61,8 @@ export function usarEspecial(mundo, equipo, cat, x, z) {
   const e = ESPECIAL[cat]; if (!e) return false;
   mundo.recargaEsp ||= [{}, {}];
   if ((mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return false;
-  const mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
+  let mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
+  if (e.sobre === 'tropa') mias = tropasEnZona(mias, x, z, e.sel);
   if (!mias.length) return false;
   mundo.recargaEsp[equipo][cat] = mundo.t + e.recarga;
   mundo.rejilla.limpiar();

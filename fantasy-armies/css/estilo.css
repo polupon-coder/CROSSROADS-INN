@@ -756,3 +756,11 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel.modo-colocar { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 12px !important; }
 .panel-sel.modo-colocar .caja-colocar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px; background: rgba(20,22,34,.82); border: 1px solid rgba(240,181,69,.45); }
 .panel-sel.modo-colocar .btn.btn-principal.btn-completar { position: static; transform: none; zoom: 1; align-self: center; }
+/* «Completar ejército» del mismo tamaño que la caja de «Colocar» */
+.panel-sel.modo-colocar { align-items: stretch !important; }
+.panel-sel.modo-colocar .caja-colocar, .panel-sel.modo-colocar .btn.btn-principal.btn-completar { flex: 0 0 196px; width: 196px; box-sizing: border-box; margin: 0; }
+.panel-sel.modo-colocar .btn.btn-principal.btn-completar { align-self: stretch !important; min-height: 0; min-width: 0; height: auto; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1.15; }
+/* pantalla de «gira el móvil»: con la imagen de fondo del juego */
+@media (orientation: portrait) and (max-width: 900px) {
+  .girar { background: linear-gradient(rgba(8,10,20,.55), rgba(8,10,20,.75)), url(../assets/ui/portada.webp) center / cover no-repeat, #0c0a08; text-shadow: 0 2px 6px #000; }
+}

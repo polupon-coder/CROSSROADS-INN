@@ -3,7 +3,7 @@
 import { DIFICULTADES } from '../datos.js';
 import { EstrategiaAniquilacion } from './estrategias.js';
 import { usarGema, GEMA } from '../gemas.js';
-import { especialesDe, usarEspecial } from '../especiales.js';
+import { especialesDe, usarEspecial, motivoEspecialInutil } from '../especiales.js';
 import { motivoGemaInutil } from '../gemas.js';
 
 export class IA {
@@ -48,7 +48,7 @@ export class IA {
     for (const e of especialesDe(m, this.equipo)) {
       if (e.falta > 0) continue;
       const mias = this.tropas.filter(f => f.cat === e.cat);
-      if (e.modo === 'tropa') { if (mias.some(f => f.enCombate)) { usarEspecial(m, this.equipo, e.cat, 0, 0); return; } continue; }
+      if (e.sobre === 'tropa') { const f = mias.find(q => !motivoEspecialInutil(m, this.equipo, e.cat, q.centro.x, q.centro.z)); if (f) { usarEspecial(m, this.equipo, e.cat, f.centro.x, f.centro.z); return; } continue; }
       const blanco = this.enemigas.filter(f => !f.esGeneral && mias.some(q => this.dist(q.centro, f.centro) < 40)).sort((a, b) => b.nVivos - a.nVivos)[0];
       if (blanco) { usarEspecial(m, this.equipo, e.cat, blanco.centro.x, blanco.centro.z); return; }
     }
