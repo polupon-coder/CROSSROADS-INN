@@ -1,20 +1,23 @@
-// Dragón: cada minuto de batalla sobrevuela el campo y ataca con fuego una zona al azar.
+// Dragón: sobrevuela el campo en espiral. Empieza atacando con fuego las zonas alejadas del centro
+// y va cerrando el círculo hasta golpear el centro a los 4 minutos; luego vuelve a empezar desde fuera.
 // La zona se marca unos segundos antes. Daña a todas las tropas que haya allí, de los dos ejércitos.
-export const DRAGON = { cada: 60, aviso: 5, radio: 9, dano: 75 };
+export const DRAGON = { cada: 20, ciclo: 240, vueltas: 2, aviso: 5, radio: 9, dano: 75 };
 
 export function pasoDragon(mundo) {
   if (mundo.sinDragon) return;
-  const d = mundo.dragon ||= { prox: DRAGON.cada, ataque: null };
   const M = mundo.mapa, R = mundo.rand;
+  const d = mundo.dragon ||= { prox: DRAGON.cada, ataque: null, a0: R() * Math.PI * 2, giro: R() < 0.5 ? 1 : -1 };
   if (!d.ataque && mundo.t >= d.prox - DRAGON.aviso) {
-    // a veces sobre unas tropas (de cualquier bando), a veces en cualquier punto del campo
-    const vivas = mundo.formaciones.filter(f => f.viva && f.centro);
-    let x, z;
-    if (vivas.length && R() < 0.6) { const f = vivas[Math.floor(R() * vivas.length)]; x = f.centro.x + (R() - 0.5) * 12; z = f.centro.z + (R() - 0.5) * 12; }
-    else { x = 12 + R() * (M.ancho - 24); z = 12 + R() * (M.alto - 24); }
+    // posición en la espiral: el radio baja de casi el borde del mapa hasta 0 al final de cada ciclo
+    const tc = ((d.prox - 1e-6) % DRAGON.ciclo) + 1e-6, f = tc / DRAGON.ciclo; // 1/12 … 1
+    const pos = g => { const k = Math.min(1, (g - DRAGON.cada) / (DRAGON.ciclo - DRAGON.cada)), ang = d.a0 + d.giro * k * DRAGON.vueltas * Math.PI * 2;
+      return [M.ancho / 2 + Math.cos(ang) * (M.ancho / 2 - 12) * (1 - k), M.alto / 2 + Math.sin(ang) * (M.alto / 2 - 12) * (1 - k)]; };
+    let [x, z] = pos(tc);
+    const [x2, z2] = pos(tc + 4); let dx = x2 - x, dz = z2 - z; // vuela siguiendo la espiral
+    if (f >= 1 - 1e-9) { const [xp, zp] = pos(tc - 4); dx = x - xp; dz = z - zp; }
+    const l = Math.hypot(dx, dz) || 1;
     x = Math.min(Math.max(x, 8), M.ancho - 8); z = Math.min(Math.max(z, 8), M.alto - 8);
-    const a = R() * Math.PI * 2;
-    d.ataque = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: DRAGON.radio, t0: d.prox, dx: Math.round(Math.cos(a) * 1000) / 1000, dz: Math.round(Math.sin(a) * 1000) / 1000 };
+    d.ataque = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: DRAGON.radio, t0: d.prox, dx: Math.round(dx / l * 1000) / 1000, dz: Math.round(dz / l * 1000) / 1000 };
     mundo.emit('dragonAviso', { ...d.ataque });
   }
   if (d.ataque && mundo.t >= d.ataque.t0) {
