@@ -807,3 +807,10 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 @media (max-height: 520px) { .col-ordenes { left: 6px; } .barra-gemas { left: 48px; } }
 .panel-sel.modo-colocar .caja-colocar .col-colocar { flex: 1; align-items: center; justify-content: center; text-align: center; padding-right: 0; }
 .panel-sel.modo-colocar .caja-colocar .nombre-colocar { max-width: none; text-align: center; }
+/* diamantes del tamaño de los demás botones; panel de tropas sin fondo */
+.boton-gema { width: 40px; height: 40px; padding: 0; border-radius: 9px; justify-content: center; gap: 0; }
+.boton-gema small { display: none; }
+.boton-gema .gema-3d { transform: scale(.78); }
+.barra-gemas { gap: 5px; }
+@media (max-height: 520px) { .boton-gema { width: 34px; height: 34px; } .boton-gema .gema-3d { transform: scale(.64); } .barra-gemas { gap: 4px; } }
+.panel-sel { background: none !important; border: none !important; box-shadow: none !important; }
