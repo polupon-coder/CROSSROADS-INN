@@ -730,3 +730,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .guia-colocar .aro { fill: rgba(255,211,77,.18); stroke: #ffd34d; stroke-width: 2.5; stroke-dasharray: 6 4; transform-box: fill-box; transform-origin: center; animation: guia-aro 1.1s ease-in-out infinite; }
 @keyframes guia-trazo { to { stroke-dashoffset: -16; } }
 @keyframes guia-aro { 0%, 100% { transform: scale(.8); opacity: 1; } 50% { transform: scale(1.25); opacity: .45; } }
+/* colocar: «Colocar» y debajo la tropa; «Completar» aparte a la derecha */
+.panel-sel.modo-colocar .col-colocar { align-items: center; gap: 2px; padding-right: 4px; }
+.panel-sel.modo-colocar .titulo-colocar { font-family: var(--titulo); font-size: 13px; color: #f3e6c4; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+.btn-completar { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); zoom: var(--ui, 1); height: 38px; padding: 0 16px; border-radius: 9px; font-family: var(--titulo); font-size: 15px; color: #f3e6c4; background: linear-gradient(180deg, var(--azul-titulo-claro), var(--azul-titulo)); border: 1px solid #c9a24e; cursor: pointer; z-index: 4; }
+.btn-completar:active { filter: brightness(1.2); }

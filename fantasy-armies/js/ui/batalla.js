@@ -392,11 +392,15 @@ export class Batalla {
     p.classList.toggle('modo-colocar', colocando);
     if (colocando) {
       const f = sel.length === 1 && sel[0].colocada === false && sel[0].equipo === this.equipo ? sel[0] : null;
-      const col = h('div', { class: 'col-colocar' });
-      if (f) { p.append(this.tarjeta(f, true)); col.append(h('div', { class: 'nombre-colocar' }, f.nombre)); }
-      if (this.panelDespliegue) col.append(this.panelDespliegue);
-      p.append(col);
+      if (f) p.append(this.tarjeta(f, true), h('div', { class: 'col-colocar' }, h('div', { class: 'titulo-colocar' }, 'Colocar'), h('div', { class: 'nombre-colocar' }, f.nombre)));
+      if (this.panelDespliegue) this.panelDespliegue.remove();
+      // «Completar»: botón aparte, a la derecha de la pantalla
+      if (!this.btnCompletar) this.btnCompletar = h('button', { class: 'btn-completar', onclick: () => this.colocarRestoAuto() }, 'Completar');
+      if (f && !this.btnBatalla.classList.contains('btn-batalla-centro')) this.capa.append(this.btnCompletar); else this.btnCompletar.remove();
       return;
+    }
+    if (this.btnCompletar) this.btnCompletar.remove();
+    {
     }
     // todas tus unidades, con su vida
     // durante el despliegue, el aviso de turno y sus botones van dentro de este panel (no tapan el mapa)
@@ -558,7 +562,7 @@ export class Batalla {
       if (this.tipo === 'local' && this.equipo !== 0) this.cambiarJugador();
       this.textoTurno('');
       const au = this.panelDespliegue.querySelector('.auto'); if (au) au.remove();
-      this.btnBatalla.classList.add('btn-batalla-centro'); this.capa.append(this.btnBatalla); this.panelDespliegue.remove(); this.firmaSel = null; // todo colocado: botón solo, en el centro
+      this.btnBatalla.classList.add('btn-batalla-centro'); this.capa.append(this.btnBatalla); this.panelDespliegue.remove(); if (this.btnCompletar) this.btnCompletar.remove(); this.firmaSel = null; // todo colocado: botón solo, en el centro
       this.seleccion.clear(); this.firmaSel = null; return;
     }
     if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
@@ -649,6 +653,7 @@ export class Batalla {
     this.partida.iniciar();
     this.escena.escena.remove(this.zonasDespliegue);
     if (this.guiaColocar) this.guiaColocar.remove();
+    if (this.btnCompletar) this.btnCompletar.remove();
     this.panelDespliegue.remove(); this.btnBatalla.remove();
     this.mundo.on('fin', r => this.fin(r));
     this.conectarEventosMundo();
