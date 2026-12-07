@@ -33,6 +33,8 @@ export function grabarEventos(mundo, buffer) {
   let golpes = 0;
   mundo.on('gema', d => buffer.push(['gema', { i: d.gema.i, equipo: d.equipo }]));
   mundo.on('gemaUsada', d => buffer.push(['gemaUsada', d]));
+  mundo.on('dragonAviso', d => buffer.push(['dragonAviso', d]));
+  mundo.on('dragonAtaque', d => buffer.push(['dragonAtaque', d]));
   mundo.on('especial', d => buffer.push(['especial', d]));
   mundo.on('curacion', d => buffer.push(['curacion', { x: r1(d.x), z: r1(d.z), area: d.area }]));
   mundo.on('explosion', d => buffer.push(['explosion', { x: r1(d.x), z: r1(d.z), tipo: d.tipo, area: d.area, raza: d.raza }]));
@@ -49,6 +51,7 @@ function reproducirEventos(mundo, eventos, modo) {
     if (tipo === 'explosion') mundo.emit('explosion', d);
     else if (tipo === 'curacion') mundo.emit('curacion', d);
     else if (tipo === 'gemaUsada') mundo.emit('gemaUsada', d);
+    else if (tipo === 'dragonAviso' || tipo === 'dragonAtaque') mundo.emit(tipo, d);
     else if (tipo === 'especial') mundo.emit('especial', d);
     else if (tipo === 'gema' && mundo.gemas) mundo.emit('gema', { gema: mundo.gemas[d.i], equipo: d.equipo });
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });

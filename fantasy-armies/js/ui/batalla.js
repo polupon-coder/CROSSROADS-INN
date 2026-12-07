@@ -3,6 +3,7 @@
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Escena } from '../render/escena.js';
+import { DragonVisual } from '../render/dragon.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
@@ -182,6 +183,7 @@ export class Batalla {
       if (this.tRed <= 0) { this.tRed = 0.1; const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
     }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
+    if (this.dragon) this.dragon.actualizar(this.mundo.t);
     this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
@@ -753,6 +755,9 @@ export class Batalla {
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
     m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
     m.on('gemaUsada', d => this.efectoGema(d));
+    this.dragon ||= new DragonVisual(this.escena);
+    m.on('dragonAviso', d => this.dragon.aviso(d));
+    m.on('dragonAtaque', d => { this.dragon.ataque(d); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => this.efectoEspecial(d));
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });

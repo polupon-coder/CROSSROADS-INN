@@ -3,6 +3,7 @@
 import { stats, CATEGORIA, DEBILIDADES } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
+import { pasoDragon } from '../dragon.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
 const VISION = 34, VISION_BOSQUE = 15;
@@ -177,6 +178,7 @@ export class Mundo {
     // muertos que desaparecen
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
     pasoGemas(this, dt);
+    pasoDragon(this);
     for (const s of this.sistemas) s.alPaso && s.alPaso(dt);
   }
 
