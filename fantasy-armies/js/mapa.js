@@ -119,6 +119,20 @@ export class Mapa {
     }
   }
 
+  // ¿Cabe la formación entera en suelo firme? Cada soldado con todo su cuerpo sobre suelo transitable
+  // (el coloso no puede asomar al precipicio) y sin grietas entre el centro y ningún soldado.
+  formacionFirme(f, cx, cz, dir) {
+    if (!this.transitable(cx, cz)) return false;
+    const rc = Math.max(0.7, f.s.radio);
+    for (const s of Object.values(f.slots(cx, cz, dir))) {
+      if (!this.transitable(s.x, s.z)) return false;
+      for (let a = 0; a < 6.28; a += 0.785) if (!this.transitable(s.x + Math.cos(a) * rc, s.z + Math.sin(a) * rc)) return false;
+      const L = Math.hypot(s.x - cx, s.z - cz), n = Math.ceil(L / 0.8);
+      for (let k = 1; k < n; k++) if (!this.transitable(cx + (s.x - cx) * k / n, cz + (s.z - cz) * k / n)) return false;
+    }
+    return true;
+  }
+
   // Punto transitable más cercano (búsqueda en anillos).
   puntoLibre(x, z) {
     if (this.transitable(x, z)) return { x, z };

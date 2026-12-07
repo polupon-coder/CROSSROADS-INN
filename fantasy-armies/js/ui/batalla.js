@@ -1020,15 +1020,15 @@ export class Batalla {
     const copas = (this.mapa.objetos || []).filter(o => /^arbol|casa_arbol/.test(o.t)).map(o => ({ x: o.x, z: o.z, r: 3.2 * (o.s || 1) + f.s.radio }));
     const cabe = (cx, cz) => {
       const slots = Object.values(f.slots(cx, cz, dir));
+      if (!this.mapa.formacionFirme(f, cx, cz, dir)) return false;
       for (const s of slots) {
         if (s.x < zona.x || s.x > zona.x + zona.w || s.z < zona.z || s.z > zona.z + zona.h) return false;
-        if (!this.mapa.transitable(s.x, s.z)) return false;
         if (copas.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r)) return false; // nunca bajo las copas de los árboles
         for (const g of otras) for (const m of g.miembros) if (m.vivo && Math.hypot(m.x - s.x, m.z - s.z) < f.s.radio + g.s.radio + 0.8) return false;
       }
       return true;
     };
-    for (let r = 0; r <= 40; r += 1.5) {
+    for (let r = 0; r <= 70; r += 1.5) {
       const n = r === 0 ? 1 : Math.ceil(2 * Math.PI * r / 1.5);
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;

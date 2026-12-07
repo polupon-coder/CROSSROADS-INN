@@ -42,14 +42,31 @@ export class Partida {
       else if (cat === 'artilleria') filas.atras.push(f);
       else filas.frente.push(f);
     }
+    // sitio firme más cercano dentro de la zona, sin pisar las formaciones ya colocadas
+    const puestas = [];
+    const sitio = (f, x, z) => {
+      const M = m.mapa, dentro = (a, b) => a >= zona.x && a <= zona.x + zona.w && b >= zona.z && b <= zona.z + zona.h;
+      for (let r = 0; r <= 60; r += 1.5) {
+        const n = r === 0 ? 1 : Math.ceil(2 * Math.PI * r / 1.5);
+        for (let k = 0; k < n; k++) {
+          const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+          if (!M.formacionFirme(f, px, pz, dir)) continue;
+          const sl = Object.values(f.slots(px, pz, dir));
+          if (sl.some(q => !dentro(q.x, q.z))) continue;
+          if (puestas.some(g => g.miembros.some(mm => sl.some(q => Math.hypot(mm.x - q.x, mm.z - q.z) < f.s.radio + g.s.radio + 0.8)))) continue;
+          return { x: px, z: pz };
+        }
+      }
+      return M.puntoLibre(x, z);
+    };
+    const poner = (f, x, z) => { const p = sitio(f, x, z); f.colocar(p.x, p.z, dir); puestas.push(f); };
     const fila = (lista, adelante) => {
       const anchos = lista.map(f => f.anchura() + f.s.sep + 4), total = anchos.reduce((a, b) => a + b, 0);
       let x = -total / 2;
       lista.forEach((f, k) => {
         const l = x + anchos[k] / 2; x += anchos[k];
         const ll = Math.max(-anchoZ / 2 + 4, Math.min(anchoZ / 2 - 4, l));
-        const p = m.mapa.puntoLibre(cx + rx * ll + fx * adelante, cz + rz * ll + fz * adelante);
-        f.colocar(p.x, p.z, dir);
+        poner(f, cx + rx * ll + fx * adelante, cz + rz * ll + fz * adelante);
       });
       return total;
     };
@@ -59,8 +76,7 @@ export class Partida {
     fila(filas.atras, -d * 0.55);
     filas.alas.forEach((f, k) => {
       const lado = k % 2 ? -1 : 1, l = lado * Math.min(anchoZ / 2 - 6, Math.max(w, 30) / 2 + 10 + Math.floor(k / 2) * 10);
-      const p = m.mapa.puntoLibre(cx + rx * l + fx * d * 0.4, cz + rz * l + fz * d * 0.4);
-      f.colocar(p.x, p.z, dir);
+      poner(f, cx + rx * l + fx * d * 0.4, cz + rz * l + fz * d * 0.4);
     });
     for (const f of forms) for (const mm of f.miembros) mm.y = m.mapa.alturaPaso(mm.x, mm.z);
   }
