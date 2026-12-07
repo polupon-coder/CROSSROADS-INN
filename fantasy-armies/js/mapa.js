@@ -75,6 +75,7 @@ export class Mapa {
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
       const h1 = A[j * w + i], h2 = A[j * w + i + 1], h3 = A[(j + 1) * w + i], h4 = A[(j + 1) * w + i + 1];
       if (Math.max(h1, h2, h3, h4) - Math.min(h1, h2, h3, h4) > PENDIENTE_MAX) b[j * gw + i] = 1;
+      if ((h1 + h2 + h3 + h4) / 4 < this.nivelAgua) b[j * gw + i] = 1; // bajo el agua: nadie entra
     }
     this.puentes = [];
     for (const o of this.objetos) {

@@ -803,7 +803,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .barra-especiales { gap: 5px; top: calc(50% + 24px); }
 @media (max-height: 520px) { .boton-esp { width: 34px; height: 34px; padding: 2px; border-radius: 8px; } .barra-especiales { gap: 4px; top: calc(50% + 26px); } .recarga-esp { font-size: 11px; } }
 .col-ordenes { left: 8px; }
-.barra-gemas { left: 58px; }
+.barra-gemas { left: 74px; }
+@media (max-height: 760px) { .barra-gemas { left: 62px; } }
 @media (max-height: 520px) { .col-ordenes { left: 6px; } .barra-gemas { left: 48px; } }
 .panel-sel.modo-colocar .caja-colocar .col-colocar { flex: 1; align-items: center; justify-content: center; text-align: center; padding-right: 0; }
 .panel-sel.modo-colocar .caja-colocar .nombre-colocar { max-width: none; text-align: center; }
