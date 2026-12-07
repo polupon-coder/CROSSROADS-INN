@@ -6,10 +6,11 @@ import { Escena } from '../render/escena.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, silenciar, silenciado, ambiente, marcha } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
-import { urlActivo, miniatura } from '../activos.js';
+import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
 import { GEMA, GEMAS, usarGema, claseGema } from '../gemas.js';
+import { ESPECIAL, ESPECIALES, especialesDe, usarEspecial } from '../especiales.js';
 import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -108,6 +109,7 @@ export class Batalla {
     this.crearRotador();
     this.crearGemas();
     for (const g of GEMAS) this.efectoGema({ id: g.id, x: -300, z: -300, radio: 3 }, true); // compila sus materiales antes de la batalla
+    for (const e of ESPECIALES) this.efectoEspecial({ cat: e.cat, x: -300, z: -300, radio: 3, puntos: [{ x: -300, z: -300 }] }, true);
     this.escena.precalentarEfectos();
     this.construirMarcasModo();
     this.conectarEventos();
@@ -196,7 +198,7 @@ export class Batalla {
     this.btnCuad = h('button', { class: 'btn-icono' + (this.escena.terreno.conCuadricula ? ' activo' : ''), title: 'Cuadrícula (C)', onclick: () => this.alternarCuadricula() }, '#');
     const btnPantalla = h('button', { class: 'btn-icono', title: 'Pantalla completa', onclick: () => pantallaCompleta() }, '⛶');
     const btnGemas = h('button', { class: 'btn-icono btn-rombo', title: 'Diamantes', onclick: () => this.explicarGemas() });
-    btnGemas.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M12 2.5 21 12l-9 9.5L3 12z"/><path d="M3 12h18M12 2.5 8.5 12 12 21.5 15.5 12z" stroke-width="1.4"/></svg>';
+    btnGemas.innerHTML = `<img src="${ui('especial/diamantes')}" alt="" style="width:22px;height:22px;object-fit:contain">`;
     const btnAyuda = h('button', { class: 'btn-icono', title: 'Controles', onclick: () => this.ayuda.classList.toggle('oculto') }, '?');
     const btnSalir = h('button', { class: 'btn-icono', title: 'Abandonar la batalla', onclick: () => this.confirmarSalida() }, '✕');
     capa.append(h('button', { class: 'btn-atras volver-batalla', title: 'Volver al menú', onclick: () => this.confirmarSalida() }, '‹'));
@@ -627,6 +629,7 @@ export class Batalla {
       });
       r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
       r.on('gema', msg => usarGema(this.mundo, 1, msg.i, msg.x, msg.z));
+      r.on('esp', msg => usarEspecial(this.mundo, 1, msg.cat, msg.x || 0, msg.z || 0));
       r.on('vel', msg => this.cambiarVelocidad(+msg.v || 1));
       r.on('listo', () => { this.rivalListo = true; if (this.listoYo) { r.enviar({ t: 'empieza' }); this.arrancar(); } else this.aviso('El rival ya ha desplegado su ejército.', 'info', 'ico_activada'); });
     } else {
@@ -647,6 +650,7 @@ export class Batalla {
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
     m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
     m.on('gemaUsada', d => this.efectoGema(d));
+    m.on('especial', d => this.efectoEspecial(d));
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6);
@@ -686,7 +690,7 @@ export class Batalla {
     const val = [m.valorSuperviviente(0), m.valorSuperviviente(1)];
     setTimeout(() => {
       const fondo = h('div', { class: 'modal resultado' }, h('div', { class: 'caja-modal' },
-        h('img', { class: 'emblema-res', src: ui(gano ? 'ico_activada' : empate ? 'ico_escudo' : 'ico_calavera') }),
+        empate ? h('img', { class: 'emblema-res', src: ui('ico_escudo') }) : h('img', { class: 'general-vencedor', src: ui('general_' + m.equipos[r.ganador].raza), alt: '' }), // el general vencedor, de brazos cruzados
         h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : this.tipo === 'local' ? `¡GANA EL JUGADOR ${r.ganador + 1}!` : gano ? '¡VICTORIA!' : 'DERROTA'),
         h('p', { class: 'motivo' }, this.tipo === 'ia' ? r.motivo : r.motivo.replace(/^¡Has eliminado al general enemigo!$|^Tu general ha muerto\.$/, 'El general del ejército derrotado ha caído.').replace(/^¡Has capturado la bandera enemiga!$|^El enemigo ha capturado tu bandera\.$/, 'Bandera capturada.').replace(/^Ejército enemigo aniquilado\.$|^Ejército aniquilado\.$/, 'Un ejército ha sido aniquilado.')),
         h('table', { class: 'estadisticas' },
@@ -740,6 +744,7 @@ export class Batalla {
         this.cajaSel.style.display = 'none';
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
         else if (e.target === L && this.gemaSel != null) this.lanzarGema(e.offsetX, e.offsetY);
+        else if (e.target === L && this.espSel) this.lanzarEspecial(e.offsetX, e.offsetY);
         else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) { const p = this.escena.rayoTerreno(e.offsetX, e.offsetY); if (p) this.ordenarDestinos(this.destinosGrupo(p), false); }
         else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
         else if (e.target === L && this.partida.fase === 'batalla' && !e.shiftKey && [...this.seleccion].some(f => f.viva && f.equipo === this.equipo) && !this.formacionEn(e.offsetX, e.offsetY, true)) {
@@ -776,6 +781,7 @@ export class Batalla {
       if (movido) return;
       if (performance.now() - t0 > 550) { this.seleccion.clear(); this.infoEnemiga = null; this.firmaSel = null; return; } // pulsación larga: deseleccionar
       if (this.gemaSel != null) { this.lanzarGema(x, y); return; }
+      if (this.espSel) { this.lanzarEspecial(x, y); return; }
       if (this.modoOrden && this.seleccion.size) { this.ejecutarModoOrden(x, y, false); return; }
       const f = this.formacionEn(x, y);
       const sel = [...this.seleccion].filter(q => q.viva && q.equipo === this.equipo);
@@ -1090,7 +1096,54 @@ export class Batalla {
     this.barraGemas = h('div', { class: 'barra-gemas' }); this.capa.append(this.barraGemas);
     this.firmaGemas = '';
   }
+  // ---------- ataques especiales de cada tropa (barra derecha, simétrica a la de diamantes) ----------
+  actualizarEspeciales() {
+    if (!this.barraEsp) { this.barraEsp = h('div', { class: 'barra-especiales' }); this.capa.append(this.barraEsp); }
+    const lista = this.partida.fase === 'batalla' ? especialesDe(this.mundo, this.equipo) : [];
+    const firma = lista.map(e => e.cat + Math.ceil(e.falta)).join(',') + '|' + this.espSel;
+    if (firma === this.firmaEsp) return; this.firmaEsp = firma;
+    this.barraEsp.innerHTML = '';
+    for (const e of lista) {
+      const listo = e.falta <= 0;
+      const b = h('button', { class: 'boton-esp' + (listo ? ' listo' : '') + (this.espSel === e.cat ? ' activo' : ''), style: `--c:${e.color}`, title: tr(e.nombre) + ': ' + tr(e.desc),
+        onclick: () => {
+          if (!listo || this.partida.fase !== 'batalla') return; sonido('clic');
+          if (e.modo === 'objetivo') { this.espSel = this.espSel === e.cat ? null : e.cat; this.gemaSel = null; this.firmaEsp = ''; return; }
+          if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat: e.cat }); return; }
+          usarEspecial(this.mundo, this.equipo, e.cat, 0, 0);
+        } },
+        h('img', { src: ui('especial/' + e.cat), alt: '' }),
+        listo ? null : h('span', { class: 'recarga-esp' }, Math.ceil(e.falta)));
+      this.barraEsp.append(b);
+    }
+  }
+  lanzarEspecial(px, py) {
+    const p = this.escena.rayoTerreno(px, py), cat = this.espSel; this.espSel = null; this.firmaEsp = '';
+    if (!p || !cat) return;
+    if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat, x: p.x, z: p.z }); return; }
+    usarEspecial(this.mundo, this.equipo, cat, p.x, p.z);
+  }
+  efectoEspecial({ cat, x, z, radio, puntos }, mudo = false) {
+    const e = ESPECIAL[cat], E = this.escena, c = new THREE.Color(e.color).getHex();
+    for (const q of puntos) {
+      const y = this.mapa.alturaPaso(q.x, q.z);
+      E.onda(q.x, y, q.z, e.modo === 'objetivo' || cat === 'colosos' ? radio : 5, c, 0.9); E.onda(q.x, y, q.z, (radio || 5) * 0.55, 0xffffff, 0.5);
+      E.destello(q.x, y + 2, q.z, c, (radio || 5) * 1.4, 0.6); E.luzImpacto(q.x, y, q.z, c, 80, 0.7);
+      E.chispas(q.x, y + 1, q.z, c, 26, 7, 0.8, 1);
+      // el símbolo de la tropa se eleva y se desvanece sobre el punto
+      if (!mudo) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: textura('ui/especial/' + cat + '.webp', false), transparent: true, depthWrite: false, depthTest: false, fog: false }));
+        sp.position.set(q.x, y + 4, q.z); sp.renderOrder = 20; E.escena.add(sp);
+        let t = 0; const anim = () => { t += 0.03; sp.position.y = y + 4 + t * 5; sp.scale.setScalar(4 + t * 3); sp.material.opacity = Math.min(1, 3 * (1 - t)); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(sp); sp.material.dispose(); } }; anim();
+      }
+      if (cat === 'artilleria') for (let k = 0; k < 6; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 'bala', 2.2); }, k * 110);
+      if (cat === 'arcanistas') E.explosion(q.x, q.z, 'magia', radio, new THREE.Color(e.color));
+      if (cat === 'arqueros') for (let k = 0; k < 10; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.chispas(q.x + Math.cos(a) * r, y + 0.5, q.z + Math.sin(a) * r, 0xfff0c0, 6, 3, 0.4, 1); }, k * 60);
+    }
+    if (!mudo) sonido(cat === 'artilleria' || cat === 'colosos' ? 'explosion' : cat === 'arcanistas' ? 'especial' : 'orden', 1);
+  }
   actualizarGemas() {
+    this.actualizarEspeciales();
     const t = this.escena.reloj;
     for (const o of this.mallasGema || []) {
       o.grupo.visible = !o.g.cogida;

@@ -1,0 +1,44 @@
+// Ataques especiales: cada tipo de tropa tiene uno. Se lanza desde la barra de la derecha y luego
+// tarda en recargarse. Los de «objetivo» se apuntan en el mapa (como los diamantes); los de
+// «tropa» se aplican al momento sobre todas tus formaciones de ese tipo.
+export const ESPECIALES = [
+  { cat: 'infanteria', nombre: 'Muro de escudos', modo: 'tropa',    recarga: 45, dur: 8,  color: '#9fc4ff', desc: 'Tu infantería recibe la mitad de daño unos segundos.' },
+  { cat: 'lanceros',   nombre: 'Carga de picas',  modo: 'tropa',    recarga: 45, dur: 8,  color: '#ffd36a', desc: 'Tus lanceros golpean más fuerte unos segundos.' },
+  { cat: 'arqueros',   nombre: 'Lluvia de flechas', modo: 'objetivo', recarga: 40, radio: 7, dano: 55, color: '#ffe9a8', desc: 'Una andanada de flechas cae sobre una zona.' },
+  { cat: 'caballeria', nombre: 'Galope',          modo: 'tropa',    recarga: 40, dur: 7,  color: '#ffffff', desc: 'Tu caballería corre mucho más y carga con más fuerza.' },
+  { cat: 'arcanistas', nombre: 'Tormenta arcana', modo: 'objetivo', recarga: 50, radio: 6, dano: 80, color: '#c77dff', desc: 'Una explosión mágica en la zona elegida.' },
+  { cat: 'colosos',    nombre: 'Pisotón',         modo: 'tropa',    recarga: 45, radio: 6, dano: 60, color: '#e0b070', desc: 'Tus colosos golpean el suelo: dañan y apartan a los enemigos cercanos.' },
+  { cat: 'artilleria', nombre: 'Andanada',        modo: 'objetivo', recarga: 55, radio: 6, dano: 70, color: '#ff8a3b', desc: 'Varias balas caen a la vez sobre la zona elegida.' },
+];
+export const ESPECIAL = Object.fromEntries(ESPECIALES.map(e => [e.cat, e]));
+
+// Especiales que puede usar un equipo (los tipos de tropa vivos que tiene) y su recarga restante
+export function especialesDe(mundo, equipo) {
+  mundo.recargaEsp ||= [{}, {}];
+  const cats = new Set(mundo.formaciones.filter(f => f.equipo === equipo && f.viva && !f.esGeneral).map(f => f.cat));
+  return ESPECIALES.filter(e => cats.has(e.cat)).map(e => ({ ...e, falta: Math.max(0, (mundo.recargaEsp[equipo][e.cat] || 0) - mundo.t) }));
+}
+
+export function usarEspecial(mundo, equipo, cat, x, z) {
+  const e = ESPECIAL[cat]; if (!e) return false;
+  mundo.recargaEsp ||= [{}, {}];
+  if ((mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return false;
+  const mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
+  if (!mias.length) return false;
+  mundo.recargaEsp[equipo][cat] = mundo.t + e.recarga;
+  mundo.rejilla.limpiar();
+  for (const f of mundo.formaciones) for (const m of f.miembros) if (m.vivo) mundo.rejilla.meter(m);
+  const enemigosEn = (cx, cz, r, fn) => mundo.rejilla.cerca(cx, cz, r, s => { if (s.vivo && s.f.equipo !== equipo) { const d = Math.hypot(s.x - cx, s.z - cz); if (d < r) fn(s, d / r); } });
+  const t = mundo.t, puntos = [];
+  switch (cat) {
+    case 'infanteria': for (const f of mias) { f.escudoHasta = t + e.dur; puntos.push(f.centro); } break;
+    case 'lanceros': for (const f of mias) { f.atkMasHasta = t + e.dur; puntos.push(f.centro); } break;
+    case 'caballeria': for (const f of mias) { f.velMasHasta = t + e.dur; puntos.push(f.centro); } break;
+    case 'colosos': for (const f of mias) { const c = f.centro; puntos.push(c);
+      enemigosEn(c.x, c.z, e.radio, (s, u) => { mundo.aplicarDanio(s, e.dano * (1 - u * 0.5), null); const dx = s.x - c.x, dz = s.z - c.z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5; if (mundo.mapa.transitable(px, pz)) { s.x = px; s.z = pz; } }); } break;
+    default: // arqueros, arcanistas y artillería: daño en la zona elegida
+      enemigosEn(x, z, e.radio, (s, u) => mundo.aplicarDanio(s, e.dano * (1 - u * 0.45), null)); puntos.push({ x, z });
+  }
+  mundo.emit('especial', { cat, equipo, x, z, radio: e.radio || 4, puntos: puntos.map(p => ({ x: p.x, z: p.z })) });
+  return true;
+}

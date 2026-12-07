@@ -33,6 +33,7 @@ export function grabarEventos(mundo, buffer) {
   let golpes = 0;
   mundo.on('gema', d => buffer.push(['gema', { i: d.gema.i, equipo: d.equipo }]));
   mundo.on('gemaUsada', d => buffer.push(['gemaUsada', d]));
+  mundo.on('especial', d => buffer.push(['especial', d]));
   mundo.on('curacion', d => buffer.push(['curacion', { x: r1(d.x), z: r1(d.z), area: d.area }]));
   mundo.on('explosion', d => buffer.push(['explosion', { x: r1(d.x), z: r1(d.z), tipo: d.tipo, area: d.area, raza: d.raza }]));
   mundo.on('disparo', d => buffer.push(['disparo', { si: si.get(d.m), tipo: d.tipo }]));
@@ -48,6 +49,7 @@ function reproducirEventos(mundo, eventos, modo) {
     if (tipo === 'explosion') mundo.emit('explosion', d);
     else if (tipo === 'curacion') mundo.emit('curacion', d);
     else if (tipo === 'gemaUsada') mundo.emit('gemaUsada', d);
+    else if (tipo === 'especial') mundo.emit('especial', d);
     else if (tipo === 'gema' && mundo.gemas) mundo.emit('gema', { gema: mundo.gemas[d.i], equipo: d.equipo });
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });
     else if (tipo === 'golpe' && sol[d.si]) mundo.emit('golpe', { m: sol[d.si] });
@@ -71,6 +73,7 @@ export function instantanea(partida, extra) {
   const vis = [...m.visibles[1]].map(id => m.formaciones.findIndex(x => x.id === id)).filter(i => i >= 0);
   const est = { t: 'est', T: r2(m.t), fase: partida.fase, f, s, pr, vis, bj: m.bajas, fin: m.terminado || null, ...extra };
   if (m.gemas) { est.ge = m.gemas.map(g => g.cogida ? 1 : 0); est.inv = m.inventario; }
+  if (m.recargaEsp) est.re = m.recargaEsp;
   if (modo.sistemas.banderas) est.b = modo.sistemas.banderas.banderas.map(b => [ESTADOS_B.indexOf(b.estado), r1(b.x), r1(b.z), r1(b.tCaida), b.portador ? si.get(b.portador) : -1]);
   if (modo.sistemas.generales) est.g = modo.sistemas.generales.generales.map(g => g ? [r1(g.habilidad.listaEn), r1(g.habilidad.activaHasta)] : null);
   if (modo.sistemas.generales) est.gm = modo.sistemas.generales.muertes;
@@ -99,6 +102,7 @@ export function aplicarInstantanea(partida, est) {
     q.vivo = vivo; q.muerteT = s[b + 6];
     if (q._nuevo === undefined) { q.x = q.tx; q.z = q.tz; q._nuevo = false; }
   }
+  if (est.re) m.recargaEsp = est.re;
   if (est.ge && m.gemas) { est.ge.forEach((c, k) => { if (m.gemas[k]) m.gemas[k].cogida = !!c; }); m.inventario = est.inv; }
   m.proyectiles = est.pr.map(p => ({ tipo: PROY[p[0]], x0: p[1], z0: p[2], y0: p[3], x1: p[4], z1: p[5], y1: p[6], t: p[7], dur: p[8], arco: p[9], raza: p[10] }));
   m.visibles[1] = new Set(est.vis.map(i => m.formaciones[i] && m.formaciones[i].id));

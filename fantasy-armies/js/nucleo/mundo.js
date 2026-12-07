@@ -345,7 +345,7 @@ export class Mundo {
 
     // ---- moverse hacia el objetivo con separación ----
     let dx = tx - m.x, dz = tz - m.z; const d = Math.hypot(dx, dz);
-    const vmax = s.vel * f.mods.vel * f.velMult * (f.lentoHasta > this.t ? 0.4 : 1) * this.mapa.velocidadEn(m.x, m.z) * (f.movimiento ? 1.25 : 1.1);
+    const vmax = s.vel * f.mods.vel * f.velMult * (f.lentoHasta > this.t ? 0.4 : 1) * (f.velMasHasta > this.t ? 1.6 : 1) * this.mapa.velocidadEn(m.x, m.z) * (f.movimiento ? 1.25 : 1.1);
     let vx = 0, vz = 0;
     if (!quieto && d > 0.15) { const v = Math.min(vmax, d * 2.5); vx = dx / d * v; vz = dz / d * v; }
     // separación
@@ -453,7 +453,8 @@ export class Mundo {
     if (opciones.perfora) def *= 1 - opciones.perfora;
     let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
     if (m && m.f && this.fuerza) d *= this.fuerza[m.f.equipo] ?? 1;
-    if (fo.escudoHasta > this.t) d *= 0.5; // diamante protector
+    if (fo.escudoHasta > this.t) d *= 0.5; // diamante protector / muro de escudos
+    if (m && m.f && m.f.atkMasHasta > this.t) d *= 1.5; // carga de picas
     const deb = m && m.f && DEBILIDADES[fo.cat]; if (deb && deb[m.f.cat]) d *= deb[m.f.cat];
     // la caballería que golpea a lanceros de frente hace poco daño
     if (m && m.f && m.f.cat === 'caballeria' && fo.cat === 'lanceros') d *= 0.6;

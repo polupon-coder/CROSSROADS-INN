@@ -3,6 +3,7 @@
 import { DIFICULTADES } from '../datos.js';
 import { EstrategiaAniquilacion } from './estrategias.js';
 import { usarGema, GEMA } from '../gemas.js';
+import { especialesDe, usarEspecial } from '../especiales.js';
 
 export class IA {
   constructor(partida, equipo, dificultad = 'normal') {
@@ -18,6 +19,7 @@ export class IA {
     this.t = this.dif.reaccion * (0.8 + Math.random() * 0.4);
     this.estrategia.pensar();
     this.pensarGemas();
+    this.pensarEspeciales();
   }
 
   // Diamantes: ir a por los cercanos y usarlos con criterio
@@ -36,6 +38,18 @@ export class IA {
     } else {
       const blanco = this.enemigas.filter(f => !f.esGeneral || g.tipo === 'rayo').sort((a, b) => b.nVivos * (b.enCombate ? 1.5 : 1) - a.nVivos * (a.enCombate ? 1.5 : 1))[0];
       if (blanco && this.tropas.some(f => this.dist(f.centro, blanco.centro) < 45)) usarGema(m, this.equipo, 0, blanco.centro.x, blanco.centro.z);
+    }
+  }
+
+  // Ataques especiales: los de tropa cuando esa tropa combate; los de zona sobre el grupo enemigo más grande a tiro
+  pensarEspeciales() {
+    const m = this.mundo; if (Math.random() < 0.35) return;
+    for (const e of especialesDe(m, this.equipo)) {
+      if (e.falta > 0) continue;
+      const mias = this.tropas.filter(f => f.cat === e.cat);
+      if (e.modo === 'tropa') { if (mias.some(f => f.enCombate)) { usarEspecial(m, this.equipo, e.cat, 0, 0); return; } continue; }
+      const blanco = this.enemigas.filter(f => !f.esGeneral && mias.some(q => this.dist(q.centro, f.centro) < 40)).sort((a, b) => b.nVivos - a.nVivos)[0];
+      if (blanco) { usarEspecial(m, this.equipo, e.cat, blanco.centro.x, blanco.centro.z); return; }
     }
   }
 
