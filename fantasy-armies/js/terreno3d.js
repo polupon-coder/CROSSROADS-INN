@@ -261,7 +261,7 @@ if (t != 7 && t != 8) {
   if (uTono == 1) diffuseColor.rgb = vec3(lt) * vec3(0.86, 0.87, 0.92) * 0.72; // enanos: todo piedra gris
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
-  else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt) * (t == 3 ? 0.88 : 1.0) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
+  else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.46, 0.42, 0.4) : vec3(0.8, 0.85, 0.93)) * (0.9 + 0.25 * lt) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo
