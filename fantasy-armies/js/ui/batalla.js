@@ -145,6 +145,12 @@ export class Batalla {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
     this.cam.actualizar(dt);
     this.ajustarDesenfoque();
+    // historial de fuerza de cada ejército para la gráfica final
+    if (this.partida.fase === 'batalla' && !this.mundo.terminado) {
+      this.historia ||= [];
+      const t = this.mundo.t, u = this.historia[this.historia.length - 1];
+      if (!u || t - u[0] >= 2) this.historia.push([t, this.mundo.valorSuperviviente(0), this.mundo.valorSuperviviente(1)]);
+    }
     if (this.tipo === 'invitado') suavizar(this.mundo, dt);
     else if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
     // sonido de fondo: viento en batalla y pasos de las tropas propias que marchan
@@ -689,20 +695,15 @@ export class Batalla {
     const M = this.partida.modo.constructor;
     const val = [m.valorSuperviviente(0), m.valorSuperviviente(1)];
     setTimeout(() => {
+      this.historia ||= []; this.historia.push([m.t, val[0], val[1]]);
       const fondo = h('div', { class: 'modal resultado' }, h('div', { class: 'caja-modal' },
         empate ? h('img', { class: 'emblema-res', src: ui('ico_escudo') }) : h('img', { class: 'general-vencedor', src: ui('general_' + m.equipos[r.ganador].raza), alt: '' }), // el general vencedor, de brazos cruzados
-        h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : this.tipo === 'local' ? `¡GANA EL JUGADOR ${r.ganador + 1}!` : gano ? '¡VICTORIA!' : 'DERROTA'),
-        h('p', { class: 'motivo' }, this.tipo === 'ia' ? r.motivo : r.motivo.replace(/^¡Has eliminado al general enemigo!$|^Tu general ha muerto\.$/, 'El general del ejército derrotado ha caído.').replace(/^¡Has capturado la bandera enemiga!$|^El enemigo ha capturado tu bandera\.$/, 'Bandera capturada.').replace(/^Ejército enemigo aniquilado\.$|^Ejército aniquilado\.$/, 'Un ejército ha sido aniquilado.')),
-        h('table', { class: 'estadisticas' },
-          h('tr', {}, h('th', {}, ''), h('th', {}, RAZA[m.equipos[0].raza].nombre + (this.tipo === 'local' ? ' (J1)' : this.equipo === 0 ? ' (tú)' : '')), h('th', {}, RAZA[m.equipos[1].raza].nombre + (this.tipo === 'local' ? ' (J2)' : this.equipo === 1 ? ' (tú)' : ''))),
-          h('tr', {}, h('td', {}, 'Bajas sufridas'), h('td', {}, m.bajas[0]), h('td', {}, m.bajas[1])),
-          h('tr', {}, h('td', {}, 'Valor superviviente'), h('td', {}, val[0].toFixed(1)), h('td', {}, val[1].toFixed(1))),
-          h('tr', {}, h('td', {}, 'Duración'), h('td', { colspan: 2 }, fmtT(m.t)))),
-        h('p', { class: 'modo-res' }, M.nombre),
+        h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : gano ? '¡VICTORIA!' : 'DERROTA'),
         h('div', { class: 'botones' },
-          h('button', { class: 'btn btn-secundario', onclick: () => fondo.remove() }, 'Ver el campo'),
+          h('button', { class: 'btn btn-secundario', onclick: () => this.mostrarGrafica() }, 'Gráfica'),
           this.opciones.alRepetir ? h('button', { class: 'btn btn-secundario', onclick: () => { this.destruir(); this.opciones.alRepetir(); } }, 'Repetir') : null,
-          h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal'))));
+          h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal')),
+        h('button', { class: 'cerrar-panel cerrar-res', title: 'Ver el campo', onclick: () => fondo.remove() }, '✕')));
       this.capa.append(fondo);
     }, 1200);
   }
@@ -1159,6 +1160,23 @@ export class Batalla {
       this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: tr(claseGema(g)),
         onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-3d' }, h('span', { class: 'gema-giro' }, ...[0, 1, 2, 3].map(k => h('i', { class: 'cara c' + k })), ...[0, 1, 2, 3].map(k => h('i', { class: 'cara b' + k }))), h('span', { class: 'gema-aro' })), h('small', {}, claseGema(g))));
     });
+  }
+  // Gráfica de la batalla: fuerza de cada ejército a lo largo del tiempo
+  mostrarGrafica() {
+    const H = this.historia || [], m = this.mundo; if (!H.length) return;
+    const W = 520, AL = 240, pad = 34, tmax = Math.max(1, H[H.length - 1][0]), vmax = Math.max(1, ...H.map(q => Math.max(q[1], q[2])));
+    const X = t => pad + (W - pad - 10) * t / tmax, Y = v => AL - pad + -(AL - pad - 12) * v / vmax;
+    const col = e => RAZA[m.equipos[e].raza].color;
+    const linea = e => H.map((q, k) => (k ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[e + 1]).toFixed(1)).join(' ');
+    const svg = `<svg viewBox="0 0 ${W} ${AL}" width="100%" style="max-width:${W}px">
+      <line x1="${pad}" y1="${AL - pad}" x2="${W - 10}" y2="${AL - pad}" stroke="#8a7a5a"/><line x1="${pad}" y1="12" x2="${pad}" y2="${AL - pad}" stroke="#8a7a5a"/>
+      <text x="${W - 10}" y="${AL - 12}" fill="#cbb98d" font-size="12" text-anchor="end">${fmtT(tmax)}</text><text x="${pad - 6}" y="20" fill="#cbb98d" font-size="12" text-anchor="end">${Math.round(vmax)}</text>
+      ${[0, 1].map(e => `<path d="${linea(e)}" fill="none" stroke="${col(e)}" stroke-width="3" stroke-linejoin="round"/>`).join('')}</svg>`;
+    const caja = h('div', { class: 'caja-modal grafica' }, h('h2', {}, 'Fuerza de los ejércitos'));
+    const c = document.createElement('div'); c.innerHTML = svg; caja.append(c,
+      h('div', { class: 'leyenda' }, ...[0, 1].map(e => h('span', {}, h('i', { style: `background:${col(e)}` }), RAZA[m.equipos[e].raza].nombre + (e === this.equipo ? ' (tú)' : '')))),
+      h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: () => fondo.remove() }, 'Cerrar')));
+    const fondo = h('div', { class: 'modal' }, caja); this.capa.append(fondo);
   }
   // Ventana con lo que hace cada diamante
   explicarGemas() {

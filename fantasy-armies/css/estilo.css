@@ -673,3 +673,11 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 
 .resultado .general-vencedor { width: 120px; height: 150px; object-fit: cover; object-position: top; border-radius: 12px; border: 2px solid var(--oro-titulo); box-shadow: 0 6px 18px rgba(0,0,0,.6); }
 @media (max-height: 600px) { .resultado .general-vencedor { width: 64px; height: 80px; } }
+
+/* resultado simplificado: general grande, título y botones */
+.resultado .caja-modal { position: relative; }
+.resultado .general-vencedor { width: min(240px, 50vw); height: auto; aspect-ratio: 307 / 384; max-height: 46vh; }
+.cerrar-res { top: 8px; right: 8px; }
+.grafica .leyenda { display: flex; gap: 16px; justify-content: center; margin: 6px 0 10px; font-size: 14px; }
+.grafica .leyenda i { display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+@media (max-height: 600px) { .resultado .general-vencedor { width: auto; height: 46vh; } .grafica svg { max-height: 52vh; } }
