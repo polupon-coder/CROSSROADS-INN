@@ -13,7 +13,7 @@ const PERFIL = {
   otono:     { aves: 1.5, ave: 0x3a2618, bichos: ['liebre', 'raton', 'arana'] },
   selva:     { aves: 1.8, ave: 0x1f3a22, bichos: ['lagartija', 'arana', 'arana', 'raton'] },
   nieve:     { aves: 0.6, ave: 0x18181c, bichos: ['liebreNieve', 'liebreNieve', 'raton'] },
-  volcanico: { aves: 0.5, ave: 0x141010, bichos: ['arana', 'arana', 'raton', 'lagartija'] },
+  volcanico: { aves: 0.5, ave: 0x141010, bichos: ['salamandra', 'salamandra', 'salamandra', 'arana', 'raton', 'escarabajo', 'escarabajo'] },
   arena:     { aves: 0.6, ave: 0x3a2c22, bichos: ['lagartija', 'lagartija', 'arana', 'raton'] },
   piedra:    { aves: 0.7, ave: 0x26262a, bichos: ['raton', 'arana', 'lagartija'] },
 };
@@ -23,6 +23,8 @@ const BICHO = { // vel (m/s), salta: brincos de liebre, color
   liebre:      { vel: 6.5, tam: 1,   color: 0x8a6a48, salta: true },
   liebreNieve: { vel: 6.5, tam: 1,   color: 0xe6e8ee, salta: true },
   lagartija:   { vel: 3.8, tam: 1,   color: 0x5f7a3a },
+  salamandra:  { vel: 3.4, tam: 1.3, color: 0xe2581a, brilla: 0x9a2a04 }, // de las tierras volcánicas: se ve sobre la ceniza
+  escarabajo:  { vel: 1.5, tam: 1.4, color: 0xd08a1c, brilla: 0x5a2a00 },
 };
 
 export class Fauna {
@@ -106,15 +108,20 @@ export class Fauna {
 
   // ---------------- animalillos de suelo ----------------
   crearBicho(tipo) {
-    const d = BICHO[tipo], g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.9, flatShading: true });
+    const d = BICHO[tipo], g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: d.color, emissive: d.brilla || 0, roughness: 0.9, flatShading: true });
     const esf = (rx, ry, rz, x, y, z, m = mat) => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), m); e.scale.set(rx, ry, rz); e.position.set(x, y, z); g.add(e); return e; };
     const caja = (sx, sy, sz, x, y, z, ry = 0, rz = 0, m = mat) => { const c = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); c.position.set(x, y, z); c.rotation.set(0, ry, rz); g.add(c); return c; };
     if (tipo === 'raton') { esf(0.09, 0.07, 0.15, 0, 0.07, 0); esf(0.06, 0.055, 0.07, 0, 0.09, 0.15); caja(0.015, 0.015, 0.22, 0, 0.05, -0.24); }
     else if (tipo === 'arana') {
       esf(0.07, 0.05, 0.07, 0, 0.07, 0.05); esf(0.1, 0.08, 0.12, 0, 0.09, -0.11);
       for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) caja(0.2, 0.012, 0.012, sx * 0.12, 0.05, 0.1 - k * 0.06, sx * (0.5 - k * 0.33), sx * -0.4);
-    } else if (tipo === 'lagartija') { esf(0.06, 0.035, 0.18, 0, 0.04, 0); esf(0.045, 0.03, 0.06, 0, 0.045, 0.2); const c = caja(0.03, 0.02, 0.3, 0, 0.035, -0.32); c.rotation.y = 0.15;
+    } else if (tipo === 'lagartija' || tipo === 'salamandra') { esf(0.06, 0.035, 0.18, 0, 0.04, 0); esf(0.045, 0.03, 0.06, 0, 0.045, 0.2); const c = caja(0.03, 0.02, 0.3, 0, 0.035, -0.32); c.rotation.y = 0.15;
       for (const sx of [-1, 1]) for (const zz of [0.1, -0.1]) caja(0.12, 0.015, 0.02, sx * 0.08, 0.025, zz, 0, 0); }
+    else if (tipo === 'escarabajo') { // caparazón brillante, cabeza oscura y seis patitas
+      const os = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.8, flatShading: true });
+      esf(0.1, 0.07, 0.13, 0, 0.07, 0); esf(0.05, 0.04, 0.045, 0, 0.06, 0.14, os); caja(0.006, 0.03, 0.24, 0, 0.13, 0, 0, 0, os);
+      for (let k = 0; k < 3; k++) for (const sx of [-1, 1]) caja(0.13, 0.012, 0.012, sx * 0.1, 0.03, 0.07 - k * 0.07, sx * (0.4 - k * 0.4), sx * -0.3, os);
+    }
     else { // liebre
       esf(0.16, 0.15, 0.26, 0, 0.2, 0); esf(0.1, 0.1, 0.12, 0, 0.32, 0.22);
       for (const sx of [-1, 1]) caja(0.04, 0.22, 0.07, sx * 0.045, 0.48, 0.18, 0, sx * -0.12);

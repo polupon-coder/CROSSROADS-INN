@@ -8,7 +8,7 @@ import { Fauna } from '../render/fauna.js';
 import { Niebla } from '../render/niebla.js';
 import { Humo } from '../render/humo.js';
 import { CamaraRTS } from './camara.js';
-import { sonido, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
+import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
@@ -67,7 +67,7 @@ export class Batalla {
   colorDe(e) { return this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
   get rival() { return 1 - this.equipo; }
   ordenar(f, orden, encolar = false) {
-    if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonido('orden');
+    if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonidoTropa(f.cat, true);
     if (this.tipo === 'invitado') { if (this.red) this.red.enviar(codificarOrden(this.mundo, f, orden, encolar)); if (orden.tipo === 'formacion' || orden.tipo === 'postura') this.mundo.ordenar(f, orden); return; }
     this.mundo.ordenar(f, orden, encolar);
   }
@@ -464,7 +464,7 @@ export class Batalla {
   }
   tarjeta(f, propia) {
     const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : '') + (f.colocada === false ? ' por-colocar' : ''), title: f.nombre, 'data-id': f.id,
-      onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); },
+      onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonidoTropa(f.cat); },
       ondblclick: () => this.cam.centrarEn(f.centro.x, f.centro.z) });
     const img = h('img', { alt: '' });
     img.src = ui(`mini/mini_${f.raza}_${f.esGeneral ? 'general' : f.cat}`);
@@ -768,11 +768,11 @@ export class Batalla {
     m.on('especial', d => this.efectoEspecial(d));
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
-      sonido('golpe', vol(s.x, s.z) * 0.6);
+      sonido('golpe', vol(s.x, s.z) * 0.6, TONO_TROPA[s.f?.cat] || 1);
       if (obj) { this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.4, 0.18); this.escena.chispas(obj.x, obj.y + 1.1, obj.z, Math.random() < 0.5 ? 0xffe2a0 : 0xffa040, 5, 5, 0.3, 0.4); } // chispas de acero
     });
     m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
-    m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z)));
+    m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z), TONO_TROPA[s.f?.cat] || 1));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
@@ -895,7 +895,7 @@ export class Batalla {
       if (this.modoOrden && this.seleccion.size) { this.ejecutarModoOrden(x, y, false); return; }
       const f = this.formacionEn(x, y);
       const sel = [...this.seleccion].filter(q => q.viva && q.equipo === this.equipo);
-      if (f && f.equipo === this.equipo) { if (this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonido('clic'); }
+      if (f && f.equipo === this.equipo) { if (this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonidoTropa(f.cat); }
       else if (sel.length) this.clicOrden(x, y, false);
       else this.clicSeleccion(x, y, false);
     }, { passive: false });
@@ -962,7 +962,7 @@ export class Batalla {
     else if (mas) { if (this.seleccion.has(f)) this.seleccion.delete(f); else this.seleccion.add(f); }
     else this.seleccion = new Set([f]);
     this.firmaSel = null;
-    if (f) sonido('clic');
+    if (f) f.equipo === this.equipo ? sonidoTropa(f.cat) : sonido('clic');
   }
   seleccionCaja(a, b, mas) {
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);

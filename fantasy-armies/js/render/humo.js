@@ -57,7 +57,7 @@ export class Humo {
     s.visible = true; s.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
     const g = lava ? 0.22 + Math.random() * 0.12 : 0.78 + Math.random() * 0.12;
     s.material.color.setRGB(g, g * (lava ? 0.95 : 1), g * (lava ? 0.92 : 1.02)); s.material.rotation = Math.random() * 6.28;
-    s.userData = { v: 0, vida: lava ? 5 + Math.random() * 3 : 4.5 + Math.random() * 2.5, sube: lava ? 1.1 : 1.3, t0: lava ? 1.4 : 0.7, t1: lava ? 5.5 : 3.8, op: lava ? 0.85 : 0.9, gira: (Math.random() - 0.5) * 0.6 };
+    s.userData = { v: 0, vida: lava ? 5 + Math.random() * 3 : 4.5 + Math.random() * 2.5, sube: lava ? 1.1 : 1.3, t0: lava ? 1.4 : 0.7, t1: lava ? 5.5 : 3.8, op: lava ? 0.85 : 0.9, lava, g, gira: (Math.random() - 0.5) * 0.6 };
     this.vivas.push(s);
   }
 
@@ -74,6 +74,7 @@ export class Humo {
       s.position.x += vx * deriva * dt; s.position.z += vz * deriva * dt; s.position.y += u.sube * (1 - f * 0.6) * dt;
       const t = u.t0 + (u.t1 - u.t0) * Math.sqrt(f); s.scale.set(t, t, 1);
       s.material.rotation += u.gira * dt;
+      if (u.lava) { const k = Math.min(1, f * 0.75) ** 1.5; s.material.color.setRGB(1 - k * (1 - u.g * 1.6), 0.5 - k * (0.5 - u.g * 1.1), 0.14 + k * (u.g - 0.14)); } // anaranjado junto a la lava, gris ceniza al subir
       s.material.opacity = u.op * Math.min(1, f * 8) * (1 - f) * (1 - f * 0.3);
     }
   }

@@ -27,7 +27,7 @@ export class Niebla {
     if (!this.n) return;
     this.grupo = new THREE.Group(); escena.escena.add(this.grupo);
     const a = Math.random() * 6.28; this.viento = [Math.cos(a) * 0.9, Math.sin(a) * 0.9]; // m/s
-    const color = M.tono === 'nieve' ? 0xeef2f8 : M.tono === 'volcanico' ? 0x9a948e : M.tono === 'selva' || M.tono === 'bosque' ? 0xdfe8dc : 0xeceae4;
+    const color = M.tono === 'nieve' ? 0xeef2f8 : M.tono === 'volcanico' ? 0xb08a6e : M.tono === 'selva' || M.tono === 'bosque' ? 0xdfe8dc : 0xeceae4;
     const W = M.ancho + FUERA * 2, H = M.alto + FUERA * 2;
     const cuantos = Math.round(W * H / 900 * (0.45 + this.n * 0.8)); // repartidos por el campo y su alrededor
     for (let k = 0; k < cuantos; k++) {

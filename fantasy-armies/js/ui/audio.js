@@ -51,14 +51,25 @@ const MUESTRAS = {
   modo: ['magia-blanca', 0.3, 1.1, 0, 200],
   raza: ['grito', 0.3, 1, 0.08, 300],
   avanzar: ['desenvainar', 0.28, 1.25, 0, 150],
+  // cada tropa responde con su propio sonido al elegirla u ordenarle algo (grave las grandes, agudo las ligeras)
+  t_general: ['cuerno-guerra', 0.3, 1.25, 0, 300],
+  t_infanteria: ['desenvainar', 0.34, 0.95, 0.04, 200],
+  t_lanceros: ['espadas2', 0.26, 1.35, 0.04, 200],
+  t_caballeria: ['grito-carga', 0.26, 1.2, 0.04, 300],
+  t_arqueros: ['arco', 0.4, 1.3, 0.04, 200],
+  t_arcanistas: ['magia-blanca', 0.34, 1.45, 0.04, 200],
+  t_artilleria: ['tambor-golpe', 0.45, 0.8, 0.04, 250],
+  t_colosos: ['tambores-impacto', 0.42, 0.62, 0.03, 300],
 };
-function muestra(nombre, vol) {
+// tono de los golpes y disparos de cada tropa (multiplica la velocidad de la muestra)
+export const TONO_TROPA = { general: 0.9, infanteria: 1, lanceros: 1.18, caballeria: 0.86, arqueros: 1.12, arcanistas: 1.2, artilleria: 0.82, colosos: 0.58 };
+function muestra(nombre, vol, tono = 1) {
   const d = MUESTRAS[nombre]; if (!d) return false;
   const archivo = Array.isArray(d[0]) ? d[0][Math.floor(Math.random() * d[0].length)] : d[0];
   if (!buf[archivo]) return false;
   if (!limitar('m_' + nombre, d[4])) return true;
   const f = ctx.createBufferSource(), g = ctx.createGain();
-  f.buffer = buf[archivo]; f.playbackRate.value = d[2] * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
+  f.buffer = buf[archivo]; f.playbackRate.value = d[2] * tono * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
   f.connect(g); g.connect(maestro); f.start(); return true;
 }
 
@@ -87,10 +98,10 @@ function ruido(dur) {
 function limitar(nombre, cada) { const t = performance.now(); if (t - (ultimo[nombre] || 0) < cada) return false; ultimo[nombre] = t; return true; }
 
 // vol: 0..1 (atenuación por distancia a la cámara)
-export function sonido(nombre, vol = 1) {
+export function sonido(nombre, vol = 1, tono = 1) {
   if (SOLO_CLIC && nombre !== 'clic') return;
   if (silencio || vol < 0.03 || !iniciar() || ctx.state !== 'running') return;
-  if (muestra(nombre, vol)) return;
+  if (muestra(nombre, vol, tono)) return;
   const t = ctx.currentTime, g = ctx.createGain(); g.connect(maestro);
   if (nombre === 'golpe') {
     if (!limitar('golpe', 55)) return;
@@ -132,6 +143,13 @@ export function sonido(nombre, vol = 1) {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; o.connect(f); f.connect(g);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.1); g.gain.linearRampToValueAtTime(0.2, t + 0.8); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); o.start(t); o.stop(t + 1.35);
   }
+}
+
+// respuesta de una tropa al seleccionarla (o, algo más aguda, al recibir una orden)
+export function sonidoTropa(cat, orden = false) {
+  if (!MUESTRAS['t_' + cat]) return sonido(orden ? 'orden' : 'clic');
+  if (!limitar('tropa', 180)) return; // al ordenar a varias a la vez, responde solo la primera
+  sonido('t_' + cat, orden ? 0.85 : 1, orden ? 1.12 : 1);
 }
 
 // ---------- música de fondo (muy suave) ----------
