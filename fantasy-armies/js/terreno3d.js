@@ -138,8 +138,12 @@ export class Terreno3D {
     const CON_LOD = new Set(['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01']);
     const masUsados = re => { const c = {}; for (const o of M.objetos) if (re.test(o.t)) c[o.t] = (c[o.t] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]); };
     const enMapaA = masUsados(/^arbol/), enMapaR = masUsados(/^roca|^rocas|^piedra_/);
-    const arboles = (enMapaA.length ? enMapaA : [tipoArbol]).map(t => CON_LOD.has(t) ? t + '_lod' : t);
-    const rocas = (enMapaR.length ? enMapaR : [M.roca || 'roca_alta']).map(t => versionLigera(t, 'lod'));
+    // tamaño medio con que aparece cada tipo dentro del mapa: el exterior usa la misma proporción
+    const escalaMedia = t => { const l = M.objetos.filter(o => o.t === t); return l.length ? l.reduce((a, o) => a + (o.s || 1), 0) / l.length : null; };
+    const tiposA = enMapaA.length ? enMapaA : [tipoArbol], tiposR = enMapaR.length ? enMapaR : [M.roca || 'roca_alta'];
+    const arboles = tiposA.map(t => CON_LOD.has(t) ? t + '_lod' : t);
+    const rocas = tiposR.map(t => versionLigera(t, 'lod'));
+    const escA = tiposA.map(t => escalaMedia(t)), escR = tiposR.map(t => escalaMedia(t));
     const lista = [], sep = 5.5;
     // el exterior imita al mapa: misma proporción de rocas y árboles y densidad parecida
     const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;
@@ -158,8 +162,10 @@ export class Terreno3D {
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
-      if (rnd() < fr) lista.push({ t: rocas[Math.floor(rnd() * rocas.length)], x: px, z: pz, r: rnd() * 6.28, s: (0.7 + rnd() * 0.6) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) * (alta && crece === 1 ? 0.65 : 1) }); // algunas rocas mucho mayores
-      else lista.push({ t: arboles[Math.floor(rnd() * arboles.length)], x: px, z: pz, r: rnd() * 6.28, s: 1.1 + rnd() * 0.6 });
+      if (rnd() < fr) { const k = Math.floor(rnd() * rocas.length), base = escR[k];
+        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) }); } // algunas rocas mucho mayores
+      else { const k = Math.floor(rnd() * arboles.length), base = escA[k];
+        lista.push({ t: arboles[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.9 + rnd() * 0.45) : 1.1 + rnd() * 0.6 }); }
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
     this.decorado = lista;
