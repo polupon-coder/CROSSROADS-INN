@@ -406,11 +406,19 @@ if (uCuadricula > 0.0) {
   actualizarAgua() {
     const M = this.mapa, paso = 1, nx = Math.round(M.ancho / paso), nz = Math.round(M.alto / paso), y = M.nivelAgua;
     const pos = [], colr = [], uv = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+    // distancia a la orilla de cada nodo: aunque el fondo sea plano, el agua se oscurece hacia el centro
+    const W1 = nx + 1, orilla = new Float32Array(W1 * (nz + 1)).fill(99), cola = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) if (y - M.altura(i * paso, j * paso) <= 0.05) { orilla[j * W1 + i] = 0; cola.push(j * W1 + i); }
+    for (let h = 0; h < cola.length; h++) {
+      const q = cola[h], i = q % W1, j = (q - i) / W1, d = orilla[q] + paso; if (d > 24) continue;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a <= nx && b <= nz && orilla[b * W1 + a] > d) { orilla[b * W1 + a] = d; cola.push(b * W1 + a); }
+    }
     const nodo = (i, j) => {
       const q = j * (nx + 1) + i; if (id[q] >= 0) return id[q];
-      const x = i * paso, z = j * paso, prof = y - M.altura(x, z);
-      const a = Math.min(0.9, Math.max(0, prof / 1.4)); // 0 en la orilla → 0,9 en lo hondo
-      const k = Math.min(1, Math.max(0, prof / 2.6)); // tono: turquesa claro en lo somero → azul oscuro en lo hondo
+      const x = i * paso, z = j * paso, prof = y - M.altura(x, z), dor = orilla[q];
+      const ondula = 0.12 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04); // vetas de distinta profundidad
+      const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 5) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
+      const k = Math.min(1, Math.max(0, Math.max(prof / 2.6, Math.min(0.9, dor / 14)) + ondula * Math.min(1, dor / 3))); // tono: turquesa claro en lo somero → azul oscuro en lo hondo
       id[q] = pos.length / 3; pos.push(x, y, z); colr.push(1.12 - k * 0.72, 1.18 - k * 0.6, 1.05 - k * 0.25, a); uv.push(x / 10, z / 10);
       return id[q];
     };

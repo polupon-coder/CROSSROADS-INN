@@ -65,9 +65,11 @@ export class Fauna {
     for (let z = 2; z < M.alto - 2; z += 2) for (let x = 2; x < M.ancho - 2; x += 2) {
       if (M.tipoSuelo(x, z).lava) continue;
       const p = y - M.altura(x, z);
-      if (p > 0.45) this.hondo.push([x, z]);
+      if (p > 0.12) this.hondo.push([x, z, p]);
       if (p > 1.4) this.muyHondo.push([x, z]);
     }
+    // los peces prefieren lo hondo, pero si el agua es somera también nadan por ella
+    const hondos = this.hondo.filter(c => c[2] > 0.45); this.umbralPez = hondos.length > 8 ? 0.45 : 0.12; if (hondos.length > 8) this.hondo = hondos;
     if (!this.hondo.length) return;
     // peces: siluetas diminutas oscuras justo bajo la superficie, en grupitos
     const pg = new THREE.ConeGeometry(0.09, 0.42, 4); pg.rotateX(Math.PI / 2);
@@ -133,8 +135,8 @@ export class Fauna {
   suelo(dt, mundo) {
     const M = this.M, P = this.perfil;
     const lejosTropas = (x, z) => !mundo || !mundo.formaciones.some(f => f.viva && f.centro && Math.hypot(f.centro.x - x, f.centro.z - z) < 10);
-    if ((this.proxBicho -= dt) <= 0 && this.bichos.length < 14) {
-      this.proxBicho = 0.8 + Math.random() * 1.7;
+    if ((this.proxBicho -= dt) <= 0 && this.bichos.length < 28) {
+      this.proxBicho = 0.4 + Math.random() * 0.85;
       for (let intento = 0; intento < 12; intento++) {
         const x = 6 + Math.random() * (M.ancho - 12), z = 6 + Math.random() * (M.alto - 12);
         if (!M.transitable(x, z) || M.tipoSuelo(x, z).agua || !lejosTropas(x, z)) continue;
@@ -196,7 +198,7 @@ export class Fauna {
     for (const b of this.bancos) {
       b.a += b.giro * dt + Math.sin(this.t * 0.7 + b.x) * 0.4 * dt;
       const nx = b.x + Math.sin(b.a) * b.v * dt, nz = b.z + Math.cos(b.a) * b.v * dt;
-      if (M.nivelAgua - M.altura(nx, nz) < 0.45) { b.a += Math.PI * (0.6 + Math.random() * 0.4); } else { b.x = nx; b.z = nz; } // no se acercan a la orilla
+      if (M.nivelAgua - M.altura(nx, nz) < this.umbralPez) { b.a += Math.PI * (0.6 + Math.random() * 0.4); } else { b.x = nx; b.z = nz; } // no se acercan a la orilla
       for (let k = 0; k < 6 && i < N_PECES; k++) {
         const ox = Math.sin(k * 2.4 + this.t * 0.9) * 0.9 + (k % 3 - 1) * 0.5, oz = Math.cos(k * 1.7 + this.t * 0.8) * 0.9;
         p.set(b.x + ox, y, b.z + oz); e.set(0, b.a + Math.sin(this.t * 6 + k) * 0.25, 0); q.setFromEuler(e);
