@@ -742,3 +742,13 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .num-flotante.menos { color: #ff5a4a; }
 .num-flotante.mas { color: #7dff8a; }
 .num-flotante { z-index: 30 !important; font-size: 22px; }
+/* despliegue: sin barra de tropas hasta empezar la batalla */
+.panel-sel.vacio { display: none !important; }
+/* «Colocar» y la tropa con la misma letra */
+.panel-sel.modo-colocar .col-colocar .nombre-colocar { font-family: var(--titulo); font-size: 17px; color: var(--oro-claro); text-transform: none; letter-spacing: 0; opacity: 1; line-height: 1.15; }
+/* deshacer: abajo a la derecha, simétrico al botón de girar */
+.rotador.deshacer { left: auto !important; right: 14px !important; bottom: 14px; padding: 0; cursor: pointer; }
+@media (max-height: 520px) { .rotador.deshacer { right: 8px !important; bottom: 8px; } }
+/* «Completar ejército»: en el eje central, bajo el panel de colocar, con el estilo de «¡A la batalla!» */
+.btn.btn-principal.btn-completar { position: absolute; left: 50%; right: auto; top: calc(50% + 50px); transform: translateX(-50%); height: auto; min-height: 40px; min-width: 190px; padding: 6px 20px; font-size: 17px; z-index: 6; box-shadow: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+@media (max-height: 520px) { .btn.btn-principal.btn-completar { top: calc(50% + 44px); min-height: 34px; min-width: 160px; font-size: 15px; } }

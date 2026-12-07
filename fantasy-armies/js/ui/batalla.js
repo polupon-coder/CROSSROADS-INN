@@ -391,18 +391,19 @@ export class Batalla {
     // colocación por turnos: solo la miniatura de la tropa que toca, sus selectores y «Colocar resto»
     const colocando = this.partida.fase === 'despliegue' && this.porTurnos && this.turnoDespl !== -1;
     p.classList.toggle('modo-colocar', colocando);
+    p.classList.remove('vacio');
     if (colocando) {
       const f = sel.length === 1 && sel[0].colocada === false && sel[0].equipo === this.equipo ? sel[0] : null;
-      if (f) p.append(this.tarjeta(f, true), h('div', { class: 'col-colocar' }, h('div', { class: 'titulo-colocar' }, 'Colocar'), h('div', { class: 'nombre-colocar' }, f.nombre)));
+      if (f) p.append(this.tarjeta(f, true), h('div', { class: 'col-colocar' }, h('div', { class: 'nombre-colocar' }, 'Colocar'), h('div', { class: 'nombre-colocar' }, f.nombre)));
       if (this.panelDespliegue) this.panelDespliegue.remove();
       // «Completar»: botón aparte, a la derecha de la pantalla
-      if (!this.btnCompletar) this.btnCompletar = h('button', { class: 'btn-completar', onclick: () => this.colocarRestoAuto() }, 'Completar');
+      if (!this.btnCompletar) this.btnCompletar = h('button', { class: 'btn btn-principal btn-completar', onclick: () => this.colocarRestoAuto() }, 'Completar ejército');
       if (f && !this.btnBatalla.classList.contains('btn-batalla-centro')) this.capa.append(this.btnCompletar); else this.btnCompletar.remove();
       return;
     }
     if (this.btnCompletar) this.btnCompletar.remove();
-    {
-    }
+    p.classList.toggle('vacio', this.partida.fase === 'despliegue' && !!this.porTurnos);
+    if (this.partida.fase === 'despliegue' && this.porTurnos) return; // todo colocado: la barra de tropas sale al empezar la batalla
     // todas tus unidades, con su vida
     // durante el despliegue, el aviso de turno y sus botones van dentro de este panel (no tapan el mapa)
     if (this.partida.fase === 'despliegue' && this.panelDespliegue && !this.btnBatalla.classList.contains('btn-batalla-centro')) p.append(this.panelDespliegue);
@@ -526,7 +527,7 @@ export class Batalla {
     this.zonasDespliegue.add(...this.zonasSuelo, ...this.bordesZona);
     this.guiaColocar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     this.guiaColocar.setAttribute('class', 'guia-colocar');
-    this.guiaColocar.innerHTML = '<defs><marker id="punta-guia" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd34d"/></marker></defs><path class="trazo" marker-end="url(#punta-guia)"/><circle class="aro" r="14"/>';
+    this.guiaColocar.innerHTML = '<defs><marker id="punta-guia" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd34d"/></marker></defs><path class="trazo" marker-end="url(#punta-guia)"/><circle class="aro" r="8"/>';
     this.capa.append(this.guiaColocar);
     this.escena.escena.add(this.zonasDespliegue);
     const M = this.partida.modo.constructor;
@@ -551,7 +552,12 @@ export class Batalla {
     if (!this.porTurnos) return;
     for (const f of this.mundo.formaciones) if (!f.esGeneral) f.colocada = false; // el general ya está en su puesto
     this.turnoDespl = 0;
+    this.pilaColoc = [[], []];
     this.btnBatalla.disabled = true;
+    // deshacer colocación (abajo a la derecha, simétrico al botón de girar)
+    this.btnDeshacer = h('button', { class: 'rotador deshacer', title: 'Deshacer colocación', onclick: () => { sonido('clic'); this.deshacerColocacion(); } });
+    this.btnDeshacer.innerHTML = '<svg width="55%" height="55%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+    this.capa.append(this.btnDeshacer);
     this.panelDespliegue.querySelector('p').textContent = '';
     this.prepararTurno();
   }
@@ -591,6 +597,16 @@ export class Batalla {
     this.marcaAtaque(f); sonido('clic');
     this.finTurnoDespl();
   }
+  // Quita la última tropa que colocaste y vuelve a ser tu turno con ella.
+  deshacerColocacion() {
+    if (!this.porTurnos || this.partida.fase !== 'despliegue') return;
+    const e = this.equipo;
+    if (this.turnoDespl !== e && !(this.turnoDespl === -1 && this.tipo !== 'local')) return;
+    const f = this.pilaColoc[e].pop(); if (!f) return;
+    f.colocada = false;
+    if (this.turnoDespl === -1) { this.btnBatalla.classList.remove('btn-batalla-centro'); this.btnBatalla.remove(); this.btnBatalla.disabled = true; }
+    this.turnoDespl = e; this.prepararTurno(); this.firmaSel = null;
+  }
   finTurnoDespl() { this.turnoDespl = 1 - this.turnoDespl; this.prepararTurno(); }
   // Guía de colocación: tu zona parpadea con borde discontinuo y una flecha va del panel a ella.
   actualizarGuiaColocar() {
@@ -598,26 +614,33 @@ export class Batalla {
     const pendiente = this.pendientes ? this.pendientes(mio).length > 0 : true;
     (this.bordesZona || []).forEach((b, e) => { b.visible = e === mio && pendiente; b.material.opacity = 0.35 + 0.65 * pulso; b.material.dashOffset = -t * 3; });
     (this.zonasSuelo || []).forEach((g, e) => { g.children[0].material.opacity = e === mio && pendiente ? 0.12 + 0.16 * pulso : 0.1; });
+    if (this.btnDeshacer) { const e = this.equipo, puede = this.pilaColoc[e].length > 0 && (this.turnoDespl === e || (this.turnoDespl === -1 && this.tipo !== 'local')); this.btnDeshacer.style.display = puede ? '' : 'none'; }
     const svg = this.guiaColocar; if (!svg) return;
-    const p = this.panelSel, r = p && p.classList.contains('modo-colocar') && p.isConnected ? p.getBoundingClientRect() : null;
+    const p = this.panelSel, r0 = p && p.classList.contains('modo-colocar') && p.isConnected ? p.getBoundingClientRect() : null;
+    let r = r0;
+    if (r0 && this.btnCompletar && this.btnCompletar.isConnected) { const b = this.btnCompletar.getBoundingClientRect(); r = { left: Math.min(r0.left, b.left), top: Math.min(r0.top, b.top), right: Math.max(r0.right, b.right), bottom: Math.max(r0.bottom, b.bottom), width: 1 }; }
     if (!r || !r.width || !pendiente) { svg.style.display = 'none'; return; }
     const cr = this.capa.getBoundingClientRect(), W = cr.width, H = cr.height;
     const z = this.mapa.zonas.despliegue[mio], E = this.escena, M = this.mapa;
     const pr = { x0: r.left - cr.left - 40, y0: r.top - cr.top - 40, x1: r.right - cr.left + 40, y1: r.bottom - cr.top + 40 };
     const cz = E.proyectar(z.x + z.w / 2, M.alturaPaso(z.x + z.w / 2, z.z + z.h / 2), z.z + z.h / 2);
     let mejor = null, md = Infinity;
-    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
-      const x = z.x + z.w * (0.06 + 0.88 * i / 8), zz = z.z + z.h * (0.06 + 0.88 * j / 8);
+    // la flecha apunta al borde discontinuo de la zona (el punto del perímetro más cercano al panel)
+    const pcx = (pr.x0 + pr.x1) / 2, pcy = (pr.y0 + pr.y1) / 2;
+    for (let k = 0; k < 160; k++) {
+      const u = k / 40, lado = Math.floor(u), v = u - lado;
+      const x = lado === 0 ? z.x + z.w * v : lado === 1 ? z.x + z.w : lado === 2 ? z.x + z.w * (1 - v) : z.x;
+      const zz = lado === 0 ? z.z : lado === 1 ? z.z + z.h * v : lado === 2 ? z.z + z.h : z.z + z.h * (1 - v);
       const q = E.proyectar(x, M.alturaPaso(x, zz), zz);
       if (!q.visible || q.x < 30 || q.y < 50 || q.x > W - 30 || q.y > H - 30) continue;
       if (q.x > pr.x0 && q.x < pr.x1 && q.y > pr.y0 && q.y < pr.y1) continue;
-      const d = (q.x - cz.x) ** 2 + (q.y - cz.y) ** 2; if (d < md) { md = d; mejor = q; }
+      const d = (q.x - pcx) ** 2 + (q.y - pcy) ** 2; if (d < md) { md = d; mejor = q; }
     }
     if (!mejor) { svg.style.display = 'none'; return; }
     svg.style.display = '';
     const ox = (pr.x0 + pr.x1) / 2, oy = (pr.y0 + pr.y1) / 2, hw = (pr.x1 - pr.x0) / 2 - 36, hh = (pr.y1 - pr.y0) / 2 - 36;
     const dx = mejor.x - ox, dy = mejor.y - oy, k = Math.min(Math.abs(hw / (dx || 1e-6)), Math.abs(hh / (dy || 1e-6)));
-    const sx = ox + dx * k, sy = oy + dy * k, ex = mejor.x - dx / Math.hypot(dx, dy) * 18, ey = mejor.y - dy / Math.hypot(dx, dy) * 18;
+    const sx = ox + dx * k, sy = oy + dy * k, ex = mejor.x - dx / Math.hypot(dx, dy) * 6, ey = mejor.y - dy / Math.hypot(dx, dy) * 6;
     const mx = (sx + ex) / 2 - (ey - sy) * 0.18, my = (sy + ey) / 2 + (ex - sx) * 0.18;
     svg.querySelector('.trazo').setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
     const aro = svg.querySelector('.aro'); aro.setAttribute('cx', mejor.x.toFixed(1)); aro.setAttribute('cy', mejor.y.toFixed(1));
@@ -625,7 +648,7 @@ export class Batalla {
   colocarRestoAuto() {
     for (const e of [0, 1]) {
       const ant = this.equipo; this.equipo = e;
-      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; }
+      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); }
       this.equipo = ant;
     }
     this.prepararTurno();
@@ -655,6 +678,8 @@ export class Batalla {
     this.escena.escena.remove(this.zonasDespliegue);
     if (this.guiaColocar) this.guiaColocar.remove();
     if (this.btnCompletar) this.btnCompletar.remove();
+    if (this.btnDeshacer) this.btnDeshacer.remove();
+    this.panelSel.classList.remove('vacio');
     this.panelDespliegue.remove(); this.btnBatalla.remove();
     this.mundo.on('fin', r => this.fin(r));
     this.conectarEventosMundo();
@@ -1005,7 +1030,7 @@ export class Batalla {
         d.f.colocar(p.x, p.z, d.dir);
         for (const m of d.f.miembros) { m.y = this.mapa.alturaPaso(m.x, m.z); m.tx = m.x; m.tz = m.z; }
         if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(d.f), x: p.x, z: p.z, dir: d.dir, cols: d.f.cols });
-        if (d.f.colocada === false) { d.f.colocada = true; this.marcaDestino([d]); this.finTurnoDespl(); }
+        if (d.f.colocada === false) { d.f.colocada = true; this.pilaColoc[d.f.equipo].push(d.f); this.marcaDestino([d]); this.finTurnoDespl(); }
       }
       sonido('clic'); this.firmaSel = null;
       return;
