@@ -1810,7 +1810,7 @@ function setupCars(data, tex){
         const D = districtAt(x, z); if(!D || D.key !== key || (key === 'CT' && (z > 104 || z < -110)) || (key === 'PT' && z < 112) || !onRoad(x, z) || !onRoad(x - Math.cos(h)*1.6, z + Math.sin(h)*1.6) || VEH.some(o => Math.hypot(o.start.x - x, o.start.z - z) < 7)) continue;
         const g2 = makeMoto(); g2.userData.door = new THREE.Group(); g2.userData.noDecal = true; const v2 = newVehicle(g2, x, z, h, null); v2.moto = true; v2.seatHero = v.seatHero; v2.seatSide = v.seatSide; window.__motos.push(v2); done = true; } }
     window.__bikes = [];
-    { const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, -8.62, 52.6, 0, null); vb.leanZ = 0.24; vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); }   /* one right by where the game opens, against the wall on your pavement */
+    { const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, 8.62, 52.4, 0, null); vb.leanZ = -0.24; vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); }   /* one right by where the game opens, leant on the wall across the street */
     for(const key of ['OT', 'DT', 'CT', 'PT']){ let done = false;   /* and a bicycle propped at the kerb in every district */
       for(let t = 0; t < 400 && !done; t++){ const st = CITY.strips[Math.floor(mr()*CITY.strips.length)]; if(!st) break; const [x0, x1, z0, z1] = st, alongX = (x1 - x0) > (z1 - z0); if(Math.max(x1 - x0, z1 - z0) < 10) continue;
         const x = alongX ? x0 + (x1 - x0)*(0.2 + mr()*0.6) : (x0 + x1)/2, z = alongX ? (z0 + z1)/2 : z0 + (z1 - z0)*(0.2 + mr()*0.6), D = districtAt(x, z); if(!D || D.key !== key || (key === 'CT' && (z > 104 || z < -110)) || (key === 'PT' && z < 112)) continue;
@@ -1879,6 +1879,7 @@ function updateArrest(dt){ if(ARREST.t <= 0) return; ARREST.t -= dt; const c = A
   if(ARREST.t <= 0){ const v = player.inCar; if(v){ player.inCar = null; v.v = 0; v.doorOpen = 0.9; v.doorTarget = 0; placeCarBox(v); } const fine = Math.ceil(COINS*0.25); COINS -= fine; $('coinN').textContent = COINS; coinGoalCheck();
     state.flash = 1; toast(LANG === 'en' ? 'Arrested for car theft · fined ' + fine + ' ¢' : 'Detenido por robar un coche · multa de ' + fine + ' ¢', 3600);
     player.pos.set(START_P.x, groundHeight(START_P.x, START_P.z, 1), START_P.z); player.vel.set(0, 0, 0); hero.lock = 0; if(ARREST.cop){ ARREST.cop.held = false; } ARREST.cop = null; } }
+window.__enterCar = v => enterCar(v);
 function enterCar(v){ const p = player; if(v.driver || p.picking || v.moto) return enterCarNow(v);   /* a parked car: first he crouches at the door and works the lock */
   const d = carDoorWorld(v, DOOR_OUT); { const cx = v.g.position.x, cz = v.g.position.z; p.facing = Math.atan2(cx - p.pos.x, cz - p.pos.z); } p.vel.set(0, 0, 0); p.picking = { v, t:1.7, k:0 }; sndOnce('doorforce', 0.4, 1);   /* forcing the car door */
   if(hero.mixer && hero.actions.kneel) heroOneShot({ clip:'kneel', from:0.6, impact:0.6, end:Math.min(2.4, clipDur('kneel')), speed:1.1 }); theftSeen(); }
@@ -1908,7 +1909,7 @@ function updateDriving(dt){
   c.steer += (st*0.55 - c.steer)*Math.min(1, dt*4);
   if(thr > 0) c.v += thr*(c.v < 0 ? 12 : 7.5)*dt;
   else if(thr < 0) c.v += thr*(c.v > 0.3 ? 14 : 4)*dt;
-  c.v *= Math.exp(-(thr === 0 ? 0.7 : 0.12)*dt);
+  c.v *= Math.exp(-(thr === 0 ? (c.bike ? 0.2 : 0.7) : 0.12)*dt);   /* a bicycle freewheels on */
   if(keys.Space) c.v *= Math.exp(-4*dt);
   c.v = clamp(c.v, DRIVE.revV*(c.bike ? 0.3 : 1), DRIVE.maxV*(c.bike ? 0.38 : 1));   /* a bicycle goes at a pedalling pace */
   { const at = new V3(c.g.position.x, 1.6, c.g.position.z);   // now and then a comic sound over the car
@@ -7029,12 +7030,13 @@ function animateHero(dt){
     if(p.inCar){ const c = p.inCar; hero.g.position.copy(carDoorWorld(c, c.seatHero || SEAT_HERO)); hero.g.rotation.y = c.heading; hero.g.scale.setScalar(1); }   // full size, sitting up in the seat
     heroPlay('driving', { fade:0.25 }); hero.lock = 0; hero.mixer.update(dt);
     if(p.inCar.moto && hero.root){ const R = hero.root;   /* on the motorcycle he leans well into the bars, head up, arms reaching out to the grips */
-      for(const n of ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2']){ const b = R.getObjectByName(n); if(b) b.rotateX(0.24); }
+      for(const n of ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2']){ const b = R.getObjectByName(n); if(b) b.rotateX(p.inCar.bike ? 0.1 : 0.24); }   /* (sitting up on the roadster bicycle) */
       for(const n of ['mixamorigNeck', 'mixamorigHead']){ const b = R.getObjectByName(n); if(b) b.rotateX(-0.3); }
-      if(p.inCar.bike){ const c = p.inCar; c.pedal = (c.pedal || 0) + c.v*dt*2.4;   /* on the bicycle his legs turn the pedals, in step with the speed */
-        for(const [sd, off] of [['Left', 0], ['Right', Math.PI]]){ const up = R.getObjectByName('mixamorig' + sd + 'UpLeg'), lo = R.getObjectByName('mixamorig' + sd + 'Leg'), a = c.pedal + off;
-          if(up) up.rotateX(0.5 + Math.sin(a)*0.42); if(lo) lo.rotateX(-0.35 - (Math.cos(a)*0.5 + 0.5)*0.75); } }
       R.updateMatrixWorld(true);
+      if(p.inCar.bike){ const c = p.inCar; c.pedal = (c.pedal || 0) - c.v*dt*2.2;   /* on the bicycle each foot rides its pedal round the crank, in step with the speed */
+        for(const [sd, sx, off] of [['Left', 1, 0], ['Right', -1, Math.PI]]){ const up = R.getObjectByName('mixamorig' + sd + 'UpLeg'), lo = R.getObjectByName('mixamorig' + sd + 'Leg'), ft = R.getObjectByName('mixamorig' + sd + 'Foot'), a = c.pedal + off;
+          if(up && lo && ft) ikTwoBone(up, lo, ft, carDoorWorld(c, _gripV.set(sx*0.13, 0.32 + Math.sin(a)*0.16 + 0.07, 0.02 + Math.cos(a)*0.16))); }
+        R.updateMatrixWorld(true); }
       for(const [sd, gx] of [['Left', 0.3], ['Right', -0.3]]){ const u = R.getObjectByName('mixamorig' + sd + 'Arm'), l = R.getObjectByName('mixamorig' + sd + 'ForeArm'), h = R.getObjectByName('mixamorig' + sd + 'Hand'); if(u && l && h) ikTwoBone(u, l, h, carDoorWorld(p.inCar, p.inCar.bike ? _gripV.set(gx*0.95, 1.02, 0.3) : _gripV.set(gx, 1.08, 0.44))); } }
     return;
   }
@@ -8818,7 +8820,7 @@ function frame(now){
     cam.yaw = Math.sin(clockT*0.15)*0.5 + 0.35;
   }
   if(state.mode==='play' || state.mode==='title') updateTraffic(dt);
-  if(window.__bikes) for(const v of window.__bikes){ const L = v.g.userData.lean; if(!L) continue; const ridden = player.inCar === v || (player.entering && player.entering.v === v); L.rotation.z += ((ridden ? 0 : (v.leanZ ?? 0.14)) - L.rotation.z)*Math.min(1, rdt*6); }   /* parked, a bicycle leans on its wall or lamp; ridden, it stands up straight */
+  if(window.__bikes) for(const v of window.__bikes){ const L = v.g.userData.lean; if(!L) continue; const ridden = player.inCar === v || (player.entering && player.entering.v === v); L.rotation.z += ((ridden ? 0 : (v.leanZ ?? 0.14)) - L.rotation.z)*Math.min(1, rdt*6); if(!ridden && !v.driver){ const gy = groundHeight(v.g.position.x, v.g.position.z, v.g.position.y + 0.5); if(Math.abs(gy - v.g.position.y) > 0.005) v.g.position.y = gy; } }   /* standing on the pavement itself, never sunk into it */   /* parked, a bicycle leans on its wall or lamp; ridden, it stands up straight */
   updateCarDoors(rdt); updatePrompt();
   if(state.mode==='play'){ updateThrowables(dt); updateKick(dt); pedBlock(); updateArrest(dt); if(window.__updCross) window.__updCross(dt); updateBubbles(rdt); updateAnimals(dt); updateCityTick(rdt); }
   if((CITY.visT = (CITY.visT || 0) - rdt) <= 0){ CITY.visT = 0.25; updateDistricts(); }
