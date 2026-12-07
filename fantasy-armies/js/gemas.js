@@ -28,7 +28,10 @@ export function repartirGemas(mundo, semilla = 1) {
   const b0 = base(0), b1 = base(1);
   // punto despejado: libre y lejos de copas de árboles, rocas y edificios (para que el diamante se vea entero)
   const radioObj = o => { const d = OBJETO[o.t] || {}; return (/^arbol|casa_arbol/.test(o.t) ? 4.5 : d.ancho ? d.ancho / 2 : Math.max(2, (d.alto || 3) * 0.45)) * (o.s || 1) + 1.5; };
-  const despejado = (x, z) => M.transitable(x, z) && (M.objetos || []).every(o => Math.hypot(o.x - x, o.z - z) > radioObj(o));
+  // ni sobre un puente ni al borde del agua o la lava
+  const orilla = (x, z) => { for (let a = 0; a < 6.28; a += 0.52) if (M.tipoSuelo(x + Math.cos(a) * 3, z + Math.sin(a) * 3).agua) return true; return false; };
+  const enPuente = (x, z) => { const [i, j] = M.celdaDe(x, z); return M.esPuente && M.dentro(i, j) && M.esPuente[j * M.gw + i]; };
+  const despejado = (x, z) => M.transitable(x, z) && !enPuente(x, z) && !orilla(x, z) && (M.objetos || []).every(o => Math.hypot(o.x - x, o.z - z) > radioObj(o));
   const libreVisible = (x, z) => {
     for (let r = 0; r < 30; r += 1.5) for (let a = 0; a < 6.28; a += r ? 1.2 / r : 7) { const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (px > 3 && pz > 3 && px < M.ancho - 3 && pz < M.alto - 3 && despejado(px, pz)) return { x: px, z: pz }; }
     return M.puntoLibre(x, z);

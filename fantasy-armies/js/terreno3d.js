@@ -55,10 +55,16 @@ export class Terreno3D {
       if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
       const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; // dirección a lo largo del borde
       const [sx, sz] = desvio(x, z); // se desvía a un lado y a otro al alejarse
-      let n = 0; for (let k = -6; k <= 6; k++) if (fluidoEn(sx + ex * k * 2, sz + ez * k * 2)) n++;
-      return n / 13; // orillas anchas y suaves (sin paredes oscuras)
+      let n = 0; for (let k = -4; k <= 4; k++) if (fluidoEn(sx + ex * k * 2, sz + ez * k * 2)) n++;
+      return n / 9; // orillas suaves pero sin ensanchar el cauce
     };
     this.cauceExterior = cauce;
+    const cauceAgua = (x, z) => { // como cauce, pero solo agua (no lava)
+      if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
+      const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1, [sx, sz] = desvio(x, z);
+      let n = 0; for (let k = -4; k <= 4; k++) if (fluidoEn(sx + ex * k * 2, sz + ez * k * 2) === 7) n++;
+      return n / 9;
+    };
     // relieve del mapa → altura de los montículos exteriores
     let hm = 0, hm2 = 0; for (const v of M.alturas) { hm += v; hm2 += v * v; } hm /= M.alturas.length; const MONTES = 4 + Math.sqrt(Math.max(0, hm2 / M.alturas.length - hm * hm)) * 5;
     const altura = (x, z) => {
@@ -67,7 +73,11 @@ export class Terreno3D {
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
       sube += Math.min(1, d / 8) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
       const cc = cauce(x, z); sube *= 1 - Math.min(1, cc * 1.3); // el cauce sigue llano, con orillas en rampa suave
-      if (cc > 0) return Math.min(M.altura(bx, bz), M.nivelAgua + 0.6) * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
+      if (cc > 0) { // el lecho toma la hondura del cauce desviado (no la del borde recto): sin playas sobre el agua
+        const [sx, sz] = desvio(x, z), hc = M.altura(Math.min(Math.max(sx, 0), M.ancho), Math.min(Math.max(sz, 0), M.alto));
+        const lecho = fluidoDesv(x, z) === 8 ? Math.min(hc, M.altura(bx, bz)) : Math.min(hc, M.nivelAgua - 1.2);
+        return lecho * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
+      }
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
       return M.altura(bx, bz) + sube - 0.3 * Math.min(1, d / 6); // en el borde, a ras del campo (sin escalón)
     };
@@ -123,7 +133,7 @@ export class Terreno3D {
       const ap = [];
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
-        if (fuera(cx, cz) === 0 || fluidoDesv(cx, cz) !== 7 || cauce(cx, cz) < 0.3) continue;
+        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
         const y = M.nivelAgua;
         ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
       }
@@ -528,7 +538,7 @@ export async function modeloObjeto(t) {
   const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
-  if (/^roca/.test(t) && !/orca/.test(t)) for (const p of mod.partes) {
+  if (/^roca|^piedra_/.test(t) && !/orca/.test(t)) for (const p of mod.partes) {
     // rocas con la misma piedra y tono que caminos y acantilados (granito beige)
     const tg = textura('tex/granito_claro.webp').clone(); tg.repeat.set(0.22, 0.22); tg.needsUpdate = true; // textura más grande en las rocas
     p.mat.map = tg; p.mat.color.setRGB(1.12, 0.99, 0.8, THREE.SRGBColorSpace); p.mat.needsUpdate = true;

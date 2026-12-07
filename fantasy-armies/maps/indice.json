@@ -123,9 +123,9 @@
   "id": "cienaga-cuerdas",
   "archivo": "cienaga-cuerdas.json",
   "nombre": "Ciénaga de las Cuerdas",
-  "descripcion": "Pantano cruzado por dos canales profundos que se pasan por puentes de madera y cuerdas. El fango frena a las tropas.",
-  "ancho": 200,
-  "alto": 140
+  "descripcion": "Pantano cruzado en diagonal por dos canales profundos que se pasan por puentes de madera y cuerdas. El fango frena a las tropas.",
+  "ancho": 160,
+  "alto": 116
  },
  {
   "id": "rios-de-magma",
