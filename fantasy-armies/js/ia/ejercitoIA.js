@@ -66,8 +66,9 @@ export function ejercitoRival({ plantillaModo, raza, dificultad, mapa, presupues
     pl.arqueros = (pl.arqueros || 0) + 4 * (n('infanteria') + n('lanceros') + n('colosos')) / tot;
     pl.artilleria = (pl.artilleria || 0) + 3 * n('colosos') / tot;
   }
+  for (const c of ['infanteria', 'lanceros', 'caballeria', 'arqueros', 'arcanistas', 'artilleria', 'colosos']) pl[c] = Math.max(0.3, pl[c] || 0); // siempre hay de todo; la doctrina decide qué se repite
   for (const k in pl) pl[k] = Math.round(pl[k] * 100) / 100;
-  const ejercito = componerEjercito(pl, presupuesto, doctrina === 'equilibrada' || dificultad === 'dificil');
+  const ejercito = componerEjercito(pl, presupuesto, true);
   // despliegue: según la doctrina, con algo de azar
   const op = { muro: ['clasico', 'defensivo', 'izquierda', 'derecha'], tiradores: ['tiradores', 'defensivo', 'clasico'], carga: ['adelante', 'izquierda', 'derecha', 'reserva'],
     asedio: ['defensivo', 'clasico', 'tiradores'], titanes: ['adelante', 'clasico', 'izquierda', 'derecha'], equilibrada: DESPLIEGUES.map(d => d.id) }[doctrina];
