@@ -392,7 +392,7 @@ export class Batalla {
     }
     // todas tus unidades, con su vida
     // durante el despliegue, el aviso de turno y sus botones van dentro de este panel (no tapan el mapa)
-    if (this.partida.fase === 'despliegue' && this.panelDespliegue) p.append(this.panelDespliegue);
+    if (this.partida.fase === 'despliegue' && this.panelDespliegue && !this.btnBatalla.classList.contains('btn-batalla-centro')) p.append(this.panelDespliegue);
     const lista = h('div', { class: 'barra-ejercito' });
     for (const f of propias) lista.append(this.tarjeta(f, true));
     p.append(lista);
@@ -542,6 +542,7 @@ export class Batalla {
       if (this.tipo === 'local' && this.equipo !== 0) this.cambiarJugador();
       this.textoTurno('');
       const au = this.panelDespliegue.querySelector('.auto'); if (au) au.remove();
+      this.btnBatalla.classList.add('btn-batalla-centro'); this.capa.append(this.btnBatalla); this.panelDespliegue.remove(); this.firmaSel = null; // todo colocado: botón solo, en el centro
       this.seleccion.clear(); this.firmaSel = null; return;
     }
     if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
@@ -601,7 +602,7 @@ export class Batalla {
     if (this.partida.fase === 'batalla') return;
     this.partida.iniciar();
     this.escena.escena.remove(this.zonasDespliegue);
-    this.panelDespliegue.remove();
+    this.panelDespliegue.remove(); this.btnBatalla.remove();
     this.mundo.on('fin', r => this.fin(r));
     this.conectarEventosMundo();
     if ('ontouchstart' in window && matchMedia('(max-width: 1000px)').matches) pantallaCompleta(true);

@@ -681,3 +681,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .grafica .leyenda { display: flex; gap: 16px; justify-content: center; margin: 6px 0 10px; font-size: 14px; }
 .grafica .leyenda i { display: inline-block; width: 14px; height: 4px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
 @media (max-height: 600px) { .resultado .general-vencedor { width: auto; height: 46vh; } .grafica svg { max-height: 52vh; } }
+
+/* «¡A la batalla!» en el centro de la pantalla cuando ya está todo colocado */
+.btn.btn-principal.btn-batalla-centro { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; pointer-events: auto; min-width: 280px; min-height: 64px; font-size: 26px; animation: latido 1.6s ease-in-out infinite; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+@keyframes latido { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.05); } }
+@media (max-height: 600px) { .btn.btn-principal.btn-batalla-centro { min-width: 200px; min-height: 46px; font-size: 19px; } }
