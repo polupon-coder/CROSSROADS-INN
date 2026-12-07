@@ -200,6 +200,7 @@ export class Escena {
     this.animarFlechas(this.reloj);
     this.animarDestellos(dt);
     this.animarParticulas(dt);
+    this.animarFx(dt);
     if (this.extra) this.extra(dt);
     this.render();
   }
@@ -433,8 +434,9 @@ export class Escena {
     try { this.explosion(-300, -300, 'bala', 2); this.explosion(-300, -300, 'magia', 2); } catch (e) {}
     const rayo = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 4, 10, 1, true), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     rayo.position.y = y; this.escena.add(rayo);
+    const bola = this.mallaFx('bola', 0xffffff, 0.5); bola.position.y = y;
     this.renderer.compile(this.escena, this.camara);
-    this.escena.remove(rayo); rayo.geometry.dispose();
+    this.escena.remove(rayo); rayo.geometry.dispose(); this.quitarFx(bola);
   }
   luzImpacto(x, y, z, color, intensidad = 40, dur = 0.35) {
     this.prepararLuces();
@@ -489,5 +491,111 @@ export class Escena {
     return s;
   }
 
-  render() { this.renderer.render(this.escena, this.camara); }
+  render() {
+    const s = this._tem;
+    if (!s) return this.renderer.render(this.escena, this.camara);
+    const k = s.f * (1 - s.t / s.dur) ** 2, c = this.camara.position, dx = (Math.random() - 0.5) * k, dy = (Math.random() - 0.5) * k, dz = (Math.random() - 0.5) * k;
+    c.x += dx; c.y += dy; c.z += dz; this.renderer.render(this.escena, this.camara); c.x -= dx; c.y -= dy; c.z -= dz;
+  }
+
+  // ---------- efectos de los ataques especiales ----------
+  // Todo con MeshBasicMaterial aditivo y sprites (mismos programas de sombreado: sin recompilar en plena batalla).
+  fx(dur, paso, fin) { (this._fx ||= []).push({ t: 0, dur, paso, fin }); }
+  animarFx(dt) {
+    if (this._tem) { this._tem.t += dt; if (this._tem.t >= this._tem.dur) this._tem = null; }
+    if (!this._fx) return;
+    this._fx = this._fx.filter(f => { f.t += dt; const u = Math.min(1, f.t / f.dur); if (f.paso) f.paso(u, dt); if (u >= 1) { if (f.fin) f.fin(); return false; } return true; });
+  }
+  temblor(fuerza = 0.8, dur = 0.5) { const s = this._tem; if (!s || s.f * (1 - s.t / s.dur) < fuerza) this._tem = { f: fuerza, dur, t: 0 }; }
+  geoFx(n) {
+    this._gfx ||= {};
+    return this._gfx[n] ||= {
+      cupula: () => new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      tubo: () => new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0),
+      cono: () => new THREE.ConeGeometry(0.35, 1, 6).translate(0, 0.5, 0),
+      caja: () => new THREE.BoxGeometry(1, 1, 1),
+      anillo: () => new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2),
+      disco: () => new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2),
+      bola: () => new THREE.SphereGeometry(1, 12, 8),
+    }[n]();
+  }
+  mallaFx(geo, color, opacidad = 1) {
+    const m = new THREE.Mesh(this.geoFx(geo), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    m.renderOrder = 5; this.escena.add(m); return m;
+  }
+  quitarFx(m) { this.escena.remove(m); m.material.dispose(); }
+  // Cúpula de energía que se levanta y late (escudos)
+  cupula(x, y, z, r, color, dur = 1.8) {
+    const m = this.mallaFx('cupula', color, 0), borde = this.mallaFx('anillo', 0xffffff, 0);
+    m.position.set(x, y, z); borde.position.set(x, y + 0.15, z);
+    this.fx(dur, u => { const e = Math.min(1, u * 5), lat = 0.75 + 0.25 * Math.sin(u * 30);
+      m.scale.set(r * e, r * e * 0.8, r * e); borde.scale.setScalar(r * e * 1.02);
+      m.material.opacity = 0.42 * lat * (1 - u * u); borde.material.opacity = 0.9 * (1 - u); }, () => { this.quitarFx(m); this.quitarFx(borde); });
+  }
+  // Columna de luz que sube del suelo
+  columnaLuz(x, y, z, r, alto, color, dur = 1.2) {
+    const m = this.mallaFx('tubo', color, 0); m.position.set(x, y, z);
+    this.fx(dur, u => { m.scale.set(r * (1 + u * 0.3), alto * Math.min(1, u * 4), r * (1 + u * 0.3)); m.material.opacity = 0.55 * (1 - u); m.rotation.y += 0.05; }, () => this.quitarFx(m));
+  }
+  // Púas de luz que brotan del suelo alrededor de un punto
+  puas(x, y, z, r, color, n = 10, dur = 1) {
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 6.28 + Math.random() * 0.4, d = r * (0.35 + Math.random() * 0.65), al = 3 + Math.random() * 4;
+      const m = this.mallaFx('cono', color, 0); const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      m.position.set(px, this.mapa.alturaPaso(px, pz), pz); m.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+      const ret = Math.random() * 0.25;
+      this.fx(dur + ret, (u, dt) => { const v = Math.max(0, (u * (dur + ret) - ret) / dur); const sube = Math.min(1, v * 6); m.scale.set(1.3, al * sube * (1 - v * 0.5), 1.3); m.material.opacity = v > 0 ? 0.9 * (1 - v) : 0; }, () => this.quitarFx(m));
+    }
+  }
+  // Rayo zigzagueante que cae del cielo
+  rayo(x, y, z, color, alto = 30, dur = 0.45) {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const segs = [], pts = []; let px = x + (Math.random() - 0.5) * 6, pz = z + (Math.random() - 0.5) * 6;
+    for (let k = 0; k <= 9; k++) { const u = k / 9; pts.push(new THREE.Vector3(px + (x - px) * u + (k && k < 9 ? (Math.random() - 0.5) * 2.4 : 0), y + alto * (1 - u), pz + (z - pz) * u + (k && k < 9 ? (Math.random() - 0.5) * 2.4 : 0))); }
+    for (let k = 0; k < 9; k++) {
+      const a = pts[k], b = pts[k + 1], m = new THREE.Mesh(this.geoFx('caja'), mat); m.renderOrder = 6;
+      m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.35, 0.35, a.distanceTo(b) + 0.2); this.escena.add(m); segs.push(m);
+    }
+    this.fx(dur, u => { mat.opacity = (u < 0.3 ? 1 : (1 - u) * 1.4) * (0.6 + 0.4 * Math.random()); }, () => { for (const m of segs) this.escena.remove(m); mat.dispose(); });
+    this.destello(x, y + 1, z, 0xffffff, 6, 0.3);
+  }
+  // Proyectil que cae del cielo dejando estela y llama a alLlegar al tocar el suelo
+  caida(x0, y0, z0, x, y, z, color, dur, tam, alLlegar) {
+    const m = this.mallaFx('bola', color, 1); m.scale.setScalar(tam);
+    this.fx(dur, u => { const e = u * u; m.position.set(x0 + (x - x0) * u, y0 + (y - y0) * e, z0 + (z - z0) * u);
+      if (Math.random() < 0.8) this.particula(m.position.x, m.position.y, m.position.z, color, 0, 0, 0, tam * 2.6, 0.35, 0); },
+    () => { this.quitarFx(m); if (alLlegar) alLlegar(); });
+  }
+  // Varillas brillantes que caen en diagonal (lluvia de flechas)
+  lluvia(x, y, z, r, color, n = 40, dur = 1.1) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d, ty = this.mapa.alturaPaso(tx, tz);
+      const ret = Math.random() * dur * 0.6, vu = 0.32, sx = tx - 6, sy = ty + 22, sz = tz - 3;
+      const m = this.mallaFx('caja', color, 0); m.scale.set(0.12, 0.12, 2.6);
+      m.position.set(sx, sy, sz); m.lookAt(tx, ty, tz);
+      this.fx(ret + vu + 0.15, (u, dt) => { const t = u * (ret + vu + 0.15) - ret; if (t < 0) return; const v = Math.min(1, t / vu);
+        m.position.set(sx + (tx - sx) * v, sy + (ty - sy) * v, sz + (tz - sz) * v); m.material.opacity = v < 1 ? 1 : Math.max(0, 1 - (t - vu) / 0.15);
+        if (v >= 1 && !m.userData.toco) { m.userData.toco = 1; this.chispas(tx, ty + 0.2, tz, 0xfff4d0, 3, 3, 0.35, 0.35); } }, () => this.quitarFx(m));
+    }
+  }
+  // Remolino de partículas que sube en espiral
+  remolino(x, y, z, r, color, n = 30, dur = 1.3) {
+    const ps = [];
+    for (let k = 0; k < n; k++) { const sp = new THREE.Sprite(this.matParticula(color)); this.escena.add(sp); ps.push({ sp, a: k / n * 6.28 * 3, d: r * (0.5 + Math.random() * 0.6), h: Math.random() * 0.4, tam: 0.5 + Math.random() * 0.7 }); }
+    this.fx(dur, u => { for (const p of ps) { const a = p.a + u * 9, d = p.d * (1 - u * 0.6), hh = (p.h + u) * 9;
+      p.sp.position.set(x + Math.cos(a) * d, y + hh, z + Math.sin(a) * d); p.sp.scale.setScalar(p.tam * (1 - u)); } }, () => { for (const p of ps) this.escena.remove(p.sp); });
+  }
+  // Grietas incandescentes en el suelo
+  grietas(x, y, z, r, color, n = 9, dur = 1.6) {
+    for (let k = 0; k < n; k++) {
+      const a = k / n * 6.28 + Math.random() * 0.5, l = r * (0.6 + Math.random() * 0.6), m = this.mallaFx('caja', color, 0);
+      const mx = x + Math.cos(a) * l / 2, mz = z + Math.sin(a) * l / 2;
+      m.position.set(mx, this.mapa.alturaPaso(mx, mz) + 0.12, mz); m.rotation.y = -a; m.scale.set(0.01, 0.08, 0.35);
+      this.fx(dur, u => { m.scale.x = l * Math.min(1, u * 8); m.material.opacity = 0.95 * (1 - u); }, () => this.quitarFx(m));
+    }
+  }
+  // Escombros pesados que saltan
+  escombros(x, y, z, n = 16, color = 0x6b5a48) {
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 7; this.particula(x, y + 0.4, z, color, Math.cos(a) * v, 7 + Math.random() * 8, Math.sin(a) * v, 0.6 + Math.random() * 0.5, 1.2, 16); }
+  }
 }

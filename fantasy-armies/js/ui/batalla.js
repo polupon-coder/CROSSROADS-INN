@@ -1259,11 +1259,51 @@ export class Batalla {
         sp.position.set(q.x, y + 4, q.z); sp.renderOrder = 20; E.escena.add(sp);
         let t = 0; const anim = () => { t += 0.03; sp.position.y = y + 4 + t * 5; sp.scale.setScalar(4 + t * 3); sp.material.opacity = Math.min(1, 3 * (1 - t)); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(sp); sp.material.dispose(); } }; anim();
       }
-      if (cat === 'artilleria') for (let k = 0; k < 6; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 'bala', 2.2); }, k * 110);
-      if (cat === 'arcanistas') E.explosion(q.x, q.z, 'magia', radio, new THREE.Color(e.color));
-      if (cat === 'arqueros') for (let k = 0; k < 10; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.chispas(q.x + Math.cos(a) * r, y + 0.5, q.z + Math.sin(a) * r, 0xfff0c0, 6, 3, 0.4, 1); }, k * 60);
+      this.efectoCategoria(cat, q.x, y, q.z, radio || 5, c, mudo);
     }
+    if (!mudo) this.fogonazo(e.color, cat === 'colosos' || cat === 'artilleria' || cat === 'arcanistas' ? 0.5 : 0.3);
     if (!mudo) sonido({ infanteria: 'hechizo', lanceros: 'grito', caballeria: 'carga', arqueros: 'flecha', arcanistas: 'especial', colosos: 'sismo', artilleria: 'explosion' }[cat] || 'especial', 1);
+  }
+  // Efecto propio de cada ataque especial
+  efectoCategoria(cat, x, y, z, r, c, mudo) {
+    const E = this.escena, temb = (f, d) => { if (!mudo) E.temblor(f, d); };
+    switch (cat) {
+      case 'infanteria': // muro de escudos: cúpula azul que late, anillos que suben y chispas
+        E.cupula(x, y, z, 7, c, 2); E.columnaLuz(x, y, z, 6.5, 9, c, 1.1);
+        for (let k = 0; k < 3; k++) setTimeout(() => E.onda(x, y + k * 1.2, z, 7.5, 0xffffff, 0.6), k * 180);
+        E.chispas(x, y + 3, z, 0xdbe8ff, 30, 6, 0.6, 1.2); break;
+      case 'lanceros': // carga de picas: púas doradas que brotan y llamarada hacia arriba
+        E.puas(x, y, z, 7, c, 14, 1.1); E.columnaLuz(x, y, z, 4, 14, c, 0.9);
+        for (let k = 0; k < 18; k++) E.particula(x + (Math.random() - 0.5) * 8, y, z + (Math.random() - 0.5) * 8, 0xffe08a, 0, 10 + Math.random() * 8, 0, 0.7, 0.9, 4);
+        temb(0.35, 0.3); break;
+      case 'caballeria': // galope: torbellino de viento y polvo
+        E.remolino(x, y, z, 6, 0xffffff, 40, 1.4); E.remolino(x, y, z, 4, c, 20, 1.1);
+        for (let k = 0; k < 2; k++) setTimeout(() => E.onda(x, y, z, 10, 0xffffff, 0.7), k * 220);
+        for (let k = 0; k < 16; k++) { const a = Math.random() * 6.28; E.particula(x + Math.cos(a) * 3, y + 0.3, z + Math.sin(a) * 3, 0xb8a07a, Math.cos(a) * 9, 1.5, Math.sin(a) * 9, 1.4, 0.9, 1); }
+        temb(0.3, 0.4); break;
+      case 'arqueros': // lluvia de flechas que cae del cielo en diagonal
+        E.lluvia(x, y, z, r, 0xfff0b0, 55, 1.2);
+        setTimeout(() => E.onda(x, y, z, r, c, 0.6), 500); break;
+      case 'arcanistas': // tormenta arcana: rayos violetas, remolino y gran estallido
+        E.remolino(x, y, z, r, c, 36, 1.2); E.columnaLuz(x, y, z, r * 0.8, 20, c, 1.4);
+        for (let k = 0; k < 6; k++) setTimeout(() => { const a = Math.random() * 6.28, d = Math.random() * r; const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+          E.rayo(px, this.mapa.alturaPaso(px, pz), pz, k % 2 ? 0xffffff : c); E.chispas(px, this.mapa.alturaPaso(px, pz) + 0.5, pz, c, 10, 6, 0.6, 0.6); temb(0.4, 0.25); }, k * 120);
+        setTimeout(() => { E.explosion(x, z, 'magia', r, new THREE.Color(c)); E.cupula(x, y, z, r * 1.2, c, 0.8); E.luzImpacto(x, y, z, c, 120, 0.8); temb(0.9, 0.6); }, 760); break;
+      case 'colosos': // pisotón: grietas al rojo, ondas sucesivas, rocas y gran temblor
+        E.grietas(x, y, z, r * 1.3, 0xff9a40, 11, 1.8);
+        for (let k = 0; k < 4; k++) setTimeout(() => E.onda(x, y, z, r * (1.2 + k * 0.5), k % 2 ? 0xffffff : c, 0.7), k * 110);
+        E.escombros(x, y, z, 22); E.cupula(x, y, z, r * 1.1, c, 0.5);
+        for (let k = 0; k < 14; k++) { const a = Math.random() * 6.28; E.particula(x + Math.cos(a) * r * 0.5, y + 0.5, z + Math.sin(a) * r * 0.5, 0x9a8a70, Math.cos(a) * 6, 2, Math.sin(a) * 6, 2.2, 1.4, 0.5); }
+        temb(1.4, 0.8); break;
+      case 'artilleria': // andanada: proyectiles que caen con estela y estallan uno tras otro
+        for (let k = 0; k < 8; k++) setTimeout(() => { const a = Math.random() * 6.28, d = Math.random() * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, py = this.mapa.alturaPaso(px, pz);
+          E.caida(px - 14, py + 34, pz - 8, px, py, pz, 0xffb050, 0.55, 0.55, () => { E.explosion(px, pz, 'bala', 2.6); E.grietas(px, py, pz, 3, 0xff6a20, 5, 1); temb(0.7, 0.35); }); }, k * 140);
+        break;
+    }
+  }
+  // Destello de color en toda la pantalla
+  fogonazo(color, fuerza = 0.35) {
+    const d = h('div', { class: 'fogonazo', style: `--c:${color};--f:${fuerza}` }); this.capa.append(d); setTimeout(() => d.remove(), 900);
   }
   actualizarGemas() {
     this.actualizarEspeciales();
