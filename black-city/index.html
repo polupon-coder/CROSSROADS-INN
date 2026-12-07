@@ -8896,6 +8896,16 @@ ink.mat = new THREE.ShaderMaterial({
       float tone = smoothstep(mix(2.0, 0.8, uComic), mix(4.0, 1.8, uComic), dist) * (1.0 - smoothstep(30.0, 60.0, dist));
       float hatch = (dots*mix(0.09, 0.22, uComic) + lines*mix(0.07, 0.18, uComic)) * tone * (1.0 - isChar);   /* indoors a bolder halftone and hatching */
       vec3 col = post*(1.0 - hatch);
+      if(uComic > 0.0){   /* indoors, walls and ceiling shaded like a comic: flat value bands, diagonal hatching in the half-shadow, cross-hatching in the dark, the ceiling and the corners hatched darker */
+        float nc = 1.0 - isChar, band = floor(l*4.0 + 0.35)/4.0;
+        col = mix(col, col*(max(band, 0.08)/max(l, 0.001)), 0.32*uComic*nc);
+        float g1 = step(0.62, fract((p.x + p.y)/4.0)), g2 = step(0.62, fract((p.x - p.y)/4.0));
+        float mid = 1.0 - smoothstep(0.18, 0.42, l), deep = 1.0 - smoothstep(0.08, 0.2, l);
+        float top = smoothstep(0.62, 1.0, vUv.y), side = smoothstep(0.36, 0.5, abs(vUv.x - 0.5));
+        float cross = max(g1*max(mid, top*0.8), g2*max(deep, top*side*0.7));
+        col *= 1.0 - cross*0.2*uComic*nc*tone;
+        col *= 1.0 - top*0.18*uComic*nc;   /* the ceiling sits in shadow */
+      }
       { vec2 sc = vUv - 0.5; sc.x *= res.x/res.y; float er = smoothstep(0.42, 0.98, length(sc));   /* a halftone vignette: the dots swell towards the corners of the frame, like a printed comic panel */
         vec2 rq = vec2(p.x + p.y, p.x - p.y)*0.7071/6.5; float dq = length(fract(rq) - 0.5); float dt2 = 1.0 - smoothstep(0.0, 0.06, dq - 0.5*er); col *= 1.0 - dt2*er*0.2; }
       // the side turned away from the light becomes a flat inked shadow (stronger by day)
