@@ -47,12 +47,15 @@ export class Terreno3D {
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
-    // ríos, lagos y lava que tocan el borde continúan fuera del mapa en línea recta
+    // ríos, lagos y lava que tocan el borde continúan fuera del mapa serpenteando
     const fluidoEn = (x, z) => { const bx = Math.min(Math.max(x, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z, 0.5), M.alto - 0.5); const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)]; return t === 7 || t === 8 ? t : 0; };
+    const desvio = (x, z) => { const d = fuera(x, z), ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; const o = Math.sin(d * 0.07 + (ex ? z : x) * 0.013) * 11 * Math.min(1, d / 14); return [x - ex * o, z - ez * o]; };
+    const fluidoDesv = (x, z) => { const [a, b] = desvio(x, z); return fluidoEn(a, b); };
     const cauce = (x, z) => { // 0..1: cuánto cauce hay en la proyección sobre el borde (orillas suaves)
       if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
       const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; // dirección a lo largo del borde
-      let n = 0; for (let k = -6; k <= 6; k++) if (fluidoEn(x + ex * k * 2, z + ez * k * 2)) n++;
+      const [sx, sz] = desvio(x, z); // se desvía a un lado y a otro al alejarse
+      let n = 0; for (let k = -6; k <= 6; k++) if (fluidoEn(sx + ex * k * 2, sz + ez * k * 2)) n++;
       return n / 13; // orillas anchas y suaves (sin paredes oscuras)
     };
     this.cauceExterior = cauce;
@@ -86,7 +89,7 @@ export class Terreno3D {
     };
     const sueloFuera = (x, z) => {
       const d = fuera(x, z);
-      if (d > 0 && d < 90) { const fl = fluidoEn(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
+      if (d > 0 && d < 90) { const fl = fluidoDesv(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
       const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
       if (d < 10) return sueloEnBorde(x, z);
       if (d < 18) return ruido(x * 0.9, z * 0.9) * 4 + 10 > d ? sueloEnBorde(x, z) : lejos;
@@ -120,7 +123,7 @@ export class Terreno3D {
       const ap = [];
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
-        if (fuera(cx, cz) === 0 || fluidoEn(cx, cz) !== 7 || cauce(cx, cz) < 0.3) continue;
+        if (fuera(cx, cz) === 0 || fluidoDesv(cx, cz) !== 7 || cauce(cx, cz) < 0.3) continue;
         const y = M.nivelAgua;
         ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
       }
@@ -165,6 +168,8 @@ export class Terreno3D {
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
       if (rnd() < fr) { const k = Math.floor(rnd() * rocas.length), base = escR[k];
         lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) }); } // algunas rocas mucho mayores
+      else if (/roto/.test(tiposA[0]) && rnd() < 0.85) { const k = Math.floor(rnd() * rocas.length), base = escR[k]; // tocones: solo unos pocos fuera; el resto, rocas
+        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.85 + rnd() * 0.4) : 0.7 + rnd() * 0.6 }); }
       else { const k = Math.floor(rnd() * arboles.length), base = escA[k];
         lista.push({ t: arboles[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.9 + rnd() * 0.45) : 1.1 + rnd() * 0.6 }); }
     }
@@ -232,7 +237,7 @@ else if (t == 3) cs = muestra(tx3, tp * 0.085); else if (t == 4) cs = muestra(tx
 else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6 + vec2(uViento * 0.045, uViento * 0.026)).rgb * vec3(0.9, 0.42, 0.2); // la lava fluye else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
-float roca = (t == 7) ? 0.0 : step(abs(nrm.y), 0.72); // el lecho del agua nunca es roca oscura
+float roca = (t == 7 || t == 8) ? 0.0 : step(abs(nrm.y), 0.72); // el lecho del agua y la lava nunca son roca (sin facetas claras en sus orillas)
 vec2 pc = abs(nrm.x) > abs(nrm.z) ? vWPos.zy : vWPos.xy; // proyección según la cara: sin estiramientos
 vec3 cr = muestra(tx4, pc / 78.0) * vec3(1.16, 1.0, 0.77); // mismo tono que las rocas // desfiladeros de granito beige
 // variación amplia de tono (manchas de decenas de metros) para que caminos y acantilados no se vean iguales
@@ -533,6 +538,11 @@ export async function modeloObjeto(t) {
     let ymax = 0; const zl = mod.tam.z * 0.2;
     for (const p of mod.partes) { const a = p.geo.attributes.position; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 1.5 && Math.abs(a.getZ(i)) < zl) ymax = Math.max(ymax, a.getY(i)); }
     mod.cubierta = ymax || mod.tam.y * 0.6;
+  }
+  // casas: colores más suaves (menos saturación y contraste) para que no destaquen sobre el campo
+  if (/^casa_(humana|ruina)/.test(t)) for (const p of mod.partes) if (!p.mat.userData.suave) {
+    p.mat.userData.suave = true;
+    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.7) * 0.8 + 0.07; }'); };
   }
   // árboles: las caras que reciben el sol algo más claras, para remarcar el volumen de las copas
   if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {

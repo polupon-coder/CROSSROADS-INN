@@ -130,8 +130,8 @@
  {
   "id": "rios-de-magma",
   "archivo": "rios-de-magma.json",
-  "nombre": "Ríos de Magma",
-  "descripcion": "Tierra volcánica partida por dos ríos de lava y un lago de magma en el centro. Solo se cruza por puentes de madera.",
+  "nombre": "Cráteres de Magma",
+  "descripcion": "Tierra volcánica salpicada de cráteres de magma unidos por canales de lava que se cruzan por puentes de madera.",
   "ancho": 200,
   "alto": 140
  }
