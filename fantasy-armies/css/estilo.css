@@ -752,3 +752,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* «Completar ejército»: en el eje central, bajo el panel de colocar, con el estilo de «¡A la batalla!» */
 .btn.btn-principal.btn-completar { position: absolute; left: 50%; right: auto; top: calc(50% + 50px); transform: translateX(-50%); height: auto; min-height: 40px; min-width: 190px; padding: 6px 20px; font-size: 17px; z-index: 6; box-shadow: none; filter: drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
 @media (max-height: 520px) { .btn.btn-principal.btn-completar { top: calc(50% + 44px); min-height: 34px; min-width: 160px; font-size: 15px; } }
+/* colocar: caja (tropa + texto) y a su derecha «Completar ejército» */
+.panel-sel.modo-colocar { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 12px !important; }
+.panel-sel.modo-colocar .caja-colocar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 12px; background: rgba(20,22,34,.82); border: 1px solid rgba(240,181,69,.45); }
+.panel-sel.modo-colocar .btn.btn-principal.btn-completar { position: static; transform: none; zoom: 1; align-self: center; }
