@@ -6026,11 +6026,11 @@ const sfx = {
 
 /* ================= state & input ================= */
 const START = { x:-(ROAD + 1.4), z:62 };   // on the pavement (the flat's street door is placed by it)
-const START_P = { x:0.5, z:56.5 };   /* where the game opens: out in the middle of the street, just past the big puddle, his reflection in it */
+const START_P = { x:-7.4, z:53.3 };   /* where the game opens: on the corner of the pavement, the cross street ahead of him, the camera back along the pavement */
 const state = { mode:'title', introCam:true, time:0, kills:0, maxCombo:0, hitstop:0, shake:0, flash:0, bolt:0, nextBolt:12, alerted:new Set(), winAt:0 };
 const player = { pos:new V3(START_P.x,0,START_P.z), vel:new V3(), facing:0, grounded:true, hp:100, invuln:0, attackCD:0, counterCD:0,
   punchT:0, chain:0, chainT:0, heavy:false, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, walk:0, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 };
-const cam = { yaw:0, pitch:0.12, dist:11, cur:11, target:new V3(START_P.x,1.6,START_P.z) };
+const cam = { yaw:0, pitch:0.18, dist:7, cur:7, target:new V3(START_P.x,1.6,START_P.z) };
 
 const keys = {}; let jumpPressed = false, locked = false, dragMode = false, dragging = false;
 addEventListener('keydown', e => {
@@ -6336,6 +6336,7 @@ $('resumeBtn').addEventListener('click', () => { initAudio(); state.mode = 'play
 $('againBtn').addEventListener('click', () => { initAudio(); resetGame(); startGame(); });
 
 function startGame(){
+  if(state.time < 0.1){ cam.yaw = 0; player.facing = 0; }   /* the opening shot looks straight back along the pavement at him */
   state.mode = 'play'; showCard(null); ui.hud.hidden = false;
   if(!dragMode) requestLock();
   /* no words on screen at the start */
@@ -6358,7 +6359,7 @@ function resetGame(){
   if(typeof restoreHat === 'function') restoreHat();
   Object.assign(state, { time:0, kills:0, maxCombo:0, hitstop:0, shake:0, winAt:0, fellToDeath:false }); state.alerted = new Set();
   Object.assign(player, { hp:100, invuln:0, attackCD:0, counterCD:0, punchT:0, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, facing:Math.PI, grounded:true, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 });
-  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 11; cam.pitch = touchMode ? 0.3 : 0.16;
+  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 7; cam.pitch = touchMode ? 0.3 : 0.16;
   hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); }
   spawnEnemies(); if(window.__roofSpawn) window.__roofSpawn();
 }
@@ -7174,7 +7175,7 @@ function updateCamera(dt){
   if(IR){ const m = 0.38; p.pos.x = clamp(p.pos.x, IR.o.x - IR.w/2 + m, IR.o.x + IR.w/2 - m); p.pos.z = clamp(p.pos.z, IR.o.z - IR.d/2 + m, IR.o.z + IR.d/2 - m); }   /* the room's walls hold, whatever slips past the boxes */
   const combat = enemies.some(e => !e.dead && e.alert && e.dist < 9);
   let want = (combat ? 6.3 : 5.3) + (touchMode ? 0.9 : 0);
-  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 11; cam.pitch += (0.12 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
+  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 7; cam.pitch += (0.18 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
   if(IR || (INDOOR && INDOOR !== SEWER && INDOOR.w)) want = touchMode ? 3.6 : 3.2; if(p.inCar){ want = 8.5; if(performance.now() - (cam.lastInput||0) > 1200 && Math.abs(p.inCar.v) > 0.8) cam.yaw += angDiff(p.inCar.heading + (p.inCar.v < 0 ? 0 : Math.PI), cam.yaw)*Math.min(1, dt*2.2); }
   cam.dist += (want-cam.dist)*Math.min(1, dt*2);
   const sh = (combat || camera.aspect < 1 || p.inCar) ? 0.1 : 0.45;
