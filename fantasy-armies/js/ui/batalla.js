@@ -34,6 +34,7 @@ export function pantallaCompleta(forzar) {
 // Iconos de formación y postura (columna izquierda)
 const svgI = d => `<svg viewBox="0 0 32 32" width="22" height="22" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const pt = (x, y) => `<circle cx="${x}" cy="${y}" r="2.6" stroke="none"/>`;
+const FORMAS_UI = FORMACIONES.filter(f => f.id !== 'columna'); // la columna ya no se ofrece al jugador
 const ICONO_ORDEN = {
   linea: svgI([4, 10, 16, 22, 28].map(x => pt(x, 16)).join('')),
   bloque: svgI([9, 16, 23].flatMap(x => [9, 16, 23].map(y => pt(x, y))).join('')),
@@ -433,20 +434,12 @@ export class Batalla {
     const enemiga = !sel.length && this.infoEnemiga && this.infoEnemiga.viva ? this.infoEnemiga : null;
     if (!sel.length && !enemiga) return; // sin selección: solo la fila de unidades
     const ref = sel[0] || enemiga;
-    zona.append(h('div', { class: 'nombre-sel' + (enemiga ? ' enemiga' : '') }, sel.length > 1 ? `${sel.length} ×` : null, ' ', ref.nombre, ' · ', RAZA[ref.raza].nombre));
     if (!enemiga) {
-      const fila = h('div', { class: 'fila-ordenes' });
-      if (this.partida.fase === 'batalla') fila.append(
-        h('button', { class: 'btn-orden', title: 'Detener (X)', onclick: () => this.ordenSel({ tipo: 'detener' }) }, '■ Detener'));
-      const selFormacion = h('select', { class: 'sel-orden', title: 'Formación', onchange: e => this.ordenSel({ tipo: 'formacion', forma: e.target.value }) }, ...FORMACIONES.map(fo => h('option', { value: fo.id }, fo.nombre)));
-      selFormacion.value = ref.forma;
-      const selPostura = h('select', { class: 'sel-orden', title: 'Postura', onchange: e => this.ordenSel({ tipo: 'postura', postura: e.target.value }) }, ...POSTURAS.map(po => h('option', { value: po.id }, po.nombre)));
-      selPostura.value = ref.postura;
       this.columnaOrdenes(ref);
-      if (sel.some(f => f.esGeneral)) fila.append(h('button', { class: 'btn-orden oro', title: 'Habilidad del general (H)', onclick: () => this.usarHabilidad() }, '★ Habilidad'));
-      zona.append(fila);
+      if (!sel.some(f => f.esGeneral)) return;
+      zona.append(h('div', { class: 'fila-ordenes' }, h('button', { class: 'btn-orden oro', title: 'Habilidad del general (H)', onclick: () => this.usarHabilidad() }, '★ Habilidad')));
     } else {
-      zona.append(h('div', { class: 'barra grande' }, h('i', { class: 'vida', style: `width:${enemiga.fraccion * 100}%` })));
+      zona.append(h('div', { class: 'nombre-sel enemiga' }, ref.nombre, ' · ', RAZA[ref.raza].nombre), h('div', { class: 'barra grande' }, h('i', { class: 'vida', style: `width:${enemiga.fraccion * 100}%` })));
     }
     p.append(zona);
   }
@@ -457,7 +450,7 @@ export class Batalla {
     c.classList.toggle('oculto', !ref);
     if (!ref) return;
     const boton = (activo, titulo, icono, fn) => { const b = h('button', { class: 'btn-col' + (activo ? ' activo' : ''), title: titulo, onclick: () => { sonido('clic'); fn(); this.firmaSel = null; } }); b.innerHTML = icono; c.append(b); };
-    for (const fo of FORMACIONES) boton(ref.forma === fo.id, tr(fo.nombre) + ' (' + fo.tecla + ')', ICONO_ORDEN[fo.id], () => this.ordenSel({ tipo: 'formacion', forma: fo.id }));
+    FORMAS_UI.forEach((fo, k) => boton(ref.forma === fo.id, tr(fo.nombre) + ' (' + (k + 1) + ')', ICONO_ORDEN[fo.id], () => this.ordenSel({ tipo: 'formacion', forma: fo.id })));
     c.append(h('i', { class: 'sep-col' }));
     for (const po of POSTURAS) boton(ref.postura === po.id, tr(po.nombre), ICONO_ORDEN[po.id], () => this.ordenSel({ tipo: 'postura', postura: po.id }));
   }
@@ -909,7 +902,7 @@ export class Batalla {
       if (e.target.closest && e.target.closest('input,select,textarea')) return;
       if (e.code === 'Space') { e.preventDefault(); this.alternarPausa(); }
       else if (e.code === 'Tab' && this.tipo === 'local') { e.preventDefault(); this.cambiarJugador(); }
-      else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4') { const fo = FORMACIONES[+e.code.slice(-1) - 1]; this.ordenSel({ tipo: 'formacion', forma: fo.id }); }
+      else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { const fo = FORMAS_UI[+e.code.slice(-1) - 1]; this.ordenSel({ tipo: 'formacion', forma: fo.id }); }
       else if (e.code === 'Delete' || e.code === 'KeyX') this.ordenSel({ tipo: 'detener' });
       else if (e.code === 'KeyG') this.seleccionarGeneral(true);
       else if (e.code === 'KeyM') this.alternarMapa();

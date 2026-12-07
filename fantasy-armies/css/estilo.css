@@ -796,3 +796,14 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel .tarjeta.sel { border-color: #fff6a0 !important; }
 .fogonazo{position:absolute;inset:0;pointer-events:none;z-index:25;background:radial-gradient(circle at 50% 50%,transparent 30%,var(--c) 130%);opacity:var(--f);animation:fogonazo .9s ease-out forwards}
 @keyframes fogonazo{0%{opacity:var(--f)}100%{opacity:0}}
+/* círculo de giro arriba a la derecha; especiales más pequeños; órdenes pegadas a la izquierda y diamantes a su derecha */
+.rotador:not(.deshacer) { left: auto !important; right: 14px !important; top: 14px; bottom: auto; width: 56px; height: 56px; }
+@media (max-height: 520px) { .rotador:not(.deshacer) { right: 8px !important; top: 8px; width: 46px; height: 46px; } }
+.boton-esp { width: 46px; height: 46px; padding: 3px; border-radius: 10px; }
+.barra-especiales { gap: 5px; top: calc(50% + 24px); }
+@media (max-height: 520px) { .boton-esp { width: 34px; height: 34px; padding: 2px; border-radius: 8px; } .barra-especiales { gap: 4px; top: calc(50% + 26px); } .recarga-esp { font-size: 11px; } }
+.col-ordenes { left: 8px; }
+.barra-gemas { left: 58px; }
+@media (max-height: 520px) { .col-ordenes { left: 6px; } .barra-gemas { left: 48px; } }
+.panel-sel.modo-colocar .caja-colocar .col-colocar { flex: 1; align-items: center; justify-content: center; text-align: center; padding-right: 0; }
+.panel-sel.modo-colocar .caja-colocar .nombre-colocar { max-width: none; text-align: center; }
