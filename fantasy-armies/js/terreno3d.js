@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
+import './arcano.js';
 import { CELDA } from './mapa.js';
 
 // ---------- mapas de desplazamiento (relieve fino) ----------

@@ -222,6 +222,9 @@ export const OBJETOS = [
   { id: 'casa_humana_01', nombre: 'Casa humana 1', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
   { id: 'casa_humana_02', nombre: 'Casa humana 2', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
   { id: 'casa_humana_03', nombre: 'Casa humana 3', grupo: 'Edificios', alto: 9, bloqueo: 4.5 },
+  { id: 'obelisco_arcano', nombre: 'Obelisco arcano', grupo: 'Arcano', alto: 8.6, bloqueo: 1.4 },
+  { id: 'cristal_arcano', nombre: 'Cristales arcanos', grupo: 'Arcano', alto: 6.5, bloqueo: 2.6 },
+  { id: 'circulo_runas', nombre: 'Círculo de runas', grupo: 'Arcano', ancho: 20, bloqueo: 0 },
   { id: 'orcos_edificio_01', nombre: 'Fortaleza orca', grupo: 'Edificios', ancho: 16, bloqueo: 6.5 },
 ];
 export const OBJETO = Object.fromEntries(OBJETOS.map(o => [o.id, o]));

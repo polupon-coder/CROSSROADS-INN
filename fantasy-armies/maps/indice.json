@@ -102,5 +102,37 @@
   "descripcion": "Escenario creado con el editor.",
   "ancho": 200,
   "alto": 120
+ },
+ {
+  "id": "aldea-encrucijada",
+  "archivo": "aldea-encrucijada.json",
+  "nombre": "Aldea de la Encrucijada",
+  "descripcion": "Una aldea humana en el cruce de dos caminos: calles estrechas entre casas y una plaza empedrada en el centro.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "santuario-arcano",
+  "archivo": "santuario-arcano.json",
+  "nombre": "Santuario Arcano",
+  "descripcion": "Páramo orco con una plataforma arcana elevada en el centro: cuatro rampas, obeliscos y un cristal que la domina.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "cienaga-cuerdas",
+  "archivo": "cienaga-cuerdas.json",
+  "nombre": "Ciénaga de las Cuerdas",
+  "descripcion": "Pantano cruzado por dos canales profundos que se pasan por puentes de madera y cuerdas. El fango frena a las tropas.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "rios-de-magma",
+  "archivo": "rios-de-magma.json",
+  "nombre": "Ríos de Magma",
+  "descripcion": "Tierra volcánica partida por dos ríos de lava y un lago de magma en el centro. Solo se cruza por puentes de madera.",
+  "ancho": 200,
+  "alto": 140
  }
 ]
