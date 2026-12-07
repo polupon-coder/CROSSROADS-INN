@@ -70,5 +70,37 @@
   "descripcion": "Desierto: un valle de arena encajonado entre dos paredes de roca alta, con un estrechamiento en el centro.",
   "ancho": 130,
   "alto": 96
+ },
+ {
+  "id": "tierras-orcas",
+  "archivo": "tierras-orcas.json",
+  "nombre": "Tierras orcas",
+  "descripcion": "Escenario creado con el editor.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "bosque-de-verano",
+  "archivo": "bosque-de-verano.json",
+  "nombre": "Bosque de verano",
+  "descripcion": "Escenario creado con el editor.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "rio-quebrado",
+  "archivo": "rio-quebrado.json",
+  "nombre": "Río quebrado",
+  "descripcion": "Escenario creado con el editor.",
+  "ancho": 200,
+  "alto": 140
+ },
+ {
+  "id": "ruinas-olvidadas",
+  "archivo": "ruinas-olvidadas.json",
+  "nombre": "Ruinas olvidadas",
+  "descripcion": "Escenario creado con el editor.",
+  "ancho": 200,
+  "alto": 120
  }
 ]

@@ -50,17 +50,42 @@ export function repartirGemas(mundo, semilla = 1) {
   const anchoLat = Math.abs(vx) * M.ancho + Math.abs(vz) * M.alto;
   const enDespliegue = q => Z.some(z => q.x > z.x - 4 && q.x < z.x + z.w + 4 && q.z > z.z - 4 && q.z < z.z + z.h + 4);
   const dentro = q => q.x > 4 && q.z > 4 && q.x < M.ancho - 4 && q.z < M.alto - 4;
+  let cands = null;
   for (let k = 0; k < 3; k++) {
-    let par = null;
-    for (let intento = 0; intento < 40 && !par; intento++) {
+    let par = null, mejorC = Infinity;
+    for (let intento = 0; intento < 60 && mejorC > 0.04; intento++) {
       const a = (rnd() - 0.5) * L * 0.42, b = ((k - 1) * 0.3 + (rnd() - 0.5) * 0.18) * anchoLat;
       const p0 = { x: cx + ux * a + vx * b, z: cz + uz * a + vz * b }; if (!dentro(p0)) continue;
       const p = libreVisible(p0.x, p0.z), q = libreVisible(2 * cx - p.x, 2 * cz - p.z);
       if (!dentro(p) || !dentro(q) || enDespliegue(p) || enDespliegue(q)) continue;
       if (Math.hypot(q.x - (2 * cx - p.x), q.z - (2 * cz - p.z)) > 6) continue; // el gemelo tiene que caer en su sitio
       if (puntos.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 8 || Math.hypot(o.x - q.x, o.z - q.z) < 8)) continue;
-      if (!isFinite(largo(b0, p)) || !isFinite(largo(b1, p)) || !isFinite(largo(b0, q)) || !isFinite(largo(b1, q))) continue; // alcanzables por los dos
-      par = [p, q];
+      const l0p = largo(b0, p), l1p = largo(b1, p), l0q = largo(b0, q), l1q = largo(b1, q);
+      if (!isFinite(l0p) || !isFinite(l1p) || !isFinite(l0q) || !isFinite(l1q)) continue; // alcanzables por los dos
+      // justo: el camino real de cada ejército a «su» diamante de la pareja mide lo mismo (ríos y puentes incluidos)
+      const c = (Math.abs(l0p - l1q) + Math.abs(l1p - l0q)) / (l0p + l1q + l1p + l0q);
+      if (c < mejorC) { mejorC = c; par = [p, q]; }
+    }
+    // mapa sin simetría (p. ej. un río que obliga a rodear): la pareja se busca por caminos de igual longitud, no por espejo
+    if (mejorC > 0.08) {
+      if (!cands) {
+        cands = [];
+        for (let n = 0; n < 160 && cands.length < 70; n++) {
+          const a = (rnd() - 0.5) * L * 0.5, bl = (rnd() - 0.5) * 0.9 * anchoLat;
+          const p0 = { x: cx + ux * a + vx * bl, z: cz + uz * a + vz * bl }; if (!dentro(p0)) continue;
+          const p = libreVisible(p0.x, p0.z); if (!dentro(p) || enDespliegue(p)) continue;
+          const l0 = largo(b0, p), l1 = largo(b1, p); if (!isFinite(l0) || !isFinite(l1)) continue;
+          cands.push({ ...p, l0, l1, lat: (p.x - cx) * vx + (p.z - cz) * vz });
+        }
+      }
+      const objetivo = (k - 1) * 0.3 * anchoLat;
+      for (const p of cands) for (const q of cands) {
+        if (p === q || Math.hypot(p.x - q.x, p.z - q.z) < 16) continue;
+        if (puntos.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 8 || Math.hypot(o.x - q.x, o.z - q.z) < 8)) continue;
+        if (p.l0 > p.l1 || q.l1 > q.l0) continue; // p es el del ejército 0 y q el del 1
+        const c = (Math.abs(p.l0 - q.l1) + Math.abs(p.l1 - q.l0)) / (p.l0 + q.l1 + p.l1 + q.l0) + Math.abs(p.lat + q.lat - 2 * objetivo) / anchoLat * 0.08;
+        if (c < mejorC) { mejorC = c; par = [{ x: p.x, z: p.z }, { x: q.x, z: q.z }]; }
+      }
     }
     if (par) puntos.push(...par);
   }
