@@ -6,6 +6,11 @@ export function idioma() { return lang; }
 export function cambiarIdioma(l) { lang = l; try { localStorage.setItem('fa_idioma', l); } catch (e) {} document.documentElement.lang = l; }
 
 const EN = {
+  'No tendría efecto': 'It would have no effect', 'Entendido': 'Got it', 'Ataques especiales': 'Special attacks',
+  'Ninguna de tus tropas está herida en esa zona.': 'None of your troops is wounded in that area.', 'No hay tropas tuyas en esa zona para proteger.': 'There are none of your troops in that area to protect.',
+  'No hay enemigos en esa zona: el diamante se desperdiciaría.': 'There are no enemies in that area: the diamond would be wasted.', 'No hay enemigos en esa zona: el ataque se desperdiciaría.': 'There are no enemies in that area: the attack would be wasted.',
+  'Tus tropas de ese tipo no están combatiendo ahora.': 'Your troops of that type are not fighting right now.', 'Tu caballería está parada: dale una orden de mover o atacar primero.': 'Your cavalry is standing still: give it a move or attack order first.',
+  'No hay enemigos junto a tus colosos.': 'There are no enemies next to your colossi.', 'Aún se está recargando.': 'It is still recharging.',
   'vida': 'health', 'Diamantes': 'Diamonds', 'Ataque': 'Attack', 'Defensa': 'Defense',
   'Rubí de fuego': 'Fire Ruby', 'Zafiro de escarcha': 'Frost Sapphire', 'Esmeralda vital': 'Life Emerald', 'Topacio del rayo': 'Lightning Topaz', 'Amatista maldita': 'Cursed Amethyst', 'Diamante protector': 'Warding Diamond', 'Ónice sísmico': 'Seismic Onyx',
   'Lluvia de fuego: gran daño en área.': 'Rain of fire: heavy area damage.', 'Escarcha: daña y frena mucho a los enemigos.': 'Frost: damages and greatly slows enemies.', 'Curación: sana a tus tropas en área.': 'Healing: heals your troops in an area.', 'Rayo: daño enorme en un punto.': 'Lightning: huge damage on one spot.', 'Maldición: daño continuo durante unos segundos.': 'Curse: damage over a few seconds.', 'Escudo: tus tropas reciben la mitad de daño.': 'Shield: your troops take half damage.', 'Terremoto: daña y derriba en un área grande.': 'Earthquake: damages and knocks back in a large area.',

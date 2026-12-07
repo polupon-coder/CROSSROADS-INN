@@ -19,7 +19,23 @@ export function especialesDe(mundo, equipo) {
   return ESPECIALES.filter(e => cats.has(e.cat)).map(e => ({ ...e, falta: Math.max(0, (mundo.recargaEsp[equipo][e.cat] || 0) - mundo.t) }));
 }
 
+// ¿Tendría efecto el ataque especial? Devuelve null si sí, o el motivo por el que no.
+export function motivoEspecialInutil(mundo, equipo, cat, x, z) {
+  const e = ESPECIAL[cat]; if (!e) return 'Ataque desconocido.';
+  if ((mundo.recargaEsp && mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return 'Aún se está recargando.';
+  const mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
+  if (!mias.length) return 'No te quedan tropas de ese tipo.';
+  const enemigoCerca = (cx, cz, r) => mundo.formaciones.some(f => f.viva && f.equipo !== equipo && f.miembros.some(s => s.vivo && Math.hypot(s.x - cx, s.z - cz) < r));
+  switch (cat) {
+    case 'infanteria': case 'lanceros': return mias.some(f => f.enCombate) ? null : 'Tus tropas de ese tipo no están combatiendo ahora.';
+    case 'caballeria': return mias.some(f => f.orden && f.orden.tipo !== 'detener' || f.enCombate) ? null : 'Tu caballería está parada: dale una orden de mover o atacar primero.';
+    case 'colosos': return mias.some(f => enemigoCerca(f.centro.x, f.centro.z, e.radio)) ? null : 'No hay enemigos junto a tus colosos.';
+    default: return enemigoCerca(x, z, e.radio) ? null : 'No hay enemigos en esa zona: el ataque se desperdiciaría.';
+  }
+}
+
 export function usarEspecial(mundo, equipo, cat, x, z) {
+  if (motivoEspecialInutil(mundo, equipo, cat, x, z)) return false;
   const e = ESPECIAL[cat]; if (!e) return false;
   mundo.recargaEsp ||= [{}, {}];
   if ((mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return false;

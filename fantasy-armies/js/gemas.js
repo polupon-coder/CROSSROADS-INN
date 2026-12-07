@@ -84,6 +84,16 @@ export function pasoGemas(mundo, dt) {
   });
 }
 
+// ¿Tendría efecto el diamante ahí? Devuelve null si sí, o el motivo por el que no.
+export function motivoGemaInutil(mundo, equipo, i, x, z) {
+  const id = mundo.inventario && mundo.inventario[equipo][i]; if (!id) return 'No tienes ese diamante.';
+  const g = GEMA[id], r = g.radio;
+  const soldados = (amigos, f = () => true) => mundo.formaciones.some(fm => fm.viva && (amigos ? fm.equipo === equipo : fm.equipo !== equipo) && fm.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) < r && f(s)));
+  if (g.tipo === 'cura') return soldados(true, s => s.hp < s.f.s.hp * 0.98) ? null : 'Ninguna de tus tropas está herida en esa zona.';
+  if (g.tipo === 'escudo') return soldados(true) ? null : 'No hay tropas tuyas en esa zona para proteger.';
+  return soldados(false) ? null : 'No hay enemigos en esa zona: el diamante se desperdiciaría.';
+}
+
 // Usa el diamante número «i» del inventario del equipo en el punto (x, z).
 export function usarGema(mundo, equipo, i, x, z) {
   const id = mundo.inventario && mundo.inventario[equipo][i]; if (!id) return false;

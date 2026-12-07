@@ -9,8 +9,8 @@ import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../da
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
-import { GEMA, GEMAS, usarGema, claseGema } from '../gemas.js';
-import { ESPECIAL, ESPECIALES, especialesDe, usarEspecial } from '../especiales.js';
+import { GEMA, GEMAS, usarGema, claseGema, motivoGemaInutil } from '../gemas.js';
+import { ESPECIAL, ESPECIALES, especialesDe, usarEspecial, motivoEspecialInutil } from '../especiales.js';
 import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -211,7 +211,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnGemas, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, '⏸ ', h('b', {}, 'PAUSA'));
     capa.append(this.elPausa);
@@ -241,6 +241,12 @@ export class Batalla {
         h('li', {}, h('kbd', {}, 'G'), ': seleccionar general · ', h('kbd', {}, 'H'), ': habilidad del general'),
         h('li', {}, h('kbd', {}, 'M'), ': mapa'),
         h('li', {}, 'Doble clic en una unidad: centrar la cámara')),
+      h('h3', {}, 'Diamantes'),
+      h('p', {}, 'La primera tropa que pasa por encima de un diamante lo gana. Púlsalo en la barra de la izquierda y luego el punto del mapa.'),
+      h('ul', { class: 'lista-ayuda' }, ...GEMAS.map(g => h('li', {}, h('i', { class: 'gema-icono', style: `--c:${g.color}` }), h('b', {}, g.nombre), ' · ', claseGema(g), ': ', g.desc))),
+      h('h3', {}, 'Ataques especiales'),
+      h('p', {}, 'Cada tipo de tropa tiene uno en la barra de la derecha. Tras usarlo tarda en recargarse.'),
+      h('ul', { class: 'lista-ayuda' }, ...ESPECIALES.map(e => h('li', {}, h('img', { src: ui('especial/' + e.cat), alt: '' }), h('b', {}, e.nombre), ': ', e.desc))),
       h('button', { class: 'btn btn-secundario', onclick: () => this.ayuda.classList.add('oculto') }, 'Cerrar'));
     capa.append(this.ayuda);
   }
@@ -1111,6 +1117,7 @@ export class Batalla {
         onclick: () => {
           if (!listo || this.partida.fase !== 'batalla') return; sonido('clic');
           if (e.modo === 'objetivo') { this.espSel = this.espSel === e.cat ? null : e.cat; this.gemaSel = null; this.firmaEsp = ''; return; }
+          const mot = motivoEspecialInutil(this.mundo, this.equipo, e.cat, 0, 0); if (mot) return this.avisoInutil(mot);
           if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat: e.cat }); return; }
           usarEspecial(this.mundo, this.equipo, e.cat, 0, 0);
         } },
@@ -1122,6 +1129,7 @@ export class Batalla {
   lanzarEspecial(px, py) {
     const p = this.escena.rayoTerreno(px, py), cat = this.espSel; this.espSel = null; this.firmaEsp = '';
     if (!p || !cat) return;
+    const mot = motivoEspecialInutil(this.mundo, this.equipo, cat, p.x, p.z); if (mot) return this.avisoInutil(mot);
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat, x: p.x, z: p.z }); return; }
     usarEspecial(this.mundo, this.equipo, cat, p.x, p.z);
   }
@@ -1161,6 +1169,16 @@ export class Batalla {
       this.barraGemas.append(h('button', { class: 'boton-gema' + (this.gemaSel === i ? ' activo' : ''), style: `--c:${g.color}`, title: tr(claseGema(g)),
         onclick: () => { if (this.partida.fase !== 'batalla') return; this.gemaSel = this.gemaSel === i ? null : i; this.firmaGemas = ''; sonido('clic'); } }, h('span', { class: 'gema-3d' }, h('span', { class: 'gema-giro' }, ...[0, 1, 2, 3].map(k => h('i', { class: 'cara c' + k })), ...[0, 1, 2, 3].map(k => h('i', { class: 'cara b' + k }))), h('span', { class: 'gema-aro' })), h('small', {}, claseGema(g))));
     });
+  }
+  // Aviso que para el juego cuando un diamante o ataque especial no tendría efecto (no se gasta)
+  avisoInutil(motivo) {
+    if (this.raiz.querySelector('.modal.inutil')) return;
+    const pausaba = this.pausa; if (this.tipo !== 'invitado') this.alternarPausa(true);
+    sonido('alerta');
+    const cerrar = () => { fondo.remove(); if (!pausaba && this.tipo !== 'invitado') this.alternarPausa(false); };
+    const fondo = h('div', { class: 'modal inutil' }, h('div', { class: 'caja-modal' }, h('h2', {}, 'No tendría efecto'), h('p', {}, motivo),
+      h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: cerrar }, 'Entendido'))));
+    this.capa.append(fondo);
   }
   // Gráfica de la batalla: fuerza de cada ejército a lo largo del tiempo
   mostrarGrafica() {
@@ -1211,6 +1229,7 @@ export class Batalla {
   lanzarGema(px, py) {
     const p = this.escena.rayoTerreno(px, py); const i = this.gemaSel; this.gemaSel = null; this.firmaGemas = '';
     if (!p || i == null) return;
+    const mot = motivoGemaInutil(this.mundo, this.equipo, i, p.x, p.z); if (mot) return this.avisoInutil(mot);
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'gema', i, x: p.x, z: p.z }); return; }
     usarGema(this.mundo, this.equipo, i, p.x, p.z);
   }

@@ -686,3 +686,13 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .btn.btn-principal.btn-batalla-centro { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; pointer-events: auto; min-width: 280px; min-height: 64px; font-size: 26px; animation: latido 1.6s ease-in-out infinite; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
 @keyframes latido { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.05); } }
 @media (max-height: 600px) { .btn.btn-principal.btn-batalla-centro { min-width: 200px; min-height: 46px; font-size: 19px; } }
+
+/* ayuda: listas de diamantes y especiales; botón de girar la vista a la izquierda */
+.ayuda { max-height: calc(100vh - 90px); overflow-y: auto; }
+.lista-ayuda { list-style: none; padding: 0; } .lista-ayuda li { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; }
+.lista-ayuda img { width: 26px; height: 26px; object-fit: contain; } .lista-ayuda .gema-icono { width: 14px; height: 18px; flex: 0 0 auto; }
+.rotador { right: auto !important; left: 14px; }
+@media (max-height: 520px) { .rotador { left: 8px; } }
+.ayuda { z-index: 8; }
+.lista-ayuda li { display: block !important; }
+.lista-ayuda img, .lista-ayuda .gema-icono { display: inline-block; vertical-align: middle; margin-right: 6px; }

@@ -4,6 +4,7 @@ import { DIFICULTADES } from '../datos.js';
 import { EstrategiaAniquilacion } from './estrategias.js';
 import { usarGema, GEMA } from '../gemas.js';
 import { especialesDe, usarEspecial } from '../especiales.js';
+import { motivoGemaInutil } from '../gemas.js';
 
 export class IA {
   constructor(partida, equipo, dificultad = 'normal') {
@@ -34,10 +35,10 @@ export class IA {
     const id = inv[0], g = GEMA[id];
     if (g.tipo === 'cura' || g.tipo === 'escudo') {
       const herida = this.tropas.filter(f => (g.tipo === 'cura' ? f.fraccion < 0.6 : f.enCombate)).sort((a, b) => a.fraccion - b.fraccion)[0];
-      if (herida) usarGema(m, this.equipo, 0, herida.centro.x, herida.centro.z);
+      if (herida && !motivoGemaInutil(m, this.equipo, 0, herida.centro.x, herida.centro.z)) usarGema(m, this.equipo, 0, herida.centro.x, herida.centro.z);
     } else {
       const blanco = this.enemigas.filter(f => !f.esGeneral || g.tipo === 'rayo').sort((a, b) => b.nVivos * (b.enCombate ? 1.5 : 1) - a.nVivos * (a.enCombate ? 1.5 : 1))[0];
-      if (blanco && this.tropas.some(f => this.dist(f.centro, blanco.centro) < 45)) usarGema(m, this.equipo, 0, blanco.centro.x, blanco.centro.z);
+      if (blanco && this.tropas.some(f => this.dist(f.centro, blanco.centro) < 45) && !motivoGemaInutil(m, this.equipo, 0, blanco.centro.x, blanco.centro.z)) usarGema(m, this.equipo, 0, blanco.centro.x, blanco.centro.z);
     }
   }
 
