@@ -696,3 +696,14 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .ayuda { z-index: 8; }
 .lista-ayuda li { display: block !important; }
 .lista-ayuda img, .lista-ayuda .gema-icono { display: inline-block; vertical-align: middle; margin-right: 6px; }
+/* panel de colocar tropas: centrado abajo y en una sola fila */
+.panel-sel.modo-colocar { left: 50% !important; right: auto !important; transform: translateX(-50%); flex-direction: row !important; align-items: center !important; gap: 12px !important; padding: 8px 14px !important; }
+.panel-sel.modo-colocar .nombre-colocar { max-width: 110px; }
+.panel-sel.modo-colocar .tarjeta { margin-bottom: 0 !important; width: 64px !important; height: 64px !important; }
+.panel-sel.modo-colocar .fila-colocar { flex-direction: row !important; }
+.panel-sel.modo-colocar > .panel-despliegue { align-self: center !important; }
+/* panel inferior de tropas sin recortes y «¡A la batalla!» sin marco semitransparente */
+.panel-sel { max-height: none !important; }
+.panel-sel .barra-ejercito { padding: 4px 2px 6px; overflow-y: hidden; }
+.panel-sel .barra-ejercito .tarjeta { flex: 0 0 auto; }
+.btn.btn-principal.btn-batalla-centro { box-shadow: none !important; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); outline: none; }
