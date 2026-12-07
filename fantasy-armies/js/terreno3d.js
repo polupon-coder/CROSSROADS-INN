@@ -588,7 +588,7 @@ export async function modeloObjeto(t) {
   // casas: colores más suaves (menos saturación y contraste) para que no destaquen sobre el campo
   if (/^casa_(humana|ruina)/.test(t)) for (const p of mod.partes) if (!p.mat.userData.suave) {
     p.mat.userData.suave = true;
-    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.7) * 0.8 + 0.07; }'); };
+    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.92) * 0.92 + 0.1; }'); };
   }
   // árboles: las caras que reciben el sol algo más claras, para remarcar el volumen de las copas
   if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {

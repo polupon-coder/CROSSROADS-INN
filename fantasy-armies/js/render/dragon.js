@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cargarGLB } from '../activos.js';
 
-const ENVERGADURA = 18, VEL = 24, ALTURA = 16, ANTES = 6, DESPUES = 6;
+const ENVERGADURA = 7.5, VEL = 24, ALTURA = 16, ANTES = 6, DESPUES = 6;
 
 export class DragonVisual {
   constructor(escena) {
@@ -28,22 +28,26 @@ export class DragonVisual {
   float w = smoothstep(0.16, 0.9, ax);
   // alas extendidas en horizontal, paralelas al suelo (el modelo las tiene levantadas)
   float hs = ${(tam.y * 0.08).toFixed(4)};
-  float sube = max(0.0, transformed.y - hs) * w;
-  transformed.x += sign(transformed.x) * sube * 0.55;
-  transformed.z -= sube * 0.8;   // la membrana se abre hacia atrás: vista desde arriba
-  transformed.y -= sube * 0.95;
+  // la membrana del modelo está en vertical (plano x-y): se gira hacia atrás hasta quedar horizontal
+  float xn = transformed.x / ${(tam.x).toFixed(4)}; // el modelo no es simétrico: la cabeza está algo desplazada a +x
+  float wf = xn < 0.0 ? smoothstep(0.07, 0.095, -xn) : smoothstep(0.14, 0.17, xn);
+  if (xn < 0.0) wf = max(wf, smoothstep(0.035, 0.05, -xn) * (1.0 - smoothstep(0.215, 0.23, transformed.z / ${(tam.x).toFixed(4)}))); // garra del ala izquierda, junto a la cabeza
+  float d = max(transformed.y - hs, 0.0) * wf;
+  transformed.z -= d * 1.3;
+  transformed.y -= d * 0.96;
+  transformed.x += sign(transformed.x) * d * 0.4;
   // alas más grandes: se estiran hacia fuera y a lo largo
   transformed.x *= 1.0 + 0.75 * w;
   transformed.z *= 1.0 + 0.35 * w;
   // aleteo amplio: suben y bajan girando sobre el hombro
   float fl = sin(uAleteo);
-  transformed.y += fl * w * ${(tam.x * 0.45).toFixed(4)} * ax;
-  transformed.x *= 1.0 - 0.18 * w * abs(fl);`);
+  transformed.y += fl * w * ${(tam.x * 0.1).toFixed(4)} * ax;
+  transformed.x *= 1.0 - 0.04 * w * abs(fl);`);
         };
         mat.customProgramCacheKey = () => 'dragon';
         const m = new THREE.Mesh(geo, mat); m.castShadow = true; cuerpo.add(m);
       }
-      cuerpo.scale.setScalar(esc); cuerpo.rotation.x = 0.12; // algo inclinado hacia delante, en vuelo
+      cuerpo.scale.setScalar(esc); cuerpo.rotation.x = 0; // algo inclinado hacia delante, en vuelo
       this.boca = new THREE.Vector3(0, tam.y * 0.18 * esc, tam.z * 0.5 * esc);
       this.grupo.add(cuerpo);
     }).catch(() => {});
