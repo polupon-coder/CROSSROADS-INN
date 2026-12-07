@@ -951,7 +951,7 @@ district('DT', 'Downtown', [-102, 102, -360, -130], () => {
     for(const dz of [-1.6, 1.6]) for(const r of [-0.72, 0.72]) mk(new THREE.BoxGeometry(x1 - x0, 0.12, 0.1), new THREE.MeshStandardMaterial({ color:0x3a352d, roughness:0.5, metalness:0.7 }), 0, 7.62, LZ + dz + r);
     for(let x = x0 + 4; x < x1; x += 12){
       if(Math.abs(x) < 9) continue;
-      for(const cz of [LZ - 5.4, LZ + 5.4]){ mk(new THREE.BoxGeometry(0.5, 6.4, 0.5), steel, x, 3.2, cz).castShadow = true; addBox(x - 0.28, x + 0.28, cz - 0.28, cz + 0.28, 0, 6.6, 'col'); mk(new THREE.BoxGeometry(0.9, 0.3, 0.9), steel, x, 0.15, cz); }
+      for(const cz of [LZ - 5.4, LZ + 5.4]){ const wet = !inLand(x, cz), yb = wet ? -7 : 0;   /* out over the water the columns go on down into the sea */ mk(new THREE.BoxGeometry(0.5, 6.4 - yb, 0.5), steel, x, (6.4 + yb)/2, cz).castShadow = true; addBox(x - 0.28, x + 0.28, cz - 0.28, cz + 0.28, 0, 6.6, 'col'); if(!wet) mk(new THREE.BoxGeometry(0.9, 0.3, 0.9), steel, x, 0.15, cz); }
       mk(new THREE.BoxGeometry(0.4, 0.8, 11.2), steel, x, 6.1, LZ);
       bulbUnderL.push([x + 6, 5.8, LZ]);
     }
@@ -1184,7 +1184,7 @@ district('PT', 'El puerto', [-145, 265, 100, 340], () => {
   // quay edge: stone wall, a low curb with bollards, and an invisible rail except at the piers
   mk(new THREE.BoxGeometry(RIVER.x0+130, 4, 1.2), stoneMat, (RIVER.x0-130)/2, -2, WATER_Z+0.6);
   solid(-130, RIVER.x0, WATER_Z-0.5, WATER_Z, 0, 0.22, stoneMat, 'walk');
-  for(let x=-126; x<RIVER.x0-2; x+=8){ if((x > -10 && x < 10) || (x > 98 && x < 114)) continue; const b = mk(new THREE.CylinderGeometry(0.22, 0.28, 0.7, 10), ironMat, x, 0.35, WATER_Z-1.1); addBox(x-0.28, x+0.28, WATER_Z-1.38, WATER_Z-0.82, 0, 0.7, 'prop'); }
+  if(false) for(let x=-126; x<RIVER.x0-2; x+=8){ if((x > -10 && x < 10) || (x > 98 && x < 114)) continue; const b = mk(new THREE.CylinderGeometry(0.22, 0.28, 0.7, 10), ironMat, x, 0.35, WATER_Z-1.1); addBox(x-0.28, x+0.28, WATER_Z-1.38, WATER_Z-0.82, 0, 0.7, 'prop'); }
   for(const [a, b] of [[-130, -8], [8, 100], [112, RIVER.x0]]) addBox(a, b, WATER_Z-0.4, WATER_Z+0.4, 0, 3, 'wall');
   { /* the quay edge made visible: an iron railing along every stretch you cannot pass, and timber piers out over the water at the two gaps, railed both sides */
     const railM = new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.55, metalness:0.6 }), deckM = new THREE.MeshStandardMaterial({ map:(() => { const t = new THREE.TextureLoader().load('kb/w50_planks_c.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 6); return t; })(), color:0x8a7a66, roughness:0.9 }), RP = [], m4p = new THREE.Matrix4(), qp = new THREE.Quaternion();
@@ -1485,7 +1485,8 @@ const L_Z = -45;   /* the elevated line runs right down the middle of the cross 
     put(0, 7.55, L_Z + dz, LH*2, 0.08, 0.08); }   /* and a handrail on top */
   for(const tz of [-1.8, 1.8]){ for(const r of [-0.72, 0.72]) put(0, 7.52, L_Z + tz + r, LH*2, 0.12, 0.1); for(let x = -LH; x < LH; x += 0.7) put(x, 7.47, L_Z + tz, 0.22, 0.06, 2.0); }   /* two tracks: rails on their ties */
   for(let x = -LH + 6; x < LH; x += 12) for(const dz of [-6.85, 6.85]){   /* back on the pavement, the footing clear of the kerbstones */ const xx = Math.abs(x) < 10 ? Math.sign(x || 1)*7 : x, z = L_Z + dz;   /* built-up columns at the kerbs, every 12 m */
-    put(xx, 0.43, z, 0.9, 0.5, 0.9); put(xx, 0.74, z, 0.75, 0.12, 0.75);   /* concrete footing and base plate */
+    if(!inLand(xx, z)){ put(xx, -3.4, z, 0.42, 8.2, 0.42); put(xx, -3.4, z, 0.5, 8.2, 0.5); }   /* over the water: the column carried on down into the sea */
+    else { put(xx, 0.43, z, 0.9, 0.5, 0.9); put(xx, 0.74, z, 0.75, 0.12, 0.75); }   /* concrete footing and base plate */
     put(xx, 3.1, z, 0.42, 4.8, 0.42); for(const [ox, oz] of [[0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.25]]) put(xx + ox, 3.1, z + oz, ox ? 0.06 : 0.5, 4.8, oz ? 0.06 : 0.5);   /* web and riveted flange plates */
     for(let y = 1.2; y < 5.4; y += 0.9) put(xx, y, z, 0.56, 0.06, 0.56);   /* batten plates */
     put(xx, 5.65, z, 0.7, 0.3, 0.7);   /* capital */
@@ -4105,20 +4106,23 @@ function registerGenBuildings(){
 }
 
 let BLD8 = null; const B8SPOTS = []; window.__b8 = B8SPOTS;
+/* the city's files all start downloading together, at once, instead of one after another */
+const KBF_P = {}; const KBF = u => KBF_P[u] || (KBF_P[u] = fetch(u).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); }));
+KBF('kb/baked.json').catch(() => {}); KBF('kb/props_w11.json').catch(() => {}); KBF('kb/props_w42.json').catch(() => {}); KBF('kb/bld8.json').catch(() => {}); KBF('kb/props_w48.json').catch(() => {}); KBF('kb/props_w49.json').catch(() => {}); KBF('kb/props_w50.json').catch(() => {}); KBF('kb/props_w51.json').catch(() => {}); KBF('kb/props_w53.json').catch(() => {}); KBF('kb/props_w52.json').catch(() => {}); KBF('kb/props_w45.json').catch(() => {}); KBF('kb/props_w44.json').catch(() => {}); KBF('kb/props_w43.json').catch(() => {});
 async function dressBuildings(){
-  BAKED = await (await fetch('kb/baked.json')).json();
-  try { W11 = await (await fetch('kb/props_w11.json')).json(); } catch(e){ W11 = null; }
-  try { const W42 = await (await fetch('kb/props_w42.json')).json(); if(W11) Object.assign(W11, W42); } catch(e){}   /* the user's gulls, dove and gold coins */
-  try { BLD8 = await (await fetch('kb/bld8.json')).json(); } catch(e){ BLD8 = null; }   /* the user's eighth building, in parts with its own tiled textures */
-  try { const W48 = await (await fetch('kb/props_w48.json')).json(); if(W11) Object.assign(W11, W48); } catch(e){}
-  try { const W49 = await (await fetch('kb/props_w49.json')).json(); if(W11) Object.assign(W11, W49); } catch(e){}
-  try { const W50 = await (await fetch('kb/props_w50.json')).json(); if(W11) Object.assign(W11, W50); } catch(e){}
-  try { const W51 = await (await fetch('kb/props_w51.json')).json(); if(W11) Object.assign(W11, W51); } catch(e){}
-  try { const W53 = await (await fetch('kb/props_w53.json')).json(); if(W11){ Object.assign(W11, W53); setTimeout(() => { try { aptDress(); } catch(e){ console.error('aptDress', e && e.message, e && e.stack && e.stack.split('\n')[1]); window.__aptErr = String(e); } }, 0); } } catch(e){}   /* the user's dining table, brass desk lamp, poker table, low cabinet and bed */
-  try { const W52 = await (await fetch('kb/props_w52.json')).json(); if(W11) Object.assign(W11, W52); } catch(e){}   /* round, coffee and brass tables, card catalog, desk, bookshelf, sideboard, benches, coat rack */   /* safe, back bar, wall shelf, pedestal table, wooden chair */   /* delivery truck, oil lamp, bookshelf, desk */   /* stool, wall sconce, hanging lantern, desk lamp, radio */   /* the user's chairs, armchairs and sofa for the interiors */
-  try { const W45 = await (await fetch('kb/props_w45.json')).json(); if(W11) Object.assign(W11, W45); } catch(e){}   /* kiosk, litter bin, cardboard boxes */
-  try { const W44 = await (await fetch('kb/props_w44.json')).json(); if(W11) Object.assign(W11, W44); } catch(e){}   /* the dog mesh that rides the fox's skeleton */
-  try { const W43 = await (await fetch('kb/props_w43.json')).json(); const B9 = W43.b09; delete W43.b09; if(W11) Object.assign(W11, W43);   /* hydrant, crates, concrete blocks; and building B_09 joins the modelled buildings */
+  BAKED = await KBF('kb/baked.json');
+  try { W11 = await KBF('kb/props_w11.json'); } catch(e){ W11 = null; }
+  try { const W42 = await KBF('kb/props_w42.json'); if(W11) Object.assign(W11, W42); } catch(e){}   /* the user's gulls, dove and gold coins */
+  try { BLD8 = await KBF('kb/bld8.json'); } catch(e){ BLD8 = null; }   /* the user's eighth building, in parts with its own tiled textures */
+  try { const W48 = await KBF('kb/props_w48.json'); if(W11) Object.assign(W11, W48); } catch(e){}
+  try { const W49 = await KBF('kb/props_w49.json'); if(W11) Object.assign(W11, W49); } catch(e){}
+  try { const W50 = await KBF('kb/props_w50.json'); if(W11) Object.assign(W11, W50); } catch(e){}
+  try { const W51 = await KBF('kb/props_w51.json'); if(W11) Object.assign(W11, W51); } catch(e){}
+  try { const W53 = await KBF('kb/props_w53.json'); if(W11){ Object.assign(W11, W53); setTimeout(() => { try { aptDress(); } catch(e){ console.error('aptDress', e && e.message, e && e.stack && e.stack.split('\n')[1]); window.__aptErr = String(e); } }, 0); } } catch(e){}   /* the user's dining table, brass desk lamp, poker table, low cabinet and bed */
+  try { const W52 = await KBF('kb/props_w52.json'); if(W11) Object.assign(W11, W52); } catch(e){}   /* round, coffee and brass tables, card catalog, desk, bookshelf, sideboard, benches, coat rack */   /* safe, back bar, wall shelf, pedestal table, wooden chair */   /* delivery truck, oil lamp, bookshelf, desk */   /* stool, wall sconce, hanging lantern, desk lamp, radio */   /* the user's chairs, armchairs and sofa for the interiors */
+  try { const W45 = await KBF('kb/props_w45.json'); if(W11) Object.assign(W11, W45); } catch(e){}   /* kiosk, litter bin, cardboard boxes */
+  try { const W44 = await KBF('kb/props_w44.json'); if(W11) Object.assign(W11, W44); } catch(e){}   /* the dog mesh that rides the fox's skeleton */
+  try { const W43 = await KBF('kb/props_w43.json'); const B9 = W43.b09; delete W43.b09; if(W11) Object.assign(W11, W43);   /* hydrant, crates, concrete blocks; and building B_09 joins the modelled buildings */
     if(B9) BAKED['tripo|B09'] = Object.assign(B9, { tripo:true, min:[-B9.size[0]/2, 0, -B9.size[2]/2], front:'pz' }); } catch(e){}
   // mostly brick: every district but Downtown is built from the user's brick buildings; Downtown mixes in the art deco and stone ones
   try { Object.assign(BAKED, await (window.__tripoP || fetch('kb/tripo_bld.json').then(r => r.json()))); } catch(e){ console.error('tripo buildings', e); }
@@ -4129,7 +4133,10 @@ async function dressBuildings(){
   let CUR_FI = -1; const put = (key, item) => { if(item.fi === undefined) item.fi = CUR_FI; if(!choice.has(key)) choice.set(key, []); choice.get(key).push(item); };
   for(const i of ED.demo) if(FILL[i]){ FILL[i].cut = true; FILL[i].b.bottom = -1000; FILL[i].b.top = -999; }   // demolished in the editor
   const TOWER_PLOT = BAKED['tripo|Tower1'] ? FILL.filter(f => !f.mass && !inRailCorridor(f.b)).reduce((best, f) => { const d = Math.hypot((f.b.minX + f.b.maxX)/2 - 18, (f.b.minZ + f.b.maxZ)/2 + 52); return !best || d < best[1] ? [f, d] : best; }, null)[0] : null;
-  for(const f of FILL) if(inRailCorridor(f.b)){ f.cut = true; f.b.bottom = -1000; f.b.top = -999; }   // an empty lot under the tracks
+  for(const f of FILL) if(inRailCorridor(f.b)){ const b = f.b, c = RAIL_CORRIDORS.find(c => b.maxX > c.x0 - 1 && b.minX < c.x1 + 1 && b.maxZ > c.z - c.w - 0.6 && b.minZ < c.z + c.w + 0.6), lo = c.z - c.w - 0.6, hi = c.z + c.w + 0.6;
+    if(b.minZ < lo && b.maxZ - lo > 0 && lo - b.minZ > 3 && b.maxZ <= hi + 0.01 + 99 && (b.minZ + b.maxZ)/2 < c.z){ b.maxZ = lo; continue; }   /* a building that only grazes the tracks keeps its front: it is trimmed back, not torn down */
+    if(b.maxZ > hi && b.minZ < hi && b.maxZ - hi > 3 && (b.minZ + b.maxZ)/2 > c.z){ b.minZ = hi; continue; }
+    f.cut = true; b.bottom = -1000; b.top = -999; }   // an empty lot under the tracks
   const REST = [];
   FILL.forEach((f, fi) => {
     CUR_FI = fi; if(f.cut) return;
@@ -4820,7 +4827,7 @@ async function dressBuildings(){
     // bollards along some pavement edges
     const bol = []; for(const [x0, x1, z0, z1] of CURB_RECTS) for(const [ax, a0, a1, at, out] of [['x', x0, x1, z0, -1], ['x', x0, x1, z1, 1], ['z', z0, z1, x0, -1], ['z', z0, z1, x1, 1]]){
       if(a1 - a0 < 10 || r() > 0.5) continue; const mx = ax === 'x' ? (a0 + a1)/2 : at + out*0.6, mz = ax === 'x' ? at + out*0.6 : (a0 + a1)/2; if(!onRoad(mx, mz)) continue;
-      for(let t = a0 + 3 + r()*4; t < a1 - 3; t += 7 + r()*3){   /* single bollards spread along the whole kerb, well apart */ const x = ax === 'x' ? t : at - out*0.42, z = ax === 'x' ? at - out*0.42 : t; /* clear of the kerbstone */ if(bol.some(m => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 4) || Math.min(t - a0, a1 - t) < 3) continue;   /* never two side by side, never bunched at a corner */ if((CITY.plazas || []).some(([px0, px1, pz0, pz1]) => x > px0 - 2 && x < px1 + 2 && z > pz0 - 2 && z < pz1 + 2)) continue;   /* the squares have their own chained posts */ { const ox = ax === 'x' ? t : at + out*0.5, oz = ax === 'x' ? at + out*0.5 : t; if(!onRoad(ox, oz) || onRoad(x, z) || boxesNear(x - 1.2, x + 1.2, z - 1.2, z + 1.2).some(bb => bb.kind === 'bld' && x + 1.2 > bb.minX && x - 1.2 < bb.maxX && z + 1.2 > bb.minZ && z - 1.2 < bb.maxZ)) continue; }   /* only where the road is right beside this very spot, never by a facade */ if(lampSpots.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 1.6)) continue; bol.push(M(x, 0.18 + 0.45, z, 0, 0, 0, 1, 1, 1)); addBox(x - 0.12, x + 0.12, z - 0.12, z + 0.12, 0, 1.1, 'prop'); } }
+      for(let t = a0 + 3 + r()*4; t < a1 - 3; t += 7 + r()*3){   /* single bollards spread along the whole kerb, well apart */ const x = ax === 'x' ? t : at - out*0.42, z = ax === 'x' ? at - out*0.42 : t; /* clear of the kerbstone */ if([[2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => !inLand(x + u, z + v))) continue;   /* none by the quay railings */ if(bol.some(m => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 4) || Math.min(t - a0, a1 - t) < 3) continue;   /* never two side by side, never bunched at a corner */ if((CITY.plazas || []).some(([px0, px1, pz0, pz1]) => x > px0 - 2 && x < px1 + 2 && z > pz0 - 2 && z < pz1 + 2)) continue;   /* the squares have their own chained posts */ { const ox = ax === 'x' ? t : at + out*0.5, oz = ax === 'x' ? at + out*0.5 : t; if(!onRoad(ox, oz) || onRoad(x, z) || boxesNear(x - 1.2, x + 1.2, z - 1.2, z + 1.2).some(bb => bb.kind === 'bld' && x + 1.2 > bb.minX && x - 1.2 < bb.maxX && z + 1.2 > bb.minZ && z - 1.2 < bb.maxZ)) continue; }   /* only where the road is right beside this very spot, never by a facade */ if(lampSpots.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 1.6)) continue; bol.push(M(x, 0.18 + 0.45, z, 0, 0, 0, 1, 1, 1)); addBox(x - 0.12, x + 0.12, z - 0.12, z + 0.12, 0, 1.1, 'prop'); } }
     I(new THREE.LatheGeometry(BOLLARD_PROFILE.map(([a, b]) => new THREE.Vector2(a*1.15, b)), 16).translate(0, -0.45, 0), stainMat(new THREE.MeshStandardMaterial({ color:0x5e5c56, roughness:0.7, metalness:0.35 }), 0.95, 'bollard'), bol);   /* cast-iron bollards: moulded base, ringed shaft, collar and domed cap */
     // old trucks parked by the docks and in Little Italy
     const truck = (x, z, ry, paint) => { const g = new THREE.Group(), P = new THREE.MeshStandardMaterial({ color:paint, roughness:0.75, metalness:0.15 }), D = new THREE.MeshStandardMaterial({ color:0x1a1816, roughness:0.8 }), W = new THREE.MeshStandardMaterial({ color:0x6b5236, roughness:0.95 }), G = new THREE.MeshStandardMaterial({ color:0x1d2226, roughness:0.1, metalness:0.6 });
@@ -6019,11 +6026,11 @@ const sfx = {
 
 /* ================= state & input ================= */
 const START = { x:-(ROAD + 1.4), z:62 };   // on the pavement (the flat's street door is placed by it)
-const START_P = { x:0.5, z:56.5 };   /* where the game opens: out in the middle of the street, just past the big puddle, his reflection in it */
+const START_P = { x:-7.4, z:53.3 };   /* where the game opens: on the corner of the pavement, the cross street ahead of him, the camera back along the pavement */
 const state = { mode:'title', introCam:true, time:0, kills:0, maxCombo:0, hitstop:0, shake:0, flash:0, bolt:0, nextBolt:12, alerted:new Set(), winAt:0 };
 const player = { pos:new V3(START_P.x,0,START_P.z), vel:new V3(), facing:0, grounded:true, hp:100, invuln:0, attackCD:0, counterCD:0,
   punchT:0, chain:0, chainT:0, heavy:false, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, walk:0, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 };
-const cam = { yaw:0, pitch:0.12, dist:11, cur:11, target:new V3(START_P.x,1.6,START_P.z) };
+const cam = { yaw:0, pitch:0.18, dist:7, cur:7, target:new V3(START_P.x,1.6,START_P.z) };
 
 const keys = {}; let jumpPressed = false, locked = false, dragMode = false, dragging = false;
 addEventListener('keydown', e => {
@@ -6329,6 +6336,7 @@ $('resumeBtn').addEventListener('click', () => { initAudio(); state.mode = 'play
 $('againBtn').addEventListener('click', () => { initAudio(); resetGame(); startGame(); });
 
 function startGame(){
+  if(state.time < 0.1){ cam.yaw = 0; player.facing = 0; }   /* the opening shot looks straight back along the pavement at him */
   state.mode = 'play'; showCard(null); ui.hud.hidden = false;
   if(!dragMode) requestLock();
   /* no words on screen at the start */
@@ -6351,7 +6359,7 @@ function resetGame(){
   if(typeof restoreHat === 'function') restoreHat();
   Object.assign(state, { time:0, kills:0, maxCombo:0, hitstop:0, shake:0, winAt:0, fellToDeath:false }); state.alerted = new Set();
   Object.assign(player, { hp:100, invuln:0, attackCD:0, counterCD:0, punchT:0, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, facing:Math.PI, grounded:true, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 });
-  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 11; cam.pitch = touchMode ? 0.3 : 0.16;
+  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 7; cam.pitch = touchMode ? 0.3 : 0.16;
   hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); }
   spawnEnemies(); if(window.__roofSpawn) window.__roofSpawn();
 }
@@ -7167,7 +7175,7 @@ function updateCamera(dt){
   if(IR){ const m = 0.38; p.pos.x = clamp(p.pos.x, IR.o.x - IR.w/2 + m, IR.o.x + IR.w/2 - m); p.pos.z = clamp(p.pos.z, IR.o.z - IR.d/2 + m, IR.o.z + IR.d/2 - m); }   /* the room's walls hold, whatever slips past the boxes */
   const combat = enemies.some(e => !e.dead && e.alert && e.dist < 9);
   let want = (combat ? 6.3 : 5.3) + (touchMode ? 0.9 : 0);
-  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 11; cam.pitch += (0.12 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
+  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 7; cam.pitch += (0.18 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
   if(IR || (INDOOR && INDOOR !== SEWER && INDOOR.w)) want = touchMode ? 3.6 : 3.2; if(p.inCar){ want = 8.5; if(performance.now() - (cam.lastInput||0) > 1200 && Math.abs(p.inCar.v) > 0.8) cam.yaw += angDiff(p.inCar.heading + (p.inCar.v < 0 ? 0 : Math.PI), cam.yaw)*Math.min(1, dt*2.2); }
   cam.dist += (want-cam.dist)*Math.min(1, dt*2);
   const sh = (combat || camera.aspect < 1 || p.inCar) ? 0.1 : 0.45;
@@ -8741,7 +8749,7 @@ spawnEnemies();
   new THREE.TextureLoader().load('detective_coat_albedo.jpg', t => { HERO.night.tex = t; done(); }, undefined, () => fail('No se pudo cargar la textura de la gabardina.'));
   /* the alternative protagonist loads on the side: it never holds up the start */
   const heroineLoad = (tries) => fetch('heroine_rig.json').then(r => r.json()).then(R => new Promise((res, rej) => new THREE.TextureLoader().load('heroine_albedo.jpg', t => { t.encoding = THREE.LinearEncoding; try { softTex(t, false, R); softTex(t, true, R); skinClean(t, R); skinClean(t, R); } catch(e){}   /* sleeves and forearms cleaned twice */ HERO.heroine.rig = R; HERO.heroine.tex = t; res(); }, undefined, rej))).then(() => { heroLabel(); if(HERO_PICK === 'heroine' && HERO.clips){ try { buildHero('heroine'); } catch(e){ console.error(e); } } }).catch(e => { console.warn('heroine', e); if(tries > 0) setTimeout(() => heroineLoad(tries - 1), 2000); });
-  heroineLoad(3);
+  /* (the second protagonist is gone: nothing of hers is downloaded) */
   const heroLabel = () => { const a = $('heroHim'), b = $('heroHer'); if(!a || !b) return; a.classList.toggle('on', HERO_PICK === 'night'); b.classList.toggle('on', HERO_PICK === 'heroine'); b.textContent = tr('her', 'Ella') + (HERO_PICK === 'heroine' && !HERO.heroine.rig ? (LANG === 'en' ? ' (loading…)' : ' (cargando…)') : ''); }; window.__heroLabel = heroLabel;
   for(const [id, v] of [['heroHim', 'night'], ['heroHer', 'heroine']]){ const b = $(id); if(b) b.addEventListener('click', () => { HERO_PICK = v; heroLabel(); }); }   /* two buttons: him or her */   /* the choice holds even while she is still loading; she steps in as soon as she arrives */
   const fail = (msg) => {
@@ -8771,12 +8779,18 @@ spawnEnemies();
     clipsP, detRigP,
   ]).then(([R, t, c, det]) => setupThugs(R, t, c, det.bones.find(b => b.name === 'mixamorigHips').world[13]))
     .catch(err => console.error('enforcer', err));
-  for(const [type, B, f] of [['jefe', BOSS, 'antagonist2'], ['capo', BOSS3, 'antagonist3'], ['civ', CIVIL, 'civilman'], ['civ2', CIVIL2, 'civilwoman'], ['civ11', CIVIL11, 'civil11'], ['civ5', CIVIL5, 'civil5'], ['tint', TINT, 'thug_interior'], ['ct1', CTR.ct1, 'ctthug1'], ['ct2', CTR.ct2, 'ctthug2'], ['ct3', CTR.ct3, 'ctthug3'], ['ir1', CTR.ir1, 'irish1'], ['ir2', CTR.ir2, 'irish2'], ['ir3', CTR.ir3, 'irish3'], ['cop', COP, 'cop'], ['newsboy', CTR.newsboy, 'newsboy'], ['chief', CTR.chief, 'chief'], ['cop2', CTR.cop2, 'cop2'], ['secretary', CTR.secretary, 'secretary'], ['singer', CTR.singer, 'singer'], ['boss1', CTR.boss1, 'boss1'], ['boss2', CTR.boss2, 'boss2'], ['boss3', CTR.boss3, 'boss3'], ['boss4', CTR.boss4, 'boss4'], ['civ12', CTR.civ12, 'civ12'], ['civ13', CTR.civ13, 'civ13'], ['civ14', CTR.civ14, 'civ14'], ['civ15', CTR.civ15, 'civ15'], ['civ16', CTR.civ16, 'civ16'], ['civ17', CTR.civ17, 'civ17'], ['civ18', CTR.civ18, 'civ18'], ['civ19', CTR.civ19, 'civ19']])
+  const CAST = [['jefe', BOSS, 'antagonist2'], ['capo', BOSS3, 'antagonist3'], ['civ', CIVIL, 'civilman'], ['civ2', CIVIL2, 'civilwoman'], ['civ11', CIVIL11, 'civil11'], ['civ5', CIVIL5, 'civil5'], ['tint', TINT, 'thug_interior'], ['ct1', CTR.ct1, 'ctthug1'], ['ct2', CTR.ct2, 'ctthug2'], ['ct3', CTR.ct3, 'ctthug3'], ['ir1', CTR.ir1, 'irish1'], ['ir2', CTR.ir2, 'irish2'], ['ir3', CTR.ir3, 'irish3'], ['cop', COP, 'cop'], ['newsboy', CTR.newsboy, 'newsboy'], ['chief', CTR.chief, 'chief'], ['cop2', CTR.cop2, 'cop2'], ['secretary', CTR.secretary, 'secretary'], ['singer', CTR.singer, 'singer'], ['boss1', CTR.boss1, 'boss1'], ['boss2', CTR.boss2, 'boss2'], ['boss3', CTR.boss3, 'boss3'], ['boss4', CTR.boss4, 'boss4'], ['civ12', CTR.civ12, 'civ12'], ['civ13', CTR.civ13, 'civ13'], ['civ14', CTR.civ14, 'civ14'], ['civ15', CTR.civ15, 'civ15'], ['civ16', CTR.civ16, 'civ16'], ['civ17', CTR.civ17, 'civ17'], ['civ18', CTR.civ18, 'civ18'], ['civ19', CTR.civ19, 'civ19']];
+  const castLoad = ([type, B, f]) =>
   Promise.all([fetch(f + '_rig.json').then(r => r.json()), new Promise((res, rej) => new THREE.TextureLoader().load(f + '_albedo.jpg', res, undefined, rej)), clipsP])
     .then(([R, t, c]) => { t.encoding = THREE.LinearEncoding; B.R = R; B.tex = softClothes(t, R);
       for(const [n, j] of Object.entries(c)) B.clips[n] = THREE.AnimationClip.parse(j);
       B.carry = makeCarryClip(c.block); B.ready = true; enemies.filter(e => (!type.startsWith('civ') && e.type === type && !String(e.model).startsWith('civ')) || e.model === type || e.model === ({ jefe:'a2', capo:'a3', civ:'civ', civ2:'civ2', civ3:'civ3', civ8:'civ8', civ9:'civ9', civ10:'civ10', tint:'tint', ct1:'ct1', ct2:'ct2', ct3:'ct3', ir1:'ir1', ir2:'ir2', ir3:'ir3' })[type]).forEach(attachThugRig); for(const e of enemies) if(e.wantModel === type && e.model !== type){ if(e.rig){ e.h.g.remove(e.rig.root); e.rig = null; } e.model = type; attachThugRig(e); }   /* a mob boss who stepped out before his own model arrived takes it on now */ if(type.startsWith('civ') || type === 'cop') civTry(); })
     .catch(err => { console.error('boss', err); B.failed = true; if(type.startsWith('civ') || type === 'cop') civTry(); });
+  /* only the faces needed at once load before the start: the antagonists, the first townsfolk and the police; the rest of the cast streams in after the start button opens */
+  const EARLY = ['jefe', 'capo', 'civ', 'civ2', 'civ5', 'civ11', 'cop'];   /* (the passers-by wait for these five) */
+  CAST.filter(c => EARLY.includes(c[0])).forEach(castLoad);
+  { const rest = CAST.filter(c => !EARLY.includes(c[0])); let ix = 0; const next = () => { if(ix >= rest.length) return; const p = castLoad(rest[ix++]); (p && p.finally ? p : Promise.resolve()).finally(next); };
+    const later = () => { if(window.__loading !== false) return setTimeout(later, 400); for(let n = 0; n < 3; n++) next(); }; later(); }
 }
 
 let prev = performance.now(), clockT = 0;
