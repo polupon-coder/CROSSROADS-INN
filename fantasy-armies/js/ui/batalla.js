@@ -4,6 +4,7 @@ import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Escena } from '../render/escena.js';
 import { DragonVisual } from '../render/dragon.js';
+import { Fauna } from '../render/fauna.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
@@ -184,6 +185,7 @@ export class Batalla {
     }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
     if (this.dragon) this.dragon.actualizar(this.mundo.t);
+    (this.fauna ||= new Fauna(this.escena)).actualizar(dt); // pájaros, peces y serpiente: vida de ambiente
     this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
