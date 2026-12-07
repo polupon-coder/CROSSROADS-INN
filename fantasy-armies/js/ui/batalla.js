@@ -171,6 +171,7 @@ export class Batalla {
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
+    if (this.partida.fase === 'despliegue') this.actualizarGuiaColocar();
     this.actualizarEtiquetas();
     this.actualizarHUD(dt);
     if (!this.marcoMini.classList.contains('oculto')) this.dibujarMinimapa();
@@ -513,7 +514,15 @@ export class Batalla {
     }
     const zs = this.mapa.zonas.despliegue;
     this.zonasDespliegue = new THREE.Group();
-    this.zonasDespliegue.add(this.escena.zonaSuelo(zs[0], this.colorDe(0) ? 0xff3d3d : 0x3d8bff, 0.16), this.escena.zonaSuelo(zs[1], this.colorDe(1) ? 0xff3d3d : 0x3d8bff, 0.16));
+    this.zonasSuelo = [0, 1].map(e => this.escena.zonaSuelo(zs[e], this.colorDe(e) ? 0xff3d3d : 0x3d8bff, 0.16));
+    // borde discontinuo parpadeante de tu zona de colocación
+    this.bordesZona = [0, 1].map(e => { const z = zs[e]; return this.escena.lineaSuelo([{ x: z.x, z: z.z }, { x: z.x + z.w, z: z.z }, { x: z.x + z.w, z: z.z + z.h }, { x: z.x, z: z.z + z.h }, { x: z.x, z: z.z }], 0xffd34d, 1, true); });
+    for (const b of this.bordesZona) { b.material.dashSize = 2; b.material.gapSize = 1.2; }
+    this.zonasDespliegue.add(...this.zonasSuelo, ...this.bordesZona);
+    this.guiaColocar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.guiaColocar.setAttribute('class', 'guia-colocar');
+    this.guiaColocar.innerHTML = '<defs><marker id="punta-guia" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ffd34d"/></marker></defs><path class="trazo" marker-end="url(#punta-guia)"/><circle class="aro" r="14"/>';
+    this.capa.append(this.guiaColocar);
     this.escena.escena.add(this.zonasDespliegue);
     const M = this.partida.modo.constructor;
     this.panelDespliegue = h('div', { class: 'panel-despliegue' },
@@ -578,6 +587,36 @@ export class Batalla {
     this.finTurnoDespl();
   }
   finTurnoDespl() { this.turnoDespl = 1 - this.turnoDespl; this.prepararTurno(); }
+  // Guía de colocación: tu zona parpadea con borde discontinuo y una flecha va del panel a ella.
+  actualizarGuiaColocar() {
+    const t = performance.now() / 1000, mio = this.equipo, pulso = 0.5 + 0.5 * Math.sin(t * 5);
+    const pendiente = this.pendientes ? this.pendientes(mio).length > 0 : true;
+    (this.bordesZona || []).forEach((b, e) => { b.visible = e === mio && pendiente; b.material.opacity = 0.35 + 0.65 * pulso; b.material.dashOffset = -t * 3; });
+    (this.zonasSuelo || []).forEach((g, e) => { g.children[0].material.opacity = e === mio && pendiente ? 0.12 + 0.16 * pulso : 0.1; });
+    const svg = this.guiaColocar; if (!svg) return;
+    const p = this.panelSel, r = p && p.classList.contains('modo-colocar') && p.isConnected ? p.getBoundingClientRect() : null;
+    if (!r || !r.width || !pendiente) { svg.style.display = 'none'; return; }
+    const cr = this.capa.getBoundingClientRect(), W = cr.width, H = cr.height;
+    const z = this.mapa.zonas.despliegue[mio], E = this.escena, M = this.mapa;
+    const pr = { x0: r.left - cr.left - 40, y0: r.top - cr.top - 40, x1: r.right - cr.left + 40, y1: r.bottom - cr.top + 40 };
+    const cz = E.proyectar(z.x + z.w / 2, M.alturaPaso(z.x + z.w / 2, z.z + z.h / 2), z.z + z.h / 2);
+    let mejor = null, md = Infinity;
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+      const x = z.x + z.w * (0.06 + 0.88 * i / 8), zz = z.z + z.h * (0.06 + 0.88 * j / 8);
+      const q = E.proyectar(x, M.alturaPaso(x, zz), zz);
+      if (!q.visible || q.x < 30 || q.y < 50 || q.x > W - 30 || q.y > H - 30) continue;
+      if (q.x > pr.x0 && q.x < pr.x1 && q.y > pr.y0 && q.y < pr.y1) continue;
+      const d = (q.x - cz.x) ** 2 + (q.y - cz.y) ** 2; if (d < md) { md = d; mejor = q; }
+    }
+    if (!mejor) { svg.style.display = 'none'; return; }
+    svg.style.display = '';
+    const ox = (pr.x0 + pr.x1) / 2, oy = (pr.y0 + pr.y1) / 2, hw = (pr.x1 - pr.x0) / 2 - 36, hh = (pr.y1 - pr.y0) / 2 - 36;
+    const dx = mejor.x - ox, dy = mejor.y - oy, k = Math.min(Math.abs(hw / (dx || 1e-6)), Math.abs(hh / (dy || 1e-6)));
+    const sx = ox + dx * k, sy = oy + dy * k, ex = mejor.x - dx / Math.hypot(dx, dy) * 18, ey = mejor.y - dy / Math.hypot(dx, dy) * 18;
+    const mx = (sx + ex) / 2 - (ey - sy) * 0.18, my = (sy + ey) / 2 + (ex - sx) * 0.18;
+    svg.querySelector('.trazo').setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+    const aro = svg.querySelector('.aro'); aro.setAttribute('cx', mejor.x.toFixed(1)); aro.setAttribute('cy', mejor.y.toFixed(1));
+  }
   colocarRestoAuto() {
     for (const e of [0, 1]) {
       const ant = this.equipo; this.equipo = e;
@@ -609,6 +648,7 @@ export class Batalla {
     if (this.partida.fase === 'batalla') return;
     this.partida.iniciar();
     this.escena.escena.remove(this.zonasDespliegue);
+    if (this.guiaColocar) this.guiaColocar.remove();
     this.panelDespliegue.remove(); this.btnBatalla.remove();
     this.mundo.on('fin', r => this.fin(r));
     this.conectarEventosMundo();

@@ -724,3 +724,9 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel.modo-colocar .col-colocar > .panel-despliegue > :not(.btn-orden) { display: none; }
 .panel-sel.modo-colocar .col-colocar .btn-orden.auto { white-space: nowrap; }
 .panel-sel.modo-colocar .nombre-colocar { white-space: nowrap; }
+/* guía de colocación: flecha discontinua del panel a tu zona */
+.guia-colocar { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 3; }
+.guia-colocar .trazo { fill: none; stroke: #ffd34d; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 9 7; animation: guia-trazo .8s linear infinite; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.guia-colocar .aro { fill: rgba(255,211,77,.18); stroke: #ffd34d; stroke-width: 2.5; stroke-dasharray: 6 4; transform-box: fill-box; transform-origin: center; animation: guia-aro 1.1s ease-in-out infinite; }
+@keyframes guia-trazo { to { stroke-dashoffset: -16; } }
+@keyframes guia-aro { 0%, 100% { transform: scale(.8); opacity: 1; } 50% { transform: scale(1.25); opacity: .45; } }
