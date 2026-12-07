@@ -57,19 +57,18 @@ export class Fauna {
   }
 
   crearSerpiente() {
-    // anillos del cuerpo (medios toros) que asoman en fila, y la cabeza delante
-    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x2f6b55, roughness: 0.55, metalness: 0.1, flatShading: true });
-    const vientre = new THREE.MeshStandardMaterial({ color: 0xb9a86a, roughness: 0.7, flatShading: true });
-    this.anillos = [];
-    for (let k = 0; k < 4; k++) {
-      const r = 1.5 - k * 0.22, a = new THREE.Mesh(new THREE.TorusGeometry(r, 0.42 - k * 0.05, 6, 14, Math.PI), mat);
-      a.position.x = -k * 3.2; this.anillos.push(a); g.add(a);
-    }
-    const cab = new THREE.Group();
-    const craneo = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.9, 6), mat); craneo.rotation.z = -Math.PI / 2; craneo.position.x = 0.7; cab.add(craneo);
-    const mandibula = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.4, 5), vientre); mandibula.rotation.z = -Math.PI / 2 - 0.35; mandibula.position.set(0.5, -0.3, 0); cab.add(mandibula);
-    for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.7, 4), vientre); c.position.set(-0.1, 0.45, s * 0.25); c.rotation.z = 0.6; cab.add(c); }
-    cab.position.set(2.2, 1.6, 0); this.cabeza = cab; g.add(cab);
+    // solo el lomo asomando: un arco grande y otro pequeño detrás, separado (verde por encima, vientre amarillo por dentro)
+    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1, flatShading: true });
+    const verde = new THREE.Color(0x2f6b55), amarillo = new THREE.Color(0xd8c25a);
+    const arco = (r, tubo) => {
+      const geo = new THREE.TorusGeometry(r, tubo, 8, 18, Math.PI), pos = geo.attributes.position, col = [];
+      for (let i = 0; i < pos.count; i++) { const c = Math.hypot(pos.getX(i), pos.getY(i)) < r - tubo * 0.2 ? amarillo : verde; col.push(c.r, c.g, c.b); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      return new THREE.Mesh(geo, mat);
+    };
+    this.anillos = [arco(1.6, 0.45), arco(0.95, 0.32)];
+    this.anillos[1].position.x = -4.2; // el pequeño, detrás y separado
+    for (const r of this.anillos) g.add(r);
     g.visible = false; this.grupo.add(g);
     return g;
   }
@@ -131,10 +130,9 @@ export class Fauna {
       if (u >= 1) { this.serpiente.visible = false; this.serp = null; this.salpicar(sp.x, sp.z, 10); }
       else {
         const al = Math.sin(Math.PI * u); // asoma y se hunde
-        this.serpiente.position.set(sp.x, M.nivelAgua - 1.6 + al * 1.55, sp.z);
+        this.serpiente.position.set(sp.x, M.nivelAgua - 1.7 + al * 1.6, sp.z);
         this.serpiente.position.x += Math.cos(sp.a) * u * 3; this.serpiente.position.z -= Math.sin(sp.a) * u * 3;
         this.anillos.forEach((r, k) => { r.position.y = Math.sin(this.t * 5 - k * 1.1) * 0.15; });
-        this.cabeza.rotation.z = 0.25 + Math.sin(this.t * 7) * 0.12;
       }
     } else if ((this.proxSerp -= dt) <= 0) {
       this.proxSerp = SERP.cadaMin + Math.random() * (SERP.cadaMax - SERP.cadaMin);
