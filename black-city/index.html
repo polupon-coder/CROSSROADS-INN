@@ -1773,23 +1773,23 @@ function makeMoto(){ const g = new THREE.Group(), paint = new THREE.MeshStandard
     for(const z of [0.5, -0.45]){ add(new THREE.CylinderGeometry(0.02, 0.02, 1.0, 8), blk, -0.55, 0.3, z, 0, 0, Math.PI/2); add(new THREE.BoxGeometry(0.06, 0.035, 0.32), blk, CX, 0.28, z); }
     wheel(-1.5, 0.28, 0.28); add(new THREE.CylinderGeometry(0.34, 0.34, 0.1, 16, 1, true, -Math.PI*0.05, Math.PI*0.75), paint, -1.5, 0.28, 0.28, 0, 0, Math.PI/2); add(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 6), blk, -1.33, 0.28, 0.28, 0, 0, Math.PI/2); }
   scene.add(g); return g; }
-function makeBike(){ const g = new THREE.Group(), frame = new THREE.MeshStandardMaterial({ color:0x2a3a2e, roughness:0.45, metalness:0.4 }), blk = new THREE.MeshStandardMaterial({ color:0x141210, roughness:0.6 }), chrome = new THREE.MeshStandardMaterial({ color:0xb0aca0, roughness:0.25, metalness:0.9 }), leather = new THREE.MeshStandardMaterial({ color:0x3a2416, roughness:0.75 });   /* a roadster bicycle of the period, modelled here: diamond frame, big spoked wheels, sprung saddle, swept bars, chain and a carrier */
-  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; g.add(o); return o; };
-  const tube = (a, b, r, m = frame) => { const A = new V3(...a), B = new V3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; g.add(o); return o; };
+function makeBike(){ const g = new THREE.Group(), bk = new THREE.Group(), frame = new THREE.MeshStandardMaterial({ color:0x2a3a2e, roughness:0.45, metalness:0.4 }), blk = new THREE.MeshStandardMaterial({ color:0x141210, roughness:0.6 }), chrome = new THREE.MeshStandardMaterial({ color:0xb0aca0, roughness:0.25, metalness:0.9 }), leather = new THREE.MeshStandardMaterial({ color:0x3a2416, roughness:0.75 });   /* a roadster bicycle of the period, modelled here: diamond frame, big spoked wheels, sprung saddle, swept bars, chain and a carrier */
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; bk.add(o); return o; };
+  const tube = (a, b, r, m = frame) => { const A = new V3(...a), B = new V3(...b), L = A.distanceTo(B), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), m); o.position.copy(A).add(B).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()); o.castShadow = true; bk.add(o); return o; };
   const R0 = 0.34; for(const z of [0.55, -0.5]){ add(new THREE.TorusGeometry(R0, 0.022, 8, 28), blk, 0, R0, z, 0, Math.PI/2, 0); add(new THREE.TorusGeometry(R0 - 0.03, 0.008, 6, 24), chrome, 0, R0, z, 0, Math.PI/2, 0); for(let k = 0; k < 16; k++){ const a = k/16*Math.PI*2; tube([0, R0, z], [0, R0 + Math.cos(a)*(R0 - 0.03), z + Math.sin(a)*(R0 - 0.03)], 0.003, chrome); } add(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 10), chrome, 0, R0, z, 0, 0, Math.PI/2); }
   const BB = [0, 0.32, 0.02], ST = [0, 0.86, -0.18], HT = [0, 0.86, 0.42], HB = [0, 0.66, 0.46];
   tube(BB, ST, 0.018); tube(ST, HT, 0.016); tube(BB, HB, 0.018); tube(HT, HB, 0.02); tube(BB, [0, R0, -0.5], 0.012); tube(ST, [0, R0, -0.5], 0.012); tube(HB, [0, R0, 0.55], 0.014, chrome);
-  tube(HT, [0, 1.02, 0.4], 0.014, chrome); tube([-0.26, 1.04, 0.32], [0.26, 1.04, 0.32], 0.012, chrome); for(const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 8), blk, sx*0.28, 1.04, 0.31, 0, 0, Math.PI/2);
+  tube(HT, [0, 1.04, 0.32], 0.014, chrome);   /* the stem runs right up into the bars */ tube([-0.26, 1.04, 0.32], [0.26, 1.04, 0.32], 0.012, chrome); for(const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 8), blk, sx*0.28, 1.04, 0.31, 0, 0, Math.PI/2);
   tube(ST, [0, 0.98, -0.2], 0.012, chrome); add(new THREE.BoxGeometry(0.16, 0.05, 0.24), leather, 0, 1.0, -0.22); add(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 14), chrome, 0.05, 0.32, 0.02, 0, 0, Math.PI/2);
   for(const sx of [-1, 1]) tube([sx*0.03, 0.32, 0.02], [sx*0.03, R0, -0.5], 0.006, blk); add(new THREE.BoxGeometry(0.18, 0.02, 0.32), frame, 0, 0.72, -0.48);   /* chain stays and the carrier */
-  scene.add(g); return g; }
+  g.add(bk); g.userData.lean = bk; scene.add(g); return g; }
 function newVehicle(g, x, z, h, lane){
   const v = { g, door:g.userData.door, box:null, heading:h, v:0, steer:0, doorOpen:0, doorTarget:0, driver:null, lane, start:{ x, z, h, lane }, honkT:0, wait:0, wantDriver:false, crew:false };
   if(!g.userData.noDecal && Math.random() < 0.4) for(const sd of [-1, 1]) speedDecal(g, 1.8, 0.55, sd*0.93, 0.72, -0.2, sd*Math.PI/2, sd < 0);   /* speed lines printed along some cars' flanks */
   VEH.push(v); resetVehicle(v); return v;
 }
 function resetVehicle(v){
-  const s = v.start; v.lane = s.lane; v.g.position.set(s.x, 0, s.z); v.heading = s.h; v.g.rotation.y = s.h;
+  const s = v.start; v.lane = s.lane; v.g.position.set(s.x, v.bike ? groundHeight(s.x, s.z, 0.5) : 0, s.z); v.heading = s.h; v.g.rotation.y = s.h;   /* a bicycle stands on the pavement itself, not sunk to the road */
   v.v = s.lane ? 7 : 0; v.steer = 0; v.doorOpen = v.doorTarget = 0; v.door.rotation.y = 0;
   if(v.driver) v.driver.seatIn = null; v.driver = null; placeCarBox(v);
 }
@@ -1810,12 +1810,16 @@ function setupCars(data, tex){
         const D = districtAt(x, z); if(!D || D.key !== key || (key === 'CT' && (z > 104 || z < -110)) || (key === 'PT' && z < 112) || !onRoad(x, z) || !onRoad(x - Math.cos(h)*1.6, z + Math.sin(h)*1.6) || VEH.some(o => Math.hypot(o.start.x - x, o.start.z - z) < 7)) continue;
         const g2 = makeMoto(); g2.userData.door = new THREE.Group(); g2.userData.noDecal = true; const v2 = newVehicle(g2, x, z, h, null); v2.moto = true; v2.seatHero = v.seatHero; v2.seatSide = v.seatSide; window.__motos.push(v2); done = true; } }
     window.__bikes = [];
-    { const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, -8.45, 52.6, 0, null); vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); }   /* one right by where the game opens, against the wall on your pavement */
+    { const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, -8.62, 52.6, 0, null); vb.leanZ = 0.24; vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); }   /* one right by where the game opens, against the wall on your pavement */
     for(const key of ['OT', 'DT', 'CT', 'PT']){ let done = false;   /* and a bicycle propped at the kerb in every district */
       for(let t = 0; t < 400 && !done; t++){ const st = CITY.strips[Math.floor(mr()*CITY.strips.length)]; if(!st) break; const [x0, x1, z0, z1] = st, alongX = (x1 - x0) > (z1 - z0); if(Math.max(x1 - x0, z1 - z0) < 10) continue;
         const x = alongX ? x0 + (x1 - x0)*(0.2 + mr()*0.6) : (x0 + x1)/2, z = alongX ? (z0 + z1)/2 : z0 + (z1 - z0)*(0.2 + mr()*0.6), D = districtAt(x, z); if(!D || D.key !== key || (key === 'CT' && (z > 104 || z < -110)) || (key === 'PT' && z < 112)) continue;
         if(boxesNear(x - 1.2, x + 1.2, z - 1.2, z + 1.2).some(b => b.top > 0.2 && x + 1 > b.minX && x - 1 < b.maxX && z + 1 > b.minZ && z - 1 < b.maxZ) || VEH.some(o => Math.hypot(o.start.x - x, o.start.z - z) < 6)) continue;
-        const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, x, z, alongX ? Math.PI/2 : 0, null); vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); done = true; } }
+        let bx = x, bz = z, lean = 0.14; const h0 = alongX ? Math.PI/2 : 0;   /* leant against the nearest lamp post on the kerb, if there is one close by */
+        { let best = null, bd = 14; for(const [lx, lz] of lampSpots){ const d = Math.hypot(lx - x, lz - z); if(d < bd){ bd = d; best = [lx, lz]; } }
+          if(best){ const [lx, lz] = best, px = alongX ? 0 : 1, pz = alongX ? 1 : 0, sd = !onRoad(lx + px*0.7, lz + pz*0.7) ? 1 : -1; bx = lx + px*sd*0.34; bz = lz + pz*sd*0.34;
+            const dx = -px*sd, dz = -pz*sd, lxw = Math.cos(h0), lzw = -Math.sin(h0); lean = (dx*lxw + dz*lzw) < 0 ? 0.22 : -0.22; } }
+        const g3 = makeBike(); g3.userData.door = new THREE.Group(); g3.userData.noDecal = true; const vb = newVehicle(g3, bx, bz, h0, null); vb.leanZ = lean; vb.moto = true; vb.bike = true; vb.seatHero = new V3(0, 0.22, -0.3); window.__motos.push(vb); window.__bikes.push(vb); done = true; } }
   let k = 0;
   for(const lane of LANES) for(let i=0;i<8;i++){
     const z = -lane.dir*TRAFFIC_END + lane.dir*(i*29 + rand(0,10));
@@ -1883,10 +1887,10 @@ function enterCarNow(v){
   const p = player;
   if(v.box){ removeBox(v.box); v.box = null; }
   v.doorTarget = 1; v.lane = null; v.v = 0; p.vel.set(0,0,0); p.lunge = null; p.pendingHit = null;
-  p.entering = { v, t:0, from:p.pos.clone(), f0:p.facing }; sndOnce('door_open', 0.5); setTimeout(() => sndOnce('door_close', 0.55), 900);
+  p.entering = { v, t:0, from:p.pos.clone(), f0:p.facing }; if(!v.bike){ sndOnce('door_open', 0.5); setTimeout(() => sndOnce('door_close', 0.55), 900); }
 }
 function exitCar(){
-  const p = player, v = p.inCar; sndOnce('door_open', 0.45); setTimeout(() => sndOnce('door_close', 0.5), 700);
+  const p = player, v = p.inCar; if(!v.bike){ sndOnce('door_open', 0.45); setTimeout(() => sndOnce('door_close', 0.5), 700); }
   if(Math.abs(v.v) > 2.5){ toast('Frena para bajar', 900); return; }
   const out = carDoorWorld(v, new V3(1.5, 0, -0.2));
   p.inCar = null; v.v = 0; v.doorOpen = 0.9; v.doorTarget = 0;
@@ -1908,7 +1912,7 @@ function updateDriving(dt){
   if(keys.Space) c.v *= Math.exp(-4*dt);
   c.v = clamp(c.v, DRIVE.revV*(c.bike ? 0.3 : 1), DRIVE.maxV*(c.bike ? 0.38 : 1));   /* a bicycle goes at a pedalling pace */
   { const at = new V3(c.g.position.x, 1.6, c.g.position.z);   // now and then a comic sound over the car
-    if(thr < 0 && c.v > 6 && (c.vfxT = (c.vfxT || 0) - dt) <= 0){ pow(at, 'screech'); c.vfxT = 2.5; if(SND.skidT <= 0){ SND.skidT = 2.2; sndOnce('drift', 0.5); } }
+    if(c.bike){} else if(thr < 0 && c.v > 6 && (c.vfxT = (c.vfxT || 0) - dt) <= 0){ pow(at, 'screech'); c.vfxT = 2.5; if(SND.skidT <= 0){ SND.skidT = 2.2; sndOnce('drift', 0.5); } }
     else if(thr > 0 && c.lastV !== undefined && c.lastV < 0.5 && c.v >= 0.5){ if(Math.random() < 0.6) pow(at, 'vroom'); sndSkid(0.4); }   // wheels spin as it pulls away
     c.lastV = c.v; }
   c.heading -= (c.v/DRIVE.L)*Math.tan(c.steer)*dt;
@@ -1921,7 +1925,7 @@ function updateDriving(dt){
     if(_cv.x !== ox || _cv.z !== oz){ hit = true; px += _cv.x-ox; pz += _cv.z-oz; }
   }
   if(hit){ nx += px; nz += pz; if(Math.abs(c.v) > 4){ state.shake = Math.min(0.6, Math.abs(c.v)*0.04); sfx.hit(true); } c.v *= -0.25; }
-  c.g.position.set(nx, groundHeight(nx, nz, 0.3)*0.6, nz); c.g.rotation.y = c.heading;
+  c.g.position.set(nx, groundHeight(nx, nz, 0.3)*(c.bike ? 1 : 0.6), nz); c.g.rotation.y = c.heading;
   for(const e of enemies){
     if(e.dead || isSeated(e)) continue;
     const dx = e.pos.x-nx, dz = e.pos.z-nz, lz = dx*fx + dz*fz, lx = dx*fz - dz*fx;
@@ -5972,7 +5976,7 @@ const HERO_VOICE = new Set(['death', 'aha', 'ahman', 'whoo', 'whoo2', 'eff1', 'e
 function sndOnce(k, vol, rate = 1){ if(HERO_VOICE.has(k) && typeof hero !== 'undefined' && hero.variant === 'heroine') return;   /* she stays silent until she has a voice of her own */ const C = SND.ctx, b = SND.buf[k]; if(!C || !b) return; const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(SND.gain); s.start(); }
 function updateSounds(dt){ if(!SND.ctx) return; const C = SND.ctx, p = player, playing = state.mode === 'play'; musicTick(); ambTick(dt); lifeTick(dt); stepsTick();
   // the engine from inside while driving: pitch and volume follow the speed
-  const v = p.inCar && playing ? Math.abs(p.inCar.v || 0) : -1;
+  const v = p.inCar && playing && !p.inCar.bike ? Math.abs(p.inCar.v || 0) : -1;   /* (a bicycle has no engine) */
   if(v >= 0 && !SND.car) SND.car = sndLoop('car_in', 0);
   if(SND.car){ if(v < 0){ SND.car.g.gain.setTargetAtTime(0, C.currentTime, 0.15); if(!(SND.carOff = (SND.carOff || 0) + dt) || SND.carOff > 0.8){ SND.car.s.stop(); SND.car = null; SND.carOff = 0; } }
     else { SND.carOff = 0; SND.car.g.gain.setTargetAtTime(0.25 + Math.min(0.45, v*0.03), C.currentTime, 0.2); SND.car.s.playbackRate.setTargetAtTime(0.7 + Math.min(0.6, v*0.035), C.currentTime, 0.25); } }
@@ -6031,7 +6035,7 @@ const START_P = { x:-7.4, z:53.3 };   /* where the game opens: on the corner of 
 const state = { mode:'title', introCam:true, time:0, kills:0, maxCombo:0, hitstop:0, shake:0, flash:0, bolt:0, nextBolt:12, alerted:new Set(), winAt:0 };
 const player = { pos:new V3(START_P.x,0,START_P.z), vel:new V3(), facing:0, grounded:true, hp:100, invuln:0, attackCD:0, counterCD:0,
   punchT:0, chain:0, chainT:0, heavy:false, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, walk:0, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 };
-const cam = { yaw:0, pitch:0.18, dist:7, cur:7, target:new V3(START_P.x,1.6,START_P.z) };
+const cam = { yaw:0, pitch:0.18, dist:4.4, cur:4.4, target:new V3(START_P.x,1.6,START_P.z) };
 
 const keys = {}; let jumpPressed = false, locked = false, dragMode = false, dragging = false;
 addEventListener('keydown', e => {
@@ -6360,7 +6364,7 @@ function resetGame(){
   if(typeof restoreHat === 'function') restoreHat();
   Object.assign(state, { time:0, kills:0, maxCombo:0, hitstop:0, shake:0, winAt:0, fellToDeath:false }); state.alerted = new Set();
   Object.assign(player, { hp:100, invuln:0, attackCD:0, counterCD:0, punchT:0, lunge:null, pendingHit:null, combo:0, comboT:0, lastCombat:-99, facing:Math.PI, grounded:true, dodgeT:0, dodgeCD:0, hurtT:0, downT:0 });
-  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 7; cam.pitch = touchMode ? 0.3 : 0.16;
+  if(INT.live) intLeave(INT.live); INDOOR = null; BAR.inside = false; showRoom(); buildHero(HERO_PICK); setDayMode(DAY); player.inCar = null; player.entering = null; player.climb = null; player.mantle = null; resetThrowables(); player.pos.set(START_P.x,0,START_P.z); player.vel.set(0,0,0); player.facing = 0; cam.yaw = 0; state.introCam = true; cam.dist = cam.cur = 4.4; cam.pitch = touchMode ? 0.3 : 0.16;
   hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); }
   spawnEnemies(); if(window.__roofSpawn) window.__roofSpawn();
 }
@@ -7027,6 +7031,9 @@ function animateHero(dt){
     if(p.inCar.moto && hero.root){ const R = hero.root;   /* on the motorcycle he leans well into the bars, head up, arms reaching out to the grips */
       for(const n of ['mixamorigSpine', 'mixamorigSpine1', 'mixamorigSpine2']){ const b = R.getObjectByName(n); if(b) b.rotateX(0.24); }
       for(const n of ['mixamorigNeck', 'mixamorigHead']){ const b = R.getObjectByName(n); if(b) b.rotateX(-0.3); }
+      if(p.inCar.bike){ const c = p.inCar; c.pedal = (c.pedal || 0) + c.v*dt*2.4;   /* on the bicycle his legs turn the pedals, in step with the speed */
+        for(const [sd, off] of [['Left', 0], ['Right', Math.PI]]){ const up = R.getObjectByName('mixamorig' + sd + 'UpLeg'), lo = R.getObjectByName('mixamorig' + sd + 'Leg'), a = c.pedal + off;
+          if(up) up.rotateX(0.5 + Math.sin(a)*0.42); if(lo) lo.rotateX(-0.35 - (Math.cos(a)*0.5 + 0.5)*0.75); } }
       R.updateMatrixWorld(true);
       for(const [sd, gx] of [['Left', 0.3], ['Right', -0.3]]){ const u = R.getObjectByName('mixamorig' + sd + 'Arm'), l = R.getObjectByName('mixamorig' + sd + 'ForeArm'), h = R.getObjectByName('mixamorig' + sd + 'Hand'); if(u && l && h) ikTwoBone(u, l, h, carDoorWorld(p.inCar, p.inCar.bike ? _gripV.set(gx*0.95, 1.02, 0.3) : _gripV.set(gx, 1.08, 0.44))); } }
     return;
@@ -7176,7 +7183,7 @@ function updateCamera(dt){
   if(IR){ const m = 0.38; p.pos.x = clamp(p.pos.x, IR.o.x - IR.w/2 + m, IR.o.x + IR.w/2 - m); p.pos.z = clamp(p.pos.z, IR.o.z - IR.d/2 + m, IR.o.z + IR.d/2 - m); }   /* the room's walls hold, whatever slips past the boxes */
   const combat = enemies.some(e => !e.dead && e.alert && e.dist < 9);
   let want = (combat ? 6.3 : 5.3) + (touchMode ? 0.9 : 0);
-  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 7; cam.pitch += (0.18 - cam.pitch)*Math.min(1, dt*2); } }   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
+  if(state.introCam){ if(INDOOR || p.inCar || combat || Math.hypot(p.vel.x, p.vel.z) > 0.6 || state.time > 30) state.introCam = false; else { want = 4.4; cam.pitch += (0.18 - cam.pitch)*Math.min(1, dt*2); } }   /* (in front of the lamp post on the corner, so it never fills the foreground) */   /* the opening shot: wide, low, the street and the puddle between you and him; the first step brings the camera in */
   if(IR || (INDOOR && INDOOR !== SEWER && INDOOR.w)) want = touchMode ? 3.6 : 3.2; if(p.inCar){ want = 8.5; if(performance.now() - (cam.lastInput||0) > 1200 && Math.abs(p.inCar.v) > 0.8) cam.yaw += angDiff(p.inCar.heading + (p.inCar.v < 0 ? 0 : Math.PI), cam.yaw)*Math.min(1, dt*2.2); }
   cam.dist += (want-cam.dist)*Math.min(1, dt*2);
   const sh = (combat || camera.aspect < 1 || p.inCar) ? 0.1 : 0.45;
@@ -8811,6 +8818,7 @@ function frame(now){
     cam.yaw = Math.sin(clockT*0.15)*0.5 + 0.35;
   }
   if(state.mode==='play' || state.mode==='title') updateTraffic(dt);
+  if(window.__bikes) for(const v of window.__bikes){ const L = v.g.userData.lean; if(!L) continue; const ridden = player.inCar === v || (player.entering && player.entering.v === v); L.rotation.z += ((ridden ? 0 : (v.leanZ ?? 0.14)) - L.rotation.z)*Math.min(1, rdt*6); }   /* parked, a bicycle leans on its wall or lamp; ridden, it stands up straight */
   updateCarDoors(rdt); updatePrompt();
   if(state.mode==='play'){ updateThrowables(dt); updateKick(dt); pedBlock(); updateArrest(dt); if(window.__updCross) window.__updCross(dt); updateBubbles(rdt); updateAnimals(dt); updateCityTick(rdt); }
   if((CITY.visT = (CITY.visT || 0) - rdt) <= 0){ CITY.visT = 0.25; updateDistricts(); }
