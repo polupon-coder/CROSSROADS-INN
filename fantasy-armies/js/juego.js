@@ -5,6 +5,8 @@ import { Partida, componerEjercito } from './partida.js';
 import { Mapa } from './mapa.js';
 import { MODOS } from './modos/registro.js';
 import { DIFICULTADES } from './datos.js';
+import { subirMapasPropios } from './nube.js';
+setTimeout(subirMapasPropios, 1500);
 
 const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana

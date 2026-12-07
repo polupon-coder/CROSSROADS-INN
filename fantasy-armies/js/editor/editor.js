@@ -1,3 +1,4 @@
+import { subirMapasPropios } from '../nube.js';
 // EDITOR DE MAPAS de FANTASY ARMIES.
 // Relieve (subir, bajar, allanar, suavizar), suelos, objetos (los modelos 3D del juego),
 // zonas de despliegue y bases. Guarda en el navegador, exporta/importa JSON y permite probar el mapa.
@@ -192,6 +193,7 @@ class Editor {
     const id = slug(m.nombre), todos = leerPropios();
     todos[id] = m.aJSON();
     try { localStorage.setItem('fa_mapas', JSON.stringify(todos)); } catch (e) { this.aviso('No se pudo guardar: el almacenamiento del navegador está lleno.'); return null; }
+    subirMapasPropios();
     if (avisar) this.aviso(`Guardado como «${m.nombre}». Ya aparece en la lista de escenarios del juego.`);
     return id;
   }

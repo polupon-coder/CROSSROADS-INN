@@ -5,7 +5,7 @@ import { MODOS } from '../modos/registro.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
 import { Mapa } from '../mapa.js';
-import { sonido } from './audio.js';
+import { sonido, musica } from './audio.js';
 import { GEMAS, claseGema } from '../gemas.js';
 import { Red, direccionServidor, guardarServidor } from '../red/red.js';
 
@@ -68,6 +68,7 @@ export class Menu {
 
   // ---------------- portada ----------------
   portada() {
+    musica('menu');
     this.pantalla(h('div', { class: 'portada' },
       h('div', { class: 'portada-fondo', style: `background-image:url(${ui('portada')})` }),
       h('div', { class: 'portada-contenido' },

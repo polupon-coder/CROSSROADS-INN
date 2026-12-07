@@ -4,8 +4,7 @@ let ctx = null, maestro = null;
 let silencio = false;
 try { silencio = localStorage.getItem('fa_silencio') === '1'; } catch (e) {}
 const ultimo = {};
-// Música de fondo y sonidos de batalla desactivados hasta tener los nuevos (solo queda el clic de los botones)
-const SOLO_CLIC = true;
+const SOLO_CLIC = false;
 
 function iniciar() {
   if (ctx) return ctx;
@@ -15,7 +14,7 @@ function iniciar() {
 }
 
 // ---------- efectos grabados ----------
-const ARCHIVOS = ['nota-soplo', 'aviso-viento', 'acorde-runa', 'arpegio-especial', 'rocas', 'rodar', 'caida', 'salto', 'rafaga', 'chispa', 'viento-niebla', 'pasos'];
+const ARCHIVOS = ['nota-soplo', 'pasos', 'espadas', 'espadas2', 'tajo', 'arco', 'flecha-vuelo', 'magia-blanca', 'tambor-golpe', 'bola-fuego', 'corneta', 'corneta-grave', 'cuerno-guerra', 'victoria', 'campanillas', 'hechizo-luz', 'espada-magica', 'hielo', 'rayo', 'magia-oscura', 'derrumbe', 'tambores-impacto', 'desenvainar', 'grito-carga', 'grito', 'portal'];
 const buf = {};
 function cargarMuestras() {
   for (const n of ARCHIVOS) fetch(new URL(`../../assets/sonidos/${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
@@ -24,24 +23,36 @@ function cargarMuestras() {
 // nombre del juego → [archivo, volumen, velocidad, variación de velocidad, separación mínima en ms]
 const MUESTRAS = {
   clic: ['nota-soplo', 0.22, 1.25, 0, 60],
-  alerta: ['aviso-viento', 0.55, 1, 0, 1500],
-  bandera: ['acorde-runa', 0.42, 0.8, 0, 300],
-  gema: ['acorde-runa', 0.5, 1, 0, 200],
-  especial: ['arpegio-especial', 0.4, 0.89, 0, 400],
-  explosion: ['rocas', 0.6, 1, 0.24, 180],
-  canon: ['rodar', 0.45, 0.75, 0.15, 150],
-  caida: ['caida', 0.45, 1, 0.1, 300],
-  orden: ['salto', 0.2, 1, 0.06, 120],
-  hielo: ['rafaga', 0.55, 1.2, 0, 300],
-  cura: ['chispa', 0.45, 0.9, 0, 300],
-  veneno: ['chispa', 0.4, 0.32, 0, 300],
-  derrota: ['caida', 0.5, 0.7, 0, 1000],
+  golpe: [['espadas', 'espadas2', 'tajo'], 0.32, 1, 0.12, 110],
+  flecha: [['arco', 'flecha-vuelo'], 0.3, 1, 0.1, 130],
+  magia: ['magia-blanca', 0.32, 1, 0.08, 160],
+  canon: ['tambor-golpe', 0.5, 1, 0.1, 200],
+  explosion: ['bola-fuego', 0.5, 1, 0.12, 160],
+  alerta: ['corneta', 0.45, 1, 0, 2500],
+  cuerno: ['cuerno-guerra', 0.5, 1, 0, 1500],
+  fanfarria: ['victoria', 0.55, 1, 0, 2000],
+  derrota: ['corneta-grave', 0.5, 1, 0, 2000],
+  bandera: ['campanillas', 0.45, 0.9, 0, 400],
+  gema: ['campanillas', 0.5, 1, 0, 250],
+  especial: ['portal', 0.45, 1, 0, 400],
+  cura: ['hechizo-luz', 0.45, 1, 0, 300],
+  hielo: ['hielo', 0.5, 1, 0, 300],
+  rayo: ['rayo', 0.5, 1, 0, 300],
+  veneno: ['magia-oscura', 0.45, 1, 0, 300],
+  sismo: ['tambores-impacto', 0.55, 1, 0, 400],
+  caida: ['derrumbe', 0.4, 1, 0.1, 300],
+  orden: ['desenvainar', 0.25, 1, 0.08, 250],
+  carga: ['grito-carga', 0.4, 1, 0.05, 2500],
+  grito: ['grito', 0.4, 1, 0.1, 800],
+  hechizo: ['espada-magica', 0.4, 1, 0, 400],
 };
 function muestra(nombre, vol) {
-  const d = MUESTRAS[nombre]; if (!d || !buf[d[0]]) return false;
+  const d = MUESTRAS[nombre]; if (!d) return false;
+  const archivo = Array.isArray(d[0]) ? d[0][Math.floor(Math.random() * d[0].length)] : d[0];
+  if (!buf[archivo]) return false;
   if (!limitar('m_' + nombre, d[4])) return true;
   const f = ctx.createBufferSource(), g = ctx.createGain();
-  f.buffer = buf[d[0]]; f.playbackRate.value = d[2] * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
+  f.buffer = buf[archivo]; f.playbackRate.value = d[2] * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
   f.connect(g); g.connect(maestro); f.start(); return true;
 }
 
@@ -55,11 +66,11 @@ function ajustarBucles() {
     if (b) b.g.gain.setTargetAtTime(nivel[n], ctx.currentTime, 0.4);
   }
 }
-export function ambiente(activo) { if (SOLO_CLIC) activo = false; nivel['viento-niebla'] = activo ? 0.13 : 0; if (!activo) nivel.pasos = 0; if (ctx) ajustarBucles(); }
+export function ambiente(activo) { nivel['viento-niebla'] = 0; if (!activo) nivel.pasos = 0; if (ctx) ajustarBucles(); }
 export function marcha(x) { if (SOLO_CLIC) x = 0; const v = Math.max(0, Math.min(1, x)) * 0.32; if (Math.abs(v - nivel.pasos) < 0.02) return; nivel.pasos = v; if (ctx) ajustarBucles(); }
 addEventListener('pointerdown', () => { iniciar(); if (ctx && ctx.state === 'suspended') ctx.resume(); }, { once: false });
 
-export function silenciar(v) { silencio = v; if (maestro) maestro.gain.value = v ? 0 : 0.5; try { localStorage.setItem('fa_silencio', v ? '1' : '0'); } catch (e) {} }
+export function silenciar(v) { silencio = v; if (maestro) maestro.gain.value = v ? 0 : 0.5; ajustarMusica(); try { localStorage.setItem('fa_silencio', v ? '1' : '0'); } catch (e) {} }
 export function silenciado() { return silencio; }
 
 function ruido(dur) {
@@ -73,8 +84,7 @@ function limitar(nombre, cada) { const t = performance.now(); if (t - (ultimo[no
 export function sonido(nombre, vol = 1) {
   if (SOLO_CLIC && nombre !== 'clic') return;
   if (silencio || vol < 0.03 || !iniciar() || ctx.state !== 'running') return;
-  const grabado = muestra(nombre, vol);
-  if (grabado && !['explosion', 'canon', 'derrota'].includes(nombre)) return; // estos mezclan la grabación con el golpe sintetizado
+  if (muestra(nombre, vol)) return;
   const t = ctx.currentTime, g = ctx.createGain(); g.connect(maestro);
   if (nombre === 'golpe') {
     if (!limitar('golpe', 55)) return;
@@ -114,3 +124,26 @@ export function sonido(nombre, vol = 1) {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.1); g.gain.linearRampToValueAtTime(0.2, t + 0.8); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); o.start(t); o.stop(t + 1.35);
   }
 }
+
+// ---------- música de fondo (muy suave) ----------
+const PISTAS = { menu: ['menu'], batalla: ['batalla1', 'batalla2'] };
+let pista = null, tipoMusica = null, audioMusica = null, usuarioToco = false;
+const VOL_MUSICA = 0.07;
+function ajustarMusica() {
+  if (!audioMusica) return;
+  if (silencio || !tipoMusica || !usuarioToco) audioMusica.pause();
+  else audioMusica.play().catch(() => {});
+}
+export function musica(tipo) {
+  if (tipo === tipoMusica) return;
+  tipoMusica = tipo;
+  if (audioMusica) { audioMusica.pause(); audioMusica = null; }
+  if (!tipo) return;
+  const lista = PISTAS[tipo] || []; pista = lista[Math.floor(Math.random() * lista.length)];
+  if (!pista) return;
+  audioMusica = new Audio(new URL(`../../assets/sonidos/musica/${pista}.mp3`, import.meta.url).href);
+  audioMusica.loop = true; audioMusica.volume = VOL_MUSICA; audioMusica.preload = 'auto';
+  ajustarMusica();
+}
+addEventListener('pointerdown', () => { if (!usuarioToco) { usuarioToco = true; ajustarMusica(); } });
+document.addEventListener('visibilitychange', () => { if (audioMusica) document.hidden ? audioMusica.pause() : ajustarMusica(); });
