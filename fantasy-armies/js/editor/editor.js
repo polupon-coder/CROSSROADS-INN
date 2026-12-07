@@ -238,7 +238,12 @@ class Editor {
       for (const m of base) lista.append(h('button', { onclick: async () => { this.apilar(); caja.parentNode.remove(); await this.cargarIncluido(m.id); this.mapa.nombre += ' (copia)'; $('#ed-nombre').value = this.mapa.nombre; } }, m.nombre));
     };
     pintar();
-    caja.append(lista, h('div', { class: 'botones' }, h('button', { class: 'btn btn-secundario', onclick: () => caja.parentNode.remove() }, 'Cerrar')));
+    const descargar = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(leerPropios())], { type: 'application/json' }));
+      a.download = 'fantasy-armies-mapas.json'; document.body.append(a); a.click(); a.remove();
+    };
+    caja.append(lista, h('div', { class: 'botones' }, h('button', { class: 'btn btn-secundario', onclick: descargar }, 'Descargar mis mapas'), h('button', { class: 'btn btn-secundario', onclick: () => caja.parentNode.remove() }, 'Cerrar')));
   }
   modal(titulo) {
     const caja = h('div', { class: 'caja-modal' }, h('h2', {}, titulo));
