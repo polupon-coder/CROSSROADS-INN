@@ -781,3 +781,8 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
   .girar { background: #0c0a08 !important; overflow: hidden; isolation: isolate; }
   .girar::before { content: ""; position: absolute; left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); background: linear-gradient(rgba(8,10,20,.55), rgba(8,10,20,.75)), url(../assets/ui/portada.webp) center / cover no-repeat; z-index: -1; }
 }
+/* icono de girar el móvil: solo el contorno del teléfono, que gira */
+@media (orientation: portrait) and (max-width: 900px) {
+  .girar .icono-girar { font-size: 0; line-height: 0; color: var(--oro-claro); animation: girarMovil 2.4s ease-in-out infinite; }
+  .girar p { font-size: 22px; margin: 0; letter-spacing: .03em; }
+}
