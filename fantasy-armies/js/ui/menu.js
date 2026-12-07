@@ -373,6 +373,7 @@ export function dibujarMapa(lienzo, m) {
     const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11);
     if (tono === 'volcanico') return [l * 0.55 + 18, l * 0.22 + 6, l * 0.16 + 4];
     if (tono === 'piedra') return [l * 0.86, l * 0.87, l * 0.92];
+    if (tono === 'nieve') return t === 4 || t === 5 ? [l * 0.8, l * 0.84, l * 0.92] : [214, 224, 238];
     if (tono === 'arena' && t <= 1) return [l * 1.25, l * 1.05, l * 0.78];
     if (tono === 'bosque' && t <= 1) return [c[0] * 0.72, c[1] * 0.88, c[2] * 0.66];
     return c;
@@ -391,7 +392,7 @@ export function dibujarMapa(lienzo, m) {
     cubre.push({ x: o.x, z: o.z, r, tipo: arbol ? 'arbol' : 'roca' });
   }
   const colObj = { arbol: tono === 'bosque' ? [52, 92, 34] : tono === 'volcanico' ? [70, 48, 30] : [72, 118, 40],
-    roca: tono === 'volcanico' ? [104, 60, 44] : tono === 'piedra' ? [150, 152, 160] : [196, 178, 146] };
+    roca: tono === 'volcanico' ? [104, 60, 44] : tono === 'piedra' || tono === 'nieve' ? [150, 152, 160] : [196, 178, 146] };
   const objetoEn = (px, pz) => { for (const c of cubre) if ((px - c.x) ** 2 + (pz - c.z) ** 2 < c.r * c.r) return c.tipo; return null; };
   const L = [-0.55, 0.75, -0.45], nl = Math.hypot(...L);
   const tri = (a, b, c) => {

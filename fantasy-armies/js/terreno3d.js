@@ -172,7 +172,7 @@ export class Terreno3D {
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (rnd() > conserva) continue; // tan despejado como el propio mapa
-      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, bosque: 0.02 }[M.tono] ?? 0.07);
+      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 0.9, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
@@ -193,8 +193,7 @@ export class Terreno3D {
     await Promise.all([...porTipo].map(async ([t, l]) => {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
-        const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.93, 0.95, 1.0, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
+        const matT = matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
@@ -215,7 +214,7 @@ export class Terreno3D {
       sh.uniforms.uCuadricula = this.uCuadricula;
       sh.uniforms.uViento = VIENTO;
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
-      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3 }[this.mapa.tono] || 0 };
+      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4 }[this.mapa.tono] || 0 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -262,6 +261,7 @@ if (t != 7 && t != 8) {
   if (uTono == 1) diffuseColor.rgb = vec3(lt) * vec3(0.86, 0.87, 0.92) * 0.72; // enanos: todo piedra gris
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
+  else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt) * (t == 3 ? 0.88 : 1.0) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo
@@ -458,8 +458,7 @@ if (uCuadricula > 0.0) {
     await Promise.all([...porTipo].map(async ([t, lista]) => {
       const mod = await modeloObjeto(t);
       for (const p of mod.partes) {
-        const matT = this.mapa.tono === 'piedra' && /^roca/.test(t) ? p.mat.clone() : p.mat;
-        if (matT !== p.mat) matT.color.setRGB(0.93, 0.95, 1.0, THREE.SRGBColorSpace); // roca gris clara como el suelo de piedra
+        const matT = matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
@@ -528,6 +527,13 @@ const LIGEROS = new Set(['roca_orca_oscura', 'roca_orca_grande', 'roca_alta', 'r
 export function versionLigera(t, nivel) {
   if (/^arbol/.test(t) && nivel === 'mid') return t; // árboles del campo: modelo completo
   return LIGEROS.has(t) ? `${t}_${nivel}` : t;
+}
+// Material de un objeto según el tono del mapa (roca gris en piedra, roca fría en nieve, plataforma rojiza en volcánico)
+const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.95, 0.5, 0.38]] };
+function matPorTono(M, t, mat) {
+  if (M.tinteRocas && /^roca|^rocas/.test(t)) { const m = mat.clone(); m.color.setRGB(...M.tinteRocas, THREE.SRGBColorSpace); return m; } // tinte propio del mapa
+  const r = TINTE_TONO[M.tono]; if (!r || !r[0].test(t)) return mat;
+  const m = mat.clone(); m.color.setRGB(...r[1], THREE.SRGBColorSpace); return m;
 }
 export async function modeloObjeto(t) {
   const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];

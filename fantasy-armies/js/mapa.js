@@ -151,6 +151,7 @@ export class Mapa {
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
       rocasExt: this.rocasExt ?? null,
+      ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
     };
   }
   static desdeJSON(d) {
@@ -166,6 +167,7 @@ export class Mapa {
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
     m.rocasExt = d.rocasExt ?? null;
+    m.tinteRocas = d.tinteRocas || null;
     m.calcularBloqueo();
     return m;
   }

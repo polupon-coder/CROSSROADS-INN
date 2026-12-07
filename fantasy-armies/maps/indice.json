@@ -134,5 +134,37 @@
   "descripcion": "Tierra volcánica salpicada de cráteres de magma unidos por canales de lava que se cruzan por puentes de madera.",
   "ancho": 200,
   "alto": 140
+ },
+ {
+  "id": "ruinas-nevadas",
+  "archivo": "ruinas-nevadas.json",
+  "nombre": "Ruinas Nevadas",
+  "descripcion": "Ruinas cubiertas de nieve entre dos macizos de picos. Una grieta profunda parte el campo y solo se cruza por pasarelas.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "terraplenes-quebrados",
+  "archivo": "terraplenes-quebrados.json",
+  "nombre": "Terraplenes Quebrados",
+  "descripcion": "Placas de tierra inclinadas y partidas por grietas profundas. Puentes de piedra unen unas con otras.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "archipielago",
+  "archivo": "archipielago.json",
+  "nombre": "Archipiélago",
+  "descripcion": "Islas unidas por puentes y un bajío de arena. Cada ejército despliega en su isla grande; el islote central lo domina todo.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "selva-profunda",
+  "archivo": "selva-profunda.json",
+  "nombre": "Selva Profunda",
+  "descripcion": "Selva espesa cruzada por senderos que llevan a un claro central con ruinas cubiertas de vegetación.",
+  "ancho": 180,
+  "alto": 128
  }
 ]
