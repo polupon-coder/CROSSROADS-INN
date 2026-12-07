@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exportar mapas · Fantasy Armies</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #121726; color: #f3e6c4; font: 18px Georgia, serif; text-align: center; }
+  main { padding: 24px; max-width: 520px; }
+  h1 { color: #f0b545; font-size: 26px; margin: 0 0 12px; }
+  ul { list-style: none; padding: 0; margin: 12px 0 20px; color: #d8c9a0; }
+  button { font: inherit; padding: 12px 26px; border-radius: 10px; border: 2px solid #c9a24e; background: linear-gradient(#2f3861, #18223c); color: #f3e6c4; cursor: pointer; }
+</style></head>
+<body><main>
+  <h1>Tus mapas</h1>
+  <ul id="lista"></ul>
+  <button id="bajar">Descargar mapas</button>
+</main>
+<script>
+  let mapas = {}; try { mapas = JSON.parse(localStorage.getItem('fa_mapas') || '{}'); } catch (e) {}
+  const lista = document.getElementById('lista'), ids = Object.keys(mapas);
+  if (!ids.length) { const li = document.createElement('li'); li.textContent = 'No hay mapas guardados en este navegador.'; lista.append(li); document.getElementById('bajar').disabled = true; }
+  for (const id of ids) { const li = document.createElement('li'); li.textContent = mapas[id].nombre || id; lista.append(li); }
+  document.getElementById('bajar').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(mapas)], { type: 'application/json' }));
+    a.download = 'fantasy-armies-mapas.json'; document.body.append(a); a.click(); a.remove();
+  };
+</script>
+</body></html>
