@@ -418,10 +418,27 @@ export class Escena {
     sp.position.set(x, y, z); sp.scale.setScalar(tam); this.escena.add(sp);
     this._destellos.push({ sp, t: 0, dur, tam });
   }
+  // Las luces de impacto se crean todas al principio: añadir una luz nueva obliga a recompilar
+  // los shaders de toda la escena y congelaba el juego unos segundos al lanzar un ataque especial.
+  prepararLuces() {
+    if (this._luces) return;
+    this._luces = [];
+    for (let k = 0; k < 4; k++) { const pl = new THREE.PointLight(0xffffff, 0, 18, 1.6); pl.position.set(0, -500, 0); this.escena.add(pl); this._luces.push({ pl, t: 1, dur: 0 }); }
+  }
+  // Compila de antemano los materiales de los efectos (sin tirones la primera vez que salen)
+  precalentarEfectos() {
+    this.prepararLuces();
+    const y = -200;
+    this.onda(0, y, 0, 4, 0xffffff, 0.1); this.destello(0, y, 0, 0xffffff, 2, 0.1); this.chispas(0, y, 0, 0xffffff, 4, 2, 0.1, 1);
+    try { this.explosion(-300, -300, 'bala', 2); this.explosion(-300, -300, 'magia', 2); } catch (e) {}
+    const rayo = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 4, 10, 1, true), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    rayo.position.y = y; this.escena.add(rayo);
+    this.renderer.compile(this.escena, this.camara);
+    this.escena.remove(rayo); rayo.geometry.dispose();
+  }
   luzImpacto(x, y, z, color, intensidad = 40, dur = 0.35) {
-    this._luces ||= [];
-    let l = this._luces.find(q => q.t >= q.dur);
-    if (!l) { if (this._luces.length >= 4) return; const pl = new THREE.PointLight(color, 0, 18, 1.6); this.escena.add(pl); l = { pl }; this._luces.push(l); }
+    this.prepararLuces();
+    const l = this._luces.find(q => q.t >= q.dur); if (!l) return;
     l.pl.color.set(color); l.pl.position.set(x, y + 1.5, z); l.t = 0; l.dur = dur; l.i = intensidad;
   }
   animarDestellos(dt) {

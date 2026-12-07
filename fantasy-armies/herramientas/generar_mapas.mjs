@@ -267,6 +267,7 @@ function reino() {
   for (const [x, z, t] of [[38, 62, 'roca_tipo_b_01'], [92, 64, 'roca_tipo_b_02'], [36, 30, 'roca_tipo_b_03'], [86, 34, 'rocas_normal'], [56, 60, 'roca_tipo_c_pack'], [76, 38, 'roca_tipo_b_04']])
     obj(m, t, x, z, rnd() * 6, 0.85);
   bosque(m, 46, 66, 5, 5); bosque(m, 86, 26, 5, 5); bosque(m, 30, 22, 5, 5); bosque(m, 100, 70, 5, 5);
+  obj(m, 'casa_ruina', 16, 30, 0.6, 1);
   m.zonas = { despliegue: [{ x: 36, z: 72, w: 60, h: 16 }, { x: 34, z: 8, w: 60, h: 16 }], base: [{ x: 66, z: 86 }, { x: 64, z: 10 }] };
   aplanar(m, 66, 86, 7); aplanar(m, 64, 10, 7);
   piedrasOrilla(m); acantilados(m); perimetro(m, ['rocas', 'arboles', 'rocas']);
@@ -357,6 +358,7 @@ function enanos() {
   meseta(m, 65, 22, 16, 9, 5, [Math.PI / 2, 0, Math.PI]); meseta(m, 65, 74, 16, 9, 5, [-Math.PI / 2, 0, Math.PI]); // terrazas
   meseta(m, 65, 48, 7, 6, 3, [Math.PI / 2, -Math.PI / 2]);                            // otero central
   for (const [x, z] of [[40, 34], [90, 62], [44, 66], [86, 30], [64, 6], [64, 90], [12, 84], [118, 12]]) obj(m, ROCA, x, z, rnd() * 6, 0.9 + rnd() * 0.6);
+  obj(m, 'plataforma_cuadrada', 46, 50, 0.3, 1);
   zonasC(m, 14);
   acantilados(m, [ROCA]); perimetro(m, ['rocas']);
   return m;
@@ -417,6 +419,7 @@ function gnomos() {
   meseta(m, 32, 48, 10, 12, 4, [0, Math.PI / 2]); meseta(m, 98, 48, 10, 12, 4, [Math.PI, -Math.PI / 2]); meseta(m, 65, 48, 6, 6, 7, [Math.PI / 2, -Math.PI / 2]);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) obj(m, ROCA, 20 + i * 30 + (j ? 15 : 0), 30 + j * 36, rnd() * 6, 0.9 + rnd() * 0.3);
   camino(m, [[10, 48], [120, 48]], 4);
+  obj(m, 'plataforma_redonda', 98, 26, 0, 1);
   zonasC(m, 14);
   acantilados(m, [ROCA]); perimetro(m, ['rocas']);
   return m;

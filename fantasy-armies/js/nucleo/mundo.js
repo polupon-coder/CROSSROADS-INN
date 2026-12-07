@@ -298,10 +298,26 @@ export class Mundo {
       m.objetivo = this.elegirObjetivo(m);
     }
     let tx, tz, quieto = false;
-    const slots = f._slotsCache && f._slotsT === this.pasos ? f._slotsCache : (f._slotsCache = f.slots(), f._slotsT = this.pasos, f._slotsCache);
+    const slots = f._slotsCache && f._slotsT === this.pasos ? f._slotsCache : (f._slotsCache = this.slotsAccesibles(f), f._slotsT = this.pasos, f._slotsCache);
     const slot = slots[m.k] || { x: m.x, z: m.z };
     tx = slot.x; tz = slot.z;
-    const obj = m.objetivo;
+    let obj = m.objetivo;
+    // cohesión: quien se aleja demasiado de su puesto deja al objetivo y vuelve con su formación
+    const lejos = Math.hypot(slot.x - m.x, slot.z - m.z);
+    if (obj && lejos > 10 && Math.sqrt(dist2(m, obj)) > (s.tipo === 'cac' ? s.alc + 1.5 : 3.2)) obj = null;
+    // atasco: si no avanza hacia su puesto, busca un camino alrededor del obstáculo
+    if (!obj && lejos > 3) {
+      const avance = m.px === undefined ? 1 : Math.hypot(m.x - m.px, m.z - m.pz) / dt; // desplazamiento real (no la velocidad deseada)
+      if (avance < 0.3) m.atasco = (m.atasco || 0) + dt; else m.atasco = Math.max(0, (m.atasco || 0) - dt);
+      if (m.atasco > 1.2 && !m.desvio) { const r = buscarRuta(this.mapa, m.x, m.z, slot.x, slot.z); m.desvio = r && r.length ? r : null; m.atasco = 0; }
+      // atasco largo aun con camino: se recoloca poco a poco junto a su formación (caso raro, evita quedarse clavado)
+      m.atascoTotal = (m.atasco > 0.6 ? (m.atascoTotal || 0) + dt : 0);
+      if (m.atascoTotal > 4) { const q = this.mapa.puntoLibre(slot.x, slot.z); m.x += (q.x - m.x) * 0.08; m.z += (q.z - m.z) * 0.08; if (Math.hypot(q.x - m.x, q.z - m.z) < 1) { m.atascoTotal = 0; m.desvio = null; } }
+    } else { m.atasco = 0; m.desvio = null; m.atascoTotal = 0; }
+    if (m.desvio) {
+      const w = m.desvio[0]; tx = w.x; tz = w.z;
+      if (Math.hypot(w.x - m.x, w.z - m.z) < 1.2) { m.desvio.shift(); if (!m.desvio.length) m.desvio = null; }
+    }
     let atacando = false;
     if (obj) {
       const d = Math.sqrt(dist2(m, obj));
@@ -357,6 +373,14 @@ export class Mundo {
     // la carga se prepara al moverse rápido
     if (s.carga > 1) { if (rap > s.vel * 0.7) m.cargaT = Math.min(2, m.cargaT + dt); else m.cargaT = Math.max(0, m.cargaT - dt * 2); }
     m.y = this.mapa.alturaPaso(m.x, m.z);
+    m.px = m.x; m.pz = m.z;
+  }
+
+  // Puestos de la formación siempre en terreno transitable (si no, el soldado se quedaba clavado contra la roca)
+  slotsAccesibles(f) {
+    const sl = f.slots();
+    for (const k in sl) { const q = sl[k]; if (!this.mapa.transitable(q.x, q.z)) sl[k] = this.mapa.puntoLibre(q.x, q.z); }
+    return sl;
   }
 
   // Choques: ningún soldado puede solaparse con otro (se separan del todo, el más pesado empuja más)

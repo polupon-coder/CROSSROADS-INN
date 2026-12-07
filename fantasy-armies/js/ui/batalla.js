@@ -107,6 +107,8 @@ export class Batalla {
     }
     this.crearRotador();
     this.crearGemas();
+    for (const g of GEMAS) this.efectoGema({ id: g.id, x: -300, z: -300, radio: 3 }, true); // compila sus materiales antes de la batalla
+    this.escena.precalentarEfectos();
     this.construirMarcasModo();
     this.conectarEventos();
     this.entrarDespliegue();
@@ -1140,7 +1142,7 @@ export class Batalla {
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'gema', i, x: p.x, z: p.z }); return; }
     usarGema(this.mundo, this.equipo, i, p.x, p.z);
   }
-  efectoGema({ id, x, z, radio }) {
+  efectoGema({ id, x, z, radio }, mudo = false) {
     const g = GEMA[id], c = new THREE.Color(g.color).getHex(), E = this.escena, y = this.mapa.alturaPaso(x, z);
     E.onda(x, y, z, radio, c, 0.8); E.onda(x, y, z, radio * 0.6, 0xffffff, 0.5);
     E.destello(x, y + 2, z, c, radio * 1.6, 0.6); E.luzImpacto(x, y, z, c, 90, 0.8);
@@ -1151,7 +1153,7 @@ export class Batalla {
       let t = 0; const anim = () => { t += 0.05; rayo.material.opacity = 0.9 * (1 - t); rayo.scale.set(1 + t, 1, 1 + t); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(rayo); rayo.geometry.dispose(); } }; anim();
     }
     if (g.tipo === 'fuego') for (let k = 0; k < 7; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(x + Math.cos(a) * r, z + Math.sin(a) * r, 'bala', 2.4); }, k * 90);
-    sonido({ cura: 'cura', escudo: 'cura', hielo: 'hielo', veneno: 'veneno' }[g.tipo] || 'explosion', 1);
+    if (!mudo) sonido({ cura: 'cura', escudo: 'cura', hielo: 'hielo', veneno: 'veneno' }[g.tipo] || 'explosion', 1);
   }
 
   construirMarcasModo() {
