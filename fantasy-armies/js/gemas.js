@@ -1,5 +1,6 @@
 import { OBJETO } from './datos.js';
 import { buscarRuta } from './nucleo/ruta.js';
+import { fotoVida, aDistanciaDeAtaque, LEJOS } from './especiales.js';
 // Diamantes mágicos: 7 tipos repartidos por el mapa. La primera tropa que pasa por encima de uno
 // lo recoge para su ejército, que puede usarlo una vez: ataques mágicos sobre el enemigo o curación.
 export const GEMAS = [
@@ -90,8 +91,10 @@ export function motivoGemaInutil(mundo, equipo, i, x, z) {
   const g = GEMA[id], r = g.radio;
   const soldados = (amigos, f = () => true) => mundo.formaciones.some(fm => fm.viva && (amigos ? fm.equipo === equipo : fm.equipo !== equipo) && fm.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) < r && f(s)));
   if (g.tipo === 'cura') return soldados(true, s => s.hp < s.f.s.hp * 0.98) ? null : 'Ninguna de tus tropas está herida en esa zona.';
-  if (g.tipo === 'escudo') return soldados(true) ? null : 'No hay tropas tuyas en esa zona para proteger.';
-  return soldados(false) ? null : 'No hay enemigos en esa zona: el diamante se desperdiciaría.';
+  const enemigoCerca = mundo.formaciones.some(fm => fm.viva && fm.equipo !== equipo && fm.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) < r + 12));
+  if (g.tipo === 'escudo') return !soldados(true) ? 'No hay tropas tuyas en esa zona para proteger.' : enemigoCerca ? null : 'No hay enemigos cerca de esas tropas: el escudo se desperdiciaría.';
+  if (!soldados(false)) return 'No hay enemigos en esa zona: el diamante se desperdiciaría.';
+  return aDistanciaDeAtaque(mundo, equipo, x, z, r) ? null : LEJOS;
 }
 
 // Usa el diamante número «i» del inventario del equipo en el punto (x, z).
@@ -105,20 +108,20 @@ export function usarGema(mundo, equipo, i, x, z) {
     if (!s.vivo || (amigos ? s.f.equipo !== equipo : s.f.equipo === equipo)) return;
     const d = Math.hypot(s.x - x, s.z - z); if (d < r) fn(s, d / r);
   });
-  const t = mundo.t;
+  const t = mundo.t, medir = fotoVida(mundo), extra = [];
   switch (g.tipo) {
     case 'fuego': enArea(g.radio, (s, u) => mundo.aplicarDanio(s, g.dano * (1 - u * 0.5), null)); break;
     case 'rayo': enArea(g.radio, (s, u) => mundo.aplicarDanio(s, g.dano * (1 - u * 0.4), null)); break;
     case 'hielo': enArea(g.radio, s => { mundo.aplicarDanio(s, g.dano, null); s.f.lentoHasta = t + g.dur; }); break;
-    case 'veneno': mundo.areas.push({ x, z, r: g.radio, equipo, dps: g.dano, hasta: t + g.dur }); break;
+    case 'veneno': mundo.areas.push({ x, z, r: g.radio, equipo, dps: g.dano, hasta: t + g.dur }); extra.push({ x, z, v: -Math.round(g.dano * g.dur) }); break;
     case 'cura': enArea(g.radio, (s) => { s.hp = Math.min(s.f.s.hp, s.hp + g.cura); }, true); break;
-    case 'escudo': { const vistas = new Set(); enArea(g.radio, s => { if (!vistas.has(s.f)) { vistas.add(s.f); s.f.escudoHasta = t + g.dur; } }, true); break; }
+    case 'escudo': { const vistas = new Set(); enArea(g.radio, s => { if (!vistas.has(s.f)) { vistas.add(s.f); s.f.escudoHasta = t + g.dur; extra.push({ x: s.f.centro.x, z: s.f.centro.z, txt: '+50%' }); } }, true); break; }
     case 'sismo': enArea(g.radio, (s, u) => {
       mundo.aplicarDanio(s, g.dano * (1 - u * 0.5), null);
       const dx = s.x - x, dz = s.z - z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5;
       if (mundo.mapa.transitable(px, pz)) { s.x = px; s.z = pz; }
     }); break;
   }
-  mundo.emit('gemaUsada', { id, equipo, x, z, radio: g.radio });
+  mundo.emit('gemaUsada', { id, equipo, x, z, radio: g.radio, cambios: [...extra, ...medir()] });
   return true;
 }

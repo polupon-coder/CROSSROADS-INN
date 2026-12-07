@@ -4,6 +4,8 @@ let ctx = null, maestro = null;
 let silencio = false;
 try { silencio = localStorage.getItem('fa_silencio') === '1'; } catch (e) {}
 const ultimo = {};
+// Música de fondo y sonidos de batalla desactivados hasta tener los nuevos (solo queda el clic de los botones)
+const SOLO_CLIC = true;
 
 function iniciar() {
   if (ctx) return ctx;
@@ -53,8 +55,8 @@ function ajustarBucles() {
     if (b) b.g.gain.setTargetAtTime(nivel[n], ctx.currentTime, 0.4);
   }
 }
-export function ambiente(activo) { nivel['viento-niebla'] = activo ? 0.13 : 0; if (!activo) nivel.pasos = 0; if (ctx) ajustarBucles(); }
-export function marcha(x) { const v = Math.max(0, Math.min(1, x)) * 0.32; if (Math.abs(v - nivel.pasos) < 0.02) return; nivel.pasos = v; if (ctx) ajustarBucles(); }
+export function ambiente(activo) { if (SOLO_CLIC) activo = false; nivel['viento-niebla'] = activo ? 0.13 : 0; if (!activo) nivel.pasos = 0; if (ctx) ajustarBucles(); }
+export function marcha(x) { if (SOLO_CLIC) x = 0; const v = Math.max(0, Math.min(1, x)) * 0.32; if (Math.abs(v - nivel.pasos) < 0.02) return; nivel.pasos = v; if (ctx) ajustarBucles(); }
 addEventListener('pointerdown', () => { iniciar(); if (ctx && ctx.state === 'suspended') ctx.resume(); }, { once: false });
 
 export function silenciar(v) { silencio = v; if (maestro) maestro.gain.value = v ? 0 : 0.5; try { localStorage.setItem('fa_silencio', v ? '1' : '0'); } catch (e) {} }
@@ -69,6 +71,7 @@ function limitar(nombre, cada) { const t = performance.now(); if (t - (ultimo[no
 
 // vol: 0..1 (atenuación por distancia a la cámara)
 export function sonido(nombre, vol = 1) {
+  if (SOLO_CLIC && nombre !== 'clic') return;
   if (silencio || vol < 0.03 || !iniciar() || ctx.state !== 'running') return;
   const grabado = muestra(nombre, vol);
   if (grabado && !['explosion', 'canon', 'derrota'].includes(nombre)) return; // estos mezclan la grabación con el golpe sintetizado

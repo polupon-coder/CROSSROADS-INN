@@ -50,7 +50,7 @@ const EN = {
   // batalla
   'Despliegue': 'Deployment', 'Despliegue inicial': 'Initial deployment', '¡A la batalla!': 'To battle!', 'Listo: turno del Jugador 2': 'Ready: Player 2 turn',
   'PAUSA TÁCTICA': 'TACTICAL PAUSE', ' — da órdenes con calma y pulsa ': ' — give orders calmly and press ', ' para reanudar': ' to resume',
-  'Órdenes': 'Orders', 'Colocar resto': 'Place the rest', 'Colocar': 'Place', 'PAUSA': 'PAUSED', 'Formación': 'Formation', 'Postura': 'Stance', '➜ Mover': '➜ Move', '⚔ Atacar': '⚔ Attack', '■ Detener': '■ Stop', '★ Habilidad': '★ Ability',
+  'Órdenes': 'Orders', 'Colocar resto': 'Place the rest', 'Colocar': 'Place', 'Demasiado lejos: tus tropas deben estar a distancia de ataque del enemigo.': 'Too far: your troops must be within attack range of the enemy.', 'No hay enemigos cerca de esas tropas: el escudo se desperdiciaría.': 'No enemies near those troops: the shield would be wasted.', 'PAUSA': 'PAUSED', 'Formación': 'Formation', 'Postura': 'Stance', '➜ Mover': '➜ Move', '⚔ Atacar': '⚔ Attack', '■ Detener': '■ Stop', '★ Habilidad': '★ Ability',
   'Línea': 'Line', 'Bloque': 'Block', 'Columna': 'Column', 'Dispersa': 'Loose', 'Agresiva': 'Aggressive', 'Defensiva': 'Defensive', 'Mantener': 'Hold',
   'Elige en el mapa a dónde deben ir (Esc para cancelar)': 'Pick where they should go on the map (Esc to cancel)', 'Elige la unidad enemiga a la que atacar (Esc para cancelar)': 'Pick the enemy unit to attack (Esc to cancel)',
   'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica': 'Select units with left click · Space: tactical pause',

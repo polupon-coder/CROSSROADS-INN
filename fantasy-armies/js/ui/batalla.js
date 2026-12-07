@@ -172,6 +172,7 @@ export class Batalla {
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
     if (this.partida.fase === 'despliegue') this.actualizarGuiaColocar();
+    this.actualizarFlotantes(dt);
     this.actualizarEtiquetas();
     this.actualizarHUD(dt);
     if (!this.marcoMini.classList.contains('oculto')) this.dibujarMinimapa();
@@ -1168,7 +1169,7 @@ export class Batalla {
           usarEspecial(this.mundo, this.equipo, e.cat, 0, 0);
         } },
         h('img', { src: ui('especial/' + e.cat), alt: '' }),
-        listo ? null : h('span', { class: 'recarga-esp' }, Math.ceil(e.falta)));
+        listo ? null : h('span', { class: 'recarga-esp', style: `--p:${(1 - e.falta / e.recarga) * 100}%` }));
       this.barraEsp.append(b);
     }
   }
@@ -1179,7 +1180,29 @@ export class Batalla {
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat, x: p.x, z: p.z }); return; }
     usarEspecial(this.mundo, this.equipo, cat, p.x, p.z);
   }
-  efectoEspecial({ cat, x, z, radio, puntos }, mudo = false) {
+  // Números que suben y se desvanecen sobre las tropas afectadas (+ beneficio, − daño)
+  numerosFlotantes(cambios) {
+    if (!cambios) return;
+    this.flotantes ||= [];
+    for (const c of cambios.slice(0, 24)) {
+      const txt = c.txt || (c.v > 0 ? '+' + c.v : '−' + Math.abs(c.v));
+      const el = h('div', { class: 'num-flotante ' + (c.txt || c.v > 0 ? 'mas' : 'menos') }, txt);
+      this.capa.append(el); this.flotantes.push({ el, x: c.x, z: c.z, t: 0 });
+    }
+  }
+  actualizarFlotantes(dt) {
+    if (!this.flotantes || !this.flotantes.length) return;
+    this.flotantes = this.flotantes.filter(o => {
+      o.t += dt; if (o.t > 1.8) { o.el.remove(); return false; }
+      const p = this.escena.proyectar(o.x, this.mapa.alturaPaso(o.x, o.z) + 4.5 + o.t * 2.5, o.z);
+      o.el.style.display = p.visible ? '' : 'none';
+      o.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
+      o.el.style.opacity = o.t < 1.1 ? 1 : 1 - (o.t - 1.1) / 0.7;
+      return true;
+    });
+  }
+  efectoEspecial({ cat, x, z, radio, puntos, cambios }, mudo = false) {
+    if (!mudo) this.numerosFlotantes(cambios);
     const e = ESPECIAL[cat], E = this.escena, c = new THREE.Color(e.color).getHex();
     for (const q of puntos) {
       const y = this.mapa.alturaPaso(q.x, q.z);
@@ -1279,7 +1302,8 @@ export class Batalla {
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'gema', i, x: p.x, z: p.z }); return; }
     usarGema(this.mundo, this.equipo, i, p.x, p.z);
   }
-  efectoGema({ id, x, z, radio }, mudo = false) {
+  efectoGema({ id, x, z, radio, cambios }, mudo = false) {
+    if (!mudo) this.numerosFlotantes(cambios);
     const g = GEMA[id], c = new THREE.Color(g.color).getHex(), E = this.escena, y = this.mapa.alturaPaso(x, z);
     E.onda(x, y, z, radio, c, 0.8); E.onda(x, y, z, radio * 0.6, 0xffffff, 0.5);
     E.destello(x, y + 2, z, c, radio * 1.6, 0.6); E.luzImpacto(x, y, z, c, 90, 0.8);

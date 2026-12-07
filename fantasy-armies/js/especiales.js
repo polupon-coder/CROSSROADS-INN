@@ -19,6 +19,26 @@ export function especialesDe(mundo, equipo) {
   return ESPECIALES.filter(e => cats.has(e.cat)).map(e => ({ ...e, falta: Math.max(0, (mundo.recargaEsp[equipo][e.cat] || 0) - mundo.t) }));
 }
 
+// Vida de cada formación antes de un efecto; al llamar a la función devuelta, los cambios (+/−) por formación.
+export function fotoVida(mundo) {
+  const vida = f => f.miembros.reduce((a, s) => a + (s.vivo ? s.hp : 0), 0);
+  const antes = new Map(mundo.formaciones.map(f => [f, vida(f)]));
+  return () => {
+    const out = [];
+    for (const f of mundo.formaciones) {
+      const v = Math.round(vida(f) - (antes.get(f) || 0)); if (Math.abs(v) < 1) continue;
+      const ms = f.miembros.filter(s => s.vivo || s.hp <= 0); let x = 0, z = 0; for (const s of ms) { x += s.x; z += s.z; }
+      out.push({ x: x / ms.length, z: z / ms.length, v });
+    }
+    return out;
+  };
+}
+// ¿Hay alguna formación tuya (de ese tipo, si se indica) a distancia de ataque del punto (x, z)?
+export function aDistanciaDeAtaque(mundo, equipo, x, z, r, cat = null) {
+  return mundo.formaciones.some(f => f.viva && f.equipo === equipo && (!cat || f.cat === cat) && f.miembros.some(s => s.vivo && Math.hypot(s.x - x, s.z - z) <= f.s.alc + r + 1.5));
+}
+export const LEJOS = 'Demasiado lejos: tus tropas deben estar a distancia de ataque del enemigo.';
+
 // ¿Tendría efecto el ataque especial? Devuelve null si sí, o el motivo por el que no.
 export function motivoEspecialInutil(mundo, equipo, cat, x, z) {
   const e = ESPECIAL[cat]; if (!e) return 'Ataque desconocido.';
@@ -28,9 +48,9 @@ export function motivoEspecialInutil(mundo, equipo, cat, x, z) {
   const enemigoCerca = (cx, cz, r) => mundo.formaciones.some(f => f.viva && f.equipo !== equipo && f.miembros.some(s => s.vivo && Math.hypot(s.x - cx, s.z - cz) < r));
   switch (cat) {
     case 'infanteria': case 'lanceros': return mias.some(f => f.enCombate) ? null : 'Tus tropas de ese tipo no están combatiendo ahora.';
-    case 'caballeria': return mias.some(f => f.orden && f.orden.tipo !== 'detener' || f.enCombate) ? null : 'Tu caballería está parada: dale una orden de mover o atacar primero.';
+    case 'caballeria': return mias.some(f => enemigoCerca(f.centro.x, f.centro.z, 18)) ? null : LEJOS;
     case 'colosos': return mias.some(f => enemigoCerca(f.centro.x, f.centro.z, e.radio)) ? null : 'No hay enemigos junto a tus colosos.';
-    default: return enemigoCerca(x, z, e.radio) ? null : 'No hay enemigos en esa zona: el ataque se desperdiciaría.';
+    default: return !enemigoCerca(x, z, e.radio) ? 'No hay enemigos en esa zona: el ataque se desperdiciaría.' : aDistanciaDeAtaque(mundo, equipo, x, z, e.radio, cat) ? null : LEJOS;
   }
 }
 
@@ -45,16 +65,16 @@ export function usarEspecial(mundo, equipo, cat, x, z) {
   mundo.rejilla.limpiar();
   for (const f of mundo.formaciones) for (const m of f.miembros) if (m.vivo) mundo.rejilla.meter(m);
   const enemigosEn = (cx, cz, r, fn) => mundo.rejilla.cerca(cx, cz, r, s => { if (s.vivo && s.f.equipo !== equipo) { const d = Math.hypot(s.x - cx, s.z - cz); if (d < r) fn(s, d / r); } });
-  const t = mundo.t, puntos = [];
+  const t = mundo.t, puntos = [], medir = fotoVida(mundo), extra = [];
   switch (cat) {
-    case 'infanteria': for (const f of mias) { f.escudoHasta = t + e.dur; puntos.push(f.centro); } break;
-    case 'lanceros': for (const f of mias) { f.atkMasHasta = t + e.dur; puntos.push(f.centro); } break;
-    case 'caballeria': for (const f of mias) { f.velMasHasta = t + e.dur; puntos.push(f.centro); } break;
+    case 'infanteria': for (const f of mias) { f.escudoHasta = t + e.dur; puntos.push(f.centro); extra.push({ x: f.centro.x, z: f.centro.z, txt: '+50%' }); } break;
+    case 'lanceros': for (const f of mias) { f.atkMasHasta = t + e.dur; puntos.push(f.centro); extra.push({ x: f.centro.x, z: f.centro.z, txt: '+50%' }); } break;
+    case 'caballeria': for (const f of mias) { f.velMasHasta = t + e.dur; puntos.push(f.centro); extra.push({ x: f.centro.x, z: f.centro.z, txt: '+60%' }); } break;
     case 'colosos': for (const f of mias) { const c = f.centro; puntos.push(c);
       enemigosEn(c.x, c.z, e.radio, (s, u) => { mundo.aplicarDanio(s, e.dano * (1 - u * 0.5), null); const dx = s.x - c.x, dz = s.z - c.z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5; if (mundo.mapa.transitable(px, pz)) { s.x = px; s.z = pz; } }); } break;
     default: // arqueros, arcanistas y artillería: daño en la zona elegida
       enemigosEn(x, z, e.radio, (s, u) => mundo.aplicarDanio(s, e.dano * (1 - u * 0.45), null)); puntos.push({ x, z });
   }
-  mundo.emit('especial', { cat, equipo, x, z, radio: e.radio || 4, puntos: puntos.map(p => ({ x: p.x, z: p.z })) });
+  mundo.emit('especial', { cat, equipo, x, z, radio: e.radio || 4, puntos: puntos.map(p => ({ x: p.x, z: p.z })), cambios: [...extra, ...medir()] });
   return true;
 }
