@@ -36,7 +36,7 @@ export class Fauna {
     g.setAttribute('ala', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 0], 1));
     g.computeVertexNormals();
     this.perfil = PERFIL[this.M.tono] || PERFIL.normal;
-    this.bichos = []; this.proxBicho = 2 + Math.random() * 3;
+    this.bichos = []; this.proxBicho = 0.5 + Math.random();
     this.matAve = new THREE.MeshBasicMaterial({ color: this.perfil.ave, side: THREE.DoubleSide });
     this.matAve.onBeforeCompile = sh => {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float ala;')
@@ -126,8 +126,8 @@ export class Fauna {
   suelo(dt, mundo) {
     const M = this.M, P = this.perfil;
     const lejosTropas = (x, z) => !mundo || !mundo.formaciones.some(f => f.viva && f.centro && Math.hypot(f.centro.x - x, f.centro.z - z) < 10);
-    if ((this.proxBicho -= dt) <= 0 && this.bichos.length < 6) {
-      this.proxBicho = 2.5 + Math.random() * 5;
+    if ((this.proxBicho -= dt) <= 0 && this.bichos.length < 14) {
+      this.proxBicho = 0.8 + Math.random() * 1.7;
       for (let intento = 0; intento < 12; intento++) {
         const x = 6 + Math.random() * (M.ancho - 12), z = 6 + Math.random() * (M.alto - 12);
         if (!M.transitable(x, z) || M.tipoSuelo(x, z).agua || !lejosTropas(x, z)) continue;

@@ -185,7 +185,7 @@ export class Mapa {
     m.tono = d.tono || 'normal';
     m.rocasExt = d.rocasExt ?? null;
     m.exterior = d.exterior || null;
-    m.niebla = d.niebla || 0; // 0 sin niebla … 1 niebla espesa
+    m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
     m.calcularBloqueo();
     return m;
