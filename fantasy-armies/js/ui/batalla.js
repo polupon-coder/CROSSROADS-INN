@@ -284,7 +284,8 @@ export class Batalla {
 
   // Botón grande de giro en la esquina: tocar gira 90°, arrastrar el dedo encima gira libremente.
   crearRotador() {
-    const b = h('div', { class: 'rotador', title: 'Girar la vista (arrastra para girar libremente)' }, '⟳');
+    const b = h('div', { class: 'rotador', title: 'Girar la vista (arrastra para girar libremente)' });
+    b.innerHTML = '<svg width="55%" height="55%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
     let ini = null;
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); ini = { x: e.clientX, yaw: this.cam.yaw, movido: false }; b.classList.add('activo'); });
     b.addEventListener('pointermove', e => { if (!ini) return; const dx = e.clientX - ini.x; if (Math.abs(dx) > 4) ini.movido = true; this.cam.yaw = ini.yaw - dx * 0.012; b.style.transform = `rotate(${-dx * 0.7}deg)`; });
@@ -375,6 +376,11 @@ export class Batalla {
   // ---------- barra inferior: tu ejército (con su vida) y órdenes de la selección ----------
   actualizarPanelSeleccion() {
     const propias = this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva);
+    // colocando por turnos: la selección es siempre la tropa que toca (tocar una ya colocada no la cambia)
+    if (this.partida.fase === 'despliegue' && this.porTurnos && this.turnoDespl === this.equipo) {
+      const toca = this.pendientes(this.equipo)[0];
+      if (toca && (this.seleccion.size !== 1 || !this.seleccion.has(toca))) { this.seleccion = new Set([toca]); this.infoEnemiga = null; }
+    }
     const sel = [...this.seleccion].filter(f => f.viva);
     const firma = propias.map(f => f.id + (f.colocada === false ? 'p' : '')).join(',') + '|' + sel.map(f => f.id + f.forma + f.postura).join(',') + (this.infoEnemiga ? 'E' + this.infoEnemiga.id : '') + this.partida.fase + (this.modoOrden || '') + 'T' + this.turnoDespl;
     if (firma === this.firmaSel) { this.refrescarBarrasSel(); return; }
@@ -391,7 +397,7 @@ export class Batalla {
         selFormacion.value = f.forma;
         const selPostura = h('select', { class: 'sel-orden', title: 'Postura', onchange: e => this.ordenSel({ tipo: 'postura', postura: e.target.value }) }, ...POSTURAS.map(po => h('option', { value: po.id }, po.nombre)));
         selPostura.value = f.postura;
-        p.append(h('div', { class: 'fila-colocar' }, selFormacion, selPostura));
+        // (panel simple: la formación y la postura se cambian después, en la batalla)
       }
       if (this.panelDespliegue) p.append(this.panelDespliegue);
       return;
