@@ -81,7 +81,7 @@ class Obra {
   partes() {
     const { piedra, musgo } = materiales();
     const res = [{ geo: mergeGeometries(this.piedra), mat: piedra }];
-    if (this.musgo.length) res.push({ geo: mergeGeometries(this.musgo), mat: musgo });
+    // sin musgo verde en las coronas (se generan igual para no cambiar la forma, pero no se dibujan)
     for (const p of res) p.geo.computeVertexNormals();
     return res;
   }

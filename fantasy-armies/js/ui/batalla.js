@@ -216,7 +216,7 @@ export class Batalla {
       this.elReloj, this.elMarcador,
       this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
-    this.elPausa = h('button', { class: 'aviso-pausa oculto', onclick: () => this.alternarPausa(false) }, h('b', {}, '▶ PAUSADO'), h('small', { class: 'pista-inicio' }, 'Da las órdenes y pulsa aquí para empezar'));
+    this.elPausa = h('div', { class: 'aviso-pausa oculto' }, 'Da las órdenes');
     capa.append(this.elPausa);
     // avisos
     this.elAvisos = h('div', { class: 'avisos' }); capa.append(this.elAvisos);
@@ -317,7 +317,8 @@ export class Batalla {
     this.pausa = v;
     if (!v) this.elPausa.classList.remove('inicio');
     this.btnPausa.textContent = v ? '▶' : '⏸';
-    this.elPausa.classList.toggle('oculto', !v);
+    this.btnPausa.classList.toggle('parpadea', v); // en pausa, el play de arriba parpadea
+    this.elPausa.classList.toggle('oculto', !v || !this.elPausa.classList.contains('inicio'));
     this.raiz.classList.toggle('en-pausa', v);
     sonido('clic');
   }
@@ -698,7 +699,7 @@ export class Batalla {
     if ('ontouchstart' in window && matchMedia('(max-width: 1000px)').matches) pantallaCompleta(true);
     sonido('cuerno');
     this.firmaSel = null;
-    if (this.tipo !== 'invitado') { this.alternarPausa(true); this.elPausa.classList.add('inicio'); } // la batalla empieza en pausa
+    if (this.tipo !== 'invitado') { this.elPausa.classList.add('inicio'); this.alternarPausa(true); } // la batalla empieza en pausa
   }
 
   // =================== red ===================

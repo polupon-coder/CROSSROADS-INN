@@ -45,6 +45,12 @@ const MUESTRAS = {
   carga: ['grito-carga', 0.4, 1, 0.05, 2500],
   grito: ['grito', 0.4, 1, 0.1, 800],
   hechizo: ['espada-magica', 0.4, 1, 0, 400],
+  // menús: cada tipo de botón suena distinto
+  jugar: ['espada-magica', 0.35, 1, 0, 300],
+  elegir: ['desenvainar', 0.32, 1.05, 0.05, 150],
+  modo: ['magia-blanca', 0.3, 1.1, 0, 200],
+  raza: ['grito', 0.3, 1, 0.08, 300],
+  avanzar: ['desenvainar', 0.28, 1.25, 0, 150],
 };
 function muestra(nombre, vol) {
   const d = MUESTRAS[nombre]; if (!d) return false;
@@ -116,6 +122,9 @@ export function sonido(nombre, vol = 1) {
     notas.forEach((fr, k) => { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; const gg = ctx.createGain(); gg.connect(maestro);
       const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; o.connect(f); f.connect(gg);
       const d = k * 0.16; gg.gain.setValueAtTime(0.0001, t + d); gg.gain.linearRampToValueAtTime(0.18, t + d + 0.03); gg.gain.exponentialRampToValueAtTime(0.001, t + d + 0.45); o.start(t + d); o.stop(t + d + 0.5); });
+  } else if (nombre === 'mas' || nombre === 'menos') {
+    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(nombre === 'mas' ? 660 : 520, t); o.frequency.exponentialRampToValueAtTime(nombre === 'mas' ? 990 : 340, t + 0.08);
+    o.connect(g); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); o.start(t); o.stop(t + 0.11);
   } else if (nombre === 'clic') {
     const o = ctx.createOscillator(); o.frequency.value = 1200; o.connect(g); g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.start(t); o.stop(t + 0.06);
   } else if (nombre === 'cuerno') {

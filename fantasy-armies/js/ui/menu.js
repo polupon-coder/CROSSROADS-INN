@@ -59,7 +59,7 @@ export class Menu {
   }
   // cabecera: flecha atrás a la izquierda y, si hay paso siguiente, flecha adelante simétrica a la derecha
   cabecera(paso, titulo, atras, adelante) {
-    this.btnAdelante = adelante ? h('button', { class: 'btn-atras btn-adelante', onclick: () => { sonido('clic'); adelante(); }, title: 'Siguiente' }, '›') : h('span', { class: 'hueco-cabecera' });
+    this.btnAdelante = adelante ? h('button', { class: 'btn-atras btn-adelante', onclick: () => { sonido('avanzar'); adelante(); }, title: 'Siguiente' }, '›') : h('span', { class: 'hueco-cabecera' });
     return h('header', { class: 'cabecera' },
       h('button', { class: 'btn-atras', onclick: atras, title: 'Volver' }, '‹'),
       h('img', { class: 'logo-mini logo-cabecera', src: ui('emblema'), alt: titulo, title: titulo }), // sin título: el logo centrado
@@ -74,7 +74,7 @@ export class Menu {
       h('div', { class: 'portada-contenido' },
         h('img', { class: 'logo', src: ui('emblema'), alt: 'Fantasy Armies' }),
         h('div', { class: 'menu-principal' },
-          h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.inicioJuego(); } }, 'Jugar'),
+          h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('jugar'); this.inicioJuego(); } }, 'Jugar'),
           // (editor de mapas retirado por ahora; editor.html sigue en el proyecto)
           h('button', { class: 'btn btn-secundario grande', onclick: () => this.comoJugar() }, 'Cómo se juega')),
         h('div', { class: 'idiomas' }, ...['es', 'en'].map(l => h('button', { class: 'btn-idioma' + (idioma() === l ? ' activo' : ''), onclick: () => { cambiarIdioma(l); this.portada(); } }, l.toUpperCase()))))));
@@ -115,8 +115,8 @@ export class Menu {
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.portada(), title: 'Volver' }, '‹'),
       h('img', { class: 'logo-mini grande', src: ui('emblema'), alt: 'Fantasy Armies' }),
-      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.elegirTipo(); } }, 'Crear partida'),
-      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = 'invitado'; this.unirse(); } }, 'Unirse')));
+      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('elegir'); this.elegirTipo(); } }, 'Crear partida'),
+      h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('elegir'); this.cfg.tipo = 'invitado'; this.unirse(); } }, 'Unirse')));
   }
   // ¿contra quién? (al crear partida)
   elegirTipo() {
@@ -125,13 +125,13 @@ export class Menu {
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.inicioJuego(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, '¿Contra quién?'),
-      ...op.map(([id, t]) => h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('clic'); this.cfg.tipo = id; this.guardar(); this.elegirModo(); } }, t))));
+      ...op.map(([id, t]) => h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('elegir'); this.cfg.tipo = id; this.guardar(); this.elegirModo(); } }, t))));
   }
 
   // ---------------- 1. modo ----------------
   elegirModo() {
     const tarjetas = MODOS.lista().map(M => h('button', { class: 'tarjeta-modo' + (this.cfg.modo === M.id ? ' elegida' : ''),
-      onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
+      onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); this.elegirEjercitos(); } },
       h('img', { src: ui(M.icono) }), h('h3', {}, M.nombre)));
     const M = MODOS.lista();
     const comp = h('table', { class: 'comparativa' },
@@ -147,7 +147,7 @@ export class Menu {
       h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, 'Modo de juego'),
       ...MODOS.lista().map(M => h('div', { class: 'opcion-central' },
-        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } }, M.nombre)))));
+        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); this.elegirEjercitos(); } }, M.nombre)))));
   }
 
   // ---------------- 2/3. ejércitos ----------------
@@ -161,7 +161,7 @@ export class Menu {
         title: ocupada ? 'Ya la ha elegido el otro ejército' : null,
         onmouseenter: () => { img.src = ui('general_' + r.id); img.classList.add('general'); },
         onmouseleave: () => { if (!elegida) { img.src = ui(r.estandarte); img.classList.remove('general'); } },
-        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === 0) this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } },
+        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === 0) this.cfg.ejercito = null; this.guardar(); sonido('raza'); this.elegirEjercitos(); } },
         img, h('b', {}, r.nombre));
       return b;
     }));
@@ -245,9 +245,9 @@ export class Menu {
           h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${R.salud(s.hp)} · ataque ${R.cinco(s.atk)} · defensa ${R.diez(s.def)} · velocidad ${R.diez(s.vel)} · alcance ${R.cinco(s.alc)} m`)),
         h('div', { class: 'coste' }, h('img', { src: ui('ico_monedas') }), c.coste),
         h('div', { class: 'contador' },
-          h('button', { class: 'menos', onclick: () => { cuenta[c.id] = Math.max(0, (cuenta[c.id] || 0) - 1); sonido('clic'); refrescar(); } }, '−'),
+          h('button', { class: 'menos', onclick: () => { cuenta[c.id] = Math.max(0, (cuenta[c.id] || 0) - 1); sonido('menos'); refrescar(); } }, '−'),
           h('span', { class: 'cantidad' }, '0'),
-          h('button', { class: 'mas', onclick: () => { cuenta[c.id] = (cuenta[c.id] || 0) + 1; sonido('clic'); refrescar(); } }, '+')));
+          h('button', { class: 'mas', onclick: () => { cuenta[c.id] = (cuenta[c.id] || 0) + 1; sonido('mas'); refrescar(); } }, '+')));
       filas[c.id] = fila; return fila;
     }));
     let general = null;
@@ -348,7 +348,7 @@ export class Menu {
       aviso ? h('p', { class: 'error' }, aviso) : null,
       h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza' + (r.id === p.razaAnfitrion ? ' ocupada' : ''), disabled: r.id === p.razaAnfitrion, style: `--color:${r.color}`,
         onclick: () => {
-          this.cfg.razas[1] = r.id; sonido('clic');
+          this.cfg.razas[1] = r.id; sonido('raza');
           this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo', alTerminar: () => {
             this.red.enviar({ t: 'composicion', raza: r.id, ejercito: this.cfg.ejercito2 });
             this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.inicioJuego(); }), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
