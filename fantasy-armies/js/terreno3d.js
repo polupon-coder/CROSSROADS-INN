@@ -282,7 +282,7 @@ if (t != 7 && t != 8) {
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
   else if (uTono == 5 && t <= 1) diffuseColor.rgb *= vec3(0.28, 0.45, 0.27); // selva: verde oscuro
-  else if (uTono == 6 && t <= 1) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * (t == 1 ? vec3(1.25, 0.72, 0.36) : vec3(1.45, 0.98, 0.5)), 0.88); // otoño: hojarasca ocre y rojiza
+  else if (uTono == 6 && t <= 1) { float on = 0.5 + 0.5 * sin(vWPos.x * 0.11 + sin(vWPos.z * 0.09) * 2.0) * cos(vWPos.z * 0.08 - vWPos.x * 0.05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * mix(vec3(1.8, 0.6, 0.2), vec3(1.75, 1.3, 0.3), on) * (t == 1 ? 0.85 : 1.0), 0.92); } // otoño: hojarasca anaranjada, rojiza y amarilla a manchas
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
@@ -576,8 +576,8 @@ function matOtono(mat) { // copas y hojas en ocres, naranjas y rojos (cada árbo
   vOto = fract(sin(dot(ipO.xz, vec2(12.9898, 78.233))) * 43758.5453);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOto;').replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
   { vec3 c = diffuseColor.rgb; float verde = smoothstep(0.0, 0.05, c.g - max(c.r, c.b) * 0.92); float lt = dot(c, vec3(0.3, 0.59, 0.11));
-    vec3 oc = vOto < 0.4 ? mix(vec3(0.9, 0.22, 0.07), vec3(1.0, 0.5, 0.1), vOto / 0.4) : mix(vec3(1.0, 0.5, 0.1), vec3(0.98, 0.8, 0.22), (vOto - 0.4) / 0.6);
-    diffuseColor.rgb = mix(c, oc * (0.35 + lt * 1.6), verde); }`);
+    vec3 oc = vOto < 0.4 ? mix(vec3(0.72, 0.14, 0.05), vec3(0.85, 0.34, 0.06), vOto / 0.4) : mix(vec3(0.85, 0.34, 0.06), vec3(0.78, 0.55, 0.1), (vOto - 0.4) / 0.6);
+    diffuseColor.rgb = mix(c, oc * (0.18 + lt * 1.05), verde); }`);
   };
   m.customProgramCacheKey = () => 'otono' + clave; OTONO.set(mat, m); return m;
 }
