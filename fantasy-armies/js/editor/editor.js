@@ -88,7 +88,7 @@ class Editor {
     p.append(h('h3', {}, 'Escenario'),
       h('label', { class: 'ed-deslizador' }, 'Descripción'), this.desc = h('textarea', { oninput: e => { this.mapa.descripcion = e.target.value; } }),
       h('label', { class: 'ed-deslizador' }, 'Terreno', this.selTono = h('select', { onchange: e => { this.mapa.tono = e.target.value; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } },
-        h('option', { value: 'normal' }, 'Verde'), h('option', { value: 'volcanico' }, 'Volcánico (orco)'), h('option', { value: 'nieve' }, 'Nieve')), h('span')),
+        h('option', { value: 'normal' }, 'Verde'), h('option', { value: 'volcanico' }, 'Volcánico (orco)'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'selva' }, 'Selva')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Nivel del agua', h('input', { type: 'range', min: -3, max: 1, step: 0.1, value: -0.8, oninput: e => { this.mapa.nivelAgua = +e.target.value; this.escena.terreno.actualizarAgua(); } }), h('span')),
       h('p', { class: 'ed-ayuda' }, 'Cámara: W A S D o flechas para moverte, rueda para el zoom, Q / E para girar, botón derecho o central para arrastrar la vista. ',
         'Ctrl+Z deshace. En «Editar obj.»: clic para elegir un objeto, arrastrar para moverlo, R / Mayús+R para girarlo, + / − para escalarlo y Supr para borrarlo.'));

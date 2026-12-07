@@ -190,7 +190,7 @@ export class Terreno3D {
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (rnd() > conserva) continue; // tan despejado como el propio mapa
-      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 1, bosque: 0.02 }[M.tono] ?? 0.07);
+      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 1, bosque: 0.02, selva: 0 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
@@ -234,7 +234,7 @@ export class Terreno3D {
       sh.uniforms.uCuadricula = this.uCuadricula;
       sh.uniforms.uViento = VIENTO;
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
-      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4 }[this.mapa.tono] || 0 };
+      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5 }[this.mapa.tono] || 0 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -281,6 +281,7 @@ if (t != 7 && t != 8) {
   if (uTono == 1) diffuseColor.rgb = vec3(lt) * vec3(0.86, 0.87, 0.92) * 0.72; // enanos: todo piedra gris
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
+  else if (uTono == 5 && t <= 1) diffuseColor.rgb *= vec3(0.28, 0.45, 0.27); // selva: verde oscuro
   else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) : vec3(0.8, 0.85, 0.93)) * (0.9 + 0.25 * lt) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
@@ -549,7 +550,7 @@ export function versionLigera(t, nivel) {
   return LIGEROS.has(t) ? `${t}_${nivel}` : t;
 }
 // Material de un objeto según el tono del mapa (roca gris en piedra, roca fría en nieve, plataforma rojiza en volcánico)
-const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.95, 0.5, 0.38]] };
+const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.95, 0.5, 0.38]], selva: [/^arbol|^planta/, [0.42, 0.6, 0.3]] };
 const GRISES = new WeakMap();
 function matGris(mat) { // en nieve: piedra, puentes y ruinas en gris frío (sin beige)
   let m = GRISES.get(mat); if (m) return m;
