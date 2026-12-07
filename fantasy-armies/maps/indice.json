@@ -75,7 +75,7 @@
   "id": "tierras-orcas",
   "archivo": "tierras-orcas.json",
   "nombre": "Páramo de Ceniza",
-  "descripcion": "Escenario creado con el editor.",
+  "descripcion": "",
   "ancho": 200,
   "alto": 140
  },
@@ -83,7 +83,7 @@
   "id": "bosque-de-verano",
   "archivo": "bosque-de-verano.json",
   "nombre": "Bosque de verano",
-  "descripcion": "Escenario creado con el editor.",
+  "descripcion": "",
   "ancho": 200,
   "alto": 140
  },
@@ -91,7 +91,7 @@
   "id": "rio-quebrado",
   "archivo": "rio-quebrado.json",
   "nombre": "Río quebrado",
-  "descripcion": "Escenario creado con el editor.",
+  "descripcion": "",
   "ancho": 200,
   "alto": 140
  },
@@ -99,7 +99,7 @@
   "id": "ruinas-olvidadas",
   "archivo": "ruinas-olvidadas.json",
   "nombre": "Ruinas olvidadas",
-  "descripcion": "Escenario creado con el editor.",
+  "descripcion": "",
   "ancho": 200,
   "alto": 120
  },
@@ -115,7 +115,7 @@
   "id": "santuario-arcano",
   "archivo": "santuario-arcano.json",
   "nombre": "Santuario Arcano",
-  "descripcion": "Páramo orco con una plataforma arcana elevada en el centro: cuatro rampas, obeliscos y un cristal que la domina.",
+  "descripcion": "Páramo con una gran plataforma arcana en el centro, rodeada de rocas altas. Charcas de lava a los lados.",
   "ancho": 200,
   "alto": 140
  },
@@ -147,7 +147,7 @@
   "id": "terraplenes-quebrados",
   "archivo": "terraplenes-quebrados.json",
   "nombre": "Terraplenes Quebrados",
-  "descripcion": "Placas de tierra inclinadas y partidas por grietas profundas. Puentes de piedra unen unas con otras.",
+  "descripcion": "Placas de tierra inclinadas y partidas por grietas profundas por todo el campo. Puentes de piedra unen unas con otras.",
   "ancho": 180,
   "alto": 128
  },
@@ -155,7 +155,7 @@
   "id": "archipielago",
   "archivo": "archipielago.json",
   "nombre": "Archipiélago",
-  "descripcion": "Islas unidas por puentes y un bajío de arena. Cada ejército despliega en su isla grande; el islote central lo domina todo.",
+  "descripcion": "Mar de islas grandes y pequeñas unidas por puentes de madera. Cada ejército despliega repartido por sus islas; el islote central lo domina todo.",
   "ancho": 180,
   "alto": 128
  },
@@ -163,7 +163,7 @@
   "id": "selva-profunda",
   "archivo": "selva-profunda.json",
   "nombre": "Selva Profunda",
-  "descripcion": "Selva espesa cruzada por senderos que llevan a un claro central con ruinas cubiertas de vegetación.",
+  "descripcion": "Selva espesa cruzada por senderos que llevan a un claro central con ruinas cubiertas de vegetación. Los árboles ocultan y frenan a las tropas.",
   "ancho": 180,
   "alto": 128
  }

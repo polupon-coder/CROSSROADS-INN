@@ -47,11 +47,16 @@ export class Terreno3D {
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
+    // exterior «en espejo»: el mapa se refleja en sus bordes (placas, grietas, islas y puentes siguen fuera)
+    const ESP = M.exterior === 'espejo';
+    const refl = (v, L) => { const P = 2 * L, u = ((v % P) + P) % P; return u <= L ? u : P - u; };
+    const sueloRefl = (x, z) => { const rx = Math.min(refl(x, M.ancho), M.ancho - 0.01), rz = Math.min(refl(z, M.alto), M.alto - 0.01); return M.suelo[Math.floor(rz / CELDA) * M.gw + Math.floor(rx / CELDA)]; };
     // ríos, lagos y lava que tocan el borde continúan fuera del mapa serpenteando
     const fluidoEn = (x, z) => { const bx = Math.min(Math.max(x, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z, 0.5), M.alto - 0.5); const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)]; return t === 7 || t === 8 ? t : 0; };
     const desvio = (x, z) => { const d = fuera(x, z), ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; const o = Math.sin(d * 0.07 + (ex ? z : x) * 0.013) * 11 * Math.min(1, d / 14); return [x - ex * o, z - ez * o]; };
     const fluidoDesv = (x, z) => { const [a, b] = desvio(x, z); return fluidoEn(a, b); };
     const cauce = (x, z) => { // 0..1: cuánto cauce hay en la proyección sobre el borde (orillas suaves)
+      if (ESP) return 0;
       if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
       const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; // dirección a lo largo del borde
       const [sx, sz] = desvio(x, z); // se desvía a un lado y a otro al alejarse
@@ -69,6 +74,7 @@ export class Terreno3D {
     let hm = 0, hm2 = 0; for (const v of M.alturas) { hm += v; hm2 += v * v; } hm /= M.alturas.length; const MONTES = 4 + Math.sqrt(Math.max(0, hm2 / M.alturas.length - hm * hm)) * 5;
     const altura = (x, z) => {
       const d = fuera(x, z);
+      if (ESP) return M.altura(refl(x, M.ancho), refl(z, M.alto)) + Math.max(0, d - 70) * 0.04;
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
       sube += Math.min(1, d / 8) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
@@ -99,6 +105,7 @@ export class Terreno3D {
     };
     const sueloFuera = (x, z) => {
       const d = fuera(x, z);
+      if (ESP) return sueloRefl(x, z);
       if (d > 0 && d < 90) { const fl = fluidoDesv(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
       const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
       if (d < 10) return sueloEnBorde(x, z);
@@ -133,7 +140,7 @@ export class Terreno3D {
       const ap = [];
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
-        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
+        if (fuera(cx, cz) === 0 || (ESP ? sueloRefl(cx, cz) !== 7 : cauceAgua(cx, cz) < 0.12)) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
         const y = M.nivelAgua;
         ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
       }
@@ -163,6 +170,17 @@ export class Terreno3D {
     const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;
     const densidad = (nR + nA) / (M.ancho * M.alto / (sep * sep)), conserva = Math.min(1, 0.22 + densidad * 4);
     const frMapa = nR + nA ? nR / (nR + nA) : null;
+    if (ESP) { // copias reflejadas de los objetos del mapa
+      for (const o of M.objetos) for (let sx = -1; sx <= 1; sx++) for (let sz = -1; sz <= 1; sz++) {
+        if (!sx && !sz) continue;
+        const x = sx < 0 ? -o.x : sx > 0 ? 2 * M.ancho - o.x : o.x, z = sz < 0 ? -o.z : sz > 0 ? 2 * M.alto - o.z : o.z;
+        const d = fuera(x, z); if (d <= 0.5 || d > BOSQUE) continue;
+        const r0 = o.r || 0, r = sx && sz ? Math.PI + r0 : sx ? Math.PI - r0 : -r0;
+        const def = OBJETO[o.t] || {}, pu = def.puente ? (M.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01) : null;
+        lista.push({ t: def.puente ? o.t : versionLigera(o.t, /^planta/.test(o.t) ? 'mid' : 'lod'), x, z, r, s: o.s || 1, pu });
+      }
+      this.decorado = lista; return;
+    }
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz);
@@ -172,7 +190,7 @@ export class Terreno3D {
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (rnd() > conserva) continue; // tan despejado como el propio mapa
-      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 0.9, bosque: 0.02 }[M.tono] ?? 0.07);
+      const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 1, bosque: 0.02 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
       const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
@@ -196,7 +214,9 @@ export class Terreno3D {
         const matT = matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false;
-        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r); m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+        l.forEach((o, k) => { q.setFromAxisAngle(up, o.r);
+          if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
+          m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
       }
     }));
@@ -261,7 +281,7 @@ if (t != 7 && t != 8) {
   if (uTono == 1) diffuseColor.rgb = vec3(lt) * vec3(0.86, 0.87, 0.92) * 0.72; // enanos: todo piedra gris
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
-  else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.46, 0.42, 0.4) : vec3(0.8, 0.85, 0.93)) * (0.9 + 0.25 * lt) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
+  else if (uTono == 4) diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) : vec3(0.8, 0.85, 0.93)) * (0.9 + 0.25 * lt) : vec3(lt) * vec3(0.8, 0.84, 0.92); // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo
@@ -530,7 +550,15 @@ export function versionLigera(t, nivel) {
 }
 // Material de un objeto según el tono del mapa (roca gris en piedra, roca fría en nieve, plataforma rojiza en volcánico)
 const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.95, 0.5, 0.38]] };
+const GRISES = new WeakMap();
+function matGris(mat) { // en nieve: piedra, puentes y ruinas en gris frío (sin beige)
+  let m = GRISES.get(mat); if (m) return m;
+  m = mat.clone(); m.color.setRGB(1, 1, 1);
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) * vec3(0.86, 0.9, 0.97);'); };
+  m.customProgramCacheKey = () => 'gris'; GRISES.set(mat, m); return m;
+}
 function matPorTono(M, t, mat) {
+  if (M.tono === 'nieve' && !/^(arbol|planta|casa_arbol)/.test(t)) return matGris(mat);
   if (M.tinteRocas && /^roca|^rocas/.test(t)) { const m = mat.clone(); m.color.setRGB(...M.tinteRocas, THREE.SRGBColorSpace); return m; } // tinte propio del mapa
   const r = TINTE_TONO[M.tono]; if (!r || !r[0].test(t)) return mat;
   const m = mat.clone(); m.color.setRGB(...r[1], THREE.SRGBColorSpace); return m;
