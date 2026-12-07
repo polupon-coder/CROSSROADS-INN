@@ -738,10 +738,10 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* recarga del ataque especial: sin número, se rellena como un reloj */
 .recarga-esp { font-size: 0 !important; border-radius: inherit; background: conic-gradient(transparent var(--p, 0%), rgba(10,12,20,.62) 0); }
 /* números flotantes de especiales y diamantes */
-.num-flotante { position: absolute; left: 0; top: 0; pointer-events: none; font-family: var(--titulo); font-weight: 700; font-size: 20px; text-shadow: 0 2px 3px #000, 0 0 2px #000; z-index: 3; white-space: nowrap; zoom: var(--ui, 1); }
+.num-flotante { position: absolute; left: 0; top: 0; pointer-events: none; font-family: var(--titulo); font-weight: 700; font-size: 14px; text-shadow: 0 2px 3px #000, 0 0 2px #000; z-index: 3; white-space: nowrap; zoom: var(--ui, 1); }
 .num-flotante.menos { color: #ff5a4a; }
 .num-flotante.mas { color: #7dff8a; }
-.num-flotante { z-index: 30 !important; font-size: 22px; }
+.num-flotante { z-index: 30 !important; font-size: 14px; }
 /* despliegue: sin barra de tropas hasta empezar la batalla */
 .panel-sel.vacio { display: none !important; }
 /* «Colocar» y la tropa con la misma letra */
