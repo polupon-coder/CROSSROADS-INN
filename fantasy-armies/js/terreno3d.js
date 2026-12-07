@@ -134,8 +134,12 @@ export class Terreno3D {
     this.grupo.add(malla); this.entorno = malla;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
-    const arboles = [tipoArbol + '_lod']; // el mismo árbol que el mapa
-    const rocas = [versionLigera(M.roca || 'roca_alta', 'lod')]; // el mismo tipo de roca que el mapa
+    // el exterior usa los mismos árboles y rocas que hay dentro del mapa (también en los mapas creados con el editor)
+    const CON_LOD = new Set(['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01']);
+    const masUsados = re => { const c = {}; for (const o of M.objetos) if (re.test(o.t)) c[o.t] = (c[o.t] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]); };
+    const enMapaA = masUsados(/^arbol/), enMapaR = masUsados(/^roca|^rocas|^piedra_/);
+    const arboles = (enMapaA.length ? enMapaA : [tipoArbol]).map(t => CON_LOD.has(t) ? t + '_lod' : t);
+    const rocas = (enMapaR.length ? enMapaR : [M.roca || 'roca_alta']).map(t => versionLigera(t, 'lod'));
     const lista = [], sep = 5.5;
     // el exterior imita al mapa: misma proporción de rocas y árboles y densidad parecida
     const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;

@@ -40,18 +40,25 @@ export function repartirGemas(mundo, semilla = 1) {
     const a = rnd() * Math.PI * 2, r = k < 4 ? k * 3 : 4 + rnd() * Math.min(cx, cz) * 0.6;
     const p = libreVisible(cx + Math.cos(a) * r * 1.6, cz + Math.sin(a) * r * 0.5);
     const l0 = largo(b0, p), l1 = largo(b1, p); if (!isFinite(l0) || !isFinite(l1)) continue;
-    const v = Math.abs(l0 - l1) + Math.hypot(p.x - cx, p.z - cz) * 0.15; if (v < md) { md = v; mejor = p; }
+    const v = Math.abs(l0 - l1) + Math.hypot(p.x - cx, p.z - cz) * 0.6; if (v < md) { md = v; mejor = p; }
   }
   puntos.push(mejor || libreVisible(cx, cz));
-  // tres parejas espejo (giro de 180° sobre el centro), en la franja entre los ejércitos
-  const ymin = Math.min(Z[0].z, Z[1].z) + Math.min(Z[0].h, Z[1].h), ymax = Math.max(Z[0].z, Z[1].z);
+  // tres parejas espejo (giro de 180° sobre el centro) entre los dos ejércitos, sea cual sea su orientación
+  // (sirve también para mapas del editor con los despliegues a los lados)
+  const L = Math.hypot(b1.x - b0.x, b1.z - b0.z) || 1, ux = (b1.x - b0.x) / L, uz = (b1.z - b0.z) / L, vx = -uz, vz = ux;
+  const anchoLat = Math.abs(vx) * M.ancho + Math.abs(vz) * M.alto;
+  const enDespliegue = q => Z.some(z => q.x > z.x - 4 && q.x < z.x + z.w + 4 && q.z > z.z - 4 && q.z < z.z + z.h + 4);
+  const dentro = q => q.x > 4 && q.z > 4 && q.x < M.ancho - 4 && q.z < M.alto - 4;
   for (let k = 0; k < 3; k++) {
     let par = null;
-    for (let intento = 0; intento < 30 && !par; intento++) {
-      const x = M.ancho * (0.14 + 0.36 * (k + rnd() * 0.8) / 3), z = ymin + 6 + rnd() * Math.max(4, (ymax - ymin) / 2 - 8);
-      const p = libreVisible(x, z), q = libreVisible(M.ancho - p.x, M.alto - p.z);
-      if (Math.hypot(q.x - (M.ancho - p.x), q.z - (M.alto - p.z)) > 6) continue; // el gemelo tiene que caer en su sitio
-      if (!isFinite(largo(b0, p)) || !isFinite(largo(b1, q))) continue;
+    for (let intento = 0; intento < 40 && !par; intento++) {
+      const a = (rnd() - 0.5) * L * 0.42, b = ((k - 1) * 0.3 + (rnd() - 0.5) * 0.18) * anchoLat;
+      const p0 = { x: cx + ux * a + vx * b, z: cz + uz * a + vz * b }; if (!dentro(p0)) continue;
+      const p = libreVisible(p0.x, p0.z), q = libreVisible(2 * cx - p.x, 2 * cz - p.z);
+      if (!dentro(p) || !dentro(q) || enDespliegue(p) || enDespliegue(q)) continue;
+      if (Math.hypot(q.x - (2 * cx - p.x), q.z - (2 * cz - p.z)) > 6) continue; // el gemelo tiene que caer en su sitio
+      if (puntos.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 8 || Math.hypot(o.x - q.x, o.z - q.z) < 8)) continue;
+      if (!isFinite(largo(b0, p)) || !isFinite(largo(b1, p)) || !isFinite(largo(b0, q)) || !isFinite(largo(b1, q))) continue; // alcanzables por los dos
       par = [p, q];
     }
     if (par) puntos.push(...par);

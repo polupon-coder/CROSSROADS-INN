@@ -643,3 +643,20 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 @keyframes gemaGira { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
 @keyframes gemaFlota { 0%, 100% { top: 1px; } 50% { top: 5px; } }
 @media (max-height: 520px) { .gema-3d { transform: scale(.75); height: 30px; } }
+/* móvil en horizontal: el resultado de la batalla y los paneles centrales caben enteros */
+.modal { overflow-y: auto; }
+.modal .caja-modal { max-height: calc(100vh - 16px); overflow-y: auto; }
+@media (max-height: 600px) {
+  .modal .caja-modal { padding: 10px 16px; }
+  .resultado .emblema-res { width: 44px; height: 44px; }
+  .resultado h1 { font-size: 30px; margin: 0; }
+  .resultado .motivo { margin: 2px 0; font-size: 13px; }
+  .resultado .estadisticas { font-size: 12px; } .resultado .estadisticas td, .resultado .estadisticas th { padding: 1px 6px; }
+  .resultado .modo-res { margin: 2px 0; font-size: 12px; }
+  .resultado .botones .btn { min-height: 32px; font-size: 14px; padding: 2px 14px 4px; }
+  .panel-central { gap: 8px; padding: 8px 16px; justify-content: center; }
+  .panel-central .titulo-central { font-size: 24px; margin: 0; }
+  .panel-central .btn.grande { min-width: 260px; min-height: 44px; font-size: 19px; }
+  .panel-central .opcion-central p { margin: 2px 0; font-size: 12px; }
+}
+@media (max-height: 600px) { .panel-central .logo-mini.grande { width: auto; max-height: 34vh; margin-bottom: 0; } }
