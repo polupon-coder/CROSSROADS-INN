@@ -167,6 +167,7 @@ export class Mapa {
       tono: this.tono || 'normal',
       rocasExt: this.rocasExt ?? null,
       ...(this.exterior ? { exterior: this.exterior } : {}),
+      ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
     };
   }
@@ -184,6 +185,7 @@ export class Mapa {
     m.tono = d.tono || 'normal';
     m.rocasExt = d.rocasExt ?? null;
     m.exterior = d.exterior || null;
+    m.niebla = d.niebla || 0; // 0 sin niebla … 1 niebla espesa
     m.tinteRocas = d.tinteRocas || null;
     m.calcularBloqueo();
     return m;
