@@ -3,26 +3,26 @@
 
 export const RAZAS = [
   { id: 'humanos',   nombre: 'Humanos',   color: '#3d6fd6', bandera: 'bandera_humanos',   estandarte: 'estandarte_humanos',   desc: 'Equilibrados y disciplinados.',
-    mod: { hp: 1.04, atk: 1.03, def: 1.03, vel: 1, alc: 1, prec: 0.01 }, altura: 1.8,
+    mod: { hp: 1.05, atk: 1.06, def: 1.04, vel: 1, alc: 1, prec: 0.01 }, altura: 1.8,
     estrella: 'lanceros', extra: { lanceros: { hp: 1.2, def: 1.35, atk: 1.15, antiCab: 1.3 } } },
   { id: 'elfos',     nombre: 'Elfos',     color: '#9b5de5', bandera: 'bandera_elfos',     estandarte: 'estandarte_elfos',     desc: 'Ágiles, precisos y letales a distancia.',
     mod: { hp: 0.97, atk: 1.04, def: 0.95, vel: 1.1, alc: 1.15, prec: 0.12 }, altura: 1.9,
     estrella: 'arqueros', extra: { arqueros: { atk: 1.3, alc: 1.12, prec: 0.08, cad: 0.9 } } },
   { id: 'enanos',    nombre: 'Enanos',    color: '#2bb3c0', bandera: 'bandera_enanos',    estandarte: 'estandarte_enanos',    desc: 'Duros como la roca. Lentos pero resistentes.',
-    mod: { hp: 1.1, atk: 1, def: 1.14, vel: 0.85, alc: 1, prec: 0 }, altura: 1.4,
-    estrella: 'infanteria', extra: { infanteria: { hp: 1.18, def: 1.3, atk: 1.1 } } },
+    mod: { hp: 1.08, atk: 1, def: 1.1, vel: 0.85, alc: 1, prec: 0 }, altura: 1.4,
+    estrella: 'infanteria', extra: { infanteria: { hp: 1.1, def: 1.2, atk: 1.05 } } },
   { id: 'orcos',     nombre: 'Orcos',     color: '#c0392b', bandera: 'bandera_orcos',     estandarte: 'estandarte_orcos',     desc: 'Brutales en el cuerpo a cuerpo.',
     mod: { hp: 1.06, atk: 1.1, def: 0.85, vel: 1, alc: 1, prec: -0.05 }, altura: 2.1,
     estrella: 'colosos', extra: { colosos: { hp: 1.2, atk: 1.3, vel: 1.1 } } },
   { id: 'gnomos',    nombre: 'Gnomos',    color: '#16a596', bandera: 'bandera_gnomos',    estandarte: 'estandarte_gnomos',    desc: 'Ingenieros: artillería y máquinas superiores.',
-    mod: { hp: 0.95, atk: 1, def: 1, vel: 0.95, alc: 1.05, prec: 0.05 }, altura: 1.15,
+    mod: { hp: 1.03, atk: 1.06, def: 1.03, vel: 0.95, alc: 1.05, prec: 0.05 }, altura: 1.15,
     estrella: 'artilleria', extra: { artilleria: { atk: 1.45, cad: 0.72, alc: 1.1, hp: 1.15 }, colosos: { atk: 1.2, hp: 1.1 }, arcanistas: { atk: 1.1 } } },
   { id: 'bestiales', nombre: 'Bestiales', color: '#e67e22', bandera: 'bandera_bestiales', estandarte: 'estandarte_bestiales', desc: 'Rápidos y feroces. Cargas devastadoras.',
     mod: { hp: 1.05, atk: 1.08, def: 0.9, vel: 1.15, alc: 0.95, prec: -0.05, carga: 1.25 }, altura: 2.2,
     estrella: 'caballeria', extra: { caballeria: { hp: 1.15, atk: 1.2, vel: 1.12, carga: 1.3 } } },
   { id: 'silvanos',  nombre: 'Silvanos',  color: '#7d9b2f', bandera: 'bandera_silvanos',  estandarte: 'estandarte_silvanos',  desc: 'Guardianes del bosque. Se regeneran.',
     mod: { hp: 1.2, atk: 0.95, def: 1, vel: 0.95, alc: 1, prec: 0, regen: 0.4 }, altura: 2.0,
-    estrella: 'arcanistas', extra: { arcanistas: { hp: 1.35, atk: 1.25, cad: 0.88 } } },
+    estrella: 'arcanistas', extra: { arcanistas: { hp: 1.2, atk: 1.15, cad: 0.9 } } },
 ];
 export const RAZA = Object.fromEntries(RAZAS.map(r => [r.id, r]));
 
