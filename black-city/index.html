@@ -65,6 +65,7 @@ body.touch #chargeOrb{display:none}   /* on a phone the strike knob itself fills
 #hpfill.low{background:var(--blood)}
 
 #toast.small{font-size:15px !important;letter-spacing:.08em}
+@media (max-width:700px){#toast{font-size:17px;letter-spacing:.04em;max-width:88vw}#toast.small{font-size:12.5px !important}}
 #combo{position:absolute;right:calc(28px + env(safe-area-inset-right,0px));top:44%;text-align:right;opacity:0;transition:opacity .2s}
 #combo.special #comboN{color:#fff1cf;text-shadow:0 0 18px var(--lamp),0 0 4px var(--lamp)}
 #comboN{display:block;font-family:var(--font-display);font-size:32px;line-height:.9;color:var(--lamp);font-variant-numeric:tabular-nums}
@@ -2429,7 +2430,7 @@ function loftDress(R, wins, wy0, wy1, TX){ const O = R.o, W = R.w, D = R.d, H = 
   const panel = (x0, x1, y0, y1) => { if(x1 - x0 < 0.05 || y1 - y0 < 0.05) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), bm((x1 - x0)/2.6, (y1 - y0)/1.7)); m.position.set(O.x + (x0 + x1)/2, (y0 + y1)/2, bz); m.receiveShadow = true; scene.add(m); };
   const ws = wins.slice().sort((a, b) => a[0] - b[0]); let xa = -W/2; const lm = new THREE.MeshStandardMaterial({ color:0x4a3a2e, roughness:0.85 });
   for(const [cx, ww] of ws){ const x0 = cx - ww/2 - 0.04, x1 = cx + ww/2 + 0.04; panel(xa, x0, 0, H); panel(x0, x1, wy1 + 0.03, H); panel(x0, x1, 0, wy0 - 0.03); xa = x1;
-    const l = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.12, 0.12, 0.2), lm); l.position.set(O.x + cx, wy1 + 0.09, bz + 0.07); scene.add(l); const sl = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.1, 0.06, 0.24), lm); sl.position.set(O.x + cx, wy0 - 0.03, bz + 0.1); scene.add(sl);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.12, 0.12, 0.2), lm); l.position.set(O.x + cx, wy1 + 0.09, bz + 0.07); scene.add(l); const sl = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.06, 0.06, 0.14), lm);   /* a slim sill, kept inside the curtains */ sl.position.set(O.x + cx, wy0 - 0.03, bz + 0.1); scene.add(sl);
     for(const sx of [-1, 1]){ const j = new THREE.Mesh(new THREE.BoxGeometry(0.04, wy1 - wy0 + 0.06, 0.34), lm); j.position.set(O.x + cx + sx*(ww/2 + 0.06), (wy0 + wy1)/2, bz - 0.17); scene.add(j); }   /* the depth of the wall in the opening */
     const hd = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.16, 0.04, 0.34), lm); hd.position.set(O.x + cx, wy1 + 0.03, bz - 0.17); scene.add(hd); const ss = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.16, 0.04, 0.34), lm); ss.position.set(O.x + cx, wy0 - 0.03, bz - 0.17); scene.add(ss); }   /* a steel lintel and a sill to each */
   panel(xa, W/2, 0, H);
@@ -2455,7 +2456,10 @@ function kickTick(dt){ if(!INDOOR || !FLOORK.length) return; const p = player, s
     if(m.position.y < gy){ m.position.y = gy; K.v.y = 0; K.v.x *= Math.pow(0.02, dt); K.v.z *= Math.pow(0.02, dt); K.w.multiplyScalar(Math.pow(0.01, dt)); if(!K.can){ m.rotation.x *= Math.pow(0.001, dt); m.rotation.z *= Math.pow(0.001, dt); } }
     m.rotation.x += K.w.x*dt*(K.can ? 0 : 1); m.rotation.y += K.w.y*dt; if(K.can) m.rotation.z = Math.PI/2; else m.rotation.z += K.w.z*dt;
     if(Math.hypot(K.v.x, K.v.z) < 0.03 && m.position.y <= gy + 0.001) K.rest = true; } }
-function chairTick(dt){ const R = INDOOR === APT ? APT : null; if(!R || !R.deskChair || WAKE.phase) return; const c = R.deskChair, p = player, sp = Math.hypot(p.vel.x, p.vel.z), dx = c.position.x - p.pos.x, dz = c.position.z - p.pos.z, d = Math.hypot(dx, dz);   /* the desk chair gets shoved along when you walk into it */
+const PUSHC = [];   /* every chair that can be shoved about */
+function chairTick(dt){ if(INDOOR && !WAKE.phase){ const p = player, sp = Math.hypot(p.vel.x, p.vel.z); for(const C of PUSHC){ if(C.room !== INDOOR) continue; const o = C.o, dx = o.position.x - p.pos.x, dz = o.position.z - p.pos.z, d = Math.hypot(dx, dz);
+    if(d < 0.6 && sp > 0.4){ const push = 0.6 - d; o.position.x += dx/(d || 1)*push; o.position.z += dz/(d || 1)*push; o.rotation.y += (Math.random() - 0.5)*0.12; if((C.t = (C.t || 0) - dt) <= 0){ C.t = 0.6; sndOnce('clunk', 0.12, 0.7); } } } }
+  const R = INDOOR === APT ? APT : null; if(!R || !R.deskChair || WAKE.phase) return; const c = R.deskChair, p = player, sp = Math.hypot(p.vel.x, p.vel.z), dx = c.position.x - p.pos.x, dz = c.position.z - p.pos.z, d = Math.hypot(dx, dz);   /* the desk chair gets shoved along when you walk into it */
   if(d < 0.62 && sp > 0.4){ const push = (0.62 - d); c.position.x += dx/(d || 1)*push; c.position.z += dz/(d || 1)*push; c.rotation.y += (Math.random() - 0.5)*0.1;
     if(R.chairBox){ removeBox(R.chairBox); } R.chairBox = addBox(c.position.x - 0.22, c.position.x + 0.22, c.position.z - 0.22, c.position.z + 0.22, 0, 0.5, 'prop'); if((R.scrT = (R.scrT || 0) - dt) <= 0){ R.scrT = 0.6; sndOnce('clunk', 0.12, 0.7); } } }
 function settleStacks(){ const rc = new THREE.Raycaster(), down = new V3(0, -1, 0), mine = new Set(); for(const st of STACKS) for(const m of st.m) mine.add(m);
@@ -2522,7 +2526,7 @@ function hatAndCoat(x, z, ry){ const g = new THREE.Group(); g.position.set(x, 0,
   const prof = [[0.02, 1.62], [0.13, 1.6], [0.2, 1.54], [0.215, 1.44], [0.2, 1.26], [0.18, 1.08], [0.175, 1.0], [0.2, 0.86], [0.24, 0.62], [0.27, 0.42], [0.275, 0.4]].map(([r, y]) => new THREE.Vector2(r, y));
   const lg = new THREE.LatheGeometry(prof, 56), lp = lg.attributes.position;
   for(let k = 0; k < lp.count; k++){ const vx = lp.getX(k), vy = lp.getY(k), vz = lp.getZ(k), a = Math.atan2(vx, vz), below = THREE.MathUtils.clamp((1.05 - vy)/0.65, 0, 1), above = THREE.MathUtils.clamp((vy - 1.1)/0.4, 0, 1);
-    const f = 1 + (0.09*below + 0.025*above)*Math.sin(a*11 + Math.sin(a*3)*1.4) + 0.035*below*Math.sin(a*23 + 1.3);   /* folds: broad ones below the belt, finer creases above */
+    const f = 1 + (0.13*below + 0.04*above)*Math.sin(a*9 + Math.sin(a*3)*1.6 + vy*4) + 0.05*below*Math.sin(a*19 + 1.3 + vy*7) + 0.025*Math.sin(a*31 + vy*11);   /* folds: broad ones below the belt, finer creases above */
     lp.setX(k, vx*f); lp.setZ(k, vz*f); }
   lg.computeVertexNormals(); const body = add(lg, coat, 0, -0.02, 0.2); body.scale.set(1, 1, 0.5);
   add(new THREE.BoxGeometry(0.02, 1.0, 0.012), coatD, 0.03, 0.97, 0.2 + 0.135);
@@ -2640,9 +2644,9 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
       for(const x of [O.x - 4.5, O.x + 0.5]) C(0.22, 0.26, 0.04, M(0x5e584e, 0.9), x, R.h - 0.04, O.z); }
     { const cu = new THREE.MeshStandardMaterial({ map:TX('kb/w50_linen_c.jpg', 1.4, 3), color:0x4a3e30, roughness:1, side:THREE.DoubleSide, vertexColors:true }), rodM = M(0x2a2420, 0.6, 0.4);   /* heavy linen curtains from a rod high above each window down to the floor, gathered in deep folds */
       const CH = R.h - 0.32;
-      for(const [cx, w] of APT.wins){ { const rd = C(0.016, 0.016, w + 2.3, rodM, O.x + cx, CH, O.z - R.d/2 + 0.16); rd.rotation.z = Math.PI/2; rd.position.y = CH; }
-        for(const sx of [-1, 1]){ C(0.03, 0.03, 0.03, rodM, O.x + cx + sx*(w/2 + 1.15), CH - 0.015, O.z - R.d/2 + 0.16);   /* finials and brackets */
-          B(0.03, 0.03, 0.14, rodM, O.x + cx + sx*(w/2 + 1.08), CH - 0.015, O.z - R.d/2 + 0.08);
+      for(const [cx, w] of APT.wins){ { const rd = C(0.016, 0.016, w + 2.3, rodM, O.x + cx, CH, O.z - R.d/2 + 0.3); rd.rotation.z = Math.PI/2; rd.position.y = CH; }
+        for(const sx of [-1, 1]){ C(0.03, 0.03, 0.03, rodM, O.x + cx + sx*(w/2 + 1.15), CH - 0.015, O.z - R.d/2 + 0.3);   /* finials and brackets */
+          B(0.03, 0.03, 0.3, rodM, O.x + cx + sx*(w/2 + 1.08), CH - 0.015, O.z - R.d/2 + 0.15);
           const ci = Math.round(cx*10) + sx, rr = mulberry32(900 + ci*17), cw = 1.05 + rr()*0.15, g = new THREE.PlaneGeometry(cw, CH + 0.06, 80, 48), pa = g.attributes.position;   /* wide, generous drapes: folds of uneven depth and spacing, a little swing at the hem, grime along the bottom and the odd darned patch */
           const fq = [5.5 + rr()*2.5, 11 + rr()*5, 2 + rr()*1.5], fp = [rr()*6.28, rr()*6.28, rr()*6.28], col = [], pt = [0.25 + rr()*0.45, 0.35 + rr()*0.35, 0.08 + rr()*0.06, 0.1 + rr()*0.08];
           for(let k = 0; k < pa.count; k++){ const x = pa.getX(k), y = pa.getY(k), t = (CH/2 - y)/CH, u = (x/cw + 0.5);
@@ -2656,8 +2660,8 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
             let c = 1 - dirt*0.55 - stain*0.4; let r = c, gg = c, b = c; if(inPatch){ r *= 1.25; gg *= 1.18; b *= 1.05; } if(edge){ r *= 0.55; gg *= 0.55; b *= 0.55; }   /* a darned patch of paler cloth, its stitched edge dark */
             col.push(r, gg, b); }
           g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-          g.computeVertexNormals(); const c = new THREE.Mesh(g, cu); c.userData.keep = true;   /* (kept out of the merge, which would drop its grime colours and turn it black) */ c.position.set(O.x + cx + sx*(w/2 + 0.42), CH/2 - 0.02, O.z - R.d/2 + 0.24);   /* clear of the sill and the jambs */ c.castShadow = c.receiveShadow = true; scene.add(c);
-          for(let r = 0; r < 6; r++){ const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.005, 5, 10), rodM); ring.position.set(O.x + cx + sx*(w/2 + 0.42) - cw/2*0.78 + 0.05 + r*0.15, CH - 0.01, O.z - R.d/2 + 0.16); scene.add(ring); } } } }
+          g.computeVertexNormals(); const c = new THREE.Mesh(g, cu); c.userData.keep = true;   /* (kept out of the merge, which would drop its grime colours and turn it black) */ c.position.set(O.x + cx + sx*(w/2 + 0.42), CH/2 - 0.02, O.z - R.d/2 + 0.36);   /* clear of the sill and the jambs */ c.castShadow = c.receiveShadow = true; scene.add(c);
+          for(let r = 0; r < 6; r++){ const ring = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.005, 5, 10), rodM); ring.position.set(O.x + cx + sx*(w/2 + 0.42) - cw/2*0.78 + 0.05 + r*0.15, CH - 0.01, O.z - R.d/2 + 0.3); scene.add(ring); } } } }
     { /* the kitchen against the right-hand wall: an enamel range with its flue, a counter with a sink and a drainer, wall cupboards, an ice box */
       const en = M(0xc8c0ac, 0.35, 0.1), dk = M(0x2a2622, 0.5, 0.5), wd = M(0x4a3626, 0.65), top = M(0x6a665e, 0.4), steel = M(0x3a3834, 0.4, 0.7), kx = R.w/2 - 0.36;
       B(0.7, 0.86, 0.66, en, O.x + kx, 0, O.z + 2.5); B(0.72, 0.05, 0.68, dk, O.x + kx, 0.86, O.z + 2.5); for(const dz of [-0.15, 0.15]) C(0.1, 0.1, 0.02, dk, O.x + kx - 0.12, 0.91, O.z + 2.5 + dz, 12); B(0.06, 0.4, 0.66, en, O.x + kx + 0.32, 0.91, O.z + 2.5);
@@ -2666,6 +2670,7 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
       for(let k = 0; k < 3; k++) B(0.02, 0.62, 0.42, M(0x3a2a1c, 0.6), O.x + kx - 0.34, 0.12, O.z + 0.75 + k*0.5);   /* cupboard doors */
       ICEBOX.push({ room:APT, x:O.x + R.w/2 - 1.1, z:O.z - 0.55 });
       B(0.34, 0.7, 1.5, wd, O.x + R.w/2 - 0.17, 1.55, O.z + 1.25); for(let k = 0; k < 3; k++) B(0.02, 0.6, 0.44, M(0x3a2a1c, 0.6), O.x + R.w/2 - 0.35, 1.6, O.z + 0.75 + k*0.5);
+      B(0.5, R.h - 1.55, R.d/2 - 2.0, wd, O.x + R.w/2 - 0.25, 1.55, O.z + 2.0 + (R.d/2 - 2.0)/2); B(0.56, 0.06, R.d/2 - 1.98, M(0x2a1c12, 0.5), O.x + R.w/2 - 0.28, 1.52, O.z + 2.0 + (R.d/2 - 2.0)/2);   /* the wall cupboards run right on to the wall, boxing in the range's flue */
       for(let k = 0; k < 4; k++) C(0.11, 0.1, 0.012, en, O.x + kx, 0.93 + k*0.014, O.z + 1.55); B(0.3, 0.05, 0.2, M(0x2a2420, 0.7), O.x + kx, 0.93, O.z + 1.25); C(0.05, 0.05, 0.16, M(0x6a5a40, 0.5), O.x + kx + 0.05, 0.93, O.z + 1.85);
       addBox(O.x + R.w/2 - 0.72, O.x + R.w/2, O.z + 0.5, O.z + 2.85, 0, 0.92, 'prop');
       { const ox = O.x + R.w/2 - 0.4, oz = O.z - 0.55, oak = M(0x6a5034, 0.6), br = M(0x9a7a3a, 0.4, 0.7);   /* the oak ice box beside the counter: two panelled doors, brass latches and hinges */
@@ -2749,10 +2754,10 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
       wispAt(x + 0.05, y + 0.035, z); };
     ash(O.x - 0.0, 0.785, O.z - R.d/2 + 0.98); ash(O.x - 1.4, 0.47, O.z + 1.05); }   /* on the desk, and on the low table */
   { /* white glazed tiles on the kitchen wall, between the counter and the wall cupboards */
-    const tt = canvasTex(256, 256, g => { g.fillStyle = '#5a564c'; g.fillRect(0, 0, 256, 256); for(let y = 0; y < 256; y += 32) for(let x = 0; x < 256; x += 64){ const o = (y/32) % 2 ? 32 : 0, v = 200 + ((x*7 + y*3) % 30); g.fillStyle = `rgb(${v},${v - 4},${v - 14})`; g.fillRect((x + o) % 256 + 2, y + 2, 60, 28); if(x + o + 64 > 256) g.fillRect(x + o - 256 + 2, y + 2, 60, 28); }
+    const tt = canvasTex(256, 256, g => { g.fillStyle = '#a8a294'; g.fillRect(0, 0, 256, 256);   /* (grout close to the tile colour: the joints barely show) */ for(let y = 0; y < 256; y += 32) for(let x = 0; x < 256; x += 64){ const o = (y/32) % 2 ? 32 : 0, v = 180 + ((x*7 + y*3) % 30); g.fillStyle = `rgb(${v},${v - 4},${v - 14})`; g.fillRect((x + o) % 256 + 2, y + 2, 60, 28); if(x + o + 64 > 256) g.fillRect(x + o - 256 + 2, y + 2, 60, 28); }
       g.fillStyle = 'rgba(70,58,40,0.18)'; for(let i = 0; i < 40; i++) g.fillRect(Math.random()*256, Math.random()*256, 3 + Math.random()*10, 2 + Math.random()*6); });
-    tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(2.4, 1.1);
-    const tm = new THREE.MeshStandardMaterial({ map:tt, roughness:0.35, metalness:0.05 }), tl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.62), tm); tl.rotation.y = -Math.PI/2; tl.position.set(O.x + R.w/2 - 0.015, 1.22, O.z + 1.4); tl.userData.keep = true; scene.add(tl); }
+    tt.wrapS = tt.wrapT = THREE.RepeatWrapping; tt.repeat.set(2.5, 1.0);
+    const tm = new THREE.MeshStandardMaterial({ map:tt, roughness:0.35, metalness:0.05 }), tl = new THREE.Mesh(new THREE.PlaneGeometry(R.d/2 - 0.5, 0.63), tm); tl.rotation.y = -Math.PI/2; tl.position.set(O.x + R.w/2 - 0.015, 1.235, O.z + 0.5 + (R.d/2 - 0.5)/2); tl.userData.keep = true; scene.add(tl); }
   APT.doors.push(Object.assign(sd, inn)); ROOMS.push(APT); APT.spawnIn = inn.inSpawn.clone();   /* where you come in: the dog Max waits by it */
 }
 
@@ -2780,12 +2785,13 @@ const OFFICE = { name:'Tu oficina', o:new V3(900, 0, 100), w:9.5, d:7.6, h:3.3, 
   furn(0.32, 0.01, 0.42, cloth(0xd6ccb4), O.x + 0.35, 0.82, O.z - 1.2, false); furn(0.3, 0.01, 0.4, cloth(0xcfc4aa), O.x + 0.5, 0.83, O.z - 1.25, false);
   cyl(0.05, 0.05, 0.28, new THREE.MeshStandardMaterial({ color:0x4a2a10, roughness:0.2, transparent:true, opacity:0.8 }), O.x + 0.9, 0.82, O.z - 1.05, 10);
   // chairs: one behind the desk, two for clients
-  const chair = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
+  const chair = (x, z, rot) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; g.userData.keep = true; scene.add(g); OFFICE.chairs = OFFICE.chairs || []; OFFICE.chairs.push(g);
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.48), midWood); s.position.y = 0.46; g.add(s);
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.55, 0.05), midWood); b.position.set(0, 0.76, -0.22); g.add(b);
     for(const [a, c] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]){ const l = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.46, 0.04), midWood); l.position.set(a, 0.23, c); g.add(l); }
-    addBox(x-0.28, x+0.28, z-0.28, z+0.28, 0, 0.5, 'prop'); };
+  };
   chair(O.x + 0.4, O.z - 2.15, 0); chair(O.x - 0.2, O.z - 0.1, Math.PI); chair(O.x + 1.1, O.z - 0.1, Math.PI);
+  setTimeout(() => { for(const g of OFFICE.chairs) PUSHC.push({ o:g, room:OFFICE }); }, 0);
   // filing cabinets, hat rack with a fedora, a safe and a calendar
   for(const k of [0, 1]){ furn(0.5, 1.35, 0.6, new THREE.MeshStandardMaterial({ color:0x3a3a30, metalness:0.5, roughness:0.5 }), O.x - 3.1, 0, O.z - 2.4 + k*0.65); for(let d=0;d<3;d++) furn(0.04, 0.03, 0.2, bronze, O.x - 2.83, 0.3 + d*0.42, O.z - 2.4 + k*0.65, false); }
   furn(0.7, 0.8, 0.6, new THREE.MeshStandardMaterial({ color:0x1d1d1a, metalness:0.6, roughness:0.4 }), O.x + 3.0, 0, O.z - 2.5);
@@ -5506,7 +5512,7 @@ function setIndoorLook(on){
         const l = ILIGHTS[3]; l.position.set(INDOOR.o.x, 1.9, INDOOR.o.z + INDOOR.d/2 + 3.5); l.color.setHex(DAY ? 0xfff2dc : 0x9aa6b8); l.intensity = DAY ? 1.0 : 0; l.distance = INDOOR.d*2.2 + 4; l.decay = 1.2; } } }   /* and the daylight (moonlight, street glow at night) comes in sideways through the shop windows */
   else { ink.mat.uniforms.uGam.value = 1; ink.mat.uniforms.uInk.value = 1; ink.mat.uniforms.uComic.value = 0; ILIGHTS.forEach(l => { l.intensity = 0; l.position.set(0, -100, 0); }); setDayMode(DAY); }
 }
-function useDoor(){
+function useDoor(){ if(typeof THOUGHT !== 'undefined') THOUGHT.seen = new Set();
   const p = player, nd = nearDoor(); if(!nd) return;
   if(nd.room === 'int' && questDoorLocked(nd.entry)){ toast('Cerrado con llave', 1600); sndOnce('door_rattle', 0.45); return; }
   if(nd.room === 'int' || nd.exit) setTimeout(() => sndOnce('door_bang', 0.22, 1.1), 450);   // a shop door shutting behind you
@@ -5602,7 +5608,7 @@ const LOCO = { walk:{ speed:1.85 }, run:{ speed:5.0 } };
 function b64(str, Type){ const bin = atob(str), u8 = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i); return new Type(u8.buffer); }
 // people under the noon sun read blown out: their materials take a dimmer colour and less glow by day
 const CHAR_MATS = [];
-function charMat(m){ m.opacity = 0.5; /* (not transparent: the 0.5 only marks people in the frame's alpha, so the ink pass leaves their faces alone) */ m.userData.base = m.color.clone(); m.userData.glow = m.emissiveIntensity; CHAR_MATS.push(m); dayChar(m); }
+function charMat(m){ m.opacity = 0.5; { const prev = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { if(prev) prev(sh, r); sh.fragmentShader = sh.fragmentShader.replace(/}\s*$/, '  gl_FragColor.a = 0.5;\n}'); }; m.customProgramCacheKey = () => 'charA'; m.needsUpdate = true; }   /* the alpha mark is written for certain, so the ink pass can tell people apart */ /* (not transparent: the 0.5 only marks people in the frame's alpha, so the ink pass leaves their faces alone) */ m.userData.base = m.color.clone(); m.userData.glow = m.emissiveIntensity; CHAR_MATS.push(m); dayChar(m); }
 function dayChar(m){ let d = false; try { d = DAY; } catch(e){} m.color.copy(m.userData.base).multiplyScalar(d ? 0.74 : 1); m.emissiveIntensity = m.userData.glow * (d ? 0.35 : 1); }
 function buildRig(R, shared){
   const geo = shared || new THREE.BufferGeometry();
@@ -6474,8 +6480,12 @@ function doContext(){
 }
 const ICON = { food:'up', radio:'up', sec:'talk', note:'talk', comp:'talk', coat:'up', ask:'talk', read:'talk', talk:'talk', search:'up', loot:'up', door:'door', exit:'car', pull:'car', enter:'car', throw:'up', grab:'up', climb:'climb', drop:'climb' };   /* the user's round icons */
 const HINT = { food:'E · Comer', radio:'E · Cambiar de emisora', sec:'E · Hablar con la secretaria', note:'E · Leer la nota', comp:'E · Hablar', coat:'E · Gabardina y sombrero', ask:'E · Interrogar', read:'E · Leer el tablón', talk:'E · Hablar', search:'E · Registrar', loot:'E · Registrar', door:'E · Puerta', pull:'E · Sacar al conductor', enter:'E · Subir al coche', exit:'E · Bajar del coche', grab:'G · Coger la caja', throw:'G o clic · Lanzar', climb:'Espacio · Trepar' };
+const THOUGHT = {};
 function updatePrompt(){
   const a = contextAction(); if(a === actAvail) return; actAvail = a;
+  { const C = a === 'comp' ? nearComp() : null, key = a === 'comp' ? (C && C.kind === 'dog' && !C.follow ? 'dog' : null) : ['radio', 'food', 'coat'].includes(a) ? a + (a === 'food' && nearFood() && nearFood().box ? 'b' : '') : null;   /* the detective thinks aloud what he could do here, once each visit */
+    const TH = { radio:['Podría cambiar la música.', 'I could change the music.'], food:['Aquí encontraré algo de comer.', 'I could get something to eat here.'], foodb:['En la nevera habrá algo de comer.', 'There should be something to eat in the ice box.'], coat:[HERO_COAT ? 'Podría dejar la gabardina.' : 'Me podría poner la gabardina.', HERO_COAT ? 'I could hang up my coat.' : 'I could put on my coat.'], dog:['Max podría venir conmigo.', 'Max could come along.'] };
+    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); toast('«' + TH[key][LANG === 'en' ? 1 : 0] + '»', 2200, true); } }
   const act = $('act'); act.hidden = !a || !touchMode; if(a) act.dataset.icon = ICON[a];
   $('strike').hidden = a === 'exit';
   let hint = HINT[a];
@@ -7223,8 +7233,10 @@ function animateHero(dt){
       const br = Math.sin(performance.now()*0.0012)*0.03; WAKE.q = WAKE.q || new Map();   /* bones the sitting clip leaves alone keep what was set last frame: put them back first, so nothing adds up and spins */
       for(const [b, v] of WAKE.q){ if(b.quaternion.equals(v.set)) b.quaternion.copy(v.base); v.base.copy(b.quaternion); }
       const tw = (b, f) => { if(!b) return; let v = WAKE.q.get(b); if(!v){ v = { base:b.quaternion.clone(), set:new THREE.Quaternion() }; WAKE.q.set(b, v); } f(b); v.set.copy(b.quaternion); };
-      for(const [n, a] of [['mixamorigSpine', 0.18], ['mixamorigSpine1', 0.22], ['mixamorigSpine2', 0.22], ['mixamorigNeck', 0.3], ['mixamorigHead', 0.25]]) tw(R.getObjectByName(n), b => b.rotateX((a + br)*slump));
-      for(const sd of ['Left', 'Right']){ tw(R.getObjectByName('mixamorig' + sd + 'Arm'), b => b.rotateX(-0.6*slump)); tw(R.getObjectByName('mixamorig' + sd + 'ForeArm'), b => b.rotateY((sd === 'Left' ? 1.2 : -1.2)*slump)); } }
+      for(const [n, a] of [['mixamorigSpine', 0.3], ['mixamorigSpine1', 0.32], ['mixamorigSpine2', 0.3], ['mixamorigNeck', 0.35], ['mixamorigHead', 0.3]]) tw(R.getObjectByName(n), b => b.rotateX((a + br)*slump));
+      R.updateMatrixWorld(true); const c = APT.deskChair;   /* his arms folded on the desk top, head down on them */
+      for(const [sd, sx] of [['Left', -1], ['Right', 1]]){ const u = R.getObjectByName('mixamorig' + sd + 'Arm'), l = R.getObjectByName('mixamorig' + sd + 'ForeArm'), h = R.getObjectByName('mixamorig' + sd + 'Hand');
+        if(u && l && h && c && slump > 0.5){ const qs = [u, l, h].map(b => b.quaternion.clone()); ikTwoBone(u, l, h, new V3(c.position.x + sx*0.16, 0.84, c.position.z - 0.62)); for(const b of [u, l]){ let v = WAKE.q.get(b); if(!v){ v = { base:qs[[u, l].indexOf(b)], set:new THREE.Quaternion() }; WAKE.q.set(b, v); } v.set.copy(b.quaternion); } } } }
     if(slump > 0 && WAKE.phase === 'sleep' && (WAKE.zz = (WAKE.zz || 0) - dt) <= 0){ WAKE.zz = 2.6; pow({ x:p.pos.x, y:p.pos.y + 1.5, z:p.pos.z }, 'zzz'); }
     return; }
   if(p.inCar){
@@ -8518,8 +8530,8 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
         for(let k = 0; k < pa.count; k++){ const x = pa.getX(k) + sx, z = pa.getZ(k) + sz; let y = amp*(Math.sin(x*9 + ph[0] + Math.sin(z*5 + ph[1])*1.5)*0.6 + Math.sin(z*13 + ph[2] + x*4)*0.35 + Math.sin((x + z)*21 + ph[3])*0.15 + 0.5*Math.max(0, Math.sin(x*3.1 + z*2.3 + ph[4])));
           const ox = Math.max(0, Math.abs(x) - W/2), oz = Math.max(0, z - L/2 + 0.03); y -= (ox + oz)*drop; const pull = Math.min(ox, 0.04); pa.setXYZ(k, x + Math.sign(x)*(pull*0 ) , y, z); }
         geo.computeVertexNormals(); return geo; };
-      const sh = new THREE.Mesh(rum(W + 0.18, L - 0.1, 0, 0.02, 0.025, 7, 2.2), linen); sh.position.y = 0.605; sh.castShadow = sh.receiveShadow = true; g.add(sh);   /* the sheet, twisted and creased */
-      const bl = new THREE.Mesh(rum(W + 0.3, 1.3, 0.28, 0.45, 0.075, 11, 2.6), wool); bl.position.set(0, 0.64, 0); bl.rotation.y = 0.18; bl.castShadow = bl.receiveShadow = true; g.add(bl); }   /* the blanket thrown back, half off the bed */
+      const sh = new THREE.Mesh(rum(W - 0.02, L - 0.16, 0, 0.02, 0.022, 7, 2.2), linen); sh.position.y = 0.605; sh.castShadow = sh.receiveShadow = true; g.add(sh);   /* the sheet, twisted and creased */
+      const bl = new THREE.Mesh(rum(W + 0.06, 1.3, 0.28, 0.45, 0.065, 11, 2.6), wool); bl.position.set(0, 0.64, 0.15); bl.rotation.y = 0.06; bl.castShadow = bl.receiveShadow = true; g.add(bl); }   /* the blanket thrown back, half off the bed */
     for(const [sx, sz, ry, tilt] of [[-0.3, -L/2 + 0.32, 0.25, 0.15], [0.28, -L/2 + 0.48, -0.5, -0.35]]){ const pg = new THREE.BoxGeometry(0.62, 0.13, 0.4, 10, 3, 8), pp = pg.attributes.position; for(let k = 0; k < pp.count; k++){ const x = pp.getX(k)/0.31, z = pp.getZ(k)/0.2, y = pp.getY(k); const puff = (1 - x*x*0.85)*(1 - z*z*0.85); pp.setY(k, y*Math.max(0.15, puff) + (y > 0 ? 0.01*Math.sin(x*7 + z*5) : 0)); pp.setX(k, pp.getX(k)*(1 - 0.06*(1 - z*z))); } pg.computeVertexNormals();   /* proper pillows: square-cornered, plump in the middle, flattening to the seams */
       const pw = new THREE.Mesh(pg, linen); pw.position.set(sx, 0.67, sz); pw.rotation.set(tilt, ry, 0.1); pw.castShadow = true; g.add(pw); }   /* the pillows knocked askew */
     BX(-7.75, -5.6, 0.4, 1.9, 0.7); }
@@ -8531,8 +8543,8 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
     bx(g, W - 1.0, 0.12, 0.02, walnut, 0, H - 0.16, D/2 - 0.01); bx(g, 0.08, 0.016, 0.025, brass, 0, H - 0.115, D/2 + 0.01); bx(g, W - 1.0, H - 0.25, 0.02, walnutD, 0, 0.1, -D/2 + 0.04);   /* centre drawer, modesty panel */
     BX(-1.4, 0.2, bz + 0.2, bz + 1.06, 0.8);
     if(W11.blamp){ const lp = put('blamp', O.x - 0.05, O.z + bz + 0.5, -0.4, H, 0.8, false); if(lp){ lp.material = lp.material.clone(); lp.material.emissive = new THREE.Color(0xffc070); lp.material.emissiveIntensity = 0.25; } }
-    bookStack(O.x - 1.15, H, O.z + bz + 0.5, 5, 34); paperStack(O.x - 0.75, H, O.z + bz + 0.7, 12, 35); paperStack(O.x - 0.35, H, O.z + bz + 0.82, 5, 36); }
-  for(const [bx2, bz2, n, sd] of [[-1.62, 0.4, 8, 61], [-1.72, 0.78, 5, 62], [-1.58, 1.12, 10, 63], [0.42, 0.36, 7, 64], [0.55, 0.72, 4, 65], [0.38, 1.18, 9, 66], [-1.25, 1.45, 3, 67], [0.12, 1.42, 6, 68]]) bookStack(O.x + bx2, 0, O.z + bz + bz2, n, sd);   /* books piled on the floor all round the desk */
+    bookStack(O.x - 1.0, H, O.z + bz + 0.75, 5, 34); paperStack(O.x - 0.75, H, O.z + bz + 0.8, 12, 35); paperStack(O.x - 0.35, H, O.z + bz + 0.82, 5, 36); }
+  for(const [bx2, bz2, n, sd] of [[-1.62, 0.72, 8, 61], [-1.72, 1.0, 5, 62], [-1.58, 1.3, 10, 63], [0.42, 0.72, 7, 64], [0.55, 1.0, 4, 65], [0.38, 1.18, 9, 66], [-1.25, 1.45, 3, 67], [0.12, 1.42, 6, 68]]) bookStack(O.x + bx2, 0, O.z + bz + bz2, n, sd);   /* books piled on the floor all round the desk */
   if(W11.woodchair) R.deskChair = put('woodchair', O.x - 0.6, O.z + bz + 1.5, Math.PI, 0, SC, false); R.chairBox = BX(-0.85, -0.35, bz + 1.25, bz + 1.75, 0.5);
   { const n = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.28), new THREE.MeshStandardMaterial({ map:canvasTex(84, 112, g => { g.fillStyle = '#9a8e76'; g.fillRect(0, 0, 84, 112); g.fillStyle = '#2a2018'; for(let y = 14; y < 100; y += 7) g.fillRect(8, y, 40 + (y*13 % 28), 2); g.fillRect(8, 6, 50, 4); }), roughness:0.95 })); n.rotation.set(-Math.PI/2, 0, 0.15); n.position.set(O.x - 0.45, 0.785, O.z + bz + 0.92); parent.add(n); R.note = n; }   /* the note with the job, left on the desk */
   /* books against the back wall to the right of the window; a low cabinet with the wireless on it to the left */
@@ -8571,7 +8583,7 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
   /* the dining table well away from the front door, between the bookshelf and the kitchen, four chairs round it */
   const TX0 = O.x + 4.6, TZ0 = O.z + 0.15; let tH = 0.8;
   if(W11.dtable){ put('dtable', TX0, TZ0, Math.PI/2, 0, SC, false); tH = W11.dtable.size[1]*SC; } BX(4.6 - 0.55, 4.6 + 0.55, 0.15 - 0.85, 0.15 + 0.85, 0.8);
-  if(W11.woodchair) for(const [dx, dz, ry] of [[0, -1.2, 0], [0, 1.2, Math.PI], [-0.82, 0, Math.PI/2], [0.82, 0, -Math.PI/2]]) put('woodchair', TX0 + dx, TZ0 + dz, ry, 0, SC, false);
+  if(W11.woodchair) for(const [dx, dz, ry] of [[0, -1.2, 0], [0, 1.2, Math.PI], [-0.82, 0, Math.PI/2], [0.82, 0, -Math.PI/2]]) { const ch = put('woodchair', TX0 + dx, TZ0 + dz, ry, 0, SC, false); if(ch) PUSHC.push({ o:ch, room:APT }); }
   { const ty = tH, M2 = (c, r = 0.85) => new THREE.MeshStandardMaterial({ color:c, roughness:r }), add2 = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(TX0 + x, y, TZ0 + z); o.rotation.y = ry; o.castShadow = true; parent.add(o); };
     add2(new THREE.CylinderGeometry(0.12, 0.1, 0.014, 18), M2(0x8a8274), 0, ty + 0.008, -0.45); add2(new THREE.CylinderGeometry(0.04, 0.034, 0.075, 12), M2(0x8a8274), 0.2, ty + 0.04, -0.3);
     add2(new THREE.BoxGeometry(0.34, 0.006, 0.44), CLUT.paper[0], -0.15, ty + 0.004, 0.3, 0.35); add2(new THREE.CylinderGeometry(0.045, 0.05, 0.28, 12), M2(0x3a2410, 0.5), 0.15, ty + 0.14, 0.45); add2(new THREE.CylinderGeometry(0.032, 0.026, 0.09, 10), new THREE.MeshBasicMaterial({ color:0x6a7070, transparent:true, opacity:0.5 }), 0.23, ty + 0.045, 0.35);
@@ -9153,7 +9165,8 @@ ink.mat = new THREE.ShaderMaterial({
       float sh = (1.0 - smoothstep(uShade.y, uShade.z, l)) * uShade.x * fade * mix(0.35, 0.65, uComic) * (1.0 - isChar);
       col = mix(col, vec3(0.05, 0.036, 0.026), sh);
       col = mix(col, vec3(0.035, 0.025, 0.018), inkAmt);
-      col = mix(col, c*1.12, isChar*uComic*0.7);   /* indoors the people keep their own clean colour: no print effects on them */
+      col = mix(col, c*1.12, isChar*uComic*0.85);   /* indoors the people keep their own clean colour: no print effects on them */
+      col = mix(col, sqrt(max(col, vec3(0.0)))*0.62, isChar*uComic*0.45);   /* and their dark lines softened, so they never look over-inked under the lamps */
       gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(uGam))*uExpo, 1.0);   /* indoors a gamma lift: lamplight fills the room as the eye sees it */   // comic ink at half strength, thinner with distance; day exposure held down   // comic ink: outlines from depth and colour edges, a touch of posterising, inked shadow sides; exposure held down by day
     }`,
   depthTest:false, depthWrite:false,
