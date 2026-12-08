@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>FANTASY ARMIES</title>
 <meta name="description" content="Batallas de estrategia en tiempo real con pausa táctica: siete razas fantásticas, tres modos de juego y editor de mapas.">
 <meta name="theme-color" content="#14110d">
@@ -16,6 +16,7 @@
 <div id="app"><div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div></div>
 <div class="girar"><div class="icono-girar"><svg width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6"/></svg></div><p>Gira el móvil</p></div>
 <noscript>FANTASY ARMIES necesita JavaScript.</noscript>
+<script>for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, e => e.preventDefault(), { passive: false });</script>
 <script type="module" src="js/juego.js"></script>
 </body>
 </html>

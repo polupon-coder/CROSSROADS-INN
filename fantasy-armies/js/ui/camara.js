@@ -50,8 +50,11 @@ export class CamaraRTS {
     this.obj.x = Math.min(Math.max(this.obj.x, 6), this.mapa.ancho - 6);
     this.obj.z = Math.min(Math.max(this.obj.z, 6), this.mapa.alto - 6);
   }
-  centrarEn(x, z) { this.obj.x = x; this.obj.z = z; this.limitar(); }
+  centrarEn(x, z) { this.obj.x = x; this.obj.z = z; this.ir = null; this.limitar(); }
+  // Desplazamiento suave hacia un punto (f = fracción del camino: 1 lo centra del todo)
+  acercarA(x, z, f = 0.5) { this.ir = { x: this.obj.x + (x - this.obj.x) * f, z: this.obj.z + (z - this.obj.z) * f }; }
   actualizar(dt) {
+    if (this.ir) { const k = Math.min(1, dt * 6); this.obj.x += (this.ir.x - this.obj.x) * k; this.obj.z += (this.ir.z - this.obj.z) * k; this.limitar(); if (Math.hypot(this.ir.x - this.obj.x, this.ir.z - this.obj.z) < 0.05) this.ir = null; }
     if (!this.activa) return;
     const v = this.dist * 0.42 * dt * (this.teclas.has('ShiftLeft') || this.teclas.has('ShiftRight') ? 2 : 1);
     const T = this.teclas;

@@ -24,6 +24,16 @@ export function texFacetada(tam, lados, alfas, interior = 0.5, borde = 1) {
   }
   const t = new THREE.CanvasTexture(c); return t;
 }
+// Destello de triángulos brillantes sueltos: un triángulo grande en el centro y otros más pequeños alrededor (sin abanico ni líneas radiales)
+export function texTriangulos(tam, n = 9) {
+  const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d'), m = tam / 2;
+  const tri = (cx, cy, r, al) => { const a0 = Math.random() * 6.28; x.fillStyle = `rgba(255,255,255,${al})`; x.beginPath();
+    for (let k = 0; k < 3; k++) { const a = a0 + k * 2.094 + (Math.random() - 0.5) * 0.5, rr = r * (0.8 + Math.random() * 0.3); x[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    x.closePath(); x.fill(); };
+  tri(m, m, m * 0.5, 1);
+  for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = m * (0.3 + Math.random() * 0.5); tri(m + Math.cos(a) * d, m + Math.sin(a) * d, m * (0.12 + Math.random() * 0.2) * (1.1 - d / m), 0.55 + Math.random() * 0.45); }
+  return new THREE.CanvasTexture(c);
+}
 // Geometría low-poly con un tono por cara (se ve facetada aunque el material no tenga luz)
 export function geoFacetada(geo, min = 0.72) {
   const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, col = new Float32Array(n * 3);
@@ -35,10 +45,10 @@ export class Escena {
   constructor(contenedor, mapa) {
     this.mapa = mapa;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.calidad = 1; // baja sola si el equipo no llega a buena fluidez
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     contenedor.appendChild(r.domElement);
     this.lienzo = r.domElement;
     const e = this.escena = new THREE.Scene();
@@ -79,7 +89,20 @@ export class Escena {
 
   redimensionar() {
     const w = this.lienzo.parentElement.clientWidth || window.innerWidth, h = this.lienzo.parentElement.clientHeight || window.innerHeight;
+    // resolución limitada a ~2,6 Mpx (en pantallas grandes de ordenador el coste se disparaba) y escalada por la calidad
+    const pr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (w * h))) * this.calidad;
+    this.renderer.setPixelRatio(Math.max(0.6, pr));
     this.renderer.setSize(w, h); this.camara.aspect = w / h; this.camara.updateProjectionMatrix();
+  }
+  // Mide la fluidez y baja la resolución (o la sube) para mantener unos 45 fps o más
+  ajustarCalidad(dt) {
+    const a = this._fps ||= { t: 0, n: 0, espera: 3 };
+    a.t += dt; a.n++; if (a.t < a.espera) return;
+    const fps = a.n / a.t; a.t = 0; a.n = 0; a.espera = 2;
+    const antes = this.calidad;
+    if (fps < 42 && this.calidad > 0.6) this.calidad = Math.max(0.6, this.calidad - 0.15);
+    else if (fps > 58 && this.calidad < 1) this.calidad = Math.min(1, this.calidad + 0.1);
+    if (this.calidad !== antes) this.redimensionar();
   }
 
   // ---------- tropas ----------
@@ -158,7 +181,7 @@ export class Escena {
     this.reloj += dt;
     const { equipoJugador = 0, seleccion = new Set(), mundo = this.mundo } = estado;
     this.terreno.animar(this.reloj);
-    if (!mundo) return this.render();
+    if (!mundo) return this.render(dt);
     const t = this.reloj;
     // soldados
     let ia = 0;
@@ -227,7 +250,7 @@ export class Escena {
     this.animarParticulas(dt);
     this.animarFx(dt);
     if (this.extra) this.extra(dt);
-    this.render();
+    this.render(dt);
   }
 
   actualizarProyectiles(mundo) {
@@ -258,7 +281,7 @@ export class Escena {
   // ---------- efectos ----------
   // ---------- partículas (chispas, fuego, escombros) ----------
   matParticula(color) {
-    this._mp ||= {}; this._tb ||= [0, 1, 2, 3].map(() => texFacetada(64, 5 + Math.floor(Math.random() * 3), [1, 0.75], 0.45));
+    this._mp ||= {}; this._tb ||= [0, 1, 2, 3].map(() => texTriangulos(64, 3 + Math.floor(Math.random() * 3)));
     const v = Math.floor(Math.random() * 4), k = color + '_' + v; // cuatro formas facetadas distintas, cada una girada
     if (!this._mp[k]) { this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.3; }
     return this._mp[k];
@@ -297,6 +320,11 @@ export class Escena {
     humo.position.set(x, y + 0.8, z); this.escena.add(humo);
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
     const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
+    for (const o of this.terreno.romperCerca?.(x, z, area * 1.3) || []) { // casas y árboles derribados por la explosión
+      const yo = this.mapa.altura(o.x, o.z);
+      this.escombros(o.x, yo, o.z, o.casa ? 26 : 10, o.casa ? 0x7a6a58 : 0x5a4a32);
+      for (let k = 0; k < (o.casa ? 10 : 4); k++) { const a = Math.random() * 6.28; this.particula(o.x + Math.cos(a) * 2, yo + 1, o.z + Math.sin(a) * 2, 0x9a8f84, Math.cos(a) * 2, 2 + Math.random() * 2, Math.sin(a) * 2, 3 + Math.random() * 2, 1.6, -0.5); }
+    }
     this.destello(x, y + 1, z, cl, area * 2.6, 0.45); this.luzImpacto(x, y, z, cl, tipo === 'bala' ? 80 : 45, 0.5);
     if (tipo === 'bala') { // impacto de artillería: onda, fuego, escombros y polvo
       this.onda(x, y, z, area * 2.4, 0xffa040, 0.7);
@@ -345,7 +373,7 @@ export class Escena {
   }
   texBrillo() { // destello facetado: polígono con triángulos de distinto brillo (sin degradado)
     if (this._brillo) return this._brillo;
-    this._brillo = texFacetada(64, 7, [1, 0.78], 0.5);
+    this._brillo = texTriangulos(128, 12);
     return this._brillo;
   }
   matsFlecha(color) {
@@ -516,7 +544,8 @@ export class Escena {
     return s;
   }
 
-  render() {
+  render(dt) {
+    if (dt) this.ajustarCalidad(dt);
     const s = this._tem;
     if (!s) return this.renderer.render(this.escena, this.camara);
     const k = s.f * (1 - s.t / s.dur) ** 2, c = this.camara.position, dx = (Math.random() - 0.5) * k, dy = (Math.random() - 0.5) * k, dz = (Math.random() - 0.5) * k;

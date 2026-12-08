@@ -48,6 +48,9 @@ class Editor {
     this.mapa = mapa; mapa.calcularBloqueo();
     $('#ed-nombre').value = mapa.nombre;
     if (this.selTono) this.selTono.value = mapa.tono || 'normal';
+    if (this.selAgua) this.selAgua.value = mapa.agua || '';
+    if (this.selContraste) this.selContraste.value = mapa.contraste ?? 1;
+    if (this.chkPuentes) this.chkPuentes.checked = !!mapa.puentesPropios;
     if (this.escena) { cancelAnimationFrame(this.raf); this.escena.renderer.dispose(); $('#ed-vista').innerHTML = ''; }
     this.escena = new Escena($('#ed-vista'), mapa);
     this.escena.escena.fog.near = 2000; this.escena.escena.fog.far = 4000;
@@ -88,7 +91,12 @@ class Editor {
     p.append(h('h3', {}, 'Escenario'),
       h('label', { class: 'ed-deslizador' }, 'Descripción'), this.desc = h('textarea', { oninput: e => { this.mapa.descripcion = e.target.value; } }),
       h('label', { class: 'ed-deslizador' }, 'Terreno', this.selTono = h('select', { onchange: e => { this.mapa.tono = e.target.value; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } },
-        h('option', { value: 'normal' }, 'Verde'), h('option', { value: 'volcanico' }, 'Volcánico (orco)'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'selva' }, 'Selva'), h('option', { value: 'otono' }, 'Otoño')), h('span')),
+        h('option', { value: 'normal' }, 'Verde'), h('option', { value: 'bosque' }, 'Bosque'), h('option', { value: 'selva' }, 'Selva'), h('option', { value: 'otono' }, 'Otoño'), h('option', { value: 'arena' }, 'Arena'),
+        h('option', { value: 'piedra' }, 'Piedra'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'volcanico' }, 'Volcánico (lava)'), h('option', { value: 'ceniza' }, 'Ceniza (suelo negro)')), h('span')),
+      h('label', { class: 'ed-deslizador' }, 'Agua', this.selAgua = h('select', { onchange: e => { this.mapa.agua = e.target.value || null; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } },
+        h('option', { value: '' }, 'Azul'), h('option', { value: 'lila' }, 'Lila')), h('span')),
+      h('label', { class: 'ed-deslizador' }, 'Contraste del suelo', this.selContraste = h('input', { type: 'range', min: 0.2, max: 1.6, step: 0.05, value: 1, onchange: e => { this.mapa.contraste = +e.target.value; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } }), h('span')),
+      h('label', { class: 'ed-deslizador' }, 'Puentes de piedra propios', this.chkPuentes = h('input', { type: 'checkbox', onchange: e => { this.mapa.puentesPropios = e.target.checked; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } }), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Nivel del agua', h('input', { type: 'range', min: -3, max: 1, step: 0.1, value: -0.8, oninput: e => { this.mapa.nivelAgua = +e.target.value; this.escena.terreno.actualizarAgua(); } }), h('span')),
       h('p', { class: 'ed-ayuda' }, 'Cámara: W A S D o flechas para moverte, rueda para el zoom, Q / E para girar, botón derecho o central para arrastrar la vista. ',
         'Ctrl+Z deshace. En «Editar obj.»: clic para elegir un objeto, arrastrar para moverlo, R / Mayús+R para girarlo, + / − para escalarlo y Supr para borrarlo.'));

@@ -50,6 +50,7 @@ export class Humo {
     const m4 = new THREE.Matrix4();
     for (const { v, im } of porTipo.values()) for (let k = 0; k < im.count; k++) {
       im.getMatrixAt(k, m4); const w = v.clone().applyMatrix4(m4);
+      const h = Math.sin(w.x * 12.9898 + w.z * 78.233) * 43758.5453; if (!/hoguera|forja/.test(im.userData.tipo) && h - Math.floor(h) > 0.4) continue; // solo algunas casas echan humo
       this.chimeneas.push({ x: w.x, y: w.y + 0.1, z: w.z, t: Math.random() * 3, racha: 0 });
     }
   }

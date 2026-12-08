@@ -463,9 +463,17 @@ export class Batalla {
     c.append(h('i', { class: 'sep-col' }));
     for (const po of POSTURAS) boton(ref.postura === po.id, tr(po.nombre), ICONO_ORDEN[po.id], () => this.ordenSel({ tipo: 'postura', postura: po.id }));
   }
+  // Clic en el panel: la vista se acerca a la tropa y se marca con anillos en el suelo
+  señalarTropa(f) {
+    if (!f.centro) return;
+    this.cam.acercarA(f.centro.x, f.centro.z, 0.55);
+    const E = this.escena, y = this.mapa.alturaPaso(f.centro.x, f.centro.z), r = Math.max(4, (f.radio || 3) + 2.5), c = f.equipo === this.equipo ? 0xffd36a : 0xff5a4a;
+    for (let k = 0; k < 3; k++) setTimeout(() => E.onda(f.centro.x, y, f.centro.z, r, k % 2 ? 0xffffff : c, 0.7), k * 200);
+    E.destello(f.centro.x, y + 2.5, f.centro.z, c, 3, 0.4);
+  }
   tarjeta(f, propia) {
     const t = h('button', { class: 'tarjeta' + (propia ? '' : ' enemiga') + (f.esGeneral ? ' general' : '') + (this.seleccion.has(f) ? ' sel' : '') + (f.colocada === false ? ' por-colocar' : ''), title: f.nombre, 'data-id': f.id,
-      onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonidoTropa(f.cat); },
+      onclick: e => { if (e.shiftKey || this.multiTactil) { this.seleccion.has(f) ? this.seleccion.delete(f) : this.seleccion.add(f); } else this.seleccion = new Set([f]); this.infoEnemiga = null; this.firmaSel = null; sonidoTropa(f.cat); this.señalarTropa(f); },
       ondblclick: () => this.cam.centrarEn(f.centro.x, f.centro.z) });
     const img = h('img', { alt: '' });
     img.src = ui(`mini/mini_${f.raza}_${f.esGeneral ? 'general' : f.cat}`);

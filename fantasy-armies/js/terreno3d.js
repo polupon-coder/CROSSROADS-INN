@@ -575,6 +575,7 @@ if (uCuadricula > 0.0) {
   }
   animar(t) {
     VIENTO.value = t;
+    if (this.caidas?.length) this.animarCaidas(t);
     if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.06, t * 0.035); m.map.offset.set(t * 0.025, -t * 0.012); }
   }
 
@@ -663,13 +664,44 @@ if (uCuadricula > 0.0) {
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
           im.setMatrixAt(k, m4);
         });
-        im.userData.tipo = t;
+        im.userData.tipo = t; im.userData.lista = lista;
         nuevo.add(im);
       }
     }));
     this.grupo.remove(this.objetos);
     this.objetos.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     this.objetos = nuevo; this.grupo.add(nuevo);
+  }
+  // Una explosión cerca derriba casas (se hunden y se inclinan) y árboles (caen de lado). Devuelve los puntos derribados.
+  romperCerca(x, z, r) {
+    if (!this.objetos) return [];
+    const t0 = VIENTO.value, rotos = [], m4 = new THREE.Matrix4();
+    for (const im of this.objetos.children) {
+      const tipo = im.userData.tipo || '', lista = im.userData.lista; if (!lista) continue;
+      const casa = /^(casa|choza|tienda|granero|molino|forja|hogar_silvano|ruina_casa)/.test(tipo), arbol = /^(arbol|seco)/.test(tipo);
+      if (!casa && !arbol) continue;
+      const def = OBJETO[tipo.replace(/_(lod|mid)$/, '')] || {};
+      lista.forEach((o, k) => {
+        const alcance = r + (casa ? (def.bloqueo || 3) * 0.7 : 1) * (o.s || 1);
+        if (Math.hypot(o.x - x, o.z - z) > alcance) return;
+        if (!o.roto) { o.roto = { t0, casa, dir: Math.atan2(o.z - z, o.x - x) }; rotos.push({ x: o.x, z: o.z, casa }); }
+        if (o.roto.t0 === t0) { im.getMatrixAt(k, m4); (this.caidas ||= []).push({ im, k, base: m4.clone(), o }); }
+      });
+    }
+    return rotos;
+  }
+  animarCaidas(t) {
+    const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3(), giro = new THREE.Quaternion(), eje = new THREE.Vector3();
+    const tocados = new Set();
+    this.caidas = this.caidas.filter(c => {
+      const R = c.o.roto, u = Math.min(1, (t - R.t0) / (R.casa ? 0.9 : 1.1)), f = u * u;
+      c.base.decompose(p, q, e);
+      if (R.casa) { e.y *= 1 - 0.72 * f; eje.set(Math.sin(R.dir), 0, -Math.cos(R.dir)); giro.setFromAxisAngle(eje, 0.22 * f); q.premultiply(giro); p.y -= 0.4 * f; }
+      else { eje.set(Math.sin(R.dir), 0, -Math.cos(R.dir)); giro.setFromAxisAngle(eje, -1.45 * f); q.premultiply(giro); }
+      m.compose(p, q, e); c.im.setMatrixAt(c.k, m); tocados.add(c.im);
+      return u < 1;
+    });
+    for (const im of tocados) im.instanceMatrix.needsUpdate = true;
   }
 }
 
