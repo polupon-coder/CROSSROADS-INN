@@ -2587,7 +2587,7 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
   for(const [cx, w] of APT.wins){ const win = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.9), aptGlass); win.position.set(O.x + cx, 1.75, wz); scene.add(win);
     for(let k = 0; k <= 2; k++){ const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.95, 0.06), ironMat); m.position.set(O.x + cx - w/2 + k*w/2, 1.75, wz + 0.03); scene.add(m); }
     for(let k = 0; k <= 3; k++){ const m = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.05, 0.06), ironMat); m.position.set(O.x + cx, 0.8 + k*0.633, wz + 0.03); scene.add(m); }
-    const slatM = new THREE.MeshStandardMaterial({ color:0x8a7c66, roughness:0.8, side:THREE.DoubleSide }); for(let k = 0; k < 16; k++){ const sl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.012, 0.06), slatM); sl.position.set(O.x + cx, 0.84 + k*0.115, wz + 0.1); sl.rotation.x = 0.55; sl.castShadow = true; sl.userData.keep = true; scene.add(sl); }   /* venetian blinds: the sun comes through them in bars */ }
+    const slatM = new THREE.MeshStandardMaterial({ color:0x8a7c66, roughness:0.8, side:THREE.DoubleSide }); for(let k = 0; k < 16; k++){ const sl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.012, 0.06), slatM); sl.position.set(O.x + cx, 0.84 + k*0.115, wz + 0.1); sl.rotation.x = 0.55; sl.castShadow = true; sl.userData.keep = true; sl.userData.clipBig = true; scene.add(sl); }   /* venetian blinds: the sun comes through them in bars */ }
   const s0 = scene.children.length; APT.b0 = boxes.length;
   if(false){   /* (the placeholder box furniture is no longer built: the user's models furnish the flat, and baked boxes could never be taken away again) */
   // bed
@@ -2625,7 +2625,7 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
       for(const z of [O.z - 0.03, O.z + 2.27]){ const t = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.15, 0.06), trim); t.position.set(O.x - 4.1, 1.075, z); scene.add(t); } }
     addBox(O.x - 4.2, O.x - 4.0, O.z - 0.05, O.z + 2.25, 0, 2.3, 'prop');   /* (a passage left open by the back wall) */
     furn(0.45, 0.55, 0.4, darkWood2, O.x - 7.45, 0, O.z - 0.2); cyl(0.05, 0.08, 0.3, new THREE.MeshStandardMaterial({ color:0x8a6a3a, metalness:0.6, roughness:0.4 }), O.x - 7.45, 0.55, O.z - 0.2, 10); cyl(0.09, 0.16, 0.18, new THREE.MeshStandardMaterial({ color:0xd8c8a0, emissive:0x6a5030, emissiveIntensity:0.6, side:THREE.DoubleSide }), O.x - 7.45, 0.85, O.z - 0.2, 14);   /* night table and lamp */
-    furn(1.3, 2.1, 0.6, darkWood2, O.x - 6.4, 0, O.z - R.d/2 + 0.35); furn(0.02, 1.8, 0.02, new THREE.MeshStandardMaterial({ color:0x9a7a3a, metalness:0.8, roughness:0.3 }), O.x - 6.4, 0.15, O.z - R.d/2 + 0.66, false);   /* wardrobe */
+    furn(1.3, 2.1, 0.6, darkWood2, O.x - 5.75, 0, O.z - R.d/2 + 0.35); furn(0.02, 1.8, 0.02, new THREE.MeshStandardMaterial({ color:0x9a7a3a, metalness:0.8, roughness:0.3 }), O.x - 5.75, 0.15, O.z - R.d/2 + 0.66, false);   /* wardrobe */
   }
   { /* the bathroom door in the side wall, towards the back: a plain painted door in one simple frame, a brass knob */
     const dx = O.x + R.w/2 - 0.03, dz = O.z - 1.95, dm = new THREE.MeshStandardMaterial({ map:TX('kb/w50_peelwood_c.jpg', 0.5, 1), color:0x8a7a64, roughness:0.75 }), fr = new THREE.MeshStandardMaterial({ color:0x2a1c12, roughness:0.6 });
@@ -6482,10 +6482,10 @@ const ICON = { food:'up', radio:'up', sec:'talk', note:'talk', comp:'talk', coat
 const HINT = { food:'E · Comer', radio:'E · Cambiar de emisora', sec:'E · Hablar con la secretaria', note:'E · Leer la nota', comp:'E · Hablar', coat:'E · Gabardina y sombrero', ask:'E · Interrogar', read:'E · Leer el tablón', talk:'E · Hablar', search:'E · Registrar', loot:'E · Registrar', door:'E · Puerta', pull:'E · Sacar al conductor', enter:'E · Subir al coche', exit:'E · Bajar del coche', grab:'G · Coger la caja', throw:'G o clic · Lanzar', climb:'Espacio · Trepar' };
 const THOUGHT = {};
 function updatePrompt(){
-  const a = contextAction(); if(a === actAvail) return; actAvail = a;
+  const a = (WAKE.phase === 'enter' || $('fade').classList.contains('on')) ? null : contextAction(); if(a === actAvail) return; actAvail = a;
   { const C = a === 'comp' ? nearComp() : null, key = a === 'comp' ? (C && C.kind === 'dog' && !C.follow ? 'dog' : null) : ['radio', 'food', 'coat'].includes(a) ? a + (a === 'food' && nearFood() && nearFood().box ? 'b' : '') : null;   /* the detective thinks aloud what he could do here, once each visit */
     const TH = { radio:['Podría cambiar la música.', 'I could change the music.'], food:['Aquí encontraré algo de comer.', 'I could get something to eat here.'], foodb:['En la nevera habrá algo de comer.', 'There should be something to eat in the ice box.'], coat:[HERO_COAT ? 'Podría dejar la gabardina.' : 'Me podría poner la gabardina.', HERO_COAT ? 'I could hang up my coat.' : 'I could put on my coat.'], dog:['Max podría venir conmigo.', 'Max could come along.'] };
-    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); const txt = '«' + TH[key][LANG === 'en' ? 1 : 0] + '»', want = a; setTimeout(() => { if(actAvail === want) toast(txt, 2600, true); else THOUGHT.seen.delete(key + '|' + (INDOOR && INDOOR.name)); }, 2200); } }   /* a moment's pause before the thought comes */
+    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); const txt = '«' + TH[key][LANG === 'en' ? 1 : 0] + '»', want = a; setTimeout(() => {   /* (the dog's at once, before you call him) */ if(actAvail === want) toast(txt, 2600, true); else THOUGHT.seen.delete(key + '|' + (INDOOR && INDOOR.name)); }, key === 'dog' ? 150 : 2200); } }   /* a moment's pause before the thought comes */
   const act = $('act'); act.hidden = !a || !touchMode; if(a) act.dataset.icon = ICON[a];
   $('strike').hidden = a === 'exit';
   let hint = HINT[a];
@@ -7197,16 +7197,16 @@ function updateThugClimb(e, dt){
 const WAKE = { phase:null, t:0, read:false, hinted:false }; window.__wake = WAKE;
 function nearNote(){ const R = INDOOR === APT ? APT : null; if(!R || !R.note || WAKE.read || WAKE.phase) return false; const q = R.note.getWorldPosition(new V3()); return Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 1.6; }
 function readNote(){ WAKE.read = true; sndOnce('aha', 0.45);
-  toast(LANG === 'en' ? 'A note from Miss Pruitt: «Come by the office as soon as you can. A client called with a job.»' : 'Una nota de la Srta. Pruitt: «Pase por la oficina en cuanto pueda. Ha llamado un cliente con un trabajo.»', 4600); WAKE.toOffice = true;
-  setTimeout(() => { const dog = COMP.find(c => c.kind === 'dog'); if(dog && !dog.follow) toast(LANG === 'en' ? 'Max is asleep by the bed: wake him and he will come along.' : 'Max duerme junto a la cama: despiértalo y llámalo para que te acompañe.', 3600); }, 4600);
-  setTimeout(() => { if(!HERO_COAT) toast(LANG === 'en' ? 'Put on your coat and hat before going out.' : 'Ponte la gabardina y el sombrero antes de salir.', 3400); }, 8600); }
+  toast(LANG === 'en' ? 'A note from Miss Pruitt: «Come by the office as soon as you can. A client called with a job.»' : 'Una nota de la Srta. Pruitt: «Pase por la oficina en cuanto pueda. Ha llamado un cliente con un trabajo.»', 4600, true); WAKE.toOffice = true;
+  setTimeout(() => { const dog = COMP.find(c => c.kind === 'dog'); if(dog && !dog.follow) toast(LANG === 'en' ? 'Max is asleep by the bed: wake him and he will come along.' : 'Max duerme junto a la cama: despiértalo y llámalo para que te acompañe.', 3600, true); }, 4600);
+  setTimeout(() => { if(!HERO_COAT) toast(LANG === 'en' ? 'Put on your coat and hat before going out.' : 'Ponte la gabardina y el sombrero antes de salir.', 3400, true); }, 8600); }
 function wakeStart(){ const i = INT.entries.findIndex(e => e.type === 'apt'); if(i < 0) return; WAKE.phase = 'enter'; WAKE.t = 0; const f = $('fade'); f.style.transition = 'none'; f.classList.add('on'); setTimeout(() => { f.style.transition = ''; }, 120);   /* black at once: the street never shows before the flat */ window.__intGo(i); }
 function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he has dozed off in the club chair; he wakes and gets up */
   const A = APT.arm; if(!A){ WAKE.phase = null; return false; } const fx = Math.sin(A.ry), fz = Math.cos(A.ry);
   if(WAKE.phase === 'enter'){ if(INDOOR !== APT){ if((WAKE.t += dt) > 8) WAKE.phase = null; return false; }
-    WAKE.phase = null; p.pos.set(APT.o.x + 1.8, 0, APT.o.z - 0.3); p.facing = Math.PI*0.5; p.vel.set(0, 0, 0); cam.yaw = p.facing + Math.PI - 0.4; cam.pitch = 0.3;   /* he starts on his feet in the middle of the room */
+    WAKE.phase = null; p.pos.set(APT.o.x + 1.85, 0, APT.o.z - APT.d/2 + 1.95); p.facing = 0.15; p.vel.set(0, 0, 0); cam.yaw = 0.35; cam.pitch = 0.22; cam.dist = cam.cur = 3.4;   /* on his feet by the window, in the bars of sunlight from the blinds, facing the camera */   /* he starts on his feet in the middle of the room */
     const dog = COMP.find(q => q.kind === 'dog'); if(dog) setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau!'); }, 1200);
-    setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600); }, 1800); return false; }
+    setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600, true); }, 1800); return false; }
   if(WAKE.phase === 'sleep'){ p.vel.set(0, 0, 0); p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry;
     const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3);
     if(moving || (WAKE.t += dt) > 40){ WAKE.phase = 'wake'; WAKE.t = 0; sndOnce('ahman', 0.4, 0.9);
@@ -7214,7 +7214,7 @@ function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he h
     return true; }
   if(WAKE.phase === 'wake'){ WAKE.t += dt; const k = Math.min(1, WAKE.t/1.2), sm = k*k*(3 - 2*k);   /* he pushes himself up out of the chair and steps forward */
     p.pos.set(A.x + fx*(0.06 + 0.62*sm), 0, A.z + fz*(0.06 + 0.62*sm)); p.facing = A.ry;
-    if(k >= 1){ WAKE.phase = null; setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600); }, 600); }
+    if(k >= 1){ WAKE.phase = null; setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600, true); }, 600); }
     return true; }
   return false; }
 /* ================= hero animation ================= */
@@ -8593,7 +8593,7 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
   bookStack(TX0 + 0.25, tH, TZ0 - 0.55, 3, 37);
   bookStack(O.x + 1.2, cbH, O.z + fz - 0.25, 5, 70); bookStack(O.x + 0.0, cbH, O.z + fz - 0.3, 3, 71); paperStack(O.x - 3.3, 0.61, O.z + 0.05, 4, 72); bookStack(O.x - 7.45, 0.55, O.z - 0.35, 3, 73);   /* more books on the sideboard, the side table and the night table */
   { const kraft = new THREE.MeshStandardMaterial({ map:new THREE.TextureLoader().load('kb/w48_kraft_c.jpg'), color:0x8a7a62, roughness:0.95 }), box = (x, y, z, w, h, d, ry) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), kraft); b.position.set(x, y + h/2, z); b.rotation.y = ry; b.castShadow = b.receiveShadow = true; parent.add(b); return y + h; };   /* cardboard archive boxes */
-    let y = box(O.x - 6.4, 2.1, O.z - R.d/2 + 0.35, 0.5, 0.3, 0.38, 0.1); box(O.x - 6.3, y, O.z - R.d/2 + 0.36, 0.42, 0.24, 0.32, -0.15);   /* stacked on the wardrobe */
+    let y = box(O.x - 5.75, 2.1, O.z - R.d/2 + 0.35, 0.5, 0.3, 0.38, 0.1); box(O.x - 5.65, y, O.z - R.d/2 + 0.36, 0.42, 0.24, 0.32, -0.15);   /* stacked on the wardrobe */
     y = box(O.x + 6.9, 0, O.z - 2.5, 0.5, 0.32, 0.38, 0.3); box(O.x + 6.92, y, O.z - 2.48, 0.46, 0.28, 0.34, 0.05); addBox(O.x + 6.6, O.x + 7.2, O.z - 2.75, O.z - 2.25, 0, 0.6, 'prop');
     box(O.x - 1.9, 0, O.z - R.d/2 + 0.85, 0.48, 0.3, 0.36, -0.2); addBox(O.x - 2.15, O.x - 1.65, O.z - R.d/2 + 0.65, O.z - R.d/2 + 1.05, 0, 0.3, 'prop'); }
   kickCan(O.x - 2.6, O.z + 2.2, true); kickCan(O.x + 2.8, O.z - 0.9, false); kickCan(O.x - 5.1, O.z - 1.5, true); kickCan(O.x + 6.2, O.z + 1.9, false);   /* empty tins lying about */
