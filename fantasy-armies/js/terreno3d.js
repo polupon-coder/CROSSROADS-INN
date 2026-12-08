@@ -198,7 +198,7 @@ export class Terreno3D {
       const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
       if (rnd() < fr) { const k = Math.floor(rnd() * rocas.length), base = escR[k];
-        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) }); } // algunas rocas mucho mayores
+        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) * (M.escalaRocasExt || 1) }); } // algunas rocas mucho mayores
       else if (/roto/.test(tiposA[0]) && rnd() < 0.85) { const k = Math.floor(rnd() * rocas.length), base = escR[k]; // tocones: solo unos pocos fuera; el resto, rocas
         lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.85 + rnd() * 0.4) : 0.7 + rnd() * 0.6 }); }
       else { const k = Math.floor(rnd() * arboles.length), base = escA[k];

@@ -97,7 +97,7 @@ class Editor {
       h('label', { class: 'ed-deslizador' }, 'Agua', this.selAgua = h('select', { onchange: e => { this.mapa.agua = e.target.value || null; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } },
         h('option', { value: '' }, 'Azul'), h('option', { value: 'lila' }, 'Lila')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Hora', this.selHora = h('select', { onchange: e => { this.mapa.hora = e.target.value || null; this.apilar(); } },
-        h('option', { value: '' }, 'Al azar'), h('option', { value: 'manana' }, 'Mañana'), h('option', { value: 'dia' }, 'Mediodía'), h('option', { value: 'atardecer' }, 'Atardecer'), h('option', { value: 'noche' }, 'Noche')), h('span')),
+        h('option', { value: '' }, 'Al azar'), h('option', { value: 'manana' }, 'Mañana'), h('option', { value: 'dia' }, 'Mediodía'), h('option', { value: 'atardecer' }, 'Atardecer')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Tiempo', this.selTiempo = h('select', { onchange: e => { this.mapa.tiempo = e.target.value || null; this.apilar(); } },
         h('option', { value: '' }, 'Al azar'), h('option', { value: 'despejado' }, 'Despejado'), h('option', { value: 'lluvia' }, 'Lluvia'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'ceniza' }, 'Ceniza')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Contraste del suelo', this.selContraste = h('input', { type: 'range', min: 0.2, max: 1.6, step: 0.05, value: 1, onchange: e => { this.mapa.contraste = +e.target.value; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } }), h('span')),

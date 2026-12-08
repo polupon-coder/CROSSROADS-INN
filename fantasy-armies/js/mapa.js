@@ -241,7 +241,7 @@ export class Mapa {
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
-      rocasExt: this.rocasExt ?? null,
+      rocasExt: this.rocasExt ?? null, ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
       ...(this.exterior ? { exterior: this.exterior } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
@@ -265,7 +265,7 @@ export class Mapa {
     m.pueblo = d.pueblo || [];
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
-    m.rocasExt = d.rocasExt ?? null;
+    m.rocasExt = d.rocasExt ?? null; m.escalaRocasExt = d.escalaRocasExt || null;
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;

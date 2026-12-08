@@ -18,7 +18,7 @@ function elegir(r, pesos) { const t = Object.values(pesos).reduce((a, b) => a + 
 export function elegirClima(mapa, semilla) {
   const r = rnd((semilla || 1) * 2654435761 + (mapa.ancho | 0) * 97);
   const tono = mapa.tono || 'normal';
-  const hora = HORAS[mapa.hora] ? mapa.hora : elegir(r, { dia: 4, manana: 2, atardecer: 2.5, noche: 1.5 });
+  const hora = HORAS[mapa.hora] && mapa.hora !== 'noche' ? mapa.hora : elegir(r, { dia: 4, manana: 2, atardecer: 2 });
   let pesos;
   if (tono === 'nieve') pesos = { despejado: 4, nieve: 6 };
   else if (tono === 'volcanico' || tono === 'ceniza') pesos = { despejado: 4, ceniza: 6 };
