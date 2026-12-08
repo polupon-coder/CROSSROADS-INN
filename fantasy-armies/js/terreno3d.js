@@ -232,6 +232,7 @@ export class Terreno3D {
     mat.onBeforeCompile = sh => {
       texs.forEach((t, k) => sh.uniforms['tx' + k] = { value: t });
       sh.uniforms.uCuadricula = this.uCuadricula;
+      sh.uniforms.uHuella = { value: this.texHuella() }; sh.uniforms.uMapa = { value: new THREE.Vector2(this.mapa.ancho, this.mapa.alto) };
       sh.uniforms.uViento = VIENTO;
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
       sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6 }[this.mapa.tono] || 0 };
@@ -243,11 +244,11 @@ if (int(vTipo + 0.5) == 8) {
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
 }`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz;
-uniform float uCuadricula;
+flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
+uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
 // mezcla a tres escalas con un peso que varía por el terreno: rompe la repetición
@@ -277,6 +278,7 @@ diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
 diffuseColor.rgb *= vMatiz < 0.0 ? mix(vec3(1.0), vec3(0.56, 0.66, 0.54), -vMatiz) : mix(vec3(1.0), vec3(1.34, 1.26, 0.98), vMatiz);
+diffuseColor.rgb *= vLuz < 0.0 ? 1.0 + vLuz * 0.45 : 1.0 + vLuz * 0.35; // zonas claras/oscuras y sombra bajo árboles
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
   float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -288,6 +290,14 @@ if (t != 7 && t != 8) {
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+// rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
+if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
+  vec3 hv = texture2D(uHuella, vWPos.xz / uMapa).rgb;
+  float pis = floor(hv.r * 5.0 + 0.3) / 5.0, qm = floor(hv.g * 4.0 + 0.3) / 4.0, mg = floor(hv.b * 4.0 + 0.3) / 4.0;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.7, 0.6) + vec3(0.035, 0.028, 0.016), pis * 0.8);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.058, 0.045), qm * 0.88);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.72, 1.25) + vec3(0.05, 0.09, 0.2), mg * 0.85);
+}
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo
 // cuadrícula de casillas de 4 m
 if (uCuadricula > 0.0) {
@@ -372,6 +382,18 @@ if (uCuadricula > 0.0) {
       let orilla = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = ci + a, v = cj + b; if (M.dentro(u, v) && M.suelo[v * M.gw + u] !== 7) orilla = true; }
       if (orilla) sumar((ci + 0.5) * CELDA, (cj + 0.5) * CELDA, 5, 1);
     }
+    // sombra bajo las copas (y algo junto a otros objetos): zonas más oscuras fijas en el suelo
+    const somb = new Float32Array(nx * nz);
+    for (const o of M.objetos) {
+      const arbol = /^arbol|^casa_arbol/.test(o.t), otro = /^(roca|rocas|casa|ruina|torre|muro|piedra)/.test(o.t); if (!arbol && !otro) continue;
+      const R = arbol ? (OBJETO[o.t]?.bloqueo || 1) * (o.s || 1) * 2.4 + 2 : (OBJETO[o.t]?.bloqueo || 1) * (o.s || 1) + 1.6, f = arbol ? 1 : 0.6;
+      for (let j = Math.max(0, Math.floor((o.z - R) / paso)); j <= Math.min(nz - 1, Math.floor((o.z + R) / paso)); j++)
+        for (let i = Math.max(0, Math.floor((o.x - R) / paso)); i <= Math.min(nx - 1, Math.floor((o.x + R) / paso)); i++) {
+          const v = Math.min(1, (1 - Math.hypot((i + 0.5) * paso - o.x, (j + 0.5) * paso - o.z) / R) * 1.6) * f;
+          if (v > somb[j * nx + i]) somb[j * nx + i] = v;
+        }
+    }
+    const luz = new Float32Array(ntri * 3);
     const mat = new Float32Array(ntri * 3);
     let k = 0;
     const tri = (a, b, c) => {
@@ -383,7 +405,10 @@ if (uCuadricula > 0.0) {
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, azar = (h - Math.floor(h)) * 2 - 1; // un tono por triángulo
       const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
       const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(0.3, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
-      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; k++; }
+      // manchas grandes más claras u oscuras por el campo (zonas intermedias) y sombra bajo árboles y objetos
+      const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
+      const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.32 - somb[cj * nx + ci] * 0.75));
+      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; luz[k] = l; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const w = nx + 1;
@@ -395,6 +420,7 @@ if (uCuadricula > 0.0) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.BufferAttribute(tip, 1));
     g.setAttribute('aMatiz', new THREE.BufferAttribute(mat, 1));
+    g.setAttribute('aLuz', new THREE.BufferAttribute(luz, 1));
     g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
     this.malla.geometry.dispose(); this.malla.geometry = g;
     this.geo = g;
@@ -465,6 +491,48 @@ if (uCuadricula > 0.0) {
   }
   cuadricula(v) { this.uCuadricula.value = v ? 0.85 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
   get conCuadricula() { return this.uCuadricula.value > 0; }
+  // Huellas en el suelo: 1 píxel por metro. r = pisado por las tropas, g = quemado, b = magia
+  texHuella() {
+    if (this.huella) return this.huella.tex;
+    const W = Math.ceil(this.mapa.ancho), H = Math.ceil(this.mapa.alto), datos = new Uint8Array(W * H * 4);
+    const tex = new THREE.DataTexture(datos, W, H, THREE.RGBAFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
+    this.huella = { W, H, datos, tex, r: new Float32Array(W * H), g: new Float32Array(W * H), b: new Float32Array(W * H), t: 0, sucio: false };
+    return tex;
+  }
+  actualizarHuellas(dt, mundo) {
+    const h = this.huella; if (!h || !mundo) return;
+    if ((h.t += dt) < 0.25) return; h.t = 0;
+    for (const f of mundo.formaciones) for (const m of f.miembros) {
+      if (!m.vivo || Math.abs(m.vx || 0) + Math.abs(m.vz || 0) < 0.25) continue;
+      const i = Math.floor(m.x), j = Math.floor(m.z); if (i < 0 || j < 0 || i >= h.W || j >= h.H) continue;
+      const pesa = f.cat === 'colosos' || f.cat === 'caballeria' || f.cat === 'artilleria' ? 0.09 : 0.045;
+      for (const [di, dj, w] of [[0, 0, 1], [1, 0, 0.4], [0, 1, 0.4], [-1, 0, 0.4], [0, -1, 0.4]]) { const q = (j + dj) * h.W + i + di; if (q >= 0 && q < h.r.length) h.r[q] = Math.min(1, h.r[q] + pesa * w); }
+      h.sucio = true;
+    }
+    if (!h.sucio) return;
+    let vivo = false;
+    for (let q = 0; q < h.r.length; q++) {
+      if (h.r[q] > 0) { h.r[q] = Math.max(0, h.r[q] * 0.9985 - 0.0004); vivo = true; } // el rastro se borra poco a poco
+      if (h.g[q] > 0) { h.g[q] = Math.max(0, h.g[q] - 0.00025); vivo = true; }
+      if (h.b[q] > 0) { h.b[q] = Math.max(0, h.b[q] - 0.0004); vivo = true; }
+      h.datos[q * 4] = h.r[q] * 255; h.datos[q * 4 + 1] = h.g[q] * 255; h.datos[q * 4 + 2] = h.b[q] * 255;
+    }
+    h.tex.needsUpdate = true; h.sucio = vivo;
+  }
+  // mancha irregular (polígono) en el suelo tras un ataque especial o una explosión
+  mancha(x, z, r, tipo = 'fuego') {
+    const h = this.huella; if (!h) return;
+    const canal = tipo === 'magia' ? h.b : h.g, ph = Math.random() * 6.28, n = 6 + Math.floor(Math.random() * 4);
+    const pol = esc => Array.from({ length: n }, (_, k) => { const a = ph + k / n * 6.283 + (Math.random() - 0.5) * 0.5, rr = r * esc * (0.7 + Math.random() * 0.45); return [x + Math.cos(a) * rr, z + Math.sin(a) * rr]; });
+    const ext = pol(1), int = pol(0.55);
+    const dentro = (P, px, pz) => { let c = false; for (let k = 0, l = P.length - 1; k < P.length; l = k++) { const [xi, zi] = P[k], [xj, zj] = P[l]; if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi) + xi) c = !c; } return c; };
+    for (let j = Math.max(0, Math.floor(z - r * 1.2)); j <= Math.min(h.H - 1, Math.ceil(z + r * 1.2)); j++)
+      for (let i = Math.max(0, Math.floor(x - r * 1.2)); i <= Math.min(h.W - 1, Math.ceil(x + r * 1.2)); i++) {
+        const px = i + 0.5, pz = j + 0.5, v = dentro(int, px, pz) ? 1 : dentro(ext, px, pz) ? 0.55 : 0;
+        if (v) { const q = j * h.W + i; canal[q] = Math.max(canal[q], v); }
+      }
+    h.sucio = true;
+  }
   animar(t) {
     VIENTO.value = t;
     if (this.agua) { const m = this.agua.material; m.normalMap.offset.set(t * 0.06, t * 0.035); m.map.offset.set(t * 0.025, -t * 0.012); }

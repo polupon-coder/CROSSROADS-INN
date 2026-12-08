@@ -189,7 +189,8 @@ export class Batalla {
     if (this.dragon) this.dragon.actualizar(this.mundo.t);
     (this.fauna ||= new Fauna(this.escena)).actualizar(dt, this.mundo);
     (this.niebla ||= new Niebla(this.escena)).actualizar(dt);
-    (this.humo ||= new Humo(this.escena)).actualizar(dt); // fauna, niebla y humo: vida de ambiente
+    (this.humo ||= new Humo(this.escena)).actualizar(dt);
+    this.escena.terreno.actualizarHuellas(dt, this.mundo); // rastro de las tropas en el suelo // fauna, niebla y humo: vida de ambiente
     this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
@@ -763,9 +764,9 @@ export class Batalla {
     m.on('gemaUsada', d => this.efectoGema(d));
     this.dragon ||= new DragonVisual(this.escena);
     m.on('dragonAviso', d => this.dragon.aviso(d));
-    m.on('dragonAtaque', d => { this.dragon.ataque(d); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
+    m.on('dragonAtaque', d => { this.dragon.ataque(d); this.escena.terreno.mancha(d.x, d.z, d.r * 1.05, 'fuego'); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
-    m.on('especial', d => this.efectoEspecial(d));
+    m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6, TONO_TROPA[s.f?.cat] || 1);
@@ -774,7 +775,7 @@ export class Batalla {
     m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z), TONO_TROPA[s.f?.cat] || 1));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
-    m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
+    m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
