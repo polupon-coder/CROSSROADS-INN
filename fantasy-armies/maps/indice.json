@@ -147,7 +147,7 @@
   "id": "terraplenes-quebrados",
   "archivo": "terraplenes-quebrados.json",
   "nombre": "Terraplenes Quebrados",
-  "descripcion": "Placas de tierra inclinadas y partidas por grietas profundas por todo el campo. Puentes de piedra unen unas con otras.",
+  "descripcion": "Placas de tierra inclinadas y partidas por grietas profundas por todo el campo. Pasos de tierra irregulares unen unas con otras.",
   "ancho": 180,
   "alto": 128
  },
@@ -155,7 +155,7 @@
   "id": "archipielago",
   "archivo": "archipielago.json",
   "nombre": "Archipiélago",
-  "descripcion": "Mar de islas grandes y pequeñas unidas por caminos de tierra. Cada ejército despliega repartido por sus islas; el islote central lo domina todo.",
+  "descripcion": "Mar con cinco islas grandes unidas por caminos de tierra sinuosos. Cada ejército despliega en sus dos islas; la isla central lo domina todo.",
   "ancho": 180,
   "alto": 128
  },
