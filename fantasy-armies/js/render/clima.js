@@ -96,12 +96,12 @@ export class Clima {
   // Charcos con reflejo sobre el suelo llano (se pisan sin efecto en el juego) y ondas de las gotas
   charcos(semilla) {
     const E = this.E, M = E.mapa, r = rnd((semilla || 3) * 7919 + 11);
-    const pos = [], centros = [];
+    const pos = [], centros = [], borde = [];
     const n = Math.round(M.ancho * M.alto / 260);
     for (let k = 0; k < n * 4 && centros.length < n; k++) {
       const x = 4 + r() * (M.ancho - 8), z = 4 + r() * (M.alto - 8), rad = 1.2 + r() * 2.8;
       const su = M.tipoSuelo(x, z);
-      if (su.agua || su.lava || su.clave === 'bosque' || su.clave === 'roca' || !M.transitable(x, z) || M.enPuente(x, z)) continue;
+      if (su.agua || su.lava || su.clave === 'roca' || !M.transitable(x, z) || M.enPuente(x, z)) continue;
       if (centros.some(c => Math.hypot(c.x - x, c.z - z) < c.r + rad + 3)) continue;
       let hmin = Infinity, hmax = -Infinity;
       for (let a = 0; a < 8; a++) for (const f of [0.5, 1]) { const h = M.altura(x + Math.cos(a * 0.785) * rad * f, z + Math.sin(a * 0.785) * rad * f); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
@@ -109,13 +109,18 @@ export class Clima {
       if (hmax - hmin > 0.3 || hmin < (M.nivelAgua ?? -99) + 0.2) continue;
       const y = (hmin + hmax) / 2 + 0.07, lados = 6 + Math.floor(r() * 4), a0 = r() * 6.28, pts = [];
       for (let i = 0; i < lados; i++) { const a = a0 + i / lados * 6.283 + (r() - 0.5) * 0.5, rr = rad * (0.6 + r() * 0.45); pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr * (0.7 + r() * 0.3)]); }
-      for (let i = 0; i < lados; i++) { const p = pts[i], q = pts[(i + 1) % lados]; pos.push(x, y, z, q[0], y, q[1], p[0], y, p[1]); }
+      for (let i = 0; i < lados; i++) { const p = pts[i], q = pts[(i + 1) % lados]; pos.push(x, y, z, q[0], y, q[1], p[0], y, p[1]);
+        const k = 1.28, P = [x + (p[0] - x) * k, z + (p[1] - z) * k], Q = [x + (q[0] - x) * k, z + (q[1] - z) * k]; // corona de tierra mojada
+        borde.push(p[0], y - 0.01, p[1], q[0], y - 0.01, q[1], Q[0], y - 0.01, Q[1], p[0], y - 0.01, p[1], Q[0], y - 0.01, Q[1], P[0], y - 0.01, P[1]); }
       centros.push({ x, z, y, r: rad * 0.6 });
     }
     if (!centros.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xd2e0ec, metalness: 0.85, roughness: 0.18, envMap: E.entornoTropas, envMapIntensity: 1.0, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xc8dae8, metalness: 0.85, roughness: 0.15, envMap: E.entornoTropas, envMapIntensity: 1.05, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const charcos = new THREE.Mesh(g, mat); charcos.renderOrder = 1; charcos.receiveShadow = true; E.escena.add(charcos);
+    const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(borde, 3));
+    const mojado = new THREE.Mesh(gb, new THREE.MeshBasicMaterial({ color: 0x1a160f, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    mojado.renderOrder = 0; E.escena.add(mojado);
     // ondas: anillos que se abren donde caen las gotas
     const NO = Math.min(140, centros.length * 3);
     const ondas = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe4eef8, transparent: true, opacity: 0.22, depthWrite: false, fog: false }), NO);

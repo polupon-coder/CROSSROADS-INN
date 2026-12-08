@@ -248,7 +248,7 @@ if (int(vTipo + 0.5) == 8) {
   float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro);
   totalEmissiveRadiance += vec3(0.62, 0.15, 0.02) * (lv * lv * 0.9 + 0.03); // brillo contenido: lava oscura con vetas encendidas
 }
-if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan;\nflat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan;');
@@ -260,13 +260,13 @@ uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float u
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
-  float h = azarC(c, 0.0), fl = sin(uViento * 0.8 + c.x * 0.35 + c.y * 0.25 + h * 3.0);
+  float h = azarC(c, 0.0), fl = sin(uViento * 0.22 + c.x * 0.35 + c.y * 0.25 + h * 3.0);
   return clamp(floor((h * 0.55 + 0.35 + 0.28 * fl) * 4.0) / 4.0, 0.0, 1.0);
 }
 // brasas del terreno dañino volcánico: oscuras, y solo algunos triángulos se encienden a ratos
 float brasa(vec2 c) {
   float h = azarC(c, 3.1), h2 = azarC(c, 7.7);
-  return step(0.55, h2) * smoothstep(0.75, 0.95, sin(uViento * (0.7 + h * 1.6) + h * 40.0));
+  return step(0.55, h2) * smoothstep(0.75, 0.95, sin(uViento * (0.18 + h * 0.35) + h * 40.0));
 }
 // mezcla a tres escalas con un peso que varía por el terreno: rompe la repetición
 vec3 muestra(sampler2D t, vec2 p) {
@@ -481,8 +481,8 @@ if (uCuadricula > 0.0) {
     const norm = textura('tex/pbr_agua_n.webp'); norm.colorSpace = THREE.NoColorSpace;
     const col = textura('tex/agua_rio.webp');
     const lila = this.mapa.agua === 'lila';
-    const mat = new THREE.MeshStandardMaterial({ color: 0xa6d6f2, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.6, 0.6),
-      roughness: 0.15, metalness: 0.1, transparent: true, vertexColors: true, depthWrite: false });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xa6d6f2, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.5, metalness: 0.05, transparent: true, vertexColors: true, depthWrite: false });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uViento = VIENTO;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
