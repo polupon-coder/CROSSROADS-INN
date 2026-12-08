@@ -64,13 +64,13 @@ body.touch #chargeOrb{display:none}   /* on a phone the strike knob itself fills
 #hpfill{height:100%;width:100%;background:rgba(234,220,194,.8);transition:width .15s,background .3s}
 #hpfill.low{background:var(--blood)}
 
-#toast.small{font-size:13px !important;letter-spacing:.08em}
-@media (max-width:700px){#toast{font-size:14px;letter-spacing:.03em;max-width:84vw}#toast.small{font-size:11.5px !important}}
+#toast.small{font-size:16px !important;letter-spacing:.08em}
+@media (max-width:700px){#toast{font-size:18px;letter-spacing:.03em;max-width:86vw}#toast.small{font-size:14.5px !important}}
 #combo{position:absolute;right:calc(28px + env(safe-area-inset-right,0px));top:44%;text-align:right;opacity:0;transition:opacity .2s}
 #combo.special #comboN{color:#fff1cf;text-shadow:0 0 18px var(--lamp),0 0 4px var(--lamp)}
 #comboN{display:block;font-family:var(--font-display);font-size:32px;line-height:.9;color:var(--lamp);font-variant-numeric:tabular-nums}
 #combo small{font-size:9px;letter-spacing:.3em;color:var(--dust)}
-#toast{position:absolute;left:50%;top:17%;transform:translateX(-50%);font-family:var(--font-display);font-size:20px;letter-spacing:.08em;color:var(--paper);text-shadow:0 2px 14px rgba(0,0,0,.8);opacity:0;transition:opacity .25s;white-space:normal;text-align:center;width:max-content;max-width:min(92vw,720px);line-height:1.3}
+#toast{position:absolute;left:50%;top:17%;transform:translateX(-50%);font-family:var(--font-display);font-size:24px;letter-spacing:.08em;color:var(--paper);text-shadow:0 2px 14px rgba(0,0,0,.8);opacity:0;transition:opacity .25s;white-space:normal;text-align:center;width:max-content;max-width:min(92vw,720px);line-height:1.3}
 #toast.on{opacity:1}
 .keys{position:absolute;right:calc(20px + env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));font-size:14px;color:var(--dust);text-align:right;line-height:1.5}
 .keys b{color:var(--paper);font-weight:700}
@@ -2662,7 +2662,7 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
     { /* the kitchen against the right-hand wall: an enamel range with its flue, a counter with a sink and a drainer, wall cupboards, an ice box */
       const en = M(0xc8c0ac, 0.35, 0.1), dk = M(0x2a2622, 0.5, 0.5), wd = M(0x4a3626, 0.65), top = M(0x6a665e, 0.4), steel = M(0x3a3834, 0.4, 0.7), kx = R.w/2 - 0.36;
       B(0.7, 0.86, 0.66, en, O.x + kx, 0, O.z + 2.5); B(0.72, 0.05, 0.68, dk, O.x + kx, 0.86, O.z + 2.5); for(const dz of [-0.15, 0.15]) C(0.1, 0.1, 0.02, dk, O.x + kx - 0.12, 0.91, O.z + 2.5 + dz, 12); B(0.06, 0.4, 0.66, en, O.x + kx + 0.32, 0.91, O.z + 2.5);
-      C(0.07, 0.07, R.h - 1.4, steel, O.x + kx + 0.2, 1.3, O.z + 2.75, 10); C(0.1, 0.09, 0.14, steel, O.x + kx - 0.12, 0.93, O.z + 2.35); C(0.14, 0.12, 0.12, steel, O.x + kx - 0.12, 0.93, O.z + 2.65);
+      C(0.07, 0.07, R.h - 1.6, steel, O.x + kx + 0.2, 1.55, O.z + 2.75, 10); C(0.1, 0.09, 0.14, steel, O.x + kx - 0.12, 0.93, O.z + 2.35); C(0.14, 0.12, 0.12, steel, O.x + kx - 0.12, 0.93, O.z + 2.65);
       B(0.66, 0.88, 1.5, wd, O.x + kx, 0, O.z + 1.25); B(0.7, 0.05, 1.54, top, O.x + kx, 0.88, O.z + 1.25); B(0.45, 0.04, 0.55, M(0x9aa0a0, 0.25, 0.6), O.x + kx, 0.9, O.z + 0.9); C(0.012, 0.012, 0.3, steel, O.x + kx + 0.24, 0.93, O.z + 0.9, 6);
       for(let k = 0; k < 3; k++) B(0.02, 0.62, 0.42, M(0x3a2a1c, 0.6), O.x + kx - 0.34, 0.12, O.z + 0.75 + k*0.5);   /* cupboard doors */
       ICEBOX.push({ room:APT, x:O.x + R.w/2 - 1.1, z:O.z - 0.55 });
@@ -6436,6 +6436,7 @@ function contextAction(){
   const p = player; if(state.mode !== 'play' || p.hp <= 0 || p.entering || p.mantle) return null;
   if(p.inCar) return 'exit';
   if(p.climb) return 'drop';
+  if(INDOOR && (INDOOR === APT || INDOOR === OFFICE) && !p.holding){ const K = RACKS.find(K => { const q = K.g.getWorldPosition(new V3()); return Math.hypot(q.x - p.pos.x, q.z - p.pos.z) < 1.3; }); if(K) return 'coat'; }   /* right by the coat stand the coat comes first, even next to the door */
   if(nearDoor()) return 'door';
   if(nearQuestThug()) return 'ask';
   if(lootable()) return 'loot';
@@ -7201,7 +7202,9 @@ function wakeStart(){ const i = INT.entries.findIndex(e => e.type === 'apt'); if
 function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he has dozed off in the club chair; he wakes and gets up */
   const A = APT.arm; if(!A){ WAKE.phase = null; return false; } const fx = Math.sin(A.ry), fz = Math.cos(A.ry);
   if(WAKE.phase === 'enter'){ if(INDOOR !== APT){ if((WAKE.t += dt) > 8) WAKE.phase = null; return false; }
-    WAKE.phase = 'sleep'; WAKE.t = 0; p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry; p.vel.set(0, 0, 0); cam.yaw = A.ry - 0.55; cam.pitch = 0.3; return true; }
+    WAKE.phase = null; p.pos.set(APT.o.x + 1.8, 0, APT.o.z - 0.3); p.facing = Math.PI*0.5; p.vel.set(0, 0, 0); cam.yaw = p.facing + Math.PI - 0.4; cam.pitch = 0.3;   /* he starts on his feet in the middle of the room */
+    const dog = COMP.find(q => q.kind === 'dog'); if(dog) setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau!'); }, 1200);
+    setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600); }, 1800); return false; }
   if(WAKE.phase === 'sleep'){ p.vel.set(0, 0, 0); p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry;
     const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3);
     if(moving || (WAKE.t += dt) > 40){ WAKE.phase = 'wake'; WAKE.t = 0; sndOnce('ahman', 0.4, 0.9);
@@ -7385,7 +7388,7 @@ function updateWorld(dt, time){
     moon.position.set(P.x + 4, P.y + 5, P.z - 9); moon.intensity = DAY ? 0.7 : 0.1;   /* dramatic: a hard low key light through the windows, deep shadows */ moon.color.setHex(DAY ? 0xe8e4dc : 0x8a96aa);
     A.wins.forEach(([cx], i) => { const l = ILIGHTS[i]; if(DAY){ l.position.set(A.o.x + cx, 2.1, bz + 1.3); l.color.setHex(0xefe2c8); l.intensity = 1.25; l.distance = 6.5; l.decay = 1.8; }
       else { const q = [[-5.6, 0], [-3.0, 0], [5.6, 0]][i]; l.position.set(A.o.x + q[0], 2.05, A.o.z + q[1]); l.color.setHex(0xffb468); l.intensity = 1.5; l.distance = 5.5; l.decay = 2.0; } });   /* pools of lamplight, darkness between */
-    const l3 = ILIGHTS[3]; l3.position.set(A.o.x - 1.5, 1.2, A.o.z + 1.6); l3.color.setHex(0xffb870); l3.intensity = DAY ? 0.25 : 1.0; l3.distance = 4; l3.decay = 2.0; }   /* the standard lamp by the armchair */
+    const l3 = ILIGHTS[3]; l3.position.set(A.o.x - 1.5, 1.2, A.o.z + 1.6); l3.color.setHex(0xffb870); l3.intensity = DAY ? 0.15 : 0.55; l3.distance = 4; l3.decay = 2.0; }   /* the standard lamp by the armchair */
   else if(INDOOR && INDOOR.proc) moon.position.set(P.x + 4, P.y + 11, P.z + 24);   /* indoors the sun comes low through the shop windows, so the frames and the furniture throw real shadows */
   else if(DAY) moon.position.set(P.x-30, P.y+34, P.z-18); else moon.position.set(P.x-20, P.y+45, P.z-12);
   moon.target.position.copy(P);
@@ -8572,8 +8575,8 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
     BX(-2.05, -1.05, 0.95, 1.55, 0.46); bookStack(O.x - 1.75, 0.46, O.z + 1.2, 3, 38); paperStack(O.x - 1.35, 0.46, O.z + 1.3, 4, 39); paperStack(O.x - 1.55, 0.14, O.z + 1.25, 6, 40); }
   { const g = grp(O.x - 3.65, O.z + fz - 0.45);   /* the standard lamp: a weighted brass foot, a slim column, a pleated drum shade */
     cy(g, 0.16, 0.19, 0.04, brass, 0, 0, 0, 20); cy(g, 0.05, 0.08, 0.1, brass, 0, 0.04, 0, 12); cy(g, 0.013, 0.013, 1.42, brass, 0, 0.14, 0, 8); cy(g, 0.03, 0.03, 0.06, brass, 0, 1.5, 0, 8);
-    const sm = new THREE.MeshStandardMaterial({ color:0xb8a27a, roughness:1, side:THREE.DoubleSide, emissive:0x6a4a20, emissiveIntensity:0.35 }); const sd = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.3, 24, 1, true), sm); sd.position.set(0, 1.6, 0); g.add(sd);
-    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color:0xffd9a0 })); bl.position.set(0, 1.55, 0); g.add(bl);
+    const sm = new THREE.MeshStandardMaterial({ color:0x8a7656, roughness:1, side:THREE.DoubleSide, emissive:0x4a3216, emissiveIntensity:0.12 }); const sd = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.25, 0.3, 24, 1, true), sm); sd.position.set(0, 1.6, 0); g.add(sd);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color:0x8a7050 })); bl.position.set(0, 1.55, 0); g.add(bl);
     BX(-3.85, -3.45, fz - 0.65, fz - 0.25, 1.7); }
   { const pl = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 2.1), new THREE.MeshStandardMaterial({ map:new THREE.TextureLoader().load('kb/w50_persian_c.jpg'), color:0x6e5a4a, roughness:1 })); pl.rotation.x = -Math.PI/2; pl.position.set(O.x - 1.9, 0.022, O.z + 1.25); parent.add(pl); }   /* the one worn Persian rug */
   /* the dining table well away from the front door, between the bookshelf and the kitchen, four chairs round it */
@@ -8610,7 +8613,7 @@ function buildHero(v){
 let DAY = false;
 const NIGHT_LOOK = { bg:0x2a2219, fog:0x2e251b, fogN:0, fogF:38, hemiSky:0x6a5a46, hemiGnd:0x1a1610, hemiI:1.05, sun:0xbfae92, sunI:0.42 };
 const DAY_LOOK = { bg:0xb9b4a8, fog:0xb9b4a8, fogN:0, fogF:40, hemiSky:0xe6e0d2, hemiGnd:0x5a5246, hemiI:1.1, sun:0xeae4d6, sunI:0.6 };   // an overcast, foggy day
-function heroDayTone(){ const m = hero.skin && hero.skin.material; if(!m) return; const d = DAY && !INDOOR, her = hero.variant === 'heroine'; const night = !DAY && !INDOOR; m.color.setScalar(her ? (d ? 0.7 : night ? 0.6 : 0.84) : (d ? 0.84 : night ? 0.66 : 0.8)); m.emissiveIntensity = her ? (d ? 0.03 : night ? 0.02 : 0.07) : (d ? 0.07 : night ? 0.03 : 0.05);   /* indoors no brighter than outside */   /* darker by night: the lamps light him, not his own glow */ m.userData.base = m.color.clone(); m.userData.wetApplied = -1; }   // by day the detective a touch less bright; she less again   // by day the detective a touch less bright
+function heroDayTone(){ const m = hero.skin && hero.skin.material; if(!m) return; const d = DAY && !INDOOR, her = hero.variant === 'heroine'; const night = !DAY && !INDOOR; m.color.setScalar(her ? (d ? 0.7 : night ? 0.6 : 0.84) : (d ? 0.84 : night ? 0.66 : 0.6)); m.emissiveIntensity = her ? (d ? 0.03 : night ? 0.02 : 0.07) : (d ? 0.07 : night ? 0.03 : 0.015);   /* indoors no brighter than outside */   /* darker by night: the lamps light him, not his own glow */ m.userData.base = m.color.clone(); m.userData.wetApplied = -1; }   // by day the detective a touch less bright; she less again   // by day the detective a touch less bright
 /* the day wears on: 10 min of day, 5 of dusk, 10 of night, 5 of dawn; the light blends all the way through, the lamps and windows come on halfway through the dusk */
 const CYCLE = { t:0, on:true, DAY:480, DUSK:120, NIGHT:600, DAWN:300 };   /* full night ten minutes in */ window.__cycle = CYCLE;
 function cycleNight(){ const C = CYCLE, T = C.DAY + C.DUSK + C.NIGHT + C.DAWN, t = C.t % T; if(t < C.DAY) return 0; if(t < C.DAY + C.DUSK) return (t - C.DAY)/C.DUSK; if(t < C.DAY + C.DUSK + C.NIGHT) return 1; return 1 - (t - C.DAY - C.DUSK - C.NIGHT)/C.DAWN; }
