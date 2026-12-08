@@ -6503,9 +6503,9 @@ const HINT = { food:'E · Comer', radio:'E · Cambiar de emisora', sec:'E · Hab
 const THOUGHT = {};
 function updatePrompt(){
   const a = (WAKE.phase === 'enter' || $('fade').classList.contains('on')) ? null : contextAction(); if(a === actAvail) return; actAvail = a;
-  { const C = a === 'comp' ? nearComp() : null, key = a === 'comp' ? (C && C.kind === 'dog' && !C.follow ? 'dog' : null) : ['radio', 'food', 'coat'].includes(a) ? a + (a === 'food' && nearFood() && nearFood().box ? 'b' : '') : null;   /* the detective thinks aloud what he could do here, once each visit */
-    const TH = { radio:['Podría cambiar la música.', 'I could change the music.'], food:['Aquí encontraré algo de comer.', 'I could get something to eat here.'], foodb:['En la nevera habrá algo de comer.', 'There should be something to eat in the ice box.'], coat:[HERO_COAT ? 'Podría dejar la gabardina.' : 'Me podría poner la gabardina.', HERO_COAT ? 'I could hang up my coat.' : 'I could put on my coat.'], dog:['Max podría venir conmigo.', 'Max could come along.'] };
-    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); const txt = '«' + TH[key][LANG === 'en' ? 1 : 0] + '»', want = a; setTimeout(() => {   /* (the dog's at once, before you call him) */ if(actAvail === want) toast(txt, 2600, true); else THOUGHT.seen.delete(key + '|' + (INDOOR && INDOOR.name)); }, key === 'dog' ? 150 : 2200); } }   /* a moment's pause before the thought comes */
+  { const C = a === 'comp' ? nearComp() : null, key = a === 'note' ? 'note' : a === 'comp' ? (C && C.kind === 'dog' && !C.follow && Math.hypot(player.vel.x, player.vel.z) > 0.3 ? 'dog' : null) : ['radio', 'food', 'coat'].includes(a) ? a + (a === 'food' && nearFood() && nearFood().box ? 'b' : '') : null;   /* the detective thinks aloud what he could do here, once each visit */
+    const TH = { radio:['Podría cambiar la música.', 'I could change the music.'], food:['Aquí encontraré algo de comer.', 'I could get something to eat here.'], foodb:['En la nevera habrá algo de comer.', 'There should be something to eat in the ice box.'], coat:[HERO_COAT ? 'Podría dejar la gabardina.' : 'Me podría poner la gabardina.', HERO_COAT ? 'I could hang up my coat.' : 'I could put on my coat.'], dog:['Max podría venir conmigo.', 'Max could come along.'], note:['Hay una nota sobre el escritorio.', 'There is a note on the desk.'] };
+    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); const txt = '«' + TH[key][LANG === 'en' ? 1 : 0] + '»', want = a; setTimeout(() => {   /* (the dog's at once, before you call him) */ if(actAvail === want) toast(txt, 2600, true); else THOUGHT.seen.delete(key + '|' + (INDOOR && INDOOR.name)); }, key === 'dog' || key === 'note' ? 150 : 2200); } }   /* a moment's pause before the thought comes */
   const act = $('act'); act.hidden = !a || !touchMode; if(a) act.dataset.icon = ICON[a];
   $('strike').hidden = a === 'exit';
   let hint = HINT[a];
@@ -7224,9 +7224,9 @@ function wakeStart(){ const i = INT.entries.findIndex(e => e.type === 'apt'); if
 function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he has dozed off in the club chair; he wakes and gets up */
   const A = APT.arm; if(!A){ WAKE.phase = null; return false; } const fx = Math.sin(A.ry), fz = Math.cos(A.ry);
   if(WAKE.phase === 'enter'){ if(INDOOR !== APT){ if((WAKE.t += dt) > 8) WAKE.phase = null; return false; }
-    WAKE.phase = null; p.pos.set(APT.o.x + 1.85, 0, APT.o.z - APT.d/2 + 1.95); p.facing = 0.15; p.vel.set(0, 0, 0); cam.yaw = 0.35; cam.pitch = 0.22; cam.dist = cam.cur = 3.4;   /* on his feet by the window, in the bars of sunlight from the blinds, facing the camera */   /* he starts on his feet in the middle of the room */
+    WAKE.phase = null; hero.lock = 0; if(hero.mixer){ hero.cur = null; heroPlay('idle', { fade:0, restart:true }); }   /* the plain idle stance, not the door-opening clip */ p.pos.set(APT.o.x + 1.85, 0, APT.o.z - APT.d/2 + 1.95); p.facing = 0.15; p.vel.set(0, 0, 0); cam.yaw = -0.2;   /* (further right: the light and the shadows fall across his body) */ cam.pitch = 0.22; cam.dist = cam.cur = 3.4;   /* on his feet by the window, in the bars of sunlight from the blinds, facing the camera */   /* he starts on his feet in the middle of the room */
     const dog = COMP.find(q => q.kind === 'dog'); if(dog) setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau!'); }, 1200);
-    setTimeout(() => { if(!WAKE.read) toast(LANG === 'en' ? 'There is a note on the desk.' : 'Hay una nota sobre el escritorio.', 2600, true); }, 1800); return false; }
+    return false; }   /* (the note is mentioned when he passes the desk, not at the start) */
   if(WAKE.phase === 'sleep'){ p.vel.set(0, 0, 0); p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry;
     const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3);
     if(moving || (WAKE.t += dt) > 40){ WAKE.phase = 'wake'; WAKE.t = 0; sndOnce('ahman', 0.4, 0.9);
@@ -7707,10 +7707,14 @@ function armSpread(arms, root, ang){ root.updateMatrixWorld(true); root.getWorld
     b.getWorldQuaternion(_asW); b.parent.getWorldQuaternion(_asP); b.quaternion.copy(_asP.invert().multiply(_asQ.multiply(_asW))); u.adj = (u.adj || new THREE.Quaternion()).copy(b.quaternion); } }
 /* the fingers folded into a closed fist, always: the rig's own clips leave them straight, so each finger joint is bent procedurally after the clip has posed it */
 const _fq = new THREE.Quaternion(), _fax = new V3();
-function foldFists(root){ if(!window.__fistT) return;   /* (off: this hand mesh has bones for the index finger only, so folding it deformed the hand) */ let F = root.userData.fists;   /* (measured on this rig: the fingers curl into the palm about the bones' diagonal x/z axis, mirrored left to right) */
+function foldFists(root){ if(hero.variant === 'night' && !window.__fistT) return;   /* (the shirt-sleeve detective; the coat model keeps its own hands) */   /* (off: this hand mesh has bones for the index finger only, so folding it deformed the hand) */ let F = root.userData.fists;   /* (measured on this rig: the fingers curl into the palm about the bones' diagonal x/z axis, mirrored left to right) */
   if(F === undefined){ F = root.userData.fists = [];
     for(const sd of ['Left', 'Right']) for(const f of ['Index', 'Middle', 'Ring', 'Pinky']) for(const j of [1, 2, 3]){ const b = root.getObjectByName('mixamorig' + sd + 'Hand' + f + j); if(b) F.push({ b, j, q0:b.quaternion.clone(), sd, ax:new V3(sd === 'Left' ? -1 : 1, 0, sd === 'Left' ? -1 : 1).normalize()   /* (checked one by one on screen: these two axes close each hand into a fist) */ }); } }
-  const T = window.__fistT; for(const e of F){ const ax = T && T[e.sd] ? _fax.set(T[e.sd][0], 0, T[e.sd][1]).normalize() : e.ax, k = T && T.k || 0.8;   /* (a full 1.0 crumpled the mesh: this hand has bones for the index finger only) */ e.b.quaternion.copy(e.q0).multiply(_fq.setFromAxisAngle(ax, k*(e.j === 1 ? 1.25 : e.j === 2 ? 1.4 : 1.0))); } }
+  const T = window.__fistT; for(const e of F){ const ax = T && T[e.sd] ? _fax.set(T[e.sd][0], 0, T[e.sd][1]).normalize() : e.ax, k = T && T.k || 1;   /* (a full 1.0 crumpled the mesh: this hand has bones for the index finger only) */ e.b.quaternion.copy(e.q0).multiply(_fq.setFromAxisAngle(ax, k*(e.j === 1 ? 1.25 : e.j === 2 ? 1.4 : 1.0))); } }
+/* smoking in the coat, the arms cut into the thick sleeves and the body: both are eased out from the sides while the clip plays */
+function coatSmokeArms(){ const root = hero.root; if(!root || hero.variant !== 'night') return; const U = root.userData;
+  if(!U.cArms) U.cArms = ['mixamorigLeftArm', 'mixamorigRightArm'].map(n => root.getObjectByName(n)).filter(Boolean);
+  const want = hero.cur === 'smoke' ? 0.26 : 0; U.cSA = (U.cSA || 0) + (want - (U.cSA || 0))*0.1; if(U.cSA > 0.005) armSpread(U.cArms, root, U.cSA); }
 function mirrorLeftHand(){
   const root = hero.root; if(!root) return;
   if(root.userData.handRig === undefined){
@@ -9116,7 +9120,7 @@ function frame(now){
   PUD.uTime.value = clockT; updateWeather(rdt); updateDayCycle(rdt); updateMist(rdt);
   updateWorld(rdt, clockT);
   updateInterior(dt); updateChests(dt); updateEdNpcs(dt);
-  if(hero.ready){ animateHero(dt, clockT); if(!DBG.has('nohand')) mirrorLeftHand(); fingersFollowIndex(hero.root); heroineArms();   /* the smoking clip keeps its own left hand */ updateHat(dt); }
+  if(hero.ready){ animateHero(dt, clockT); if(!DBG.has('nohand')) mirrorLeftHand(); fingersFollowIndex(hero.root); heroineArms(); coatSmokeArms();   /* the smoking clip keeps its own left hand */ updateHat(dt); }
   if(!window.__freeCam) updateCamera(rdt);
   if(state.mode!=='title') updateHUD(rdt);
   if(state.mode === 'play'){ updateBags(dt); updateQuests(dt); updateCompanions(dt); }
@@ -9427,6 +9431,7 @@ function questArrow(){ const el = $('qarrow'); if(!el) return; const P = player.
   camera.getWorldDirection(_qdir); const a = Math.atan2(T.x - P.x, T.z - P.z) - Math.atan2(_qdir.x, _qdir.z);
   el.querySelector('i').style.transform = 'rotate(' + (-a) + 'rad)'; el.querySelector('span').textContent = lab + ' · ' + Math.round(d) + ' m'; el.classList.add('on'); }
 function F_ARMS(F){ return F; }
+window.__coatT = () => { HERO_COAT = !HERO_COAT; buildHero(HERO_PICK); rackSync(); }; window.__smokeT = () => heroOneShot({ clip:'smoke', from:2.5, impact:2.5, end:clipDur('smoke') - 0.2, speed:1 });
 window.__bc = { ZIPS, updZip:(n) => { for(let i = 0; i < n; i++){ if(player.zip) updateZip(1/30); else if(player.mantle) updateMantle(1/30); } }, HANGS, tryClimb:() => tryClimb(), updHang:(n) => { for(let i = 0; i < n; i++){ if(player.hang) updateHang(1/30); else if(player.mantle) updateMantle(1/30); } }, compStep:(n, dt = 1/30) => { for(let i = 0; i < n; i++) updateCompanions(dt); }, civStep:(n, dt = 1/30) => { for(let i = 0; i < n; i++) updateCivilians(dt); }, intStep:(n, dt = 1/30) => { for(let i = 0; i < n; i++) updateInterior(dt); }, PEDSL:() => PEDS, BENCHES, boxesAll:() => boxes, setDayMode:(d) => setDayMode(d), W11:() => W11, enemies:() => enemies, hitP:(e) => hitEnemy(e, 1, { fromPlayer:true, stun:0.5 }), INT, QUEST, JOBS, questTalk, questAsk, questRead, civFigure:(k) => civFigure(k), civArms:(F) => civArms(F), civReady:() => [CIVIL, CIVIL2, CIVIL3, CIVIL4, CIVIL5, CIVIL6, CIVIL7, CIVIL8, CIVIL9, CIVIL10, CIVIL11].every(C => C.ready || C.failed), PEDS, onRoad:(x, z) => onRoad(x, z), thugPlay:(e, n, o) => thugPlay(e, n, o), PUD, renderer, scene, camera, ink, WEATHER, GUN, heroPlay, PROPS, KB, updateDistrictsNow:() => updateDistricts(), rollSide, setCrouch, doShoot, hitEnemyTest:(e) => hitEnemy(e, 1, { fromPlayer:false }), ROOMS, useDoor, nearDoor, toggleMap, districtAt, CITY, SEWER, indoor:() => INDOOR, step:(n, dt=1/30) => { for(let i=0;i<n;i++){ state.time += dt; updatePlayer(dt); updateEnemies(dt); updateThrowables(dt); updateTraffic(dt); updateAnimals(dt); animateHero(dt); } }, ANIMALS, hero, heroPlay, doAttack, VEH, CAR, THUG_RIG, THROWN, CLIMBS, carAction, doContext, pickUp, throwHeld, tryClimb, player, cam, camera, renderer, scene, state, enemies:() => enemies, BAGS, bags:(dt) => updateBags(dt), coins:() => COINS };
 })();
 </script>
