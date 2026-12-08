@@ -1,0 +1,239 @@
+// Casas del pueblo y casa en ruinas modeladas por código: zócalo de piedra, entramado de madera
+// sobre revoco, piso alto volado, tejado de tejas sueltas y chimenea. Low-poly facetado con color
+// por vértice (una cara, un tono). La puerta mira a +z; la boca de la chimenea es el punto más alto.
+import * as THREE from 'three';
+import { PROCEDURALES } from './activos.js';
+
+function azar(sem) { let s = sem >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+const PIEDRA = [0.5, 0.45, 0.39], PIEDRA_OSC = [0.36, 0.33, 0.29], REVOCO = [0.78, 0.68, 0.5], MADERA = [0.3, 0.18, 0.1],
+  MADERA_CLARA = [0.42, 0.27, 0.15], HUECO = [0.07, 0.06, 0.05], CRISTAL = [0.16, 0.2, 0.2];
+
+class Casa {
+  constructor(sem) { this.r = azar(sem); this.pos = []; this.col = []; }
+  // caja con giro (Euler) y un tono por cara; var: cuánto varía el tono entre caras
+  caja(w, h, d, x, y, z, rgb, { rx = 0, ry = 0, rz = 0, varia = 0.12, tor = 0 } = {}) {
+    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
+    if (tor) { // cada esquina se desplaza igual en todas las caras que la comparten (sin grietas)
+      const p = g.attributes.position, m = new Map();
+      for (let i = 0; i < p.count; i++) {
+        const k = Math.sign(p.getX(i)) + ',' + Math.sign(p.getY(i)) + ',' + Math.sign(p.getZ(i));
+        if (!m.has(k)) m.set(k, [(this.r() - 0.5) * tor, (this.r() - 0.5) * tor, (this.r() - 0.5) * tor]);
+        const d = m.get(k); p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]);
+      }
+    }
+    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')));
+    g.translate(x, y, z);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (i % 6 === 0) this._v = 1 - varia / 2 + this.r() * varia;
+      this.pos.push(p.getX(i), p.getY(i), p.getZ(i)); this.col.push(rgb[0] * this._v, rgb[1] * this._v, rgb[2] * this._v);
+    }
+  }
+  tri(a, b, c, rgb) { const v = 0.94 + this.r() * 0.1; for (const q of [a, b, c]) { this.pos.push(...q); this.col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); } }
+  // hilada de piedras irregulares a lo largo de una pared (eje x si ejeX, si no eje z)
+  piedras(x0, x1, y0, y1, fija, ejeX, fuera, grueso = 0.5, huecos = []) {
+    const filas = Math.max(1, Math.round((y1 - y0) / 0.5)), hh = (y1 - y0) / filas;
+    for (let f = 0; f < filas; f++) {
+      let u = x0 - (f % 2 ? 0.3 : 0);
+      while (u < x1) {
+        const w = 0.55 + this.r() * 0.55, a = Math.max(u, x0), b = Math.min(u + w, x1);
+        const yh = y0 + hh * (f + 0.5), enHueco = huecos.some(([hc, hw, h0, h1]) => Math.abs((a + b) / 2 - hc) < hw && yh > h0 && yh < h1);
+        if (b - a > 0.15 && !enHueco) {
+          const c = (a + b) / 2, sal = fuera * (grueso / 2 - 0.12 + this.r() * 0.08), tono = this.r() < 0.3 ? PIEDRA_OSC : PIEDRA;
+          const yy = y0 + hh * (f + 0.5);
+          if (ejeX) this.caja(b - a - 0.05, hh - 0.04, grueso, c, yy, fija + sal, tono, { tor: 0.09, varia: 0.2 });
+          else this.caja(grueso, hh - 0.04, b - a - 0.05, fija + sal, yy, c, tono, { tor: 0.09, varia: 0.2 });
+        }
+        u += w;
+      }
+    }
+  }
+  // tejado a dos aguas de tejas sueltas; cumbrera en x (largo L) a altura yc, alero a yA, media anchura s
+  tejado(L, s, yA, yc, rgb, giro = 0) {
+    const caida = yc - yA, lado = Math.hypot(s, caida), ang = Math.atan2(caida, s), cg = Math.cos(giro), sg = Math.sin(giro);
+    const P = (x, y, z) => [x * cg + z * sg, y, -x * sg + z * cg];
+    for (const sz of [-1, 1]) {
+      // placa de base (sin huecos entre tejas)
+      const n = [0, Math.cos(ang), sz * Math.sin(ang)];
+      const a = P(-L / 2, yc, 0), b = P(L / 2, yc, 0), c = P(L / 2, yA, sz * s), d = P(-L / 2, yA, sz * s);
+      if (sz > 0) { this.tri(a, d, c, rgb.map(v => v * 0.7)); this.tri(a, c, b, rgb.map(v => v * 0.7)); } else { this.tri(a, b, c, rgb.map(v => v * 0.7)); this.tri(a, c, d, rgb.map(v => v * 0.7)); }
+      // filas de tejas, de abajo arriba, alternadas
+      const filas = Math.round(lado / 0.5);
+      for (let f = 0; f < filas; f++) {
+        const t = (f + 0.5) / filas, z = sz * s * (1 - t), y = yA + caida * t + 0.09;
+        let u = -L / 2 + (f % 2 ? 0.27 : 0);
+        while (u < L / 2) {
+          const w = 0.5 + this.r() * 0.12, ca = Math.max(u, -L / 2), cb = Math.min(u + w, L / 2);
+          if (cb - ca > 0.15) {
+            const k = 0.82 + this.r() * 0.3, tono = [rgb[0] * k, rgb[1] * k * (0.9 + this.r() * 0.15), rgb[2] * k];
+            const q = P((ca + cb) / 2, y, z);
+            this.caja(cb - ca - 0.04, 0.09, lado / filas * 1.25, q[0], q[1], q[2], tono, { ry: giro + (this.r() - 0.5) * 0.08, rx: sz * (ang - 0.11 - this.r() * 0.07), varia: 0.1, tor: 0.04 });
+          }
+          u += w;
+        }
+      }
+    }
+    // tablas de remate en los hastiales (tapan el dentado de las tejas)
+    for (const su of [-1, 1]) for (const sz of [-1, 1]) {
+      const q = P(su * (L / 2 + 0.02), yA + caida / 2 + 0.12, sz * s / 2);
+      this.caja(0.12, 0.3, lado + 0.1, q[0], q[1], q[2], MADERA, { ry: giro, rx: sz * ang });
+    }
+    // caballete
+    for (let u = -L / 2 + 0.3; u < L / 2; u += 0.6) { const q = P(u, yc + 0.12, 0); this.caja(0.62, 0.22, 0.42, q[0], q[1], q[2], rgb.map(v => v * 0.8), { ry: giro, rz: (this.r() - 0.5) * 0.06, tor: 0.04 }); }
+  }
+  // hastial triangular (revoco y madera) en el plano x = xg, base en y0, cumbre yc, media anchura s
+  hastial(xg, y0, yc, s, giro = 0) {
+    const cg = Math.cos(giro), sg = Math.sin(giro), P = (x, y, z) => [x * cg + z * sg, y, -x * sg + z * cg], sx = Math.sign(xg);
+    const a = P(xg, y0, -s), b = P(xg, y0, s), c = P(xg, yc, 0);
+    if (sx > 0) this.tri(a, c, b, REVOCO); else this.tri(a, b, c, REVOCO);
+    const m = P(xg + sx * 0.05, (y0 + yc) / 2, 0);
+    this.caja(0.12, yc - y0 - 0.2, 0.22, m[0], m[1], m[2], MADERA, { ry: giro }); // pie derecho central
+    const t = P(xg + sx * 0.05, y0 + 0.08, 0); this.caja(0.14, 0.18, s * 2, t[0], t[1], t[2], MADERA, { ry: giro });
+  }
+  // ventana con marco, cruceta y contraventanas, en una pared de normal (nx, nz)
+  ventana(x, y, z, nx, nz, w = 0.8, h = 0.9, postigos = [0.25, 0.36, 0.22]) {
+    const ry = Math.atan2(nx, nz), o = (v) => [x + nx * v, z + nz * v];
+    let [a, b] = o(0.02); this.caja(w, h, 0.12, a, y, b, CRISTAL, { ry, varia: 0.05 });
+    [a, b] = o(0.07);
+    this.caja(w + 0.2, 0.14, 0.14, a, y - h / 2 - 0.05, b, MADERA_CLARA, { ry }); this.caja(w + 0.16, 0.12, 0.12, a, y + h / 2 + 0.04, b, MADERA, { ry });
+    this.caja(0.08, h, 0.1, a, y, b, MADERA, { ry }); this.caja(w, 0.07, 0.1, a, y + 0.05, b, MADERA, { ry });
+    for (const l of [-1, 1]) { const px = x + nx * 0.08 + Math.cos(ry) * l * (w / 2 + 0.24), pz = z + nz * 0.08 - Math.sin(ry) * l * (w / 2 + 0.24); this.caja(0.42, h + 0.05, 0.07, px, y, pz, postigos, { ry: ry + l * 0.25, varia: 0.15 }); }
+  }
+  puerta(x, z, nz, y0 = 0.15, w = 1.15, h = 2.1, arco = true) {
+    this.caja(w, h, 0.16, x, y0 + h / 2, z + nz * 0.03, MADERA_CLARA, { varia: 0.08 });
+    for (let k = -1; k <= 1; k += 2) this.caja(0.05, h * 0.95, 0.04, x + k * w / 6, y0 + h / 2, z + nz * 0.12, MADERA, {});
+    this.caja(w * 0.9, 0.1, 0.05, x, y0 + h * 0.3, z + nz * 0.12, MADERA, {}); this.caja(w * 0.9, 0.1, 0.05, x, y0 + h * 0.75, z + nz * 0.12, MADERA, {});
+    // jambas y dintel de piedra (dovelas si es en arco)
+    for (const l of [-1, 1]) for (let f = 0; f < 4; f++) this.caja(0.34, h / 4 - 0.03, 0.4, x + l * (w / 2 + 0.17), y0 + h / 8 + f * h / 4, z + nz * 0.05, this.r() < 0.4 ? PIEDRA_OSC : PIEDRA, { tor: 0.06, varia: 0.2 });
+    if (arco) for (let k = 0; k <= 6; k++) { const a = Math.PI - k / 6 * Math.PI, r = w / 2 + 0.17; this.caja(0.32, 0.42, 0.42, x + Math.cos(a) * r, y0 + h + Math.sin(a) * r * 0.55, z + nz * 0.06, PIEDRA, { rz: a - Math.PI / 2, tor: 0.05, varia: 0.2 }); }
+    else this.caja(w + 0.7, 0.3, 0.42, x, y0 + h + 0.15, z + nz * 0.06, MADERA, {});
+    this.caja(w + 0.6, 0.16, 0.8, x, 0.08, z + nz * 0.4, PIEDRA_OSC, { tor: 0.06 }); // escalón
+  }
+  // entramado de madera en una pared rectangular (eje x si ejeX) entre y0 e y1
+  entramado(a0, a1, fija, y0, y1, ejeX, fuera, huecos = []) {
+    const rot = ejeX ? 0 : Math.PI / 2, P = (u, v) => ejeX ? [u, v, fija + fuera * 0.05] : [fija + fuera * 0.05, v, u];
+    const libre = u => !huecos.some(h => Math.abs(u - h) < 0.75);
+    const n = Math.max(2, Math.round((a1 - a0) / 1.25));
+    for (let k = 0; k <= n; k++) { const u = a0 + (a1 - a0) * k / n, q = P(u, (y0 + y1) / 2); this.caja(0.2, y1 - y0, 0.14, q[0], q[1], q[2], MADERA, { ry: rot }); }
+    for (const v of [y0 + 0.08, y1 - 0.08]) { const q = P((a0 + a1) / 2, v); this.caja(a1 - a0 + 0.1, 0.18, 0.16, q[0], q[1], q[2], MADERA, { ry: rot }); }
+    for (let k = 0; k < n; k++) { // cruces de San Andrés / tornapuntas en los paños sin ventana
+      const u0 = a0 + (a1 - a0) * k / n, u1 = a0 + (a1 - a0) * (k + 1) / n, um = (u0 + u1) / 2;
+      if (!libre(um)) continue;
+      const lg = Math.hypot(u1 - u0, y1 - y0) - 0.2, an = Math.atan2(y1 - y0, u1 - u0), q = P(um, (y0 + y1) / 2);
+      const sig = ((k + (this.r() < 0.5 ? 1 : 0)) % 2) ? 1 : -1;
+      this.caja(lg, 0.13, 0.12, q[0], q[1], q[2], MADERA, { ry: rot, rz: (ejeX ? 1 : -1) * sig * an });
+    }
+  }
+  // chimenea de piedra hasta la altura yTop (su remate es el punto más alto)
+  chimenea(x, z, y0, yTop) {
+    const tramos = Math.round((yTop - y0) / 0.45);
+    for (let k = 0; k < tramos; k++) this.caja(1.0, 0.43, 0.9, x + (this.r() - 0.5) * 0.06, y0 + k * 0.45 + 0.22, z + (this.r() - 0.5) * 0.06, this.r() < 0.35 ? PIEDRA_OSC : PIEDRA, { tor: 0.07, varia: 0.2 });
+    this.caja(1.2, 0.22, 1.1, x, yTop + 0.06, z, PIEDRA_OSC, { tor: 0.04 });
+    for (const [dx, dz] of [[-0.35, -0.3], [0.35, 0.3], [0.35, -0.3]]) this.caja(0.3, 0.38, 0.3, x + dx, yTop + 0.36, z + dz, PIEDRA, { tor: 0.04 });
+    this.caja(0.5, 0.05, 0.45, x, yTop + 0.18, z, HUECO, { varia: 0 });
+  }
+  partes() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.computeVertexNormals();
+    return [{ geo: g, mat: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 }) }];
+  }
+}
+
+// Casa de dos plantas: W (x) × D (z), zócalo, planta baja, piso volado y tejado.
+// o: { cumbreraX, teja, postigos, chimeneaLado, alto1, alto2, piedraBaja, voladizo }
+function casa(sem, W, D, o = {}) {
+  const c = new Casa(sem), z0 = 0.9, y1 = o.alto1 || 2.9, y2 = y1 + (o.alto2 || 2.3), vol = o.voladizo ?? 0.35;
+  const teja = o.teja || [0.56, 0.2, 0.11], post = o.postigos || [0.25, 0.36, 0.22];
+  const hb = W / 2, hd = D / 2;
+  // núcleo de la planta baja y del piso (revoco)
+  c.caja(W - 0.1, y1 - 0.1, D - 0.1, 0, y1 / 2, 0, REVOCO, { varia: 0.06 });
+  c.caja(W + vol * 2 - 0.1, y2 - y1, D + vol * 2 - 0.1, 0, (y1 + y2) / 2, 0, REVOCO, { varia: 0.06 });
+  // zócalo (o planta baja entera) de piedra
+  const hp = o.piedraBaja ? y1 : z0, px = o.puertaX ?? -W * 0.18;
+  c.piedras(-hb, hb, 0, hp, hd, true, 1, 0.5, [[px, 0.85, 0.2, 2.5], [W * 0.22, 0.6, (z0 + y1) / 2 - 0.25, 9]]); c.piedras(-hb, hb, 0, hp, -hd, true, -1);
+  c.piedras(-hd, hd, 0, hp, hb, false, 1, 0.5, [[0, 0.55, (z0 + y1) / 2 - 0.2, 9]]); c.piedras(-hd, hd, 0, hp, -hb, false, -1);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) for (let f = 0; f < Math.round(hp / 0.5); f++) c.caja(0.65, 0.46, 0.65, sx * (hb - 0.05), f * 0.5 + 0.25, sz * (hd - 0.05), f % 2 ? PIEDRA : PIEDRA_OSC, { tor: 0.08, varia: 0.2 }); // esquinas
+  // puerta al frente (+z)
+  c.puerta(px, hd, 1, 0.15, 1.15, 2.05, !o.puertaRecta);
+  // planta baja: entramado si no es de piedra
+  if (!o.piedraBaja) {
+    c.entramado(-hb, hb, hd, z0, y1, true, 1, [px]); c.entramado(-hb, hb, -hd, z0, y1, true, -1);
+    c.entramado(-hd, hd, hb, z0, y1, false, 1); c.entramado(-hd, hd, -hb, z0, y1, false, -1);
+  }
+  c.ventana(W * 0.22, (z0 + y1) / 2 + 0.25, hd + 0.04, 0, 1, 0.85, 0.85, post);
+  c.ventana(-W * 0.2, (z0 + y1) / 2 + 0.2, -hd - 0.04, 0, -1, 0.8, 0.8, post);
+  c.ventana(hb + 0.04, (z0 + y1) / 2 + 0.2, 0, 1, 0, 0.75, 0.8, post);
+  // vigas del voladizo
+  for (let u = -hb; u <= hb + 0.01; u += W / Math.round(W / 0.8)) c.caja(0.22, 0.2, D + vol * 2 + 0.2, u, y1 + 0.05, 0, MADERA, {});
+  // piso alto: entramado y ventanas
+  const H = hb + vol, Hd = hd + vol;
+  c.entramado(-H, H, Hd, y1, y2, true, 1, [-W * 0.22, W * 0.24]); c.entramado(-H, H, -Hd, y1, y2, true, -1, [0]);
+  c.entramado(-Hd, Hd, H, y1, y2, false, 1, [0]); c.entramado(-Hd, Hd, -H, y1, y2, false, -1, [0.4]);
+  c.ventana(-W * 0.22, y1 + 1.15, Hd + 0.04, 0, 1, 0.85, 0.95, post); c.ventana(W * 0.24, y1 + 1.15, Hd + 0.04, 0, 1, 0.85, 0.95, post);
+  c.ventana(0, y1 + 1.15, -Hd - 0.04, 0, -1, 0.8, 0.9, post);
+  c.ventana(H + 0.04, y1 + 1.15, 0, 1, 0, 0.8, 0.9, post); c.ventana(-H - 0.04, y1 + 1.15, 0.4, -1, 0, 0.7, 0.8, post);
+  // tejado
+  const yc = y2 + (o.pendiente || 1.15) * (o.cumbreraX === false ? H : Hd) + 0.2, alero = 0.55;
+  if (o.cumbreraX === false) {
+    c.hastial(Hd, y2, yc - 0.2, H, Math.PI / 2); c.hastial(-Hd, y2, yc - 0.2, H, Math.PI / 2);
+    c.tejado(D + vol * 2 + alero * 2, H + alero, y2 - alero * 0.9, yc, teja, Math.PI / 2);
+  } else {
+    c.hastial(H, y2, yc - 0.2, Hd); c.hastial(-H, y2, yc - 0.2, Hd);
+    c.tejado(W + vol * 2 + alero * 2, Hd + alero, y2 - alero * 0.9, yc, teja);
+  }
+  // chimenea (en un hastial o atravesando un faldón) por encima de la cumbrera
+  const ch = o.chimenea || [-(H - 0.6), -0.5];
+  c.chimenea(ch[0], ch[1], 0, yc + 1.4);
+  return c.partes();
+}
+
+PROCEDURALES.casa_humana = () => casa(101, 6.4, 5.2, {});
+PROCEDURALES.casa_humana_01 = () => casa(202, 5, 5, { cumbreraX: false, alto2: 2.5, pendiente: 1.4, puertaX: 0.9, chimenea: [1.4, -1.6], postigos: [0.4, 0.22, 0.12] });
+PROCEDURALES.casa_humana_02 = () => casa(303, 7.4, 5, { teja: [0.5, 0.26, 0.16], piedraBaja: true, puertaRecta: true, alto1: 2.8, pendiente: 1.0, chimenea: [2.6, 0.4], postigos: [0.22, 0.3, 0.38] });
+PROCEDURALES.casa_humana_03 = () => casa(404, 5.6, 5.4, { teja: [0.68, 0.32, 0.17], voladizo: 0.5, alto2: 2.1, cumbreraX: false, pendiente: 1.25, puertaX: -0.8, chimenea: [-2.1, 1.0] });
+
+// Casa en ruinas: planta baja de piedra con la corona rota, restos del entramado y un trozo de tejado
+PROCEDURALES.casa_ruina = () => {
+  const c = new Casa(505), W = 6.6, D = 5.2, hb = W / 2, hd = D / 2, r = c.r;
+  const corona = (u) => 2.6 + Math.sin(u * 1.3 + 0.7) * 0.5 + Math.sin(u * 3.1) * 0.25;
+  const muroRoto = (a0, a1, fija, ejeX, fuera, huecos) => {
+    for (let f = 0, y = 0; y < 5; f++, y += 0.5) for (let u = a0 - (f % 2) * 0.35; u < a1 - 0.05; u += 0.7) {
+      const uu = Math.max(a0, u), w = Math.min(u + 0.7, a1) - uu, m = uu + w / 2, top = corona(m + fija);
+      if (y >= top || w < 0.2) continue; {
+        const enH = huecos.some(([hc, hw, hy0, hy1]) => Math.abs(m - hc) < hw / 2 && y + 0.25 > hy0 && y + 0.25 < hy1);
+        if (enH) continue;
+        const tono = r() < 0.3 ? PIEDRA_OSC : PIEDRA, sal = fuera * (r() - 0.5) * 0.06;
+        if (ejeX) c.caja(w - 0.05, 0.46, 0.6, m, y + 0.25, fija + sal, tono, { tor: 0.06, varia: 0.2 });
+        else c.caja(0.6, 0.46, w - 0.05, fija + sal, y + 0.25, m, tono, { tor: 0.06, varia: 0.2 });
+      }
+    }
+  };
+  muroRoto(-hb, hb, hd, true, 1, [[-0.3, 1.3, 0, 2.3], [1.9, 0.8, 1.1, 2.1], [-2.3, 0.8, 1.1, 2.1]]);
+  muroRoto(-hb, hb, -hd, true, -1, [[0.6, 0.8, 1.1, 2.0]]);
+  muroRoto(-hd + 0.3, hd - 0.3, hb, false, 1, [[0, 0.8, 1.1, 2.0]]);
+  muroRoto(-hd + 0.3, hd - 0.3, -hb, false, -1, []);
+  // arco de la puerta y dinteles de las ventanas
+  for (let k = 0; k <= 6; k++) { const a = Math.PI - k / 6 * Math.PI; c.caja(0.34, 0.44, 0.64, -0.3 + Math.cos(a) * 0.82, 2.35 + Math.sin(a) * 0.45, hd, PIEDRA, { rz: a - Math.PI / 2, tor: 0.05, varia: 0.2 }); }
+  for (const [x, z, ry] of [[1.9, hd, 0], [-2.3, hd, 0], [0.6, -hd, 0], [hb, 0, Math.PI / 2]]) c.caja(1.2, 0.26, 0.66, x, 2.2, z, MADERA, { ry });
+  // suelo interior de tablones podridos y escombro
+  c.caja(W - 1.2, 0.12, D - 1.2, 0, 0.06, 0, [0.33, 0.25, 0.17], { varia: 0.05 });
+  for (let k = 0; k < 22; k++) c.caja(0.4 + r() * 0.4, 0.25 + r() * 0.2, 0.4 + r() * 0.4, (r() - 0.5) * (W + 2.4), 0.15, (r() - 0.5) * (D + 2.4), r() < 0.5 ? PIEDRA : PIEDRA_OSC, { ry: r() * 3, tor: 0.15, varia: 0.25 });
+  // restos del piso alto: postes y vigas quemadas, unos rotos y otros caídos
+  const MQ = [0.2, 0.13, 0.08];
+  for (const [x, z, h] of [[-hb + 0.3, hd - 0.3, 3.0], [hb - 0.3, hd - 0.3, 5.2], [hb - 0.3, -hd + 0.3, 5.6], [-hb + 0.3, -hd + 0.3, 2.1], [0.9, -hd + 0.3, 4.4], [hb - 0.3, 0, 4.9]]) c.caja(0.26, h - 2.6, 0.26, x, 2.6 + (h - 2.6) / 2, z, MQ, { rz: (r() - 0.5) * 0.12 });
+  c.caja(0.24, 0.24, D - 0.4, hb - 0.3, 5.0, 0, MQ, {}); c.caja(3.4, 0.22, 0.22, hb - 1.9, 4.3, -hd + 0.3, MQ, {}); c.caja(2.8, 0.22, 0.22, hb - 1.6, 3.7, hd - 0.3, MQ, { rz: -0.35 });
+  c.caja(3.2, 0.22, 0.24, -1.2, 0.5, 1.0, MQ, { ry: 0.6, rz: 0.25 }); c.caja(2.4, 0.2, 0.2, 1.5, 0.35, -0.8, MQ, { ry: -0.4, rz: -0.15 });
+  // trozo de revoco y entramado que queda en pie en la esquina
+  c.caja(0.16, 1.9, D - 0.9, hb - 0.22, 3.6, 0.3, REVOCO, { varia: 0.05 }); c.entramado(-hd + 0.3, hd - 1.2, hb - 0.2, 2.6, 4.5, false, 1, []);
+  // trozo de tejado colgando sobre la esquina trasera
+  const teja = [0.56, 0.24, 0.15];
+  for (let f = 0; f < 5; f++) for (let u = 0; u < 4 - f * 0.55; u += 0.52) {
+    const k = 0.8 + r() * 0.3;
+    if (r() < 0.12) continue;
+    c.caja(0.48, 0.09, 0.62, hb + 0.3 - u - 0.25, 5.05 + f * 0.38, -hd - 0.1 + f * 0.45, [teja[0] * k, teja[1] * k, teja[2] * k], { rx: -0.72 + (r() - 0.5) * 0.15, ry: (r() - 0.5) * 0.12, tor: 0.04 });
+  }
+  return c.partes();
+};

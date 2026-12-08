@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
+import './casas.js';
 import './arcano.js';
 import { CELDA } from './mapa.js';
 
@@ -670,11 +671,8 @@ if (uCuadricula > 0.0) {
 const BEIGE = [1.02, 0.9, 0.72], BEIGE_OSC = [0.86, 0.76, 0.6];
 const TINTE = { roca_orca_oscura: [0.42, 0.38, 0.4], roca_alta: BEIGE, roca_alta_02: BEIGE, rocas_media: BEIGE, rocas_normal: BEIGE, rocas_pico: BEIGE, rocas_desfiladero: BEIGE, roca_tipo_c_pack: BEIGE, piedra_01: BEIGE, piedra_02: BEIGE, piedra_03: BEIGE, piedra_04: BEIGE, piedra_05: BEIGE, piedra_06: BEIGE, piedra_07: BEIGE, piedra_08: BEIGE, piedra_09: BEIGE, piedra_10: BEIGE, piedra_11: BEIGE, piedra_12: BEIGE, piedra_13: BEIGE, piedra_14: BEIGE, piedra_15: BEIGE, piedra_16: BEIGE,
   arbol_normal_01: [0.64, 0.84, 0.52], arbol_normal_03: [0.88, 0.97, 0.7], // copas hacia el verde del césped arbol_normal_02: [1.15, 1.0, 0.7], arbol_diferente_02: [1.15, 1.0, 0.7], arbol_tipo_b_01: [1.45, 1.5, 0.85], arbol_tipo_c_01: [1.45, 1.5, 0.85], arbol_diferente: [1.4, 1.45, 0.85], casa_arbol: [1.2, 1.25, 0.9],
-  // ruinas: mismo tono de piedra cálida que el puente de piedra
-  ruinas_muro: [1.22, 1.08, 0.86], ruinas_muro_02: [1.3, 1.12, 0.84], ruinas_muro_03: [1.3, 1.1, 0.84], ruinas_torre: [1.12, 1.02, 0.86],
-  ruinas_arcos: [1.2, 1.08, 0.88],
   // piedras pequeñas de orilla: el modelo es muy claro; se apagan un poco
-  roca_tipo_b_01: BEIGE_OSC, roca_tipo_b_02: BEIGE_OSC, roca_tipo_b_03: BEIGE_OSC, roca_tipo_b_04: BEIGE_OSC, roca_ipo_b_05: BEIGE_OSC, ruinas_varias: [1.25, 1.1, 0.88], ruina_pieza_01: [1.25, 1.1, 0.88], ruina_pieza_02: [1.25, 1.1, 0.88], ruina_pieza_03: [1.25, 1.1, 0.88], ruina_pieza_04: [1.25, 1.1, 0.88], ruinas_pilares: [1.9, 1.6, 1.15], ruinas_zona: [1.5, 1.3, 1.0] };
+  roca_tipo_b_01: BEIGE_OSC, roca_tipo_b_02: BEIGE_OSC, roca_tipo_b_03: BEIGE_OSC, roca_tipo_b_04: BEIGE_OSC, roca_ipo_b_05: BEIGE_OSC, };
 const tintados = new Set();
 // Viento: las copas de los árboles se mecen ligeramente.
 export const VIENTO = { value: 0 };

@@ -107,3 +107,32 @@ PROCEDURALES.ruina_grande = () => {
   o.columna(-7, 7, 3.2); o.columna(7, 7, 1.6); o.columna(-8, -6, 2.4);
   return o.partes();
 };
+
+// Piezas sueltas y conjuntos que sustituyen a las ruinas de los assets, con la misma piedra
+PROCEDURALES.ruina_pieza_01 = () => { const o = new Obra(61); o.columna(0, 0, 4.4, 0.55); o.cascote(1.2, -0.8, 0.5); o.cascote(-1, 0.9, 0.4); return o.partes(); };
+PROCEDURALES.ruina_pieza_02 = () => { const o = new Obra(67); o.arco(0, 0, 2.6, 2.6); return o.partes(); };
+PROCEDURALES.ruina_pieza_03 = () => { const o = new Obra(71); o.muro(-0.9, 1.2, 3.2, 4, 0.9, 0, 0.5); o.muro(1.2, -0.7, 3.2, 3.2, 0.9, Math.PI / 2, 0.6); return o.partes(); };
+PROCEDURALES.ruina_pieza_04 = () => { const o = new Obra(73); o.muro(0, 0, 5, 3.7, 0.9, 0, 0.55); return o.partes(); };
+PROCEDURALES.ruinas_muro = () => { const o = new Obra(79); o.muro(0, 0, 9, 3.6, 1, 0, 0.6); return o.partes(); };
+PROCEDURALES.ruinas_muro_02 = () => { const o = new Obra(83); o.muro(0, 0, 4.5, 5, 1, 0, 0.45); o.columna(3, 0.2, 2.2); return o.partes(); };
+PROCEDURALES.ruinas_muro_03 = () => { const o = new Obra(89); o.muro(-3.4, 0, 3.2, 3.4, 1, 0, 0.5); o.arco(0, 0, 2.2, 2.4); o.muro(3.6, 0, 2.8, 2.6, 1, 0, 0.8); return o.partes(); };
+PROCEDURALES.ruinas_arcos = () => { const o = new Obra(97); o.arco(-2.4, 0, 2.4, 3.4); o.arco(2.4, 0, 2.4, 3.4); return o.partes(); };
+PROCEDURALES.ruinas_pilares = () => { const o = new Obra(101); [[-2.2, 0, 5.6], [0, 0.4, 3.2], [2.2, 0, 4.6]].forEach(([x, z, h]) => o.columna(x, z, h)); return o.partes(); };
+PROCEDURALES.ruinas_torre = () => {
+  const o = new Obra(103);
+  o.muro(0, -2.6, 5.2, 11, 1.1, 0, 0.3); o.muro(0, 2.6, 5.2, 6, 1.1, 0, 0.55);
+  o.muro(-2.6, 0, 4.2, 9, 1.1, Math.PI / 2, 0.4); o.muro(2.6, 0, 4.2, 7.5, 1.1, Math.PI / 2, 0.5);
+  return o.partes();
+};
+// suelo en ruinas: losas planas y arranques de muro bajos (no bloquea el paso)
+PROCEDURALES.ruinas_zona = () => {
+  const o = new Obra(107);
+  for (let x = -10; x < 10; x += 1.3) for (let z = -6; z < 6; z += 1.3) if (o.r() < 0.55 - Math.hypot(x, z) * 0.025) o.sillar(x, -0.1, z, 1.2, 0.22, 1.2, o.r() * 0.2);
+  o.muro(-7, -5, 5, 0.6, 0.8, 0, 0.9); o.muro(6, 4, 4, 0.6, 0.8, 0.4, 0.9); o.columna(-8, 4, 0.8); o.columna(8.5, -3.5, 0.8);
+  return o.partes();
+};
+PROCEDURALES.ruinas_varias = () => {
+  const o = new Obra(109);
+  o.muro(-4, -2, 6, 3.4, 1, 0.2, 0.6); o.arco(3, -1, 2.2, 2.6, -0.3); o.columna(-6, 4, 3); o.columna(5.5, 4, 1.8); o.muro(1, 4.5, 4, 1.6, 0.8, 0.1, 0.8);
+  return o.partes();
+};
