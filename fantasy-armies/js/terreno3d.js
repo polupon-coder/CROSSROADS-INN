@@ -469,6 +469,7 @@ if (uCuadricula > 0.0) {
   crearAgua() {
     const norm = textura('tex/pbr_agua_n.webp'); norm.colorSpace = THREE.NoColorSpace;
     const col = textura('tex/agua_rio.webp');
+    const lila = this.mapa.agua === 'lila';
     const mat = new THREE.MeshStandardMaterial({ color: 0xa6d6f2, map: col, normalMap: norm, normalScale: new THREE.Vector2(0.6, 0.6),
       roughness: 0.15, metalness: 0.1, transparent: true, vertexColors: true, depthWrite: false });
     mat.onBeforeCompile = sh => {
@@ -476,7 +477,9 @@ if (uCuadricula > 0.0) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.04 + cos(position.z * 0.9 - uViento * 1.7) * 0.035;`);
+      if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25))) * vec3(1.35, 0.72, 1.45);'); // agua lila
     };
+    if (lila) mat.customProgramCacheKey = () => 'aguaLila';
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
@@ -507,7 +510,7 @@ if (uCuadricula > 0.0) {
       const P = [nod[A], nod[B], nod[C]], cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cz = (P[0][1] + P[1][1] + P[2][1]) / 3;
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, az = (h - Math.floor(h)) * 2 - 1;
       let k = (P[0][3] + P[1][3] + P[2][3]) / 3; k = Math.min(1, Math.max(0, Math.round(k * 7) / 7 + az * 0.11));
-      const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.05;
+      const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.05; // agua lila en el mundo de cristales
       for (const v of P) { pos.push(v[0], y, v[1]); colr.push(r * br, g * br, b * br, v[2]); uv.push(v[0] / 10, v[1] / 10); }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -756,7 +759,19 @@ function matCopa(mat) { // copas con matices: cada árbol con su verde y cada fa
   };
   m.customProgramCacheKey = () => 'copa' + clave; COPAS.set(mat, m); return m;
 }
+const SUAVES = new Map();
+function matSuave(mat, k) { // menos contraste: el color final se acerca a un verde medio
+  const kk = mat.uuid + k; let m = SUAVES.get(kk); if (m) return m;
+  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(vec3(0.2, 0.3, 0.14), gl_FragColor.rgb, ' + k.toFixed(2) + ');'); };
+  m.customProgramCacheKey = () => clave + '|suave' + k; SUAVES.set(kk, m); return m;
+}
 function matPorTono(M, t, mat) {
+  if (mat.userData.comoArbol) t = mat.userData.comoArbol; // copa de árbol dentro de otro modelo: se tiñe como los árboles
+  if (M.contrasteArboles && /^(arbol|planta|casa_arbol)/.test(t)) return matSuave(matPorTono0(M, t, mat), M.contrasteArboles);
+  return matPorTono0(M, t, mat);
+}
+function matPorTono0(M, t, mat) {
   if (/^(arbol|casa_arbol)/.test(t) && M.tono !== 'otono') return matCopa(matPorTono2(M, t, mat));
   return matPorTono2(M, t, mat);
 }
@@ -769,6 +784,27 @@ function matPorTono2(M, t, mat) {
   if (M.tinteArboles && /^(arbol|seco)/.test(t)) { m = m === mat ? mat.clone() : m; m.color.multiply(new THREE.Color(...M.tinteArboles)); } // árboles más oscuros o claros según el mapa
   return m;
 }
+// Árbol hogar: lleva encima la copa del árbol del bosque (arbol_tipo_c_01), para que se confunda con los de alrededor
+async function copaDeArbol(mod) {
+  mod.conCopa = true;
+  const arb = await modeloObjeto('arbol_tipo_c_01'), H = mod.tam.y, hA = arb.tam.y;
+  const esc = (H * 0.95) / Math.max(arb.tam.x, arb.tam.z), dy = H * 0.5 - hA * 0.42 * esc;
+  for (const p of arb.partes) {
+    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(), a = g.attributes.position, keep = [];
+    for (let i = 0; i < a.count; i += 3) if ((a.getY(i) + a.getY(i + 1) + a.getY(i + 2)) / 3 > hA * 0.42) keep.push(i);
+    if (!keep.length) continue;
+    const ng = new THREE.BufferGeometry();
+    for (const [nom, at] of Object.entries(g.attributes)) {
+      const k = at.itemSize, arr = new Float32Array(keep.length * 3 * k);
+      keep.forEach((i, n) => { for (let v = 0; v < 3; v++) for (let c = 0; c < k; c++) arr[(n * 3 + v) * k + c] = at.getComponent(i + v, c); });
+      ng.setAttribute(nom, new THREE.BufferAttribute(arr, k));
+    }
+    ng.applyMatrix4(new THREE.Matrix4().makeTranslation(0, dy, 0).multiply(new THREE.Matrix4().makeScale(esc, esc, esc)));
+    ng.computeBoundingBox(); ng.computeBoundingSphere();
+    p.mat.userData.comoArbol = 'arbol_tipo_c_01'; // mismo material que el árbol (mecido, luz de copa y tinte del mapa)
+    mod.partes.push({ geo: ng, mat: p.mat });
+  }
+}
 export async function modeloObjeto(t) {
   const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];
   const op = { carpeta: 'props' };
@@ -776,6 +812,7 @@ export async function modeloObjeto(t) {
   else if (def.ancho) op.ancho = def.ancho;
   else op.altura = def.alto || 4;
   const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
+  if (/^hogar_silvano/.test(t) && !mod.conCopa) await copaDeArbol(mod);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
   if (/^planta_(base|01)/.test(t)) for (const p of mod.partes) { if (p.mat.userData.apagado) continue; p.mat.color.multiplyScalar(0.62); p.mat.color.lerp(new THREE.Color(0.3, 0.38, 0.22), 0.25); if (p.mat.emissive) p.mat.emissive.setRGB(0, 0, 0); p.mat.roughness = 1; p.mat.needsUpdate = true;

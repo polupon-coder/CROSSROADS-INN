@@ -144,7 +144,7 @@ export class Casa {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     // algo más de contraste en los tonos y entre las caras al sol y a la sombra
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col.map(c => Math.max(0.015, (c - 0.3) * 1.16 + 0.3)), 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col.map(c => Math.max(0.015, (c - 0.3) * 1.16 * (this.contraste || 1) + 0.3)), 3));
     g.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
     mat.userData.suave = true;
