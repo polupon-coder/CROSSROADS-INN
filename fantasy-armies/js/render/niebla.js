@@ -6,17 +6,21 @@ const POR_TONO = { normal: 0.35, bosque: 0.6, otono: 0.55, selva: 0.75, nieve: 0
 const FUERA = 70; // metros de niebla alrededor del campo
 
 let TEX = null;
-function texturaNiebla() { // manchas suaves de niebla dibujadas en un lienzo
+function poligono(x, cx, cz, r, lados, alfa) { // mancha low-poly: abanico de triángulos con alfas distintos
+  const pts = [], a0 = Math.random() * 6.28;
+  for (let k = 0; k < lados; k++) { const a = a0 + k / lados * 6.283 + (Math.random() - 0.5) * 0.6; pts.push([cx + Math.cos(a) * r * (0.7 + Math.random() * 0.3), cz + Math.sin(a) * r * (0.7 + Math.random() * 0.3)]); }
+  for (let k = 0; k < lados; k++) {
+    const p = pts[k], q = pts[(k + 1) % lados];
+    x.fillStyle = `rgba(255,255,255,${alfa * (0.6 + Math.random() * 0.4)})`; x.beginPath(); x.moveTo(cx, cz); x.lineTo(...p); x.lineTo(...q); x.closePath(); x.fill();
+  }
+}
+function texturaNiebla() { // bancos de niebla facetados (sin degradados): manchas poligonales superpuestas
   if (TEX) return TEX;
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  for (let k = 0; k < 30; k++) {
-    const px = 50 + Math.random() * 156, pz = 50 + Math.random() * 156, r = 30 + Math.random() * 60;
-    const g = x.createRadialGradient(px, pz, 0, px, pz, r); g.addColorStop(0, 'rgba(255,255,255,0.34)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(px, pz, r, 0, 6.29); x.fill();
+  for (let k = 0; k < 9; k++) {
+    const a = Math.random() * 6.28, d = Math.random() * 55;
+    poligono(x, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 30 + Math.random() * 45, 5 + Math.floor(Math.random() * 3), 0.2);
   }
-  // borde transparente: que no se vea el cuadrado
-  const m = x.createRadialGradient(128, 128, 60, 128, 128, 128); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
-  x.globalCompositeOperation = 'destination-in'; x.fillStyle = m; x.fillRect(0, 0, 256, 256);
   TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; return TEX;
 }
 

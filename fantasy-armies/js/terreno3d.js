@@ -276,7 +276,7 @@ cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), v
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
-diffuseColor.rgb *= vMatiz < 0.0 ? mix(vec3(1.0), vec3(0.62, 0.72, 0.6), -vMatiz) : mix(vec3(1.0), vec3(1.28, 1.2, 0.96), vMatiz);
+diffuseColor.rgb *= vMatiz < 0.0 ? mix(vec3(1.0), vec3(0.56, 0.66, 0.54), -vMatiz) : mix(vec3(1.0), vec3(1.34, 1.26, 0.98), vMatiz);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
   float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -363,14 +363,14 @@ if (uCuadricula > 0.0) {
         }
     };
     for (const o of M.objetos) {
-      if (!/^(roca|piedra|arbol|casa_arbol|rocas)/.test(o.t)) continue;
+      if (!/^(roca|piedra|arbol|casa|rocas|ruina|torre|muro|estatua|plataforma)/.test(o.t)) continue;
       const b = (OBJETO[o.t]?.bloqueo || 1) * (o.s || 1);
-      sumar(o.x, o.z, b + 2.8, /^arbol|^casa_arbol/.test(o.t) ? 0.85 : 1);
+      sumar(o.x, o.z, b + 3.5, /^arbol|^casa_arbol/.test(o.t) ? 0.9 : 1);
     }
     for (let cj = 0; cj < M.gh; cj++) for (let ci = 0; ci < M.gw; ci++) {
       if (M.suelo[cj * M.gw + ci] !== 7) continue;
       let orilla = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = ci + a, v = cj + b; if (M.dentro(u, v) && M.suelo[v * M.gw + u] !== 7) orilla = true; }
-      if (orilla) sumar((ci + 0.5) * CELDA, (cj + 0.5) * CELDA, 4, 0.9);
+      if (orilla) sumar((ci + 0.5) * CELDA, (cj + 0.5) * CELDA, 5, 1);
     }
     const mat = new Float32Array(ntri * 3);
     let k = 0;
@@ -381,7 +381,8 @@ if (uCuadricula > 0.0) {
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
       const ci = Math.min(nx - 1, Math.floor(cx / paso)), cj = Math.min(nz - 1, Math.floor(cz / paso));
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, azar = (h - Math.floor(h)) * 2 - 1; // un tono por triángulo
-      const m = t === 7 || t === 8 ? 0 : cont[cj * nx + ci] * azar;
+      const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
+      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(0.3, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
       for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {

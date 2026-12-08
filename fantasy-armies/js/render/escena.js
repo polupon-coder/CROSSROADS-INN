@@ -11,6 +11,26 @@ const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d)];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
 const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
+// Polígono facetado dibujado en un lienzo: abanico de triángulos con alfas escalonados (aspecto low-poly)
+export function texFacetada(tam, lados, alfas, interior = 0.5, borde = 1) {
+  const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d'), m = tam / 2;
+  const pts = []; const a0 = Math.random() * 6.28;
+  for (let k = 0; k < lados; k++) { const a = a0 + k / lados * 6.283 + (Math.random() - 0.5) * 0.5, r = m * borde * (0.82 + Math.random() * 0.16); pts.push([m + Math.cos(a) * r, m + Math.sin(a) * r]); }
+  const ctr = pts.map(([px, py]) => [m + (px - m) * interior, m + (py - m) * interior]);
+  for (let k = 0; k < lados; k++) { // anillo exterior: dos triángulos por lado
+    const a = pts[k], b = pts[(k + 1) % lados], ca = ctr[k], cb = ctr[(k + 1) % lados];
+    for (const [t, al] of [[[a, b, ca], alfas[1]], [[b, cb, ca], alfas[1] * 0.82]]) { x.fillStyle = `rgba(255,255,255,${al * (0.85 + Math.random() * 0.15)})`; x.beginPath(); x.moveTo(...t[0]); x.lineTo(...t[1]); x.lineTo(...t[2]); x.closePath(); x.fill(); }
+    x.fillStyle = `rgba(255,255,255,${alfas[0] * (0.88 + Math.random() * 0.12)})`; x.beginPath(); x.moveTo(m, m); x.lineTo(...ca); x.lineTo(...cb); x.closePath(); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); return t;
+}
+// Geometría low-poly con un tono por cara (se ve facetada aunque el material no tenga luz)
+export function geoFacetada(geo, min = 0.72) {
+  const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, col = new Float32Array(n * 3);
+  for (let f = 0; f < n; f += 3) { const v = min + Math.random() * (1 - min); for (let k = 0; k < 3; k++) col.set([v, v, v], (f + k) * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+}
+
 export class Escena {
   constructor(contenedor, mapa) {
     this.mapa = mapa;
@@ -233,8 +253,10 @@ export class Escena {
   // ---------- efectos ----------
   // ---------- partículas (chispas, fuego, escombros) ----------
   matParticula(color) {
-    this._mp ||= {};
-    return this._mp[color] ||= new THREE.SpriteMaterial({ map: this.texBrillo(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this._mp ||= {}; this._tb ||= [0, 1, 2, 3].map(() => texFacetada(64, 5 + Math.floor(Math.random() * 3), [1, 0.75], 0.45));
+    const v = Math.floor(Math.random() * 4), k = color + '_' + v; // cuatro formas facetadas distintas, cada una girada
+    if (!this._mp[k]) { this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.3; }
+    return this._mp[k];
   }
   particula(x, y, z, color, vx, vy, vz, tam, dur, grav = 9) {
     this._parts ||= [];
@@ -256,17 +278,17 @@ export class Escena {
   }
   // Onda expansiva plana sobre el suelo
   onda(x, y, z, r, color, dur = 0.6) {
-    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.7, 1, 11), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, fog: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.3, z); this.escena.add(m);
     this.efectos.push({ m, humo: null, t: 0, dur, area: r, onda: true });
   }
 
   explosion(x, z, tipo, area, color) {
     const y = this.mapa.alturaPaso(x, z);
-    const mat = new THREE.MeshBasicMaterial({ color: tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff), transparent: true, opacity: 0.85, depthWrite: false });
-    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), mat);
+    const mat = new THREE.MeshBasicMaterial({ color: tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff), vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
+    const m = new THREE.Mesh(this.geoFx('bolaF'), mat); m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
     m.position.set(x, y + 0.5, z); this.escena.add(m);
-    const humo = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({ color: tipo === 'bala' ? 0x6b6157 : 0xddeeff, transparent: true, opacity: 0.5, depthWrite: false }));
+    const humo = new THREE.Mesh(this.geoFx('humoF'), new THREE.MeshLambertMaterial({ color: tipo === 'bala' ? 0x6b6157 : 0xddeeff, flatShading: true, transparent: true, opacity: 0.6, depthWrite: false })); humo.rotation.set(Math.random() * 6, Math.random() * 6, 0);
     humo.position.set(x, y + 0.8, z); this.escena.add(humo);
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
     const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
@@ -282,10 +304,10 @@ export class Escena {
     this.efectos = this.efectos.filter(e => {
       e.t += dt; const u = e.t / e.dur;
       if (e.onda) { if (u >= 1) { this.escena.remove(e.m); e.m.geometry.dispose(); e.m.material.dispose(); return false; } e.m.scale.setScalar(e.area * (0.15 + u)); e.m.material.opacity = 0.85 * (1 - u); return true; }
-      if (u >= 1) { this.escena.remove(e.m); this.escena.remove(e.humo); e.m.geometry.dispose(); e.humo.geometry.dispose(); return false; }
+      if (u >= 1) { this.escena.remove(e.m); this.escena.remove(e.humo); e.m.material.dispose(); e.humo.material.dispose(); return false; }
       const s = e.area * Math.min(1, u * 4) * 0.8;
       e.m.scale.setScalar(Math.max(0.01, s)); e.m.material.opacity = 0.85 * (1 - Math.min(1, u * 2.5));
-      e.humo.scale.setScalar(e.area * (0.4 + u * 0.9)); e.humo.position.y += dt * 1.2; e.humo.material.opacity = 0.5 * (1 - u);
+      e.humo.scale.setScalar(e.area * (0.4 + u * 0.9)); e.humo.position.y += dt * 1.2; e.humo.material.opacity = 0.6 * (1 - u);
       return true;
     });
   }
@@ -316,12 +338,10 @@ export class Escena {
       if (u.marcas) u.marcas.forEach((mk, k) => { mk.position.y = u.r0 + 1.2 + 0.4 * Math.sin(t * 5 + k); });
     }
   }
-  texBrillo() {
+  texBrillo() { // destello facetado: polígono con triángulos de distinto brillo (sin degradado)
     if (this._brillo) return this._brillo;
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    return (this._brillo = new THREE.CanvasTexture(c));
+    this._brillo = texFacetada(64, 7, [1, 0.78], 0.5);
+    return this._brillo;
   }
   matsFlecha(color) {
     this._mf ||= {};
@@ -510,17 +530,19 @@ export class Escena {
   geoFx(n) {
     this._gfx ||= {};
     return this._gfx[n] ||= {
-      cupula: () => new THREE.SphereGeometry(1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      tubo: () => new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0),
+      cupula: () => geoFacetada(new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0.7),
+      bolaF: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.6),
+      humoF: () => new THREE.IcosahedronGeometry(1, 1),
+      tubo: () => geoFacetada(new THREE.CylinderGeometry(1, 1, 1, 9, 2, true).translate(0, 0.5, 0), 0.7),
       cono: () => new THREE.ConeGeometry(0.35, 1, 6).translate(0, 0.5, 0),
       caja: () => new THREE.BoxGeometry(1, 1, 1),
-      anillo: () => new THREE.RingGeometry(0.82, 1, 48).rotateX(-Math.PI / 2),
-      disco: () => new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2),
-      bola: () => new THREE.SphereGeometry(1, 12, 8),
+      anillo: () => new THREE.RingGeometry(0.82, 1, 14).rotateX(-Math.PI / 2),
+      disco: () => geoFacetada(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), 0.75),
+      bola: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.65),
     }[n]();
   }
   mallaFx(geo, color, opacidad = 1) {
-    const m = new THREE.Mesh(this.geoFx(geo), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    const gf = this.geoFx(geo); const m = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ color, vertexColors: !!gf.attributes.color, transparent: true, opacity: opacidad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     m.renderOrder = 5; this.escena.add(m); return m;
   }
   quitarFx(m) { this.escena.remove(m); m.material.dispose(); }

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cargarGLB } from '../activos.js';
 
-const ENVERGADURA = 7.5, VEL = 24, ALTURA = 16, ANTES = 6, DESPUES = 6;
+const ENVERGADURA = 7.5, VEL = 13, ALTURA = 16, ANTES = 6, DESPUES = 6;
 
 export class DragonVisual {
   constructor(escena) {
@@ -51,8 +51,12 @@ export class DragonVisual {
   transformed.z *= 1.0 + 0.35 * w;
   // aleteo amplio: suben y bajan girando sobre el hombro
   float fl = sin(uAleteo);
-  transformed.y += fl * w * ${(tam.x * 0.1).toFixed(4)} * ax;
-  transformed.x *= 1.0 - 0.04 * w * abs(fl);`);
+  transformed.y += fl * w * ${(tam.x * 0.2).toFixed(4)} * ax;
+  transformed.x *= 1.0 - 0.07 * w * abs(fl);
+  // la cola ondula de lado a lado (más cuanto más lejos del cuerpo)
+  { float zc = transformed.z / ${tam.x.toFixed(4)}; float tf = smoothstep(-0.1, -0.5, zc);
+    transformed.x += sin(uAleteo * 0.45 - zc * 7.0) * tf * tf * ${(tam.x * 0.16).toFixed(4)};
+    transformed.y += sin(uAleteo * 0.3 - zc * 5.0) * tf * tf * ${(tam.x * 0.05).toFixed(4)}; }`);
         };
         mat.customProgramCacheKey = () => 'dragon';
         const m = new THREE.Mesh(geo, mat); m.castShadow = true; cuerpo.add(m);
@@ -99,7 +103,7 @@ export class DragonVisual {
     E.fx(45, u => { mat.opacity = 0.8 * (u < 0.6 ? 1 : (1 - u) / 0.4); }, () => { E.escena.remove(m); geo.dispose(); mat.dispose(); });
   }
   actualizar(t) {
-    this.aleteo.value = t * 4.2;
+    this.aleteo.value = t * 3.4; // aleteo amplio y pausado
     let activo = null;
     this.vuelos = this.vuelos.filter(v => {
       const s = t - v.t0;

@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { CELDA } from '../mapa.js';
 
 let TEX = null;
-function texturaHumo() { // bocanada redonda y difusa
+function texturaHumo() { // bocanada facetada: polígono con triángulos de distinta opacidad
   if (TEX) return TEX;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  for (let k = 0; k < 7; k++) {
-    const px = 22 + Math.random() * 20, pz = 22 + Math.random() * 20, r = 12 + Math.random() * 12;
-    const g = x.createRadialGradient(px, pz, 0, px, pz, r); g.addColorStop(0, 'rgba(255,255,255,0.85)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g; x.beginPath(); x.arc(px, pz, r, 0, 6.29); x.fill();
+  const lados = 7, pts = [], a0 = Math.random() * 6.28;
+  for (let k = 0; k < lados; k++) { const a = a0 + k / lados * 6.283 + (Math.random() - 0.5) * 0.4, r = 26 + Math.random() * 5; pts.push([32 + Math.cos(a) * r, 32 + Math.sin(a) * r]); }
+  const ctr = pts.map(([px, py]) => [32 + (px - 32) * 0.5, 32 + (py - 32) * 0.5]);
+  for (let k = 0; k < lados; k++) {
+    const p = pts[k], q = pts[(k + 1) % lados], cp = ctr[k], cq = ctr[(k + 1) % lados];
+    for (const [t, al] of [[[p, q, cp], 0.55], [[q, cq, cp], 0.45], [[[32, 32], cp, cq], 0.85]]) { x.fillStyle = `rgba(255,255,255,${al * (0.8 + Math.random() * 0.2)})`; x.beginPath(); x.moveTo(...t[0]); x.lineTo(...t[1]); x.lineTo(...t[2]); x.closePath(); x.fill(); }
   }
   TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; return TEX;
 }
