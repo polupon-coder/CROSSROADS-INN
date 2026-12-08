@@ -106,7 +106,8 @@ export class Escena {
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       for (const p of mod.partes) contrasteTropa(p.mat);
-      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat });
+      const mov = !vat && !animada && g.cat !== 'artilleria' ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat) : null;
+      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
     // anillos bajo cada soldado (color del equipo)
     const total = mundo.formaciones.reduce((s, f) => s + f.miembros.length, 0);
@@ -194,6 +195,7 @@ export class Escena {
           g.vat.ciclo[k] = m.animCiclo;
         }
         if (!g.vat) y += Math.abs(Math.sin(fase)) * 0.09 * anda;
+        if (g.mov) { const a = g.mov.datos; a[k * 3] = fase * (g.cat === 'colosos' ? 0.55 : 1); a[k * 3 + 1] = m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6); a[k * 3 + 2] = m.golpe || 0; }
         const est = g.animada ? 0 : m.golpe * m.golpe * 0.35;
         const fx = Math.sin(m.ang), fz = Math.cos(m.ang);
         tmpP.set(m.x + fx * est, y, m.z + fz * est);
@@ -214,6 +216,7 @@ export class Escena {
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
       if (g.animada) g.animada.at.needsUpdate = true;
       if (g.vat) g.vat.at.needsUpdate = true;
+      if (g.mov) g.mov.at.needsUpdate = true;
     }
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);
@@ -638,4 +641,49 @@ function contrasteTropa(mat) {
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;
+}
+
+// Movimiento de brazos, piernas y armas sin esqueleto: la tarjeta gráfica balancea las piernas al andar
+// (en la caballería, las patas delanteras contra las traseras), mece brazos y armas en sentido contrario
+// girando en el hombro, empuja el arma hacia delante al golpear y, parados, respiran levemente.
+// Cada soldado lleva su fase, cuánto anda y su golpe (atributo por instancia).
+function movimientoTropa(partes, mallas, H, n, cat) {
+  const datos = new Float32Array(n * 3), at = new THREE.InstancedBufferAttribute(datos, 3); at.setUsage(THREE.DynamicDrawUsage);
+  const k = x => (x * H).toFixed(4), cab = cat === 'caballeria', col = cat === 'colosos';
+  partes.forEach((p, i) => {
+    p.geo.setAttribute('aMov', at); mallas[i].geometry = p.geo;
+    if (p.mat.userData.mov) return; p.mat.userData.mov = true; // material compartido entre partidas: se prepara una sola vez
+    const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(mat, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMov;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+{ float u = position.y / ${H.toFixed(4)}, v = position.x / ${H.toFixed(4)}, zf = position.z / ${H.toFixed(4)};
+  float sw = sin(aMov.x) * aMov.y, sw2 = sin(aMov.x + 1.5708) * aMov.y, br = sin(aMov.x * 0.17) * (1.0 - aMov.y);
+  ${cab ? `// patas del caballo: delanteras contra traseras, y cada par alternando izquierda y derecha
+  float ladoZ = smoothstep(-0.06, 0.06, zf) * 2.0 - 1.0, ladoX = smoothstep(-0.03, 0.03, v) * 2.0 - 1.0;
+  float pata = 1.0 - smoothstep(0.2, 0.34, u);
+  transformed.z += ladoZ * ladoX * sw * pata * (0.34 - u) * ${k(0.45)};
+  transformed.y += max(0.0, ladoZ * ladoX * sw2) * pata * ${k(0.025)};
+  float arm = smoothstep(0.1, 0.17, abs(v)) * smoothstep(0.5, 0.6, u), lado = smoothstep(-0.03, 0.03, v) * 2.0 - 1.0, piv = 0.82;` :
+  `// piernas: balanceo desde la cadera, el pie levanta un poco al avanzar
+  float lado = smoothstep(-0.035, 0.035, v) * 2.0 - 1.0;
+  float pierna = 1.0 - smoothstep(0.26, 0.4, u);
+  transformed.z += lado * sw * pierna * (0.4 - u) * ${k(col ? 0.32 : 0.4)};
+  transformed.y += max(0.0, lado * sw2) * pierna * ${k(0.02)};
+  float arm = smoothstep(0.1, 0.17, abs(v)) * smoothstep(0.32, 0.44, u), piv = 0.7;`}
+  // brazos y armas: giran en el hombro, al contrario que la pierna de su lado (por encima del hombro el arma se inclina)
+  transformed.z -= lado * sw * arm * (piv - u) * ${k(0.3)};
+  transformed.z += arm * br * (piv - u) * ${k(0.03)};
+  // al golpear, brazos y arma se lanzan hacia delante
+  transformed.z += arm * aMov.z * max(0.0, u - 0.3) * ${k(0.32)};
+  transformed.y -= arm * aMov.z * max(0.0, u - piv) * ${k(0.18)};
+  // respiración del torso (parado)
+  transformed.y += br * smoothstep(0.4, 0.9, u) * ${k(0.008)};
+}`);
+    };
+    mat.customProgramCacheKey = () => 'mov' + (cab ? 'c' : col ? 'g' : '') + '|' + k0;
+    mat.needsUpdate = true;
+  });
+  return { datos, at };
 }
