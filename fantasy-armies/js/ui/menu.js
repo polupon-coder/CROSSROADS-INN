@@ -241,7 +241,7 @@ export class Menu {
       const s = stats(raza, c.id);
       const img = h('img', { class: 'mini-tropa retrato', alt: '', src: ui(`mini/mini_${raza}_${c.id}`) });
       const fila = h('div', { class: 'fila-tropa' }, img,
-        h('div', { class: 'info-tropa' }, h('b', {}, c.nombre),
+        h('div', { class: 'info-tropa' }, h('b', {}, c.nombre, s.estrella ? h('span', { class: 'estrella-tropa', title: 'Tropa destacada' }, ' ★') : ''),
           h('div', { class: 'stats' }, `${s.n} ${s.n === 1 ? 'integrante' : 'integrantes'} · salud ${R.salud(s.hp)} · ataque ${R.cinco(s.atk)} · defensa ${R.diez(s.def)} · velocidad ${R.diez(s.vel)} · alcance ${R.cinco(s.alc)} m`)),
         h('div', { class: 'coste' }, h('img', { src: ui('ico_monedas') }), c.coste),
         h('div', { class: 'contador' },

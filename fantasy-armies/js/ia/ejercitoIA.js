@@ -1,6 +1,7 @@
 // Ejército y despliegue del rival controlado por la IA: no siempre el mismo.
 // Elige una doctrina según la raza, el terreno del mapa y la dificultad, y la mezcla con lo que pide el modo.
 import { componerEjercito } from '../partida.js';
+import { RAZAS as RAZAS_D } from '../datos.js';
 
 // pesos por tipo de tropa de cada doctrina
 const DOCTRINAS = {
@@ -58,6 +59,7 @@ export function ejercitoRival({ plantillaModo, raza, dificultad, mapa, presupues
   const ruido = dificultad === 'facil' ? 0.9 : dificultad === 'dificil' ? 0.35 : 0.6;
   for (const k of new Set([...Object.keys(base), ...Object.keys(plantillaModo)])) pl[k] = (base[k] || 0) + (plantillaModo[k] || 0) * 0.5;
   for (const k in pl) pl[k] *= 1 - ruido / 2 + R() * ruido;
+  const estrella = RAZAS_D.find(x => x.id === raza)?.estrella; if (estrella) pl[estrella] = (pl[estrella] || 0) * 1.5 + 1.5; // la tropa destacada de su raza, más a menudo duplicada
   if (dificultad === 'facil') { pl.arcanistas = (pl.arcanistas || 0) * 0.4; pl.artilleria = (pl.artilleria || 0) * 0.5; } // el rival fácil usa tropas más simples
   if (dificultad === 'dificil' && rival.length) { // el difícil contrarresta el ejército del jugador
     const n = c => (rival.find(x => x.cat === c) || { n: 0 }).n, tot = rival.reduce((a, x) => a + x.n, 0) || 1;
