@@ -1,0 +1,128 @@
+// Hora del día y tiempo atmosférico de cada batalla (solo visual): mañana, mediodía, atardecer
+// o noche, y a veces lluvia, nieve o ceniza que cae. Se elige con la semilla de la partida y el
+// tono del mapa; el mapa puede fijarlos con mapa.hora y mapa.tiempo.
+import * as THREE from 'three';
+
+export const HORAS = {
+  //            sol: color, intensidad, altura (0..1)   cielo/suelo del hemisferio, intensidad   exposición  niebla
+  manana:    { sol: [0xffe2c0, 2.3, 0.55], hemi: [0xd8e6ff, 0x5a5040, 1.25], exp: 1.02, fondo: 0x1a1612 },
+  dia:       { sol: [0xfff1d6, 2.6, 0.75], hemi: [0xdfeeff, 0x5a5040, 1.3],  exp: 1.05, fondo: 0x0e0c0a },
+  atardecer: { sol: [0xff9452, 2.5, 0.28], hemi: [0xf2b48c, 0x45302c, 0.92], exp: 0.97, fondo: 0x24140c },
+  noche:     { sol: [0x9fb6ff, 1.25, 0.6], hemi: [0x6f86c4, 0x262838, 0.95], exp: 1.08, fondo: 0x070a14 },
+};
+const TIEMPOS = ['despejado', 'lluvia', 'nieve', 'ceniza'];
+
+function rnd(semilla) { let s = (semilla >>> 0) || 7; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function elegir(r, pesos) { const t = Object.values(pesos).reduce((a, b) => a + b, 0); let x = r() * t; for (const [k, v] of Object.entries(pesos)) { if ((x -= v) < 0) return k; } return Object.keys(pesos)[0]; }
+
+export function elegirClima(mapa, semilla) {
+  const r = rnd((semilla || 1) * 2654435761 + (mapa.ancho | 0) * 97);
+  const tono = mapa.tono || 'normal';
+  const hora = HORAS[mapa.hora] ? mapa.hora : elegir(r, { dia: 4, manana: 2, atardecer: 2.5, noche: 1.5 });
+  let pesos;
+  if (tono === 'nieve') pesos = { despejado: 4, nieve: 6 };
+  else if (tono === 'volcanico' || tono === 'ceniza') pesos = { despejado: 4, ceniza: 6 };
+  else if (tono === 'arena') pesos = { despejado: 1 };
+  else if (tono === 'selva') pesos = { despejado: 5, lluvia: 5 };
+  else pesos = { despejado: 7, lluvia: 3 };
+  const tiempo = TIEMPOS.includes(mapa.tiempo) ? mapa.tiempo : elegir(r, pesos);
+  return { hora, tiempo };
+}
+
+// textura de copo / ascua: un pequeño triángulo facetado
+let TEX = null;
+function texCopo() {
+  if (TEX) return TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.beginPath(); x.moveTo(16, 3); x.lineTo(29, 27); x.lineTo(3, 25); x.closePath(); x.fill();
+  x.fillStyle = 'rgba(200,210,230,1)'; x.beginPath(); x.moveTo(16, 3); x.lineTo(29, 27); x.lineTo(16, 18); x.closePath(); x.fill();
+  TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; return TEX;
+}
+
+export class Clima {
+  constructor(escena, semilla) {
+    this.E = escena; const M = escena.mapa;
+    const { hora, tiempo } = this.elegido = elegirClima(M, semilla);
+    this.hora = hora; this.tiempo = tiempo;
+    this.luz(hora, tiempo);
+    escena.clima = this;
+    escena.envK = { noche: 0.5, atardecer: 0.8, manana: 0.9, dia: 1 }[hora] * (tiempo === 'despejado' ? 1 : 0.85); // reflejo del cielo en las tropas
+    if (tiempo !== 'despejado') this.precipitacion(tiempo);
+    this.tRayo = 6 + Math.random() * 10;
+  }
+
+  luz(hora, tiempo) {
+    const E = this.E, M = E.mapa, H = HORAS[hora];
+    const nublado = tiempo === 'lluvia' ? 0.62 : tiempo === 'nieve' ? 0.8 : tiempo === 'ceniza' ? 0.75 : 1;
+    const sol = E.sol, hemi = E.escena.children.find(o => o.isHemisphereLight);
+    sol.color.setHex(H.sol[0]); sol.intensity = H.sol[1] * nublado;
+    if (tiempo === 'ceniza') sol.color.lerp(new THREE.Color(0xff9a6a), 0.35);
+    // dirección: el sol bajo del atardecer da sombras largas
+    const alt = H.sol[2], cx = M.ancho / 2, cz = M.alto / 2;
+    const az = hora === 'atardecer' ? -2.3 : hora === 'manana' ? 2.6 : -2.1;
+    const dist = 150, hor = Math.cos(alt * Math.PI / 2) * dist, ver = Math.max(35, Math.sin(alt * Math.PI / 2) * dist);
+    sol.position.set(cx + Math.cos(az) * hor, ver, cz + Math.sin(az) * hor);
+    sol.target.position.set(cx, 0, cz);
+    if (hemi) {
+      hemi.color.setHex(H.hemi[0]); hemi.groundColor.setHex(H.hemi[1]);
+      hemi.intensity = H.hemi[2] * (nublado < 1 ? 1.08 : 1);
+      if (tiempo === 'lluvia') hemi.color.lerp(new THREE.Color(0xb0bccb), 0.5);
+      this.hemi = hemi; this.hemiBase = hemi.intensity;
+    }
+    E.renderer.toneMappingExposure = H.exp * (nublado < 1 ? 1.04 : 1);
+    const fondo = new THREE.Color(H.fondo);
+    if (tiempo === 'lluvia') fondo.lerp(new THREE.Color(0x1c2128), 0.6);
+    E.escena.background = fondo; E.escena.fog.color.copy(fondo);
+  }
+
+  precipitacion(tipo) {
+    const E = this.E;
+    this.tipo = tipo;
+    const N = tipo === 'lluvia' ? 2600 : tipo === 'nieve' ? 1800 : 900;
+    this.N = N; this.caja = 1; // se escala con la distancia de la cámara
+    const pos = new Float32Array(N * (tipo === 'lluvia' ? 6 : 3));
+    this.p = new Float32Array(N * 3); this.v = new Float32Array(N);
+    for (let i = 0; i < N; i++) { this.p[i * 3] = Math.random() - 0.5; this.p[i * 3 + 1] = Math.random(); this.p[i * 3 + 2] = Math.random() - 0.5; this.v[i] = 0.75 + Math.random() * 0.5; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    let obj;
+    if (tipo === 'lluvia') obj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xc8d6e8, transparent: true, opacity: 0.32, depthWrite: false, fog: false }));
+    else obj = new THREE.Points(g, new THREE.PointsMaterial({ map: texCopo(), color: tipo === 'nieve' ? 0xffffff : 0xffa060, size: tipo === 'nieve' ? 1.1 : 0.8, transparent: true, opacity: tipo === 'nieve' ? 0.9 : 0.85, alphaTest: 0.2, depthWrite: false, fog: false, blending: tipo === 'ceniza' ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    obj.frustumCulled = false; obj.renderOrder = 6;
+    this.obj = obj; E.escena.add(obj);
+    this.viento = [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5];
+  }
+
+  // centro: punto del suelo al que mira la cámara; dist: distancia de la cámara
+  actualizar(dt, centro, dist) {
+    dt = Math.min(dt, 0.1);
+    // relámpagos en noches de lluvia (y algún día de tormenta)
+    if (this.tipo === 'lluvia' && this.hemi) {
+      this.tRayo -= dt;
+      if (this.tRayo <= 0) { this.flash = 0.35; this.tRayo = 7 + Math.random() * 14; }
+      if (this.flash > 0) { this.flash -= dt; const k = this.flash > 0.22 || (this.flash > 0.08 && this.flash < 0.14) ? 1.9 : 0; this.hemi.intensity = this.hemiBase * (1 + k); }
+      else this.hemi.intensity = this.hemiBase;
+    }
+    if (!this.obj || !centro) return;
+    const W = Math.max(60, dist * 0.9), Hh = Math.max(30, dist * 0.45), y0 = this.E.mapa.altura(Math.min(Math.max(centro.x, 0), this.E.mapa.ancho), Math.min(Math.max(centro.z, 0), this.E.mapa.alto)) - 2;
+    const p = this.p, a = this.obj.geometry.attributes.position.array, N = this.N;
+    const vy = this.tipo === 'lluvia' ? 1.1 : this.tipo === 'nieve' ? 0.09 : 0.06; // fracción de la altura de la caja por segundo
+    const t = (this._t = (this._t || 0) + dt);
+    const largo = Math.max(1.2, dist * 0.012);
+    for (let i = 0; i < N; i++) {
+      const k = i * 3;
+      p[k + 1] -= vy * this.v[i] * dt * (this.tipo === 'lluvia' ? 1 : 30 / Hh * 1.6);
+      p[k] += (this.viento[0] * (this.tipo === 'lluvia' ? 0.08 : 0.03) + (this.tipo !== 'lluvia' ? Math.sin(t * 1.3 + i) * 0.004 : 0)) * dt * 10;
+      p[k + 2] += this.viento[1] * (this.tipo === 'lluvia' ? 0.08 : 0.03) * dt * 10;
+      if (p[k + 1] < 0) { p[k + 1] += 1; p[k] = Math.random() - 0.5; p[k + 2] = Math.random() - 0.5; }
+      if (p[k] < -0.5) p[k] += 1; else if (p[k] > 0.5) p[k] -= 1;
+      if (p[k + 2] < -0.5) p[k + 2] += 1; else if (p[k + 2] > 0.5) p[k + 2] -= 1;
+      const x = centro.x + p[k] * W, y = y0 + p[k + 1] * Hh, z = centro.z + p[k + 2] * W;
+      if (this.tipo === 'lluvia') {
+        const j = i * 6; a[j] = x; a[j + 1] = y; a[j + 2] = z;
+        a[j + 3] = x - this.viento[0] * largo * 0.3; a[j + 4] = y + largo; a[j + 5] = z - this.viento[1] * largo * 0.3;
+      } else { a[k] = x; a[k + 1] = y; a[k + 2] = z; }
+    }
+    if (this.tipo !== 'lluvia') this.obj.material.size = (this.tipo === 'nieve' ? 1.1 : 0.8) * Math.max(1, dist / 110);
+    this.obj.geometry.attributes.position.needsUpdate = true;
+  }
+}

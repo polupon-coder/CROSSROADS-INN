@@ -2,7 +2,10 @@
 // sobre revoco, piso alto volado, tejado de tejas sueltas y chimenea. Low-poly facetado con color
 // por vértice (una cara, un tono). La puerta mira a +z; la boca de la chimenea es el punto más alto.
 import * as THREE from 'three';
-import { PROCEDURALES } from './activos.js';
+import { PROCEDURALES, textura } from './activos.js';
+
+let GRANO = null;
+function granoComun() { return GRANO ||= textura('tex/granito_claro.webp'); }
 
 function azar(sem) { let s = sem >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
@@ -148,8 +151,19 @@ export class Casa {
     g.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
     mat.userData.suave = true;
-    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.12; reflectedLight.indirectDiffuse *= 0.84;'); };
-    mat.customProgramCacheKey = () => 'casaProc';
+    // grano de piedra muy suave (proyección triplanar): el mismo pincelado que llevan las rocas y los árboles
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.tGrano = { value: granoComun() };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosG = transformed;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG;\nuniform sampler2D tGrano;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 nG = abs(normalize(cross(dFdx(vPosG), dFdy(vPosG))));
+  vec2 uvG = nG.x > nG.y && nG.x > nG.z ? vPosG.zy : nG.y > nG.z ? vPosG.xz : vPosG.xy;
+  float g = dot(texture(tGrano, uvG * 0.16, 1.2).rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb *= 1.0 + (g - 0.41) * 2.0; }`)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.12; reflectedLight.indirectDiffuse *= 0.84;');
+    };
+    mat.customProgramCacheKey = () => 'casaProc2';
     return [{ geo: g, mat }];
   }
 }

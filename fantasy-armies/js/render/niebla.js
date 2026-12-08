@@ -31,7 +31,10 @@ export class Niebla {
     if (!this.n) return;
     this.grupo = new THREE.Group(); escena.escena.add(this.grupo);
     const a = Math.random() * 6.28; this.viento = [Math.cos(a) * 0.9, Math.sin(a) * 0.9]; // m/s
-    const color = M.tono === 'nieve' ? 0xeef2f8 : M.tono === 'volcanico' ? 0xb08a6e : M.tono === 'selva' || M.tono === 'bosque' ? 0xdfe8dc : 0xeceae4;
+    const color = new THREE.Color(M.tono === 'nieve' ? 0xeef2f8 : M.tono === 'volcanico' ? 0xb08a6e : M.tono === 'selva' || M.tono === 'bosque' ? 0xdfe8dc : 0xeceae4);
+    const hora = escena.clima && escena.clima.hora; // la niebla toma el color de la luz del momento
+    if (hora === 'noche') color.multiply(new THREE.Color(0x5d6a8c)); else if (hora === 'atardecer') color.multiply(new THREE.Color(0xf0c4a4)); else if (hora === 'manana') color.multiply(new THREE.Color(0xf6ead8));
+    if (escena.clima && escena.clima.tiempo === 'lluvia') { color.multiplyScalar(0.8); this.n = Math.min(1, this.n + 0.2); }
     const W = M.ancho + FUERA * 2, H = M.alto + FUERA * 2;
     const cuantos = Math.round(W * H / 900 * (0.45 + this.n * 0.8)); // repartidos por el campo y su alrededor
     for (let k = 0; k < cuantos; k++) {

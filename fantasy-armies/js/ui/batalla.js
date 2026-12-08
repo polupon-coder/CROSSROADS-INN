@@ -6,10 +6,11 @@ import { Escena } from '../render/escena.js';
 import { DragonVisual } from '../render/dragon.js';
 import { Fauna } from '../render/fauna.js';
 import { Niebla } from '../render/niebla.js';
+import { Clima } from '../render/clima.js';
 import { Humo } from '../render/humo.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
-import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA } from '../datos.js';
+import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO } from '../datos.js';
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
@@ -83,6 +84,7 @@ export class Batalla {
     if (cargaPrevia) this.raiz.append(cargaPrevia);
     else this.raiz.insertAdjacentHTML('beforeend', '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>');
     this.escena = new Escena(vista, this.mapa);
+    this.clima = new Clima(this.escena, this.mundo.semilla); // hora del día y tiempo de esta batalla
     await this.escena.cargar();
     await this.escena.prepararTropas(this.mundo);
     this.cam = new CamaraRTS(this.escena.camara, this.escena.lienzo, this.mapa);
@@ -189,6 +191,7 @@ export class Batalla {
     if (this.dragon) this.dragon.actualizar(this.mundo.t);
     (this.fauna ||= new Fauna(this.escena)).actualizar(dt, this.mundo);
     (this.niebla ||= new Niebla(this.escena)).actualizar(dt);
+    if (this.clima && this.cam) this.clima.actualizar(dt, this.cam.obj, this.cam.dist);
     (this.humo ||= new Humo(this.escena)).actualizar(dt);
     this.escena.terreno.actualizarHuellas(dt, this.mundo); // rastro de las tropas en el suelo // fauna, niebla y humo: vida de ambiente
     this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
@@ -267,6 +270,8 @@ export class Batalla {
         h('li', {}, h('kbd', {}, 'G'), ': seleccionar general · ', h('kbd', {}, 'H'), ': habilidad del general'),
         h('li', {}, h('kbd', {}, 'M'), ': mapa'),
         h('li', {}, 'Doble clic en una unidad: centrar la cámara')),
+      h('h3', {}, 'El terreno'),
+      h('ul', { class: 'lista-ayuda' }, ...REGLAS_TERRENO.map(r => { const t = tr(r), i = t.indexOf(':'); return h('li', {}, h('b', {}, t.slice(0, i)), t.slice(i)); })),
       h('h3', {}, 'Diamantes'),
       h('p', {}, 'La primera tropa que pasa por encima de un diamante lo gana. Púlsalo en la barra de la izquierda y luego el punto del mapa.'),
       h('ul', { class: 'lista-ayuda' }, ...GEMAS.map(g => h('li', {}, h('i', { class: 'gema-icono', style: `--c:${g.color}` }), h('b', {}, g.nombre), ' · ', claseGema(g), ': ', g.desc))),
@@ -783,7 +788,7 @@ export class Batalla {
     });
     m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z), TONO_TROPA[s.f?.cat] || 1));
-    m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a')); sonido('magia', vol(x, z) * 0.5); });
+    m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a'), true); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
@@ -809,6 +814,7 @@ export class Batalla {
     this.pausa = false;
     if (this.finMostrado) return; this.finMostrado = true;
     const gano = this.tipo === 'local' ? r.ganador != null : r.ganador === this.equipo, empate = r.ganador == null;
+    this.escena.celebrar(r.ganador ?? null, this.mundo);
     sonido(gano ? 'fanfarria' : empate ? 'bandera' : 'derrota');
     const m = this.mundo;
     const M = this.partida.modo.constructor;

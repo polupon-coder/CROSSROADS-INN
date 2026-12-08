@@ -119,7 +119,7 @@ export class Escena {
       const h = alturaModelo(g.raza, g.cat);
       const mod = ANIMADOS[g.clave] ? await modeloAnimado(g.clave, { altura: h }) : await modelo(g.clave, { altura: h });
       const mallas = mod.partes.map(p => {
-        if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.45; p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
+        if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.45 * (this.envK ?? 1); p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
         im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -219,12 +219,26 @@ export class Escena {
         }
         if (!g.vat) y += Math.abs(Math.sin(fase)) * 0.09 * anda;
         if (g.mov) { const a = g.mov.datos; a[k * 3] = fase * (g.cat === 'colosos' ? 0.55 : 1); a[k * 3 + 1] = m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6); a[k * 3 + 2] = m.golpe || 0; }
+        // fin de la batalla: los vencedores saltan y alzan las armas; los vencidos hincan la rodilla
+        let incl = 0, esc = 1;
+        const cel = this.celebracion;
+        if (cel) {
+          const u = t - cel.t0 - (m.id % 7) * 0.09;
+          if (cel.g != null && f.equipo === cel.g) {
+            const s = Math.sin(u * 5.2 + m.id * 1.7);
+            if (u > 0) { y += Math.max(0, s) * (g.cat === 'colosos' || g.cat === 'artilleria' ? 0.25 : 0.85); m.golpe = Math.max(0, Math.sin(u * 7 + m.id)); incl = -Math.max(0, s) * 0.12; }
+          } else if (cel.g != null) {
+            const k = Math.min(1, Math.max(0, u) / 0.8);
+            y -= 0.32 * k * (g.alto || 2) / 2; incl = 0.38 * k; esc = 1 - 0.12 * k; m.golpe = 0;
+          }
+        }
         const est = g.animada ? 0 : m.golpe * m.golpe * 0.35;
         const fx = Math.sin(m.ang), fz = Math.cos(m.ang);
         tmpP.set(m.x + fx * est, y, m.z + fz * est);
         tmpQ.setFromAxisAngle(EJE_Y, m.ang + Math.sin(fase) * 0.04 * anda);
         if (m.golpe > 0 && !g.animada) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, m.golpe * 0.12));
-        tmpE.set(1, 1, 1);
+        if (incl) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, incl));
+        tmpE.set(1, esc, 1);
         tmpM.compose(tmpP, tmpQ, tmpE);
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
         // anillo
@@ -311,7 +325,7 @@ export class Escena {
     this.efectos.push({ m, humo: null, t: 0, dur, area: r, onda: true });
   }
 
-  explosion(x, z, tipo, area, color) {
+  explosion(x, z, tipo, area, color, sinRomper) {
     const y = this.mapa.alturaPaso(x, z);
     const mat = new THREE.MeshBasicMaterial({ color: tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff), vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
     const m = new THREE.Mesh(this.geoFx('bolaF'), mat); m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
@@ -320,7 +334,7 @@ export class Escena {
     humo.position.set(x, y + 0.8, z); this.escena.add(humo);
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
     const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
-    for (const o of this.terreno.romperCerca?.(x, z, area * 1.3) || []) { // casas y árboles derribados por la explosión
+    for (const o of (!sinRomper && this.terreno.romperCerca?.(x, z, area * 1.3)) || []) { // casas y árboles derribados por la explosión
       const yo = this.mapa.altura(o.x, o.z);
       this.escombros(o.x, yo, o.z, o.casa ? 26 : 10, o.casa ? 0x7a6a58 : 0x5a4a32);
       for (let k = 0; k < (o.casa ? 10 : 4); k++) { const a = Math.random() * 6.28; this.particula(o.x + Math.cos(a) * 2, yo + 1, o.z + Math.sin(a) * 2, 0x9a8f84, Math.cos(a) * 2, 2 + Math.random() * 2, Math.sin(a) * 2, 3 + Math.random() * 2, 1.6, -0.5); }
@@ -559,6 +573,20 @@ export class Escena {
     if (this._tem) { this._tem.t += dt; if (this._tem.t >= this._tem.dur) this._tem = null; }
     if (!this._fx) return;
     this._fx = this._fx.filter(f => { f.t += dt; const u = Math.min(1, f.t / f.dur); if (f.paso) f.paso(u, dt); if (u >= 1) { if (f.fin) f.fin(); return false; } return true; });
+  }
+  // animación final: vencedores celebran, vencidos se rinden; destellos dorados sobre el ejército ganador
+  celebrar(ganador, mundo) {
+    this.celebracion = { g: ganador, t0: this.reloj };
+    for (const f of mundo.formaciones) for (const m of f.miembros) m.rapidez = 0;
+    if (ganador == null) return;
+    const vivos = mundo.formaciones.filter(f => f.equipo === ganador && f.viva);
+    let n = 0;
+    const lanzar = () => {
+      if (++n > 6 || !this.celebracion) return;
+      for (const f of vivos) { const y = this.mapa.alturaPaso(f.centro.x, f.centro.z); this.chispas(f.centro.x, y + 3, f.centro.z, 0xffd36a, 10, 5, 0.9, 0.9); }
+      setTimeout(lanzar, 700);
+    };
+    setTimeout(lanzar, 300);
   }
   temblor(fuerza = 0.8, dur = 0.5) { const s = this._tem; if (!s || s.f * (1 - s.t / s.dur) < fuerza) this._tem = { f: fuerza, dur, t: 0 }; }
   geoFx(n) {

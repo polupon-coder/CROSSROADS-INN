@@ -6,6 +6,13 @@ export function idioma() { return lang; }
 export function cambiarIdioma(l) { lang = l; try { localStorage.setItem('fa_idioma', l); } catch (e) {} document.documentElement.lang = l; }
 
 const EN = {
+  'Las tropas enemigas se ven en todo el mapa salvo cuando se esconden en el bosque.': 'Enemy troops are visible across the whole map unless they hide in a forest.',
+  'El terreno': 'Terrain',
+  'Altura: desde arriba los arqueros, magos y cañones disparan un 20% más lejos y hacen hasta un 32% más de daño (+4% por metro). Disparar cuesta arriba resta un 12%. En cuerpo a cuerpo, quien golpea desde arriba hace +15%.': 'Height: from above, archers, mages and cannons shoot 20% farther and deal up to 32% more damage (+4% per metre). Shooting uphill deals 12% less. In melee, striking from above deals +15%.',
+  'Bosque: las tropas dentro solo se ven de cerca o cuando disparan, ideal para emboscadas. Las flechas fallan un 35% más y los hechizos hacen un 20% menos. Los silvanos defienden un 20% mejor entre árboles.': 'Forest: troops inside are only seen up close or when they shoot, ideal for ambushes. Arrows miss 35% more and spells deal 20% less. Sylvans defend 20% better among trees.',
+  'Casas: una casa intacta entre el tirador y tus tropas las cubre: las flechas hacen un 55% menos y los hechizos un 40% menos. Las explosiones de cañón y magia derriban las casas y la cobertura desaparece.': 'Houses: an intact house between the shooter and your troops covers them: arrows deal 55% less and spells 40% less. Cannon and magic explosions knock houses down and the cover is lost.',
+  'Puentes y vados: quien combate sobre un puente o con el agua por las rodillas defiende un 30% peor y golpea un 15% más flojo. Cruza rápido o espera al enemigo al otro lado.': 'Bridges and fords: units fighting on a bridge or knee-deep in water defend 30% worse and strike 15% weaker. Cross fast or wait for the enemy on the other side.',
+  'Caminos aceleran la marcha; pantano y roca la frenan; el agua profunda y la lava solo se cruzan por puentes.': 'Roads speed up marching; swamp and rock slow it down; deep water and lava can only be crossed by bridges.',
   'No tendría efecto': 'It would have no effect', 'Entendido': 'Got it', 'Ataques especiales': 'Special attacks',
   'Ninguna de tus tropas está herida en esa zona.': 'None of your troops is wounded in that area.', 'No hay tropas tuyas en esa zona para proteger.': 'There are none of your troops in that area to protect.',
   'No hay enemigos en esa zona: el diamante se desperdiciaría.': 'There are no enemies in that area: the diamond would be wasted.', 'No hay enemigos en esa zona: el ataque se desperdiciaría.': 'There are no enemies in that area: the attack would be wasted.',

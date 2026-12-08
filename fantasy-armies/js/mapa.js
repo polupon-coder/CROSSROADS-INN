@@ -53,6 +53,7 @@ export class Mapa {
     if (!this.dentro(i, j)) return SUELOS[0];
     return SUELOS[this.suelo[j * this.gw + i]] || SUELOS[0];
   }
+  enPuente(x, z) { const [i, j] = this.celdaDe(x, z); return !!(this.dentro(i, j) && this.esPuente && this.esPuente[j * this.gw + i]); }
   transitable(x, z) {
     const [i, j] = this.celdaDe(x, z);
     if (!this.dentro(i, j)) return false;
@@ -139,7 +140,7 @@ export class Mapa {
     }
     // Los puentes vuelven a abrir el paso aunque haya objetos encima.
     for (let k = 0; k < gw * gh; k++) if (pu[k]) b[k] = 0;
-    this.bloqueo = b; this.esPuente = pu;
+    this.bloqueo = b; this.esPuente = pu; this._reg = null;
     return b;
   }
   recorrerRect(p, fn) {
@@ -167,6 +168,45 @@ export class Mapa {
       for (let k = 1; k < n; k++) if (!this.transitable(cx + (s.x - cx) * k / n, cz + (s.z - cz) * k / n)) return false;
     }
     return true;
+  }
+
+  // Zonas conectadas a pie (una meseta sin rampa o el fondo de un cráter son zonas aparte).
+  regionDe(x, z) {
+    const { gw, gh } = this;
+    if (!this._reg) {
+      const reg = this._reg = new Int32Array(gw * gh).fill(-1), cola = new Int32Array(gw * gh);
+      let n = 0;
+      for (let k = 0; k < gw * gh; k++) {
+        if (reg[k] >= 0 || this.bloqueo[k]) continue;
+        let a = 0, b = 0; cola[b++] = k; reg[k] = n;
+        while (a < b) {
+          const c = cola[a++], ci = c % gw, cj = (c / gw) | 0;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const ni = ci + di, nj = cj + dj; if (ni < 0 || nj < 0 || ni >= gw || nj >= gh) continue;
+            const q = nj * gw + ni; if (reg[q] < 0 && !this.bloqueo[q]) { reg[q] = n; cola[b++] = q; }
+          }
+        }
+        n++;
+      }
+    }
+    const [i, j] = this.celdaDe(x, z);
+    return this.dentro(i, j) ? this._reg[j * gw + i] : -1;
+  }
+  // Punto libre más cercano que esté en la zona indicada (alcanzable a pie).
+  puntoEnRegion(x, z, reg) {
+    const p = this.puntoLibre(x, z);
+    if (reg < 0 || this.regionDe(p.x, p.z) === reg) return p;
+    const [ci, cj] = this.celdaDe(x, z);
+    for (let r = 1; r < 60; r++) {
+      let mejor = null, md = Infinity;
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
+        if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r || !this.dentro(i, j) || this._reg[j * this.gw + i] !== reg) continue;
+        const px = (i + 0.5) * CELDA, pz = (j + 0.5) * CELDA, d = (px - x) ** 2 + (pz - z) ** 2;
+        if (d < md) { md = d; mejor = { x: px, z: pz }; }
+      }
+      if (mejor) return mejor;
+    }
+    return p;
   }
 
   // Punto transitable más cercano (búsqueda en anillos).
@@ -210,6 +250,7 @@ export class Mapa {
       ...(this.contrasteArboles ? { contrasteArboles: this.contrasteArboles } : {}),
       ...(this.puentesPropios ? { puentesPropios: true } : {}),
       ...(this.agua ? { agua: this.agua } : {}),
+      ...(this.hora ? { hora: this.hora } : {}), ...(this.tiempo ? { tiempo: this.tiempo } : {}),
     };
   }
   static desdeJSON(d) {
@@ -232,6 +273,7 @@ export class Mapa {
     m.tinteArboles = d.tinteArboles || null; // multiplica el color de los árboles
     m.contraste = d.contraste ?? null; // contraste de matices del suelo (1 = normal)
     m.agua = d.agua || null; // color del agua ('lila')
+    m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla
     m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();

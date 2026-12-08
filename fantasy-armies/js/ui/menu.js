@@ -1,6 +1,6 @@
 // Menús: portada, selección de modo, configuración de la partida y composición del ejército.
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
-import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, OBJETO, stats, modeloDe } from '../datos.js';
+import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, OBJETO, stats, modeloDe, REGLAS_TERRENO } from '../datos.js';
 import { MODOS } from '../modos/registro.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
@@ -97,10 +97,10 @@ export class Menu {
         h('ul', {},
           h('li', {}, 'Los ataques por el flanco hacen +30% de daño, y por la retaguardia +60%.'),
           h('li', {}, 'La caballería que llega lanzada carga con mucha más fuerza, pero los lanceros de frente la frenan y la castigan.'),
-          h('li', {}, 'Desde una posición elevada se golpea más fuerte y se dispara más lejos.'),
-          h('li', {}, 'En el bosque las tropas se ocultan (solo se ven de cerca) y esquivan parte de los proyectiles. Los caminos aceleran la marcha; el pantano la frena; el agua profunda no se puede cruzar salvo por puentes.'),
           h('li', {}, 'La formación dispersa reduce el daño de la artillería y la magia de área.'),
-          h('li', {}, 'Las tropas enemigas se ven siempre en todo el mapa.')),
+          h('li', {}, 'Las tropas enemigas se ven en todo el mapa salvo cuando se esconden en el bosque.')),
+        h('h3', {}, 'El terreno'),
+        h('ul', {}, ...REGLAS_TERRENO.map(r => { const t = tr(r), i = t.indexOf(':'); return h('li', {}, h('b', {}, t.slice(0, i)), t.slice(i)); })),
         h('h3', {}, 'Diamantes'),
         h('p', {}, 'Por el campo hay 7 diamantes. La primera tropa que pasa por encima de uno lo gana para su ejército. Se usa una vez: púlsalo en la barra de la izquierda y luego el punto del mapa. Los de ataque dañan al enemigo; los de defensa ayudan a tus tropas.'),
         h('ul', {}, ...GEMAS.map(g => h('li', {}, h('b', {}, g.nombre), ' (', claseGema(g), '): ', g.desc))),

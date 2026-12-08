@@ -715,6 +715,22 @@ const TINTE = { roca_orca_oscura: [0.42, 0.38, 0.4], roca_alta: BEIGE, roca_alta
 const tintados = new Set();
 // Viento: las copas de los árboles se mecen ligeramente.
 export const VIENTO = { value: 0 };
+// Estilo común con los modelos hechos por código: la textura pintada se lee con menos detalle
+// (mipmap más bajo), como manchas de color por cara, en lugar del pincelado fino del asset.
+function suavizarTextura(mat, bias) {
+  if (!mat.map || mat.userData.estilo) return; mat.userData.estilo = true;
+  const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#undef texture2D
+#define texture2D(s, uv) texture(s, uv, ${bias.toFixed(1)})
+#include <map_fragment>
+#undef texture2D
+#define texture2D texture`);
+  };
+  mat.customProgramCacheKey = () => k0 + '|est' + bias;
+  mat.needsUpdate = true;
+}
 function mecer(mat) {
   if (mat.userData.mece) return; mat.userData.mece = true;
   mat.onBeforeCompile = sh => {
@@ -847,6 +863,7 @@ export async function modeloObjeto(t) {
   if (/^hogar_silvano/.test(t) && !mod.conCopa) await copaDeArbol(mod);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
+  if (/^(roca|rocas|arbol|planta)/.test(t)) for (const p of mod.partes) suavizarTextura(p.mat, /^(arbol|planta)/.test(t) ? 1.6 : 0.9); // mismo estilo que los modelos propios
   if (/^planta_(base|01)/.test(t)) for (const p of mod.partes) { if (p.mat.userData.apagado) continue; p.mat.color.multiplyScalar(0.62); p.mat.color.lerp(new THREE.Color(0.3, 0.38, 0.22), 0.25); if (p.mat.emissive) p.mat.emissive.setRGB(0, 0, 0); p.mat.roughness = 1; p.mat.needsUpdate = true;
     if (!p.mat.userData.apagado) { p.mat.userData.apagado = true; const prev = p.mat.onBeforeCompile, k0 = p.mat.customProgramCacheKey ? p.mat.customProgramCacheKey() : '';
       p.mat.onBeforeCompile = (sh, rr) => { if (prev) prev.call(p.mat, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.24, 0.3, 0.17), mix(vec3(l), c, 0.6), 0.5); }'); };

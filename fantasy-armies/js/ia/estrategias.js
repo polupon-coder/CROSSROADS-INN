@@ -44,7 +44,42 @@ export class EstrategiaAniquilacion {
       const lado = k % 2 === 0 ? 1 : -1, l = lado * (Math.max(anchoFrente, 20) / 2 + 14 + Math.floor(k / 2) * 12);
       f._puesto = m.puntoLibre(frente.x + rx * l + fx * 4, frente.z + rz * l + fz * 4);
     });
+    // en difícil, la tropa de choque del extremo rodea al enemigo por una ruta alternativa
+    if (ia.dif.experto && enem.length && cac.length > 2 && !op.sinFlanqueo) {
+      const ext = cac[cac.length - 1], ec = ia.centroide(enem), d = ia.dist(ext.centro, ec);
+      if (d > 30 && d < 80 && !ext.enCombate) {
+        const w = Math.max(...enem.map(g => g.anchura())) / 2 + 26;
+        const p = m.puntoEnRegion(ec.x + rx * w - fx * 6, ec.z + rz * w - fz * 6, m.regionDe(ext.centro.x, ext.centro.z));
+        if (Math.abs((p.x - ec.x) * rx + (p.z - ec.z) * rz) > w * 0.6) ext._puesto = p, ext._flanco = true;
+      } else ext._flanco = false;
+    }
+    for (const f of tropas) f._puesto = this.ajustarPuesto(f, f._puesto, fx, fz);
     for (const f of tropas) this.actuar(f, enem, dir, op);
+  }
+
+  // Lee el terreno: el puesto debe ser alcanzable a pie; los tiradores buscan altura (o bosque);
+  // nadie espera al enemigo sobre un puente o un vado.
+  ajustarPuesto(f, p, fx, fz) {
+    if (!p) return p;
+    const ia = this.ia, m = ia.mundo.mapa, reg = m.regionDe(f.centro.x, f.centro.z);
+    p = m.puntoEnRegion(p.x, p.z, reg);
+    const malo = q => m.enPuente(q.x, q.z) || m.tipoSuelo(q.x, q.z).clave === 'pantano';
+    if (f.esDistancia && ia.dif.id !== 'facil') {
+      const valor = q => m.altura(q.x, q.z) + (f.cat === 'arqueros' && m.tipoSuelo(q.x, q.z).clave === 'bosque' ? 0.8 : 0) - (malo(q) ? 5 : 0);
+      let mejor = p, mv = valor(p) + 1;
+      for (const r of [7, 13]) for (let k = 0; k < 10; k++) {
+        const a = k / 10 * Math.PI * 2, q = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r };
+        if (!m.transitable(q.x, q.z) || m.regionDe(q.x, q.z) !== reg) continue;
+        const v = valor(q) - r * 0.04 - Math.max(0, -(Math.cos(a) * fx + Math.sin(a) * fz)) * 0.4; // sin retroceder demasiado
+        if (v > mv) { mv = v; mejor = q; }
+      }
+      return mejor;
+    }
+    for (let k = 1; k <= 6 && malo(p); k++) { // retroceder hasta tierra firme
+      const q = m.puntoLibre(p.x - fx * 4 * k, p.z - fz * 4 * k);
+      if (!malo(q) && m.regionDe(q.x, q.z) === reg) return q;
+    }
+    return p;
   }
 
   // Decide para una formación: atacar, retroceder (si es tirador acosado) o ir a su puesto.

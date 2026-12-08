@@ -294,3 +294,12 @@ export const POSTURAS = [
   { id: 'defensiva', nombre: 'Defensiva', desc: 'Combate lo que llega y vuelve a su puesto.' },
   { id: 'mantener', nombre: 'Mantener', desc: 'No se mueve; solo combate en su sitio.' },
 ];
+
+// Efectos tácticos del terreno (se explican en las reglas y en la ayuda de la batalla)
+export const REGLAS_TERRENO = [
+  'Altura: desde arriba los arqueros, magos y cañones disparan un 20% más lejos y hacen hasta un 32% más de daño (+4% por metro). Disparar cuesta arriba resta un 12%. En cuerpo a cuerpo, quien golpea desde arriba hace +15%.',
+  'Bosque: las tropas dentro solo se ven de cerca o cuando disparan, ideal para emboscadas. Las flechas fallan un 35% más y los hechizos hacen un 20% menos. Los silvanos defienden un 20% mejor entre árboles.',
+  'Casas: una casa intacta entre el tirador y tus tropas las cubre: las flechas hacen un 55% menos y los hechizos un 40% menos. Las explosiones de cañón y magia derriban las casas y la cobertura desaparece.',
+  'Puentes y vados: quien combate sobre un puente o con el agua por las rodillas defiende un 30% peor y golpea un 15% más flojo. Cruza rápido o espera al enemigo al otro lado.',
+  'Caminos aceleran la marcha; pantano y roca la frenan; el agua profunda y la lava solo se cruzan por puentes.',
+];

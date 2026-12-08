@@ -1,12 +1,13 @@
 // Núcleo de la simulación: formaciones, soldados, movimiento, combate y órdenes.
 // Es común a todos los modos de juego; los modos añaden sistemas encima (ver js/modos).
-import { stats, CATEGORIA, DEBILIDADES } from '../datos.js';
+import { stats, CATEGORIA, DEBILIDADES, OBJETO } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
 import { pasoDragon } from '../dragon.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
-const VISION = 34, VISION_BOSQUE = 15;
+const VISION = 34, VISION_BOSQUE = 17;
+const ES_CASA = /^(casa|choza|tienda|granero|molino|forja|hogar_silvano|torre|cabana|cabaña)/;
 
 let SIG_ID = 1;
 
@@ -99,7 +100,8 @@ export class Mundo {
     this.mapa = mapa; this.t = 0; this.pasos = 0;
     this.formaciones = []; this.proyectiles = []; this.efectos = [];
     this.equipos = opciones.equipos || [{ raza: 'humanos' }, { raza: 'orcos' }];
-    this.rand = rng(opciones.semilla || 12345);
+    this.semilla = opciones.semilla || 12345;
+    this.rand = rng(this.semilla);
     this.rejilla = new Rejilla(4);
     this.oyentes = {};
     this.sistemas = []; // sistemas extra (modos) con alPaso(dt) / antesDelPaso(dt)
@@ -107,6 +109,9 @@ export class Mundo {
     this.tVision = 0; this.tCerca = 0;
     this.bajas = [0, 0];
     this.terminado = null;
+    // casas intactas: cubren de flechas y hechizos hasta que una explosión las derriba
+    this.casas = (mapa.objetos || []).filter(o => { const d = OBJETO[o.t]; return d && (d.grupo === 'Edificios' || ES_CASA.test(o.t)) && !/ruina/.test(o.t); })
+      .map(o => ({ x: o.x, z: o.z, r: ((OBJETO[o.t].bloqueo || 3) * 0.6 + 0.5) * (o.s || 1), roto: false }));
   }
   on(ev, fn) { (this.oyentes[ev] ||= []).push(fn); }
   emit(ev, d) { const l = this.oyentes[ev]; if (l) for (const fn of l) fn(d); }
@@ -119,7 +124,30 @@ export class Mundo {
   }
   delEquipo(e) { return this.formaciones.filter(f => f.equipo === e && f.viva); }
   enemigos(e) { return this.formaciones.filter(f => f.equipo !== e && f.viva); }
-  esVisible(equipo, f) { return true; } // sin niebla de guerra: las tropas enemigas se ven siempre
+  // sin niebla de guerra salvo en el bosque: allí las tropas solo se ven de cerca o al disparar
+  esVisible(equipo, f) {
+    if (f.equipo === equipo || this.visibles[equipo].has(f.id)) return true;
+    return this.mapa.tipoSuelo(f.centro.x, f.centro.z).clave !== 'bosque';
+  }
+  // ventaja de altura del tirador (metros por encima del blanco, acotados)
+  desnivel(m, obj) { return Math.max(-6, Math.min(8, m.y - obj.y)); }
+  // multiplicador de daño a distancia por la altura: +4% por metro a favor (máx. +32%), −12% disparando cuesta arriba
+  bonoAltura(m, obj) { const h = this.desnivel(m, obj); return h > 1 ? 1 + 0.04 * h : h < -2 ? 0.88 : 1; }
+  // una casa intacta entre el tirador y el blanco lo cubre
+  cubiertoPorCasa(x0, z0, obj) {
+    for (const c of this.casas) {
+      if (c.roto) continue;
+      const dx = obj.x - c.x, dz = obj.z - c.z, d = Math.hypot(dx, dz);
+      if (d > c.r + 3.5) continue;
+      if ((x0 - c.x) * dx + (z0 - c.z) * dz < 0) return true; // la casa queda del lado del tirador
+    }
+    return false;
+  }
+  derribarCasas(x, z, r) {
+    let n = 0;
+    for (const c of this.casas) if (!c.roto && Math.hypot(c.x - x, c.z - z) < r + c.r) { c.roto = true; n++; }
+    return n;
+  }
 
   // valor de las tropas supervivientes: coste × salud restante / salud inicial
   valorSuperviviente(e) {
@@ -242,7 +270,7 @@ export class Mundo {
       const obj = o.objetivo, oc = obj.centro;
       const d = Math.sqrt(dist2(oc, f.centro));
       if (f.esDistancia) {
-        const alc = f.s.alc * (this.alturaVentaja(f, obj) ? 1.1 : 1);
+        const alc = f.s.alc * (this.alturaVentaja(f, obj) ? 1.2 : 1);
         if (d > alc * 0.92) {
           if (this.t - o.tRuta > 1.5) { o.ruta = buscarRuta(this.mapa, f.pos.x, f.pos.z, oc.x, oc.z); o.tRuta = this.t; }
           destino = o.ruta && o.ruta[0];
@@ -338,7 +366,7 @@ export class Mundo {
         }
       } else if (!f.movimiento || f.postura === 'mantener') {
         // a distancia: disparar si está en alcance
-        const alc = s.alc * (this.alturaVentaja(f, obj.f) ? 1.1 : 1);
+        const alc = s.alc * (this.alturaVentaja(f, obj.f) ? 1.2 : 1);
         if (d <= alc && (!s.minAlc || d >= s.minAlc)) {
           m.ang = ang(obj.x - m.x, obj.z - m.z);
           if (m.cd <= 0) { if (!(s.tipo === 'magia' && this.rand() < 0.5 && this.curar(m))) this.disparar(m, obj); atacando = true; } // los magos alternan curar y atacar
@@ -456,6 +484,8 @@ export class Mundo {
     const fo = obj.f;
     let def = fo.s.def * fo.mods.def;
     if (fo.raza === 'silvanos' && this.mapa.tipoSuelo(obj.x, obj.z).clave === 'bosque') def *= 1.2;
+    // en puentes y vados se pelea mal: menos defensa
+    if (this.mapa.enPuente(obj.x, obj.z) || this.mapa.tipoSuelo(obj.x, obj.z).clave === 'pantano') def *= 0.7;
     if (opciones.perfora) def *= 1 - opciones.perfora;
     let d = base * 10 / (10 + def) * (0.85 + this.rand() * 0.3) * 0.7; // 0.7: ritmo de batalla
     if (m && m.f && this.fuerza) d *= this.fuerza[m.f.equipo] ?? 1;
@@ -472,6 +502,7 @@ export class Mundo {
     let atk = (s.tipo === 'cac' ? s.atk : (s.cac || 3)) * f.mods.atk * (s.mecanica ? f.mods.atkMec : 1);
     atk *= this.flanco(m, obj);
     if (m.y - obj.y > 1.5) atk *= 1.15;
+    if (this.mapa.enPuente(m.x, m.z) || this.mapa.tipoSuelo(m.x, m.z).clave === 'pantano') atk *= 0.85; // con el agua por las rodillas se golpea peor
     if (s.antiCab && obj.f.cat === 'caballeria') atk *= s.antiCab;
     // carga
     if (s.carga > 1 && m.cargaT > 1.2) {
@@ -533,19 +564,19 @@ export class Mundo {
       const a = this.rand() * Math.PI * 2;
       this.proyectiles.push({ tipo: 'flecha', de: m, obj: acierta ? obj : null, x0: m.x, z0: m.z, y0: m.y + 1.4,
         x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1, t: 0, dur: t * 1.15, arco: d * 0.28, // arcos de flecha bien visibles
-        danio: s.atk * f.mods.atk * f.mods.atkDist * (m.y - obj.y > 1.5 ? 1.15 : 1), equipo: f.equipo, raza: f.raza });
+        danio: s.atk * f.mods.atk * f.mods.atkDist * this.bonoAltura(m, obj), equipo: f.equipo, raza: f.raza });
       this.emit('disparo', { m, tipo: 'flecha' });
     } else if (s.tipo === 'magia') {
       const prec = s.prec + f.mods.prec;
       const err = this.rand() < prec ? 0.3 : 2 + this.rand() * 2, a = this.rand() * Math.PI * 2;
       this.proyectiles.push({ tipo: 'magia', de: m, x0: m.x, z0: m.z, y0: m.y + 1.6, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 0.8,
-        t: 0, dur: d / 22 + 0.1, arco: d * 0.05, danio: s.atk * f.mods.atk * f.mods.atkDist, area: s.area, perfora: s.perfora, equipo: f.equipo, raza: f.raza });
+        t: 0, dur: d / 22 + 0.1, arco: d * 0.05, danio: s.atk * f.mods.atk * f.mods.atkDist * this.bonoAltura(m, obj), area: s.area, perfora: s.perfora, equipo: f.equipo, raza: f.raza });
       this.emit('disparo', { m, tipo: 'magia' });
     } else if (s.tipo === 'canon') {
       const prec = s.prec + f.mods.prec * 0.5;
       const err = (1 - prec) * (2 + d / 8) * this.rand(), a = this.rand() * Math.PI * 2;
       this.proyectiles.push({ tipo: 'bala', de: m, x0: m.x, z0: m.z, y0: m.y + 1.4, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y,
-        t: 0, dur: d / 30 + 0.6, arco: d * 0.3, danio: s.atk * f.mods.atk * f.mods.atkMec, area: s.area, equipo: f.equipo, raza: f.raza });
+        t: 0, dur: d / 30 + 0.6, arco: d * 0.3, danio: s.atk * f.mods.atk * f.mods.atkMec * this.bonoAltura(m, obj), area: s.area, equipo: f.equipo, raza: f.raza });
       this.emit('disparo', { m, tipo: 'bala' });
     }
   }
@@ -556,7 +587,7 @@ export class Mundo {
       p.t += dt;
       if (p.t < p.dur) { quedan.push(p); continue; }
       if (p.tipo === 'flecha') {
-        if (p.obj && p.obj.vivo) this.aplicarDanio(p.obj, this.danio(p.de, p.obj, p.danio), p.de);
+        if (p.obj && p.obj.vivo) this.aplicarDanio(p.obj, this.danio(p.de, p.obj, p.danio * (this.cubiertoPorCasa(p.x0, p.z0, p.obj) ? 0.45 : 1)), p.de);
       } else if (p.tipo === 'cura') {
         this.rejilla.cerca(p.x1, p.z1, p.area, a => { if (a.vivo && a.f.equipo === p.equipo) a.hp = Math.min(a.f.s.hp, a.hp + p.cura * (1 - 0.5 * Math.hypot(a.x - p.x1, a.z - p.z1) / p.area)); });
         this.emit('curacion', { x: p.x1, z: p.z1, area: p.area });
@@ -566,10 +597,12 @@ export class Mundo {
         this.rejilla.cerca(p.x1, p.z1, p.area, e => {
           if (!e.vivo || e.f.equipo === p.equipo) return;
           const d = Math.hypot(e.x - p.x1, e.z - p.z1); if (d > p.area) return;
-          const caida = 1 - 0.6 * d / p.area * (e.f.forma === 'dispersa' ? 1.3 : 1);
+          let caida = 1 - 0.6 * d / p.area * (e.f.forma === 'dispersa' ? 1.3 : 1);
+          if (p.tipo === 'magia') { if (this.cubiertoPorCasa(p.x0, p.z0, e)) caida *= 0.6; if (this.mapa.tipoSuelo(e.x, e.z).clave === 'bosque') caida *= 0.8; } // los árboles frenan los hechizos
           this.aplicarDanio(e, this.danio(p.de, e, p.danio * Math.max(0.1, caida), { perfora: p.perfora }), p.de); n++;
           if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1; e.x += (e.x - p.x1) / l * 0.8; e.z += (e.z - p.z1) / l * 0.8; }
         });
+        this.derribarCasas(p.x1, p.z1, p.area * 1.3);
         this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza });
       }
       if (p.tipo === 'flecha') this.emit('impacto', { x: p.x1, z: p.z1, acierto: !!p.obj });

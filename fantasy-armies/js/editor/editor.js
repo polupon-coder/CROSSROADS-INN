@@ -49,6 +49,7 @@ class Editor {
     $('#ed-nombre').value = mapa.nombre;
     if (this.selTono) this.selTono.value = mapa.tono || 'normal';
     if (this.selAgua) this.selAgua.value = mapa.agua || '';
+    if (this.selHora) this.selHora.value = mapa.hora || ''; if (this.selTiempo) this.selTiempo.value = mapa.tiempo || '';
     if (this.selContraste) this.selContraste.value = mapa.contraste ?? 1;
     if (this.chkPuentes) this.chkPuentes.checked = !!mapa.puentesPropios;
     if (this.escena) { cancelAnimationFrame(this.raf); this.escena.renderer.dispose(); $('#ed-vista').innerHTML = ''; }
@@ -95,6 +96,10 @@ class Editor {
         h('option', { value: 'piedra' }, 'Piedra'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'volcanico' }, 'Volcánico (lava)'), h('option', { value: 'ceniza' }, 'Ceniza (suelo negro)')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Agua', this.selAgua = h('select', { onchange: e => { this.mapa.agua = e.target.value || null; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } },
         h('option', { value: '' }, 'Azul'), h('option', { value: 'lila' }, 'Lila')), h('span')),
+      h('label', { class: 'ed-deslizador' }, 'Hora', this.selHora = h('select', { onchange: e => { this.mapa.hora = e.target.value || null; this.apilar(); } },
+        h('option', { value: '' }, 'Al azar'), h('option', { value: 'manana' }, 'Mañana'), h('option', { value: 'dia' }, 'Mediodía'), h('option', { value: 'atardecer' }, 'Atardecer'), h('option', { value: 'noche' }, 'Noche')), h('span')),
+      h('label', { class: 'ed-deslizador' }, 'Tiempo', this.selTiempo = h('select', { onchange: e => { this.mapa.tiempo = e.target.value || null; this.apilar(); } },
+        h('option', { value: '' }, 'Al azar'), h('option', { value: 'despejado' }, 'Despejado'), h('option', { value: 'lluvia' }, 'Lluvia'), h('option', { value: 'nieve' }, 'Nieve'), h('option', { value: 'ceniza' }, 'Ceniza')), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Contraste del suelo', this.selContraste = h('input', { type: 'range', min: 0.2, max: 1.6, step: 0.05, value: 1, onchange: e => { this.mapa.contraste = +e.target.value; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } }), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Puentes de piedra propios', this.chkPuentes = h('input', { type: 'checkbox', onchange: e => { this.mapa.puentesPropios = e.target.checked; this.apilar(); this.cargar(Mapa.desdeJSON(this.mapa.aJSON())); } }), h('span')),
       h('label', { class: 'ed-deslizador' }, 'Nivel del agua', h('input', { type: 'range', min: -3, max: 1, step: 0.1, value: -0.8, oninput: e => { this.mapa.nivelAgua = +e.target.value; this.escena.terreno.actualizarAgua(); } }), h('span')),
@@ -112,7 +117,7 @@ class Editor {
     if (this.herr === 'pintar') {
       p.append(h('h3', {}, 'Tipo de suelo'), h('div', { class: 'ed-suelos' }, ...SUELOS.map(s => h('button', { class: this.suelo === s.id ? 'activo' : '', onclick: e => { this.suelo = s.id; this.panelHerramienta(); } },
         h('img', { src: urlActivo(s.tex) }), s.nombre))),
-        h('p', { class: 'ed-ayuda' }, 'El agua profunda hunde el terreno y no se puede cruzar (salvo con puentes). El pantano / vado se cruza despacio. El bosque oculta a las tropas y las protege de las flechas; el camino acelera la marcha.'));
+        h('p', { class: 'ed-ayuda' }, 'El agua profunda hunde el terreno y no se puede cruzar (salvo con puentes). El pantano / vado se cruza despacio. El bosque oculta a las tropas y las protege de flechas y hechizos; las casas cubren hasta que una explosión las derriba; en puentes y vados se defiende peor; desde lo alto se dispara más lejos y más fuerte; el camino acelera la marcha.'));
     } else if (this.herr === 'objeto') {
       const visibles = OBJETOS.filter(o => !o.oculto), grupos = [...new Set(visibles.map(o => o.grupo))];
       p.append(h('h3', {}, 'Objeto'),
