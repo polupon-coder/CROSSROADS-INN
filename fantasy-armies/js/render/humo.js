@@ -40,7 +40,7 @@ export class Humo {
     this.objetos = obj; this.chimeneas = [];
     const porTipo = new Map();
     for (const im of obj.children) {
-      if (!im.isInstancedMesh || !/^(casa_humana|casa_enana|forja_enana|casa_gnoma|taller_gnomo|hoguera_bestial)/.test(im.userData.tipo || '')) continue;
+      if (!im.isInstancedMesh || !/^(casa_humana|casa_enana|forja_enana|casa_gnoma|hoguera_bestial)/.test(im.userData.tipo || '')) continue;
       // el punto más alto del modelo es la boca de la chimenea
       const p = im.geometry.attributes.position; let mejor = null;
       for (let k = 0; k < p.count; k++) if (!mejor || p.getY(k) > mejor.y) mejor = new THREE.Vector3(p.getX(k), p.getY(k), p.getZ(k));

@@ -638,8 +638,8 @@ function contrasteTropa(mat) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.22; reflectedLight.indirectDiffuse *= 0.55; reflectedLight.indirectSpecular *= 0.5;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.16 + 0.18, 0.0) * 0.9;\n#include <opaque_fragment>');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.16; reflectedLight.indirectDiffuse *= 0.64; reflectedLight.indirectSpecular *= 0.5;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.08 + 0.18, 0.0) * 0.92;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;

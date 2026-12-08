@@ -143,9 +143,14 @@ export class Casa {
   partes() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    // algo más de contraste en los tonos y entre las caras al sol y a la sombra
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col.map(c => Math.max(0.015, (c - 0.3) * 1.16 + 0.3)), 3));
     g.computeVertexNormals();
-    return [{ geo: g, mat: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 }) }];
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
+    mat.userData.suave = true;
+    mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.12; reflectedLight.indirectDiffuse *= 0.84;'); };
+    mat.customProgramCacheKey = () => 'casaProc';
+    return [{ geo: g, mat }];
   }
 }
 

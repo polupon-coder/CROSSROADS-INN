@@ -205,6 +205,8 @@ export class Mapa {
       ...(this.exterior ? { exterior: this.exterior } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
+      ...(this.tinteArboles ? { tinteArboles: this.tinteArboles } : {}),
+      ...(this.contraste != null ? { contraste: this.contraste } : {}),
       ...(this.puentesPropios ? { puentesPropios: true } : {}),
     };
   }
@@ -224,6 +226,8 @@ export class Mapa {
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
+    m.tinteArboles = d.tinteArboles || null; // multiplica el color de los árboles
+    m.contraste = d.contraste ?? null; // contraste de matices del suelo (1 = normal)
     m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();

@@ -250,7 +250,9 @@ export const OBJETOS = [
   { id: 'totem_orco', nombre: 'Tótem orco', grupo: 'Orcos', alto: 7.2, bloqueo: 0.9 },
   { id: 'estacas_orcas', nombre: 'Estacas', grupo: 'Orcos', ancho: 9, bloqueo: 1.6 },
   { id: 'casa_gnoma', nombre: 'Casa gnoma', grupo: 'Gnomos', alto: 7.4, bloqueo: 3 },
-  { id: 'taller_gnomo', nombre: 'Taller gnomo', grupo: 'Gnomos', alto: 8, bloqueo: 4.5 },
+  { id: 'casa_gnoma_02', nombre: 'Casa gnoma alta', grupo: 'Gnomos', alto: 8.4, bloqueo: 2.8 },
+  { id: 'casa_gnoma_03', nombre: 'Casa gnoma ancha', grupo: 'Gnomos', alto: 5.4, bloqueo: 3.6 },
+  { id: 'casa_gnoma_04', nombre: 'Casa gnoma torre', grupo: 'Gnomos', alto: 9, bloqueo: 2.1 },
   { id: 'torre_engranaje', nombre: 'Torre de engranajes', grupo: 'Gnomos', alto: 14.5, bloqueo: 2 },
   { id: 'tienda_bestial', nombre: 'Tienda bestial', grupo: 'Bestiales', alto: 5.8, bloqueo: 3.3 },
   { id: 'totem_bestial', nombre: 'Tótem bestial', grupo: 'Bestiales', alto: 8, bloqueo: 0.9 },
@@ -258,6 +260,12 @@ export const OBJETOS = [
   { id: 'hogar_silvano', nombre: 'Árbol hogar', grupo: 'Silvanos', alto: 16, bloqueo: 3.2 },
   { id: 'casa_seta', nombre: 'Casa seta', grupo: 'Silvanos', alto: 7.4, bloqueo: 3.2 },
   { id: 'circulo_silvano', nombre: 'Círculo de piedras', grupo: 'Silvanos', ancho: 12, bloqueo: 0 },
+  { id: 'seco_01', nombre: 'Árbol seco', grupo: 'Árboles', alto: 8.5, bloqueo: 0.7 },
+  { id: 'seco_02', nombre: 'Árbol seco retorcido', grupo: 'Árboles', alto: 6, bloqueo: 0.6 },
+  { id: 'seco_03', nombre: 'Árbol seco de copa plana', grupo: 'Árboles', alto: 6.5, bloqueo: 0.7 },
+  { id: 'cristal_morado', nombre: 'Cristales morados', grupo: 'Arcano', alto: 4.2, bloqueo: 1.4 },
+  { id: 'cristal_morado_02', nombre: 'Gran cristal morado', grupo: 'Arcano', alto: 7, bloqueo: 1.6 },
+  { id: 'cristal_morado_03', nombre: 'Cristalitos morados', grupo: 'Arcano', alto: 1.6, bloqueo: 0 },
   { id: 'orcos_edificio_01', nombre: 'Fortaleza orca', grupo: 'Edificios', ancho: 16, bloqueo: 6.5 },
 ];
 export const OBJETO = Object.fromEntries(OBJETOS.map(o => [o.id, o]));

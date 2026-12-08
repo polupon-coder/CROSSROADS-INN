@@ -239,7 +239,8 @@ export class Terreno3D {
       sh.uniforms.uHuella = { value: this.texHuella() }; sh.uniforms.uMapa = { value: new THREE.Vector2(this.mapa.ancho, this.mapa.alto) };
       sh.uniforms.uViento = VIENTO;
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
-      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6 }[this.mapa.tono] || 0 };
+      sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6, ceniza: 7 }[this.mapa.tono] || 0 };
+      sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -254,7 +255,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(1.3, 0.38, 0.06) *
 flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -292,8 +293,9 @@ cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), v
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
-diffuseColor.rgb *= vMatiz < 0.0 ? mix(vec3(1.0), vec3(0.42, 0.54, 0.42), -vMatiz) : mix(vec3(1.0), vec3(1.5, 1.4, 1.02), vMatiz);
-diffuseColor.rgb *= vLuz < 0.0 ? 1.0 + vLuz * 0.62 : 1.0 + vLuz * 0.55; // zonas claras/oscuras y sombra bajo árboles
+{ float mz = vMatiz * uContraste, lz = vLuz * uContraste; // contraste propio del mapa
+diffuseColor.rgb *= mz < 0.0 ? mix(vec3(1.0), vec3(0.42, 0.54, 0.42), -mz) : mix(vec3(1.0), vec3(1.5, 1.4, 1.02), mz);
+diffuseColor.rgb *= lz < 0.0 ? 1.0 + lz * 0.62 : 1.0 + lz * 0.55; } // zonas claras/oscuras y sombra bajo árboles
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
   float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -301,6 +303,7 @@ if (t != 7 && t != 8) {
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
   else if (uTono == 5 && t <= 1) diffuseColor.rgb *= vec3(0.28, 0.45, 0.27); // selva: verde oscuro
+  else if (uTono == 7) diffuseColor.rgb = vec3(lt) * vec3(0.4, 0.4, 0.45) * (t == 7 ? 1.6 : 0.4) + vec3(0.012, 0.011, 0.016); // ceniza: gris negro
   else if (uTono == 6 && t <= 1) { float on = 0.5 + 0.5 * sin(vWPos.x * 0.11 + sin(vWPos.z * 0.09) * 2.0) * cos(vWPos.z * 0.08 - vWPos.x * 0.05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * mix(vec3(1.8, 0.6, 0.2), vec3(1.75, 1.3, 0.3), on) * (t == 1 ? 0.85 : 1.0), 0.92); } // otoño: hojarasca anaranjada, rojiza y amarilla a manchas
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
@@ -617,7 +620,7 @@ if (uCuadricula > 0.0) {
       if (!/^planta_(base|01)$/.test(o.t)) continue;
       // helechos en grupos de dos o tres (decorado; simétrico respecto al centro del mapa)
       const dx = o.x - M.ancho / 2, dz = o.z - M.alto / 2, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
-      const h = Math.sin(dl * 91.7 + 3.1) * 43758.55, az = h - Math.floor(h), n = az < 0.35 ? 1 : az < 0.8 ? 2 : 0;
+      const h = Math.sin(dl * 91.7 + 3.1) * 43758.55, az = h - Math.floor(h), n = az < 0.5 ? 2 : 3;
       for (let c = 0; c < n; c++) {
         const ang = az * 40 + c * 2.4, r = 0.9 + ((az * 7 + c * 0.37) % 1) * 0.9, lx = Math.cos(ang) * r, lz = Math.sin(ang) * r;
         const x = o.x + ux * lx - uz * lz, z = o.z + uz * lx + ux * lz;
@@ -761,8 +764,10 @@ function matPorTono2(M, t, mat) {
   if (M.tono === 'otono' && /^(arbol|planta)/.test(t)) return matOtono(mat);
   if (M.tono === 'nieve' && !/^(arbol|planta|casa_arbol)/.test(t)) return matGris(mat, !/^puente/.test(t));
   if (M.tinteRocas && /^roca|^rocas/.test(t)) { const m = mat.clone(); m.color.setRGB(...M.tinteRocas, THREE.SRGBColorSpace); return m; } // tinte propio del mapa
-  const r = TINTE_TONO[M.tono]; if (!r || !r[0].test(t)) return mat;
-  const m = mat.clone(); m.color.setRGB(...r[1], THREE.SRGBColorSpace); return m;
+  const r = TINTE_TONO[M.tono]; let m = mat;
+  if (r && r[0].test(t)) { m = mat.clone(); m.color.setRGB(...r[1], THREE.SRGBColorSpace); }
+  if (M.tinteArboles && /^(arbol|seco)/.test(t)) { m = m === mat ? mat.clone() : m; m.color.multiply(new THREE.Color(...M.tinteArboles)); } // árboles más oscuros o claros según el mapa
+  return m;
 }
 export async function modeloObjeto(t) {
   const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];
@@ -773,7 +778,10 @@ export async function modeloObjeto(t) {
   const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
-  if (/^planta_(base|01)/.test(t)) for (const p of mod.partes) { p.mat.color.multiplyScalar(0.62); p.mat.color.lerp(new THREE.Color(0.3, 0.38, 0.22), 0.25); if (p.mat.emissive) p.mat.emissive.setRGB(0, 0, 0); p.mat.roughness = 1; p.mat.needsUpdate = true; } // helecho: menos brillo y contraste
+  if (/^planta_(base|01)/.test(t)) for (const p of mod.partes) { if (p.mat.userData.apagado) continue; p.mat.color.multiplyScalar(0.62); p.mat.color.lerp(new THREE.Color(0.3, 0.38, 0.22), 0.25); if (p.mat.emissive) p.mat.emissive.setRGB(0, 0, 0); p.mat.roughness = 1; p.mat.needsUpdate = true;
+    if (!p.mat.userData.apagado) { p.mat.userData.apagado = true; const prev = p.mat.onBeforeCompile, k0 = p.mat.customProgramCacheKey ? p.mat.customProgramCacheKey() : '';
+      p.mat.onBeforeCompile = (sh, rr) => { if (prev) prev.call(p.mat, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.24, 0.3, 0.17), mix(vec3(l), c, 0.6), 0.5); }'); };
+      p.mat.customProgramCacheKey = () => k0 + '|apagado'; } } // helecho: menos brillo y contraste
   if (/^roca|^piedra_/.test(t) && !/orca/.test(t)) for (const p of mod.partes) {
     // rocas con la misma piedra y tono que caminos y acantilados (granito beige)
     const tg = textura('tex/granito_claro.webp').clone(); tg.repeat.set(0.22, 0.22); tg.needsUpdate = true; // textura más grande en las rocas
