@@ -289,6 +289,8 @@ export class Mundo {
     // regeneración
     const reg = (s.regen || 0) * (f.enCombate ? 0.25 : 1) + f.mods.regen + f.mods.regenPct * s.hp;
     if (reg > 0 && m.hp < s.hp) m.hp = Math.min(s.hp, m.hp + reg * dt);
+    // terreno dañino: resta poca vida (2 % por segundo) y nunca deja a nadie por debajo de una cuarta parte
+    if (this.mapa.danino && !s.vuela && m.hp > s.hp * 0.25 && this.mapa.danoEn(m.x, m.z)) m.hp = Math.max(s.hp * 0.25, m.hp - s.hp * 0.02 * dt);
 
     // ---- elegir objetivo individual ----
     m.reobj -= dt;

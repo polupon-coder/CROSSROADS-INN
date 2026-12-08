@@ -43,7 +43,8 @@ export class DragonVisual {
   float wf = xn < 0.0 ? smoothstep(0.07, 0.095, -xn) : smoothstep(0.14, 0.17, xn);
   if (xn < 0.0) wf = max(wf, smoothstep(0.035, 0.05, -xn) * (1.0 - smoothstep(0.215, 0.23, transformed.z / ${(tam.x).toFixed(4)}))); // garra del ala izquierda, junto a la cabeza
   float d = max(transformed.y - hs, 0.0) * wf;
-  transformed.z -= d * 1.3;
+  float up = smoothstep(hs - ${(tam.y * 0.12).toFixed(4)}, hs, transformed.y) * wf; // solo el ala (no las patas)
+  transformed.z += d * 1.3 - up * ${(tam.y * 0.42).toFixed(4)}; // el hueso del ala queda delante (borde de ataque) y la membrana detrás
   transformed.y -= d * 0.96;
   transformed.x += sign(transformed.x) * d * 0.4;
   // alas más grandes: se estiran hacia fuera y a lo largo

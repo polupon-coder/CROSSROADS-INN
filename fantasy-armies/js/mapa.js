@@ -65,6 +65,40 @@ export class Mapa {
     return SUELOS[this.suelo[j * this.gw + i]].vel || 0.5;
   }
 
+  // ¿Terreno dañino (espinos, tierra maldita…) en este punto? Resta algo de vida a quien lo pisa.
+  danoEn(x, z) {
+    if (!this.danino) return false;
+    const [i, j] = this.celdaDe(x, z); return this.dentro(i, j) && this.danino[j * this.gw + i] === 1;
+  }
+  // Zonas dañinas: unas pocas manchas irregulares, simétricas respecto al centro (giro de 180°),
+  // en terreno transitable, fuera de las zonas de despliegue y lejos de las bases. Siempre las mismas para cada mapa.
+  calcularDanino() {
+    const { gw, gh } = this, D = new Uint8Array(gw * gh);
+    let s = 7; for (const c of this.nombre || 'x') s = (s * 31 + c.charCodeAt(0)) % 2147483647; s = s || 7;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const zonaDespl = (i, j, m) => (this.zonas.despliegue || []).some(z => (i + 0.5) * CELDA > z.x - m && (i + 0.5) * CELDA < z.x + z.w + m && (j + 0.5) * CELDA > z.z - m && (j + 0.5) * CELDA < z.z + z.h + m);
+    const apta = (i, j) => this.dentro(i, j) && this.bloqueo[j * gw + i] === 0 && !(this.esPuente && this.esPuente[j * gw + i]) && !zonaDespl(i, j, 6) && !(SUELOS[this.suelo[j * gw + i]] || {}).agua;
+    const pares = Math.max(2, Math.min(4, Math.round(gw * gh / 1700)));
+    let hechos = 0;
+    for (let t = 0; t < 400 && hechos < pares; t++) {
+      const ci = Math.floor(rnd() * gw), cj = Math.floor(rnd() * gh), r = 2.6 + rnd() * 2;
+      const mi = gw - 1 - ci, mj = gh - 1 - cj;
+      if (!apta(ci, cj) || !apta(mi, mj) || Math.hypot(ci - mi, cj - mj) < r * 2 + 4) continue; // no en el centro (se juntarían)
+      let cerca = false; for (let j = cj - Math.ceil(r) - 4; j <= cj + r + 4 && !cerca; j++) for (let i = ci - Math.ceil(r) - 4; i <= ci + r + 4; i++) if (this.dentro(i, j) && D[j * gw + i]) { cerca = true; break; }
+      if (cerca) continue;
+      const ph = rnd() * 6.28, a1 = 0.2 + rnd() * 0.15, a2 = rnd() * 0.15; let n = 0;
+      for (let j = Math.floor(cj - r - 2); j <= cj + r + 2; j++) for (let i = Math.floor(ci - r - 2); i <= ci + r + 2; i++) {
+        const dx = i - ci, dz = j - cj, an = Math.atan2(dz, dx), rr = r * (1 + a1 * Math.sin(an * 2 + ph) + a2 * Math.sin(an * 5 - ph));
+        if (Math.hypot(dx, dz) > rr) continue;
+        const i2 = gw - 1 - i, j2 = gh - 1 - j;
+        if (!apta(i, j) || !apta(i2, j2)) continue;
+        D[j * gw + i] = 1; D[j2 * gw + i2] = 1; n++;
+      }
+      if (n >= 6) hechos++;
+    }
+    this.danino = hechos ? D : null;
+  }
+
   // Calcula la rejilla de bloqueo a partir del agua, los objetos y los bordes.
   calcularBloqueo() {
     const { gw, gh } = this;
@@ -188,6 +222,7 @@ export class Mapa {
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
     m.calcularBloqueo();
+    if (d.danino !== false) m.calcularDanino();
     return m;
   }
 }

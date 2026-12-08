@@ -243,11 +243,13 @@ if (int(vTipo + 0.5) == 8) {
   vec3 lc = texture2D(tx8, tl + vec2(uViento * 0.045, uViento * 0.026)).rgb;
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
-}`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro;\nflat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro;');
+}
+if (vDan > 0.1) totalEmissiveRadiance += (uVolcan > 0.5 ? vec3(0.9, 0.25, 0.05) : vec3(0.22, 0.04, 0.16)) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan;\nflat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
+flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
@@ -290,6 +292,11 @@ if (t != 7 && t != 8) {
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+// terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
+if (vDan > 0.1) {
+  vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.32, 0.07, 0.03) : vec3(0.3, 0.13, 0.24);
+  diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.55 + 0.6 * vDan), 0.82);
+}
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
   vec2 jit = fract(sin(vec2(dot(vCentro, vec2(12.99, 78.23)), dot(vCentro, vec2(39.35, 11.13)))) * 43758.5) - 0.5;
@@ -394,7 +401,7 @@ if (uCuadricula > 0.0) {
           if (v > somb[j * nx + i]) somb[j * nx + i] = v;
         }
     }
-    const luz = new Float32Array(ntri * 3), cen = new Float32Array(ntri * 6);
+    const luz = new Float32Array(ntri * 3), cen = new Float32Array(ntri * 6), dan = new Float32Array(ntri * 3);
     const mat = new Float32Array(ntri * 3);
     let k = 0;
     const tri = (a, b, c) => {
@@ -410,7 +417,8 @@ if (uCuadricula > 0.0) {
       // manchas grandes más claras u oscuras por el campo (zonas intermedias) y sombra bajo árboles y objetos
       const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
       const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 - somb[cj * nx + ci] * 0.85));
-      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; luz[k] = l; cen[k * 2] = cx; cen[k * 2 + 1] = cz; k++; }
+      const dn = t !== 7 && t !== 8 && M.danoEn(cx + Math.sin(cz * 1.3 + cx * 0.4) * 0.9, cz + Math.cos(cx * 1.1 - cz * 0.3) * 0.9) ? 0.55 + 0.45 * Math.abs(azar) : 0; // terreno dañino
+      for (const v of [a, b, c]) { dan[k] = dn; pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; luz[k] = l; cen[k * 2] = cx; cen[k * 2 + 1] = cz; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const w = nx + 1;
@@ -422,7 +430,7 @@ if (uCuadricula > 0.0) {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.BufferAttribute(tip, 1));
     g.setAttribute('aMatiz', new THREE.BufferAttribute(mat, 1));
-    g.setAttribute('aLuz', new THREE.BufferAttribute(luz, 1)); g.setAttribute('aCentro', new THREE.BufferAttribute(cen, 2));
+    g.setAttribute('aLuz', new THREE.BufferAttribute(luz, 1)); g.setAttribute('aCentro', new THREE.BufferAttribute(cen, 2)); g.setAttribute('aDan', new THREE.BufferAttribute(dan, 1));
     g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
     this.malla.geometry.dispose(); this.malla.geometry = g;
     this.geo = g;
@@ -467,14 +475,23 @@ if (uCuadricula > 0.0) {
       const q = cola[h], i = q % W1, j = (q - i) / W1, d = orilla[q] + paso; if (d > 24) continue;
       for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a <= nx && b <= nz && orilla[b * W1 + a] > d) { orilla[b * W1 + a] = d; cola.push(b * W1 + a); }
     }
+    // valores por nodo: alfa (transparente en la orilla) y hondura de tono k
     const nodo = (i, j) => {
       const q = j * (nx + 1) + i; if (id[q] >= 0) return id[q];
       const x = i * paso, z = j * paso, prof = y - M.altura(x, z), dor = orilla[q];
-      const ondula = 0.12 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04); // vetas de distinta profundidad
-      const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 5) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
-      const k = Math.min(1, Math.max(0, Math.max(prof / 2.6, Math.min(0.9, dor / 14)) + ondula * Math.min(1, dor / 3))); // tono: turquesa claro en lo somero → azul oscuro en lo hondo
-      id[q] = pos.length / 3; pos.push(x, y, z); colr.push(1.12 - k * 0.72, 1.18 - k * 0.6, 1.05 - k * 0.25, a); uv.push(x / 10, z / 10);
-      return id[q];
+      const ondula = 0.16 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04) + 0.07 * Math.sin(x * 0.31 - z * 0.27); // vetas de distinta profundidad
+      const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 4) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
+      const k = Math.min(1, Math.max(0, Math.max(prof / 2.4, Math.min(0.95, dor / 8)) + ondula * Math.min(1, dor / 3))); // turquesa claro en lo somero → azul oscuro en lo hondo
+      id[q] = nod.length; nod.push([x, z, a, k]); return id[q];
+    };
+    const nod = [];
+    // cada triángulo con un solo tono (escalonado y con un matiz propio): agua facetada, no degradada
+    const tri = (A, B, C) => {
+      const P = [nod[A], nod[B], nod[C]], cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cz = (P[0][1] + P[1][1] + P[2][1]) / 3;
+      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, az = (h - Math.floor(h)) * 2 - 1;
+      let k = (P[0][3] + P[1][3] + P[2][3]) / 3; k = Math.min(1, Math.max(0, Math.round(k * 7) / 7 + az * 0.11));
+      const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.05;
+      for (const v of P) { pos.push(v[0], y, v[1]); colr.push(r * br, g * br, b * br, v[2]); uv.push(v[0] / 10, v[1] / 10); }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = i * paso, z = j * paso;
@@ -482,13 +499,13 @@ if (uCuadricula > 0.0) {
       if (hmin > y + 0.02) continue;
       if (M.tipoSuelo(x + paso / 2, z + paso / 2).lava) continue; // sin agua encima de la lava
       const a = nodo(i, j), b = nodo(i + 1, j), c = nodo(i, j + 1), d = nodo(i + 1, j + 1);
-      idx.push(a, c, b, b, c, d);
+      if ((i + j) % 2) { tri(a, c, b); tri(b, c, d); } else { tri(a, c, d); tri(a, d, b); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(idx); g.computeVertexNormals();
+    g.computeVertexNormals();
     this.agua.geometry.dispose(); this.agua.geometry = g;
   }
   cuadricula(v) { this.uCuadricula.value = v ? 0.85 : 0; try { localStorage.setItem('fa_cuadricula', v ? '1' : '0'); } catch (e) {} }
