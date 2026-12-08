@@ -7,7 +7,7 @@ export const HORAS = {
   //            sol: color, intensidad, altura (0..1)   cielo/suelo del hemisferio, intensidad   exposición  niebla
   manana:    { sol: [0xffe2c0, 2.3, 0.55], hemi: [0xd8e6ff, 0x5a5040, 1.25], exp: 1.02, fondo: 0x1a1612 },
   dia:       { sol: [0xfff1d6, 2.6, 0.75], hemi: [0xdfeeff, 0x5a5040, 1.3],  exp: 1.05, fondo: 0x0e0c0a },
-  atardecer: { sol: [0xff9452, 2.5, 0.28], hemi: [0xf2b48c, 0x45302c, 0.92], exp: 0.97, fondo: 0x24140c },
+  atardecer: { sol: [0xffb070, 2.6, 0.38], hemi: [0xf6d0b0, 0x55443a, 1.15], exp: 1.04, fondo: 0x1e140e },
   noche:     { sol: [0x9fb6ff, 1.25, 0.6], hemi: [0x6f86c4, 0x262838, 0.95], exp: 1.08, fondo: 0x070a14 },
 };
 const TIEMPOS = ['despejado', 'lluvia', 'nieve', 'ceniza'];
@@ -18,7 +18,7 @@ function elegir(r, pesos) { const t = Object.values(pesos).reduce((a, b) => a + 
 export function elegirClima(mapa, semilla) {
   const r = rnd((semilla || 1) * 2654435761 + (mapa.ancho | 0) * 97);
   const tono = mapa.tono || 'normal';
-  const hora = HORAS[mapa.hora] && mapa.hora !== 'noche' ? mapa.hora : elegir(r, { dia: 4, manana: 2, atardecer: 2 });
+  const hora = HORAS[mapa.hora] && mapa.hora !== 'noche' ? mapa.hora : elegir(r, { dia: 5, manana: 2, atardecer: 1.5 });
   let pesos;
   if (tono === 'nieve') pesos = { despejado: 4, nieve: 6 };
   else if (tono === 'volcanico' || tono === 'ceniza') pesos = { despejado: 4, ceniza: 6 };
@@ -48,6 +48,7 @@ export class Clima {
     escena.clima = this;
     escena.envK = { noche: 0.7, atardecer: 0.95, manana: 1, dia: 1 }[hora] * (tiempo === 'despejado' ? 1 : 0.95); // reflejo del cielo en las tropas
     if (tiempo !== 'despejado') this.precipitacion(tiempo);
+    if (tiempo === 'lluvia') this.charcos(semilla);
     this.tRayo = 6 + Math.random() * 10;
   }
 
@@ -92,9 +93,49 @@ export class Clima {
     this.viento = [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5];
   }
 
+  // Charcos con reflejo sobre el suelo llano (se pisan sin efecto en el juego) y ondas de las gotas
+  charcos(semilla) {
+    const E = this.E, M = E.mapa, r = rnd((semilla || 3) * 7919 + 11);
+    const pos = [], centros = [];
+    const n = Math.round(M.ancho * M.alto / 260);
+    for (let k = 0; k < n * 4 && centros.length < n; k++) {
+      const x = 4 + r() * (M.ancho - 8), z = 4 + r() * (M.alto - 8), rad = 1.2 + r() * 2.8;
+      const su = M.tipoSuelo(x, z);
+      if (su.agua || su.lava || su.clave === 'bosque' || su.clave === 'roca' || !M.transitable(x, z) || M.enPuente(x, z)) continue;
+      if (centros.some(c => Math.hypot(c.x - x, c.z - z) < c.r + rad + 3)) continue;
+      let hmin = Infinity, hmax = -Infinity;
+      for (let a = 0; a < 8; a++) for (const f of [0.5, 1]) { const h = M.altura(x + Math.cos(a * 0.785) * rad * f, z + Math.sin(a * 0.785) * rad * f); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
+      const h0 = M.altura(x, z); hmin = Math.min(hmin, h0); hmax = Math.max(hmax, h0);
+      if (hmax - hmin > 0.3 || hmin < (M.nivelAgua ?? -99) + 0.2) continue;
+      const y = (hmin + hmax) / 2 + 0.07, lados = 6 + Math.floor(r() * 4), a0 = r() * 6.28, pts = [];
+      for (let i = 0; i < lados; i++) { const a = a0 + i / lados * 6.283 + (r() - 0.5) * 0.5, rr = rad * (0.6 + r() * 0.45); pts.push([x + Math.cos(a) * rr, z + Math.sin(a) * rr * (0.7 + r() * 0.3)]); }
+      for (let i = 0; i < lados; i++) { const p = pts[i], q = pts[(i + 1) % lados]; pos.push(x, y, z, q[0], y, q[1], p[0], y, p[1]); }
+      centros.push({ x, z, y, r: rad * 0.6 });
+    }
+    if (!centros.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd2e0ec, metalness: 0.85, roughness: 0.18, envMap: E.entornoTropas, envMapIntensity: 1.0, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const charcos = new THREE.Mesh(g, mat); charcos.renderOrder = 1; charcos.receiveShadow = true; E.escena.add(charcos);
+    // ondas: anillos que se abren donde caen las gotas
+    const NO = Math.min(140, centros.length * 3);
+    const ondas = new THREE.InstancedMesh(new THREE.RingGeometry(0.8, 1, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe4eef8, transparent: true, opacity: 0.22, depthWrite: false, fog: false }), NO);
+    ondas.frustumCulled = false; ondas.renderOrder = 2; E.escena.add(ondas);
+    this.ch = { centros, ondas, vida: Array.from({ length: NO }, () => ({ t: Math.random(), c: null, x: 0, z: 0 })), m: new THREE.Matrix4() };
+  }
+  animarCharcos(dt) {
+    const C = this.ch; if (!C) return;
+    C.vida.forEach((o, i) => {
+      o.t += dt * 1.6;
+      if (o.t >= 1 || !o.c) { o.t = 0; o.c = C.centros[(Math.random() * C.centros.length) | 0]; const a = Math.random() * 6.28, d = Math.random() * o.c.r; o.x = o.c.x + Math.cos(a) * d; o.z = o.c.z + Math.sin(a) * d; }
+      const s = 0.08 + o.t * 0.55; C.m.makeScale(s, 1, s).setPosition(o.x, o.c.y + 0.02, o.z); C.ondas.setMatrixAt(i, C.m);
+    });
+    C.ondas.instanceMatrix.needsUpdate = true;
+  }
+
   // centro: punto del suelo al que mira la cámara; dist: distancia de la cámara
   actualizar(dt, centro, dist) {
     dt = Math.min(dt, 0.1);
+    this.animarCharcos(dt);
     // relámpagos en noches de lluvia (y algún día de tormenta)
     if (this.tipo === 'lluvia' && this.hemi) {
       this.tRayo -= dt;

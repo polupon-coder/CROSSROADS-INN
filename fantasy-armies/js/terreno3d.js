@@ -241,13 +241,14 @@ export class Terreno3D {
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
       sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6, ceniza: 7 }[this.mapa.tono] || 0 };
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
+      sh.uniforms.uMatices = { value: this.mapa.matices ? 1 : 0 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
   float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro);
-  totalEmissiveRadiance += vec3(1.5, 0.5, 0.1) * (lv * lv * 0.9 + 0.1);
+  totalEmissiveRadiance += vec3(0.62, 0.15, 0.02) * (lv * lv * 0.9 + 0.03); // brillo contenido: lava oscura con vetas encendidas
 }
-if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(1.3, 0.38, 0.06) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan;\nflat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan;');
@@ -255,7 +256,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(1.3, 0.38, 0.06) *
 flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -307,8 +308,18 @@ if (t != 7 && t != 8) {
   else if (uTono == 6 && t <= 1) { float on = 0.5 + 0.5 * sin(vWPos.x * 0.11 + sin(vWPos.z * 0.09) * 2.0) * cos(vWPos.z * 0.08 - vWPos.x * 0.05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * mix(vec3(1.8, 0.6, 0.2), vec3(1.75, 1.3, 0.3), on) * (t == 1 ? 0.85 : 1.0), 0.92); } // otoño: hojarasca anaranjada, rojiza y amarilla a manchas
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
-if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
-if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.32, 0.05, 0.015), vec3(1.0, 0.5, 0.1), lv); }
+if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 bv = vec3(0.11, 0.042, 0.028);
+  if (uMatices > 0.5) { // suelo con matices: manchas tostadas y ocres, caminos más claros, ceniza oscura en las pozas
+    float on = 0.5 + 0.5 * sin(vWPos.x * 0.07 + sin(vWPos.z * 0.05) * 2.3) * cos(vWPos.z * 0.06 - vWPos.x * 0.04);
+    float gr = azarC(floor(vWPos.xz * 0.35), 3.0);
+    bv = mix(vec3(0.1, 0.036, 0.024), vec3(0.17, 0.09, 0.05), on) * (0.85 + 0.3 * gr);
+    if (t == 2 || t == 3) bv = mix(bv, vec3(0.2, 0.13, 0.08), 0.65);
+    else if (t == 6) bv = mix(bv, vec3(0.065, 0.055, 0.05), 0.6);
+    else if (t == 5) bv *= 0.78;
+    bv *= 1.0 + vMatiz * 0.6;
+  }
+  diffuseColor.rgb = bv * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.1, 0.016, 0.006), vec3(0.62, 0.2, 0.035), lv * lv); }
 // terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
 if (vDan > 0.1) {
   vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.12, 0.03, 0.015) * (0.7 + 0.8 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);

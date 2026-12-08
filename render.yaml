@@ -6,6 +6,13 @@ services:
     runtime: static
     buildCommand: ""
     staticPublishPath: .
+    headers: # que el navegador compruebe siempre si hay una versión nueva del código
+      - path: /*.js
+        name: Cache-Control
+        value: no-cache
+      - path: /*.json
+        name: Cache-Control
+        value: no-cache
 
 
   # FANTASY ARMIES con partidas en línea (servidor de salas). Contra la IA o en el mismo
