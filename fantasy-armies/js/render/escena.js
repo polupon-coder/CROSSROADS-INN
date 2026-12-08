@@ -210,7 +210,8 @@ export class Escena {
         this.anillos.setMatrixAt(ia, tmpM);
         const c = COLOR_EQUIPO[estado.colorDe ? estado.colorDe(f.equipo) : (f.equipo === equipoJugador ? 0 : 1)];
         const sel = seleccion.has(f);
-        this.anillos.setColorAt(ia, sel ? new THREE.Color(1, 1, 0.6) : c);
+        const herido = m.danoT !== undefined && mundo.t - m.danoT < 0.3; // pisando terreno dañino: anillo rojo
+        this.anillos.setColorAt(ia, herido ? ROJO_DANO : sel ? new THREE.Color(1, 1, 0.6) : c);
         ia++; k++;
       }
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
@@ -626,6 +627,7 @@ export class Escena {
   }
 }
 
+const ROJO_DANO = new THREE.Color(1, 0.08, 0.05);
 // tropas: más sol y sombra (menos luz ambiente), algo menos de brillo, más contraste y facetas planas
 function contrasteTropa(mat) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;

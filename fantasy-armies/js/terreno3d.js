@@ -216,7 +216,8 @@ export class Terreno3D {
         im.castShadow = false; im.receiveShadow = false;
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r);
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
-          m4.compose(new THREE.Vector3(o.x, this.alturaEntorno(o.x, o.z) - (/^roca/.test(t) ? mod.tam.y * 0.26 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+          let ye = this.alturaEntorno(o.x, o.z); if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
+          m4.compose(new THREE.Vector3(o.x, ye - (/^roca/.test(t) ? mod.tam.y * 0.34 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         this.grupo.add(im);
       }
     }));
@@ -239,12 +240,10 @@ export class Terreno3D {
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
-  vec2 tl = vWPos.xz / 7.0 * 0.55 * 1.6;
-  vec3 lc = texture2D(tx8, tl + vec2(uViento * 0.045, uViento * 0.026)).rgb;
-  float g = max(0.0, lc.r - 0.35);
-  totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
+  float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro);
+  totalEmissiveRadiance += vec3(1.5, 0.5, 0.1) * (lv * lv * 0.9 + 0.1);
 }
-if (vDan > 0.1) totalEmissiveRadiance += (uVolcan > 0.5 ? vec3(0.9, 0.25, 0.05) : vec3(0.22, 0.04, 0.16)) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(1.3, 0.38, 0.06) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 2.0 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan;\nflat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan;');
@@ -253,6 +252,17 @@ flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; va
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
+float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
+// lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
+float lavaNivel(vec2 c) {
+  float h = azarC(c, 0.0), fl = sin(uViento * 0.8 + c.x * 0.35 + c.y * 0.25 + h * 3.0);
+  return clamp(floor((h * 0.55 + 0.35 + 0.28 * fl) * 4.0) / 4.0, 0.0, 1.0);
+}
+// brasas del terreno dañino volcánico: oscuras, y solo algunos triángulos se encienden a ratos
+float brasa(vec2 c) {
+  float h = azarC(c, 3.1), h2 = azarC(c, 7.7);
+  return step(0.55, h2) * smoothstep(0.75, 0.95, sin(uViento * (0.7 + h * 1.6) + h * 40.0));
+}
 // mezcla a tres escalas con un peso que varía por el terreno: rompe la repetición
 vec3 muestra(sampler2D t, vec2 p) {
   float w1 = 0.5 + 0.5 * sin(p.x * 0.9 + sin(p.y * 0.7) * 2.0), w2 = 0.5 + 0.5 * cos(p.y * 0.6 - p.x * 0.4);
@@ -292,9 +302,10 @@ if (t != 7 && t != 8) {
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.32, 0.05, 0.015), vec3(1.0, 0.5, 0.1), lv); }
 // terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
 if (vDan > 0.1) {
-  vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.32, 0.07, 0.03) : vec3(0.3, 0.13, 0.24);
+  vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.12, 0.03, 0.015) * (0.7 + 0.8 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);
   diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.55 + 0.6 * vDan), 0.82);
 }
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
@@ -634,9 +645,9 @@ if (uCuadricula > 0.0) {
           }
           else {
             // en pendiente, se apoya en el punto más bajo bajo su base para que no asome la peana
-            const rb = Math.min(3, Math.max(mod.tam.x, mod.tam.z) * 0.35 * (o.s || 1));
-            for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; y = Math.min(y, this.mapa.altura(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
-            y -= (/^roca|^piedra/.test(o.t) ? Math.max(0.2, mod.tam.y * 0.26) : /^arbol|^casa_arbol/.test(o.t) ? Math.max(0.25, mod.tam.y * 0.12) : /^planta/.test(o.t) ? 0.2 : 0.15) * (o.s || 1); // base hundida
+            const roca = /^roca|^piedra/.test(o.t), rb = Math.min(roca ? 6 : 3, Math.max(mod.tam.x, mod.tam.z) * (roca ? 0.45 : 0.35) * (o.s || 1));
+            for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; y = Math.min(y, this.mapa.altura(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
+            y -= (roca ? Math.max(0.35, mod.tam.y * 0.34) : /^arbol|^casa_arbol/.test(o.t) ? Math.max(0.25, mod.tam.y * 0.12) : /^planta/.test(o.t) ? 0.2 : 0.15) * (o.s || 1); // base hundida
           }
           q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);

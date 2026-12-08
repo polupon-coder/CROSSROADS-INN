@@ -173,6 +173,8 @@ export class Mundo {
     for (const f of this.formaciones) if (f.viva) this.pensarFormacion(f, dt);
     for (const f of this.formaciones) if (f.viva) this.moverFormacion(f, dt);
     for (const f of this.formaciones) if (f.viva) for (const m of f.miembros) if (m.vivo) this.actuarSoldado(m, dt);
+    // vida perdida en terreno dañino: se avisa una vez por segundo por formación
+    if (this.mapa.danino && this.pasos % Math.round(1 / dt) === 0) for (const f of this.formaciones) if (f.danoTerreno > 0) { const v = f.danoTerreno; f.danoTerreno = 0; if (f.viva) this.emit('danoTerreno', { f, v, x: f.centro.x, z: f.centro.z }); }
     this.resolverChoques();
     this.moverProyectiles(dt);
     // muertos que desaparecen
@@ -290,7 +292,7 @@ export class Mundo {
     const reg = (s.regen || 0) * (f.enCombate ? 0.25 : 1) + f.mods.regen + f.mods.regenPct * s.hp;
     if (reg > 0 && m.hp < s.hp) m.hp = Math.min(s.hp, m.hp + reg * dt);
     // terreno dañino: resta poca vida (2 % por segundo) y nunca deja a nadie por debajo de una cuarta parte
-    if (this.mapa.danino && !s.vuela && m.hp > s.hp * 0.25 && this.mapa.danoEn(m.x, m.z)) m.hp = Math.max(s.hp * 0.25, m.hp - s.hp * 0.02 * dt);
+    if (this.mapa.danino && !s.vuela && m.hp > s.hp * 0.25 && this.mapa.danoEn(m.x, m.z)) { const h0 = m.hp; m.hp = Math.max(s.hp * 0.25, m.hp - s.hp * 0.02 * dt); f.danoTerreno = (f.danoTerreno || 0) + h0 - m.hp; m.danoT = this.t; }
 
     // ---- elegir objetivo individual ----
     m.reobj -= dt;

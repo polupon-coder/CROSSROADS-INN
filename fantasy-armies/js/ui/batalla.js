@@ -768,6 +768,7 @@ export class Batalla {
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
+    m.on('danoTerreno', ({ f, v, x, z }) => { if (v >= 0.5 && (f.equipo === this.equipo || this.mundo.esVisible(this.equipo, f))) this.numerosFlotantes([{ x, z, txt: '−' + Math.round(v), cls: 'menos' }]); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6, TONO_TROPA[s.f?.cat] || 1);
       if (obj) { this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.4, 0.18); this.escena.chispas(obj.x, obj.y + 1.1, obj.z, Math.random() < 0.5 ? 0xffe2a0 : 0xffa040, 5, 5, 0.3, 0.4); } // chispas de acero
@@ -1243,7 +1244,7 @@ export class Batalla {
     for (const c of cambios.slice(0, 24)) {
       const red = v => { const a = Math.abs(v), paso = a >= 100 ? 10 : 5; return Math.max(paso, Math.round(a / paso) * paso); };
       const txt = c.txt || (c.v > 0 ? '+' : '−') + red(c.v);
-      const el = h('div', { class: 'num-flotante ' + (c.txt || c.v > 0 ? 'mas' : 'menos') }, txt);
+      const el = h('div', { class: 'num-flotante ' + (c.cls || (c.txt || c.v > 0 ? 'mas' : 'menos')) }, txt);
       this.capa.append(el); this.flotantes.push({ el, x: c.x, z: c.z, t: 0 });
     }
   }
