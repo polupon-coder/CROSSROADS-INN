@@ -488,7 +488,7 @@ if (uCuadricula > 0.0) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.04 + cos(position.z * 0.9 - uViento * 1.7) * 0.035;`);
-      if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vec3(dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25))) * vec3(1.35, 0.72, 1.45);'); // agua lila
+      if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lw = dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25)); diffuseColor.rgb = vec3(0.3, 0.13, 0.42) * (0.55 + min(lw, 0.7) * 0.85); diffuseColor.a = smoothstep(0.0, 0.22, diffuseColor.a); }'); // agua lila opaca: no deja ver el fondo
     };
     if (lila) mat.customProgramCacheKey = () => 'aguaLila';
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
