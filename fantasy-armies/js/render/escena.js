@@ -119,7 +119,7 @@ export class Escena {
       const h = alturaModelo(g.raza, g.cat);
       const mod = ANIMADOS[g.clave] ? await modeloAnimado(g.clave, { altura: h }) : await modelo(g.clave, { altura: h });
       const mallas = mod.partes.map(p => {
-        if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.45 * (this.envK ?? 1); p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
+        if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.55 * (this.envK ?? 1); p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
         im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -695,8 +695,8 @@ function contrasteTropa(mat) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.16; reflectedLight.indirectDiffuse *= 0.64; reflectedLight.indirectSpecular *= 0.5;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.08 + 0.18, 0.0) * 0.92;\n#include <opaque_fragment>');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.16; reflectedLight.indirectDiffuse *= 0.8; reflectedLight.indirectSpecular *= 0.5;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.08 + 0.18, 0.0) * 1.04;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;

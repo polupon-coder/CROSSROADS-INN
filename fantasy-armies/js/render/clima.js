@@ -46,7 +46,7 @@ export class Clima {
     this.hora = hora; this.tiempo = tiempo;
     this.luz(hora, tiempo);
     escena.clima = this;
-    escena.envK = { noche: 0.5, atardecer: 0.8, manana: 0.9, dia: 1 }[hora] * (tiempo === 'despejado' ? 1 : 0.85); // reflejo del cielo en las tropas
+    escena.envK = { noche: 0.7, atardecer: 0.95, manana: 1, dia: 1 }[hora] * (tiempo === 'despejado' ? 1 : 0.95); // reflejo del cielo en las tropas
     if (tiempo !== 'despejado') this.precipitacion(tiempo);
     this.tRayo = 6 + Math.random() * 10;
   }
