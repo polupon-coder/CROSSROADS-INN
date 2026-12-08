@@ -2432,7 +2432,7 @@ function roomDoor(R, x){
 /* an industrial loft: the back wall stripped to bare brick (round its big window), riveted steel I-beams across the ceiling on a lengthwise girder, a run of conduit */
 function loftDress(R, wins, wy0, wy1, TX){ const O = R.o, W = R.w, D = R.d, H = R.h, bz = O.z - D/2 + 0.035;
   const bm = (rx, ry) => new THREE.MeshStandardMaterial({ map:TX('kb/w37_brickR_c.jpg', rx, ry), normalMap:TX('kb/w37_brickR_n.jpg', rx, ry), color:0x8a7060, roughness:0.92 });
-  const panel = (x0, x1, y0, y1) => { if(x1 - x0 < 0.05 || y1 - y0 < 0.05) return; const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), bm((x1 - x0)/2.6, (y1 - y0)/1.7)); m.position.set(O.x + (x0 + x1)/2, (y0 + y1)/2, bz); m.receiveShadow = true; scene.add(m); };
+  const panel = (x0, x1, y0, y1) => { if(x1 - x0 < 0.05 || y1 - y0 < 0.05) return; const mt = bm((x1 - x0)/2.6, (y1 - y0)/1.7); mt.shadowSide = THREE.DoubleSide; const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), mt); m.position.set(O.x + (x0 + x1)/2, (y0 + y1)/2, bz); m.receiveShadow = true; m.castShadow = true; scene.add(m); };   /* the brick wall casts shadow: the sun only gets in through the windows */
   const ws = wins.slice().sort((a, b) => a[0] - b[0]); let xa = -W/2; const lm = new THREE.MeshStandardMaterial({ color:0x4a3a2e, roughness:0.85 });
   for(const [cx, ww] of ws){ const x0 = cx - ww/2 - 0.04, x1 = cx + ww/2 + 0.04; panel(xa, x0, 0, H); panel(x0, x1, wy1 + 0.03, H); panel(x0, x1, 0, wy0 - 0.03); xa = x1;
     const l = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.12, 0.12, 0.2), lm); l.position.set(O.x + cx, wy1 + 0.09, bz + 0.07); scene.add(l); const sl = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.06, 0.06, 0.14), lm);   /* a slim sill, kept inside the curtains */ sl.position.set(O.x + cx, wy0 - 0.03, bz + 0.1); scene.add(sl);
@@ -2562,18 +2562,18 @@ function streetDoor(spot, nx, nz, label, hint, y=0.18){
 }
 
 /* ----- the detective's loft above the printing works (7.75 x 5.95 m) ----- */
-const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2, amb:0.3, doors:[] };   /* twice the floor it had: a sleeping end behind a screen and a bathroom door at the other */
+const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2, amb:0.16, doors:[] };   /* twice the floor it had: a sleeping end behind a screen and a bathroom door at the other */
 {
   const R = APT, O = R.o, TL = new THREE.TextureLoader(), TX = (f, rx, ry) => { const t = TL.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };   /* his flat in real materials: an oak floor with a sheen, panelled walls under faded striped paper */
   roomShell(R, new THREE.MeshStandardMaterial({ map:TX('kb/w48_oak_c.jpg', 2.7, 2.7), normalMap:TX('kb/w48_oak_n.jpg', 2.7, 2.7), normalScale:new THREE.Vector2(0.5, 0.5), color:0x8e8070, roughness:0.86, metalness:0, envMapIntensity:0 }),
     new THREE.MeshStandardMaterial({ map:TX('kb/w50_damask_c.jpg', 1, 1), color:0x9a8c78, roughness:0.92 }), [1.6, 1.2]);   /* a quiet damask paper: the bold stripes were too loud */
   { const pm = new THREE.MeshStandardMaterial({ map:TX('kb/w50_panelmid_c.jpg', 3.2, 1), normalMap:TX('kb/w50_panelmid_n.jpg', 3.2, 1), color:0x8a7258, roughness:0.6 });   /* the wainscot and a picture rail */
-    for(const [cx, cz, w, ry] of [[O.x, O.z - R.d/2 + 0.02, R.w, 0], [O.x - R.w/2 + 0.02, O.z, R.d, Math.PI/2], [O.x + R.w/2 - 0.02, O.z, R.d, -Math.PI/2]]){ const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.05), pm); p.position.set(cx, 0.525, cz); p.rotation.y = ry; scene.add(p);
+    for(const [cx, cz, w, ry] of [[O.x, O.z - R.d/2 + 0.02, R.w, 0], [O.x - R.w/2 + 0.02, O.z, R.d, Math.PI/2]]){   /* (none on the kitchen wall) */ const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.05), pm); p.position.set(cx, 0.525, cz); p.rotation.y = ry; scene.add(p);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.05), new THREE.MeshStandardMaterial({ color:0x3a2a1c, roughness:0.5 })); rail.position.set(cx + (ry ? Math.sign(-ry)*0.0 : 0), 1.07, cz); rail.rotation.y = ry; scene.add(rail);
       const crn = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, 0.1), new THREE.MeshStandardMaterial({ color:0x8a8070, roughness:0.8 })); crn.position.set(cx, R.h - 0.06, cz); crn.rotation.y = ry; scene.add(crn); } }
   for(const o of scene.children.slice(-24)) if(o.isMesh && o.geometry && o.geometry.type === 'BoxGeometry' && Math.abs(o.position.z - (O.z - R.d/2 - 0.2)) < 0.01) scene.remove(o);   /* the back wall is the brick, with real openings: the street outside shows through the windows */
   { const pm = new THREE.MeshStandardMaterial({ map:TX('kb/w50_panelmid_c.jpg', 1, 1), normalMap:TX('kb/w50_panelmid_n.jpg', 1, 1), color:0x8a7258, roughness:0.6 }), rm = new THREE.MeshStandardMaterial({ color:0x3a2a1c, roughness:0.5 }), zf = O.z + R.d/2 - 0.02;   /* the panelled dado and its rail carried round the front wall too, either side of the door */
-    for(const [x0, x1] of [[-R.w/2, 2.6 - 0.72], [2.6 + 0.72, R.w/2]]){ const w = x1 - x0, cx = O.x + (x0 + x1)/2, m = pm.clone(); m.map = pm.map.clone(); m.map.repeat.set(w/2.4, 1); m.map.needsUpdate = true; m.normalMap = pm.normalMap.clone(); m.normalMap.repeat.set(w/2.4, 1); m.normalMap.needsUpdate = true;
+    for(const [x0, x1] of [[-R.w/2, 2.6 - 0.72], [2.6 + 0.72, R.w/2 - 0.8]]){ const w = x1 - x0, cx = O.x + (x0 + x1)/2, m = pm.clone(); m.map = pm.map.clone(); m.map.repeat.set(w/2.4, 1); m.map.needsUpdate = true; m.normalMap = pm.normalMap.clone(); m.normalMap.repeat.set(w/2.4, 1); m.normalMap.needsUpdate = true;
       const p = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.05), m); p.position.set(cx, 0.525, zf); p.rotation.y = Math.PI; scene.add(p);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.05), rm); rail.position.set(cx, 1.07, zf - 0.01); scene.add(rail); } }
   const inn = roomDoor(R, O.x + 2.6);
@@ -2586,7 +2586,8 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
     g.globalCompositeOperation = 'source-over'; for(let i = 0; i < 260; i++){ g.fillStyle = 'rgba(235,236,230,' + (0.25 + r()*0.4) + ')'; g.beginPath(); g.arc(r()*256, r()*256, 0.6 + r()*1.8, 0, 7); g.fill(); } }), color:0xd6d8d2, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide });   /* clear panes: the street shows through by day */
   for(const [cx, w] of APT.wins){ const win = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.9), aptGlass); win.position.set(O.x + cx, 1.75, wz); scene.add(win);
     for(let k = 0; k <= 2; k++){ const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.95, 0.06), ironMat); m.position.set(O.x + cx - w/2 + k*w/2, 1.75, wz + 0.03); scene.add(m); }
-    for(let k = 0; k <= 3; k++){ const m = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.05, 0.06), ironMat); m.position.set(O.x + cx, 0.8 + k*0.633, wz + 0.03); scene.add(m); } }
+    for(let k = 0; k <= 3; k++){ const m = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.05, 0.06), ironMat); m.position.set(O.x + cx, 0.8 + k*0.633, wz + 0.03); scene.add(m); }
+    const slatM = new THREE.MeshStandardMaterial({ color:0x8a7c66, roughness:0.8, side:THREE.DoubleSide }); for(let k = 0; k < 16; k++){ const sl = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.012, 0.06), slatM); sl.position.set(O.x + cx, 0.84 + k*0.115, wz + 0.1); sl.rotation.x = 0.55; sl.castShadow = true; sl.userData.keep = true; scene.add(sl); }   /* venetian blinds: the sun comes through them in bars */ }
   const s0 = scene.children.length; APT.b0 = boxes.length;
   if(false){   /* (the placeholder box furniture is no longer built: the user's models furnish the flat, and baked boxes could never be taken away again) */
   // bed
@@ -2637,7 +2638,7 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
   { /* a flat that has been lived in: a plaster ceiling with its rose, curtains on the big window, a table laid for one, a kitchen with its things, a radiator, pictures, the evening paper, a bottle and a glass */
     const M = (c, r = 0.8, m = 0) => new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:m }), B = (w, h, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y + h/2, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; scene.add(o); return o; }, C = (r0, r1, h, m, x, y, z, seg = 14) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y + h/2, z); o.castShadow = true; scene.add(o); return o; };
     loftDress(R, APT.wins, 0.8, 2.7, TX);   /* exposed brick on the back wall, steel beams under a boarded ceiling */
-    { const cm = new THREE.MeshStandardMaterial({ map:TX('kb/w50_planks_c.jpg', R.w/1.6, R.d/1.6), color:0x9a8a76, roughness:0.95, side:THREE.DoubleSide }), c = new THREE.Mesh(new THREE.PlaneGeometry(R.w, R.d), cm); c.rotation.x = Math.PI/2; c.position.set(O.x, R.h - 0.005, O.z); scene.add(c);
+    { const cm = new THREE.MeshStandardMaterial({ map:TX('kb/w50_planks_c.jpg', R.w/1.6, R.d/1.6), color:0x9a8a76, roughness:0.95, side:THREE.DoubleSide }), c = new THREE.Mesh(new THREE.PlaneGeometry(R.w, R.d), cm); c.castShadow = true; c.rotation.x = Math.PI/2; c.position.set(O.x, R.h - 0.005, O.z); scene.add(c);
       for(const x of [O.x - 4.5, O.x + 0.5]) C(0.22, 0.26, 0.04, M(0x5e584e, 0.9), x, R.h - 0.04, O.z); }
     { const cu = new THREE.MeshStandardMaterial({ map:TX('kb/w50_linen_c.jpg', 1.4, 3), color:0x4a3e30, roughness:1, side:THREE.DoubleSide, vertexColors:true }), rodM = M(0x2a2420, 0.6, 0.4);   /* heavy linen curtains from a rod high above each window down to the floor, gathered in deep folds */
       const CH = R.h - 0.32;
@@ -2675,7 +2676,8 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
         B(0.74, 0.05, 0.86, M(0x3a2a1c, 0.55), ox, 1.56, oz);
         for(const [y, h] of [[0.12, 0.62], [0.82, 0.68]]){ B(0.02, h, 0.74, M(0x5a4228, 0.55), ox - 0.37, y, oz); B(0.02, h - 0.14, 0.6, M(0x4e3a24, 0.6), ox - 0.385, y + 0.07, oz);
           B(0.04, 0.1, 0.03, br, ox - 0.4, y + h/2 - 0.05, oz + 0.3); for(const hy of [y + 0.1, y + h - 0.16]) B(0.03, 0.08, 0.03, br, ox - 0.39, hy, oz - 0.36); } }
-      addBox(O.x + R.w/2 - 0.78, O.x + R.w/2, O.z - 0.99, O.z - 0.11, 0, 1.6, 'prop'); }   /* the oak ice box */
+      addBox(O.x + R.w/2 - 0.78, O.x + R.w/2, O.z - 0.99, O.z - 0.11, 0, 1.6, 'prop');
+      { const kraft = new THREE.MeshStandardMaterial({ map:TX('kb/w48_kraft_c.jpg', 1, 1), color:0x8a7a62, roughness:0.95 }); B(0.46, 0.28, 0.36, kraft, O.x + R.w/2 - 0.36, 1.61, O.z - 0.75, 0.1); B(0.38, 0.22, 0.3, kraft, O.x + R.w/2 - 0.38, 1.89, O.z - 0.72, -0.15); bookStack(O.x + R.w/2 - 0.42, 1.61, O.z - 0.3, 5, 77); }   /* boxes and books on top of the ice box */ }   /* the oak ice box */
     { const ir = M(0x2a2622, 0.45, 0.55); for(let k = 0; k < 10; k++) B(0.14, 0.62, 0.05, ir, O.x - 5.6 + k*0.11, 0.12, O.z + R.d/2 - 0.12); B(1.2, 0.05, 0.14, ir, O.x - 5.1, 0.74, O.z + R.d/2 - 0.12); addBox(O.x - 5.7, O.x - 4.5, O.z + R.d/2 - 0.22, O.z + R.d/2, 0, 0.8, 'prop'); }   /* cast-iron radiator by the bed */
     { const fr = M(0x3a2814, 0.45, 0.4), art = canvasTex(96, 72, g => { g.fillStyle = '#6a5a44'; g.fillRect(0, 0, 96, 72); g.fillStyle = '#3a3024'; g.fillRect(0, 44, 96, 28); g.fillStyle = '#c8b890'; g.beginPath(); g.arc(70, 18, 8, 0, 7); g.fill(); g.fillStyle = '#2a2018'; g.fillRect(10, 26, 18, 18); g.fillRect(36, 20, 14, 24); });
       for(const [x, w, h] of [[O.x + 1.07, 0.6, 0.45], [O.x + 6.3, 0.4, 0.5]]){ B(w + 0.06, h + 0.06, 0.03, fr, x, 1.55, O.z - R.d/2 + 0.04); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map:art, roughness:0.8 })); p.position.set(x, 1.58 + h/2, O.z - R.d/2 + 0.06); scene.add(p); } }
@@ -6483,7 +6485,7 @@ function updatePrompt(){
   const a = contextAction(); if(a === actAvail) return; actAvail = a;
   { const C = a === 'comp' ? nearComp() : null, key = a === 'comp' ? (C && C.kind === 'dog' && !C.follow ? 'dog' : null) : ['radio', 'food', 'coat'].includes(a) ? a + (a === 'food' && nearFood() && nearFood().box ? 'b' : '') : null;   /* the detective thinks aloud what he could do here, once each visit */
     const TH = { radio:['Podría cambiar la música.', 'I could change the music.'], food:['Aquí encontraré algo de comer.', 'I could get something to eat here.'], foodb:['En la nevera habrá algo de comer.', 'There should be something to eat in the ice box.'], coat:[HERO_COAT ? 'Podría dejar la gabardina.' : 'Me podría poner la gabardina.', HERO_COAT ? 'I could hang up my coat.' : 'I could put on my coat.'], dog:['Max podría venir conmigo.', 'Max could come along.'] };
-    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); toast('«' + TH[key][LANG === 'en' ? 1 : 0] + '»', 2200, true); } }
+    THOUGHT.seen = THOUGHT.seen || new Set(); if(key && TH[key] && !THOUGHT.seen.has(key + '|' + (INDOOR && INDOOR.name))){ THOUGHT.seen.add(key + '|' + (INDOOR && INDOOR.name)); const txt = '«' + TH[key][LANG === 'en' ? 1 : 0] + '»', want = a; setTimeout(() => { if(actAvail === want) toast(txt, 2600, true); else THOUGHT.seen.delete(key + '|' + (INDOOR && INDOOR.name)); }, 2200); } }   /* a moment's pause before the thought comes */
   const act = $('act'); act.hidden = !a || !touchMode; if(a) act.dataset.icon = ICON[a];
   $('strike').hidden = a === 'exit';
   let hint = HINT[a];
@@ -7385,13 +7387,13 @@ function updateWorld(dt, time){
   if(state.bolt > 0){ state.bolt -= dt; const b = state.bolt; hemi.intensity = 0.85 + ((b>0.28 || (b<0.18 && b>0.1)) ? 1.6 : 0); }
   else hemi.intensity = INDOOR ? (INDOOR.amb ?? 0.45) : DAY ? DAY_LOOK.hemiI : NIGHT_LOOK.hemiI;
   if(INDOOR && INDOOR === window.__APT){ const A = INDOOR, bz = A.o.z - A.d/2;   /* the flat: by day soft daylight from the three back windows washes over the room and the detective; by night the pendants */
-    moon.position.set(P.x + 4, P.y + 5, P.z - 9); moon.intensity = DAY ? 0.7 : 0.1;   /* dramatic: a hard low key light through the windows, deep shadows */ moon.color.setHex(DAY ? 0xe8e4dc : 0x8a96aa);
-    A.wins.forEach(([cx], i) => { const l = ILIGHTS[i]; if(DAY){ l.position.set(A.o.x + cx, 2.1, bz + 1.3); l.color.setHex(0xefe2c8); l.intensity = 1.25; l.distance = 6.5; l.decay = 1.8; }
+    moon.position.set(A.o.x + (P.x - A.o.x)*0.3 + 2.5, 5.2, bz - 6.5); moon.target.position.set(A.o.x + (P.x - A.o.x)*0.3 + 1.2, 0, A.o.z + 0.5); moon.intensity = DAY ? 1.6 : 0.3; moon.castShadow = true; if(moon.shadow.camera.right !== 9){ Object.assign(moon.shadow.camera, { left:-9, right:9, top:7, bottom:-7, near:1, far:30 }); moon.shadow.camera.updateProjectionMatrix(); }   /* a hard low sun through the blinds: barred light and deep shade */   /* dramatic: a hard low key light through the windows, deep shadows */ moon.color.setHex(DAY ? 0xe8e4dc : 0x8a96aa);
+    A.wins.forEach(([cx], i) => { const l = ILIGHTS[i]; if(DAY){ l.position.set(A.o.x + cx, 2.1, bz + 1.3); l.color.setHex(0xefe2c8); l.intensity = 0.45; l.distance = 5; l.decay = 2; }
       else { const q = [[-5.6, 0], [-3.0, 0], [5.6, 0]][i]; l.position.set(A.o.x + q[0], 2.05, A.o.z + q[1]); l.color.setHex(0xffb468); l.intensity = 1.5; l.distance = 5.5; l.decay = 2.0; } });   /* pools of lamplight, darkness between */
     const l3 = ILIGHTS[3]; l3.position.set(A.o.x - 1.5, 1.2, A.o.z + 1.6); l3.color.setHex(0xffb870); l3.intensity = DAY ? 0.15 : 0.55; l3.distance = 4; l3.decay = 2.0; }   /* the standard lamp by the armchair */
   else if(INDOOR && INDOOR.proc) moon.position.set(P.x + 4, P.y + 11, P.z + 24);   /* indoors the sun comes low through the shop windows, so the frames and the furniture throw real shadows */
   else if(DAY) moon.position.set(P.x-30, P.y+34, P.z-18); else moon.position.set(P.x-20, P.y+45, P.z-12);
-  moon.target.position.copy(P);
+  if(!(INDOOR && INDOOR === window.__APT)) moon.target.position.copy(P);
 }
 
 /* ================= camera ================= */
@@ -8406,7 +8408,7 @@ function compBuildHer(){ if(COMP.some(c => c.kind === 'her') || !HERO.clips) ret
 function compBuildDog(){ if(COMP.some(c => c.kind === 'dog') || !window.__makeDog || typeof APT === 'undefined' || !APT.spawnIn) return; const D = window.__makeDog(0.52); if(!D) return;
   const g = new THREE.Group(); D.o.rotation.y = D.fwd > 0 ? 0 : Math.PI; g.add(D.o); scene.add(g); const sp = APT.spawnIn, hx = APT.o.x - 4.85, hz = APT.o.z + 1.15; g.position.set(hx, groundHeight(hx, hz, sp.y + 0.5), hz);   /* Max sleeps on the floor beside the bed */
   const lie = new THREE.Group(); g.remove(D.o); lie.add(D.o); g.add(lie);
-  const C = { kind:'dog', name:'Max', g, lie, mixer:D.mx, act:D.act, cur:null, pos:g.position, home:{ x:hx, z:hz, room:APT }, room:APT, follow:false, atkT:0, hitT:-1, face:0, met:false, sayT:0, asleep:true };
+  const C = { kind:'dog', name:'Max', g, lie, mixer:D.mx, act:D.act, cur:null, pos:g.position, home:{ x:hx, z:hz, room:APT }, room:APT, follow:false, atkT:0, hitT:-1, face:0, met:false, sayT:0, asleep:false };
   compPlay(C, 'Sit'); COMP.push(C); }
 function nearComp(){ if(player.inCar || player.climb) return null; let best = null, bd = 1.8; for(const C of COMP){ if(C.room !== INDOOR || !C.g.visible) continue; const d = Math.hypot(C.pos.x - player.pos.x, C.pos.z - player.pos.z); if(d < bd && Math.abs(C.pos.y - player.pos.y) < 1.2){ bd = d; best = C; } } return best; }
 function compSay(C, t){ if(!C.bub){ const el = document.createElement('div'); el.className = 'bubble'; $('bubbles').appendChild(el); C.bub = { el }; } C.bub.el.textContent = t; C.bub.t = 2.6; }
@@ -8527,7 +8529,7 @@ function aptDress(){ const R = APT, O = R.o; if(R.dressed || !W11 || !W11.bed) r
     bx(g, W, 0.24, L - 0.06, ticking, 0, 0.36, 0);
     { const rum = (w, d, sx, sz, amp, seed, drop) => { const geo = new THREE.PlaneGeometry(w, d, 30, 34); geo.rotateX(-Math.PI/2); const pa = geo.attributes.position, rr = mulberry32(seed), ph = [0, 1, 2, 3, 4, 5].map(() => rr()*6.28);   /* a slept-in sheet or blanket: crumpled, ridged, hanging off the side of the mattress */
         for(let k = 0; k < pa.count; k++){ const x = pa.getX(k) + sx, z = pa.getZ(k) + sz; let y = amp*(Math.sin(x*9 + ph[0] + Math.sin(z*5 + ph[1])*1.5)*0.6 + Math.sin(z*13 + ph[2] + x*4)*0.35 + Math.sin((x + z)*21 + ph[3])*0.15 + 0.5*Math.max(0, Math.sin(x*3.1 + z*2.3 + ph[4])));
-          const ox = Math.max(0, Math.abs(x) - W/2), oz = Math.max(0, z - L/2 + 0.03); y -= (ox + oz)*drop; const pull = Math.min(ox, 0.04); pa.setXYZ(k, x + Math.sign(x)*(pull*0 ) , y, z); }
+          const ox = Math.max(0, Math.abs(x) - W/2), oz = Math.max(0, z - L/2 + 0.03); y -= (ox + oz)*drop; const pull = Math.min(ox, 0.04); pa.setXYZ(k, x, y + amp*1.15, z); }   /* (lifted so the folds never sink into the mattress) */
         geo.computeVertexNormals(); return geo; };
       const sh = new THREE.Mesh(rum(W - 0.02, L - 0.16, 0, 0.02, 0.022, 7, 2.2), linen); sh.position.y = 0.605; sh.castShadow = sh.receiveShadow = true; g.add(sh);   /* the sheet, twisted and creased */
       const bl = new THREE.Mesh(rum(W + 0.06, 1.3, 0.28, 0.2, 0.065, 11, 2.6), wool); bl.position.set(0, 0.64, 0.1); bl.rotation.y = 0.06; bl.castShadow = bl.receiveShadow = true; g.add(bl); }   /* the blanket thrown back, half off the bed */
