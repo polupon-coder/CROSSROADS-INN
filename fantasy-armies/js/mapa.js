@@ -42,6 +42,7 @@ export class Mapa {
       const lx = dx * c - dz * s, lz = dx * s + dz * c; // a coordenadas locales del puente (largo en X)
       if (Math.abs(lx) < p.largo / 2 && Math.abs(lz) < p.ancho / 2) {
         const t = 1 - Math.pow(Math.abs(lx) / (p.largo / 2), 2);
+        if (p.e1 !== undefined) return Math.max(h, p.e2 + (p.e1 - p.e2) * (lx / p.largo + 0.5) + 0.7 * t);
         return Math.max(h, p.y0 + p.alto * t);
       }
     }
@@ -121,6 +122,7 @@ export class Mapa {
         const c = Math.cos(p.r), s = Math.sin(p.r);
         const e1 = this.altura(o.x + c * largo / 2, o.z - s * largo / 2), e2 = this.altura(o.x - c * largo / 2, o.z + s * largo / 2);
         p.y0 = Math.max(this.nivelAgua + 0.3, Math.min(e1, e2));
+        if (this.puentesPropios) { p.e1 = Math.max(this.nivelAgua + 0.3, e1); p.e2 = Math.max(this.nivelAgua + 0.3, e2); } // de orilla a orilla, en rampa recta con arco
         this.puentes.push(p);
         this.recorrerRect(p, (i, j) => { b[j * gw + i] = 0; pu[j * gw + i] = 1; });
         continue;
@@ -203,6 +205,7 @@ export class Mapa {
       ...(this.exterior ? { exterior: this.exterior } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
+      ...(this.puentesPropios ? { puentesPropios: true } : {}),
     };
   }
   static desdeJSON(d) {
@@ -221,6 +224,7 @@ export class Mapa {
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
+    m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;

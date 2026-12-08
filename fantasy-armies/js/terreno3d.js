@@ -176,6 +176,7 @@ export class Terreno3D {
         const x = sx < 0 ? -o.x : sx > 0 ? 2 * M.ancho - o.x : o.x, z = sz < 0 ? -o.z : sz > 0 ? 2 * M.alto - o.z : o.z;
         const d = fuera(x, z); if (d <= 0.5 || d > BOSQUE) continue;
         const r0 = o.r || 0, r = sx && sz ? Math.PI + r0 : sx ? Math.PI - r0 : -r0;
+        if (M.puentesPropios && (OBJETO[o.t] || {}).puente) continue;
         const def = OBJETO[o.t] || {}, pu = def.puente ? (M.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01) : null;
         lista.push({ t: def.puente ? o.t : versionLigera(o.t, /^planta/.test(o.t) ? 'mid' : 'lod'), x, z, r, s: o.s || 1, pu });
       }
@@ -623,8 +624,9 @@ if (uCuadricula > 0.0) {
         objs.push({ t: o.t, x, z, r: (o.r || 0) + ang, s: (o.s || 1) * (0.65 + ((az * 13 + c * 0.5) % 1) * 0.3) });
       }
     }
-    for (const o of objs) { const k = versionLigera(o.t, (o.s || 1) < 0.3 ? 'lod' : 'mid'); if (!porTipo.has(k)) porTipo.set(k, []); porTipo.get(k).push(o); }
+    for (const o of objs) { if (M.puentesPropios && OBJETO[o.t]?.puente) continue; const k = versionLigera(o.t, (o.s || 1) < 0.3 ? 'lod' : 'mid'); if (!porTipo.has(k)) porTipo.set(k, []); porTipo.get(k).push(o); }
     const nuevo = new THREE.Group();
+    if (M.puentesPropios && M.puentes?.length) nuevo.add(puentesDePiedra(M));
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     await Promise.all([...porTipo].map(async ([t, lista]) => {
       const mod = await modeloObjeto(t);
@@ -802,4 +804,48 @@ export async function modeloObjeto(t) {
   const tk = TINTE[t] ? t : t.replace(/_(lod|mid)$/, '');
   if (TINTE[tk] && !(/^roca/.test(tk) && !/orca/.test(tk)) && !tintados.has(mod)) { tintados.add(mod); for (const p of mod.partes) p.mat.color.setRGB(...TINTE[tk]); }
   return mod;
+}
+
+// Puentes propios: camino de tierra sobre un arco de piedra (sin modelo). Siguen la altura de paso del
+// mapa (suben en arco y se apoyan en las orillas); bajo el tablero, muros con un arco y pilares hasta el suelo.
+function puentesDePiedra(M) {
+  const pos = [], col = [];
+  let semilla = 11; const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
+  const quad = (a, b, c, d, rgb) => { // a-b-c-d en orden; un tono por cara (facetado)
+    const v = 0.9 + rnd() * 0.2;
+    for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }
+  };
+  const PIEDRA = [0.47, 0.41, 0.35], CAMINO = [0.58, 0.45, 0.3], BORDE = [0.4, 0.36, 0.31], BAJO = [0.26, 0.23, 0.2];
+  for (const p of M.puentes) {
+    const c = Math.cos(p.r), s = Math.sin(p.r), L = p.largo + 1.2, W = p.ancho, N = 14;
+    const mundo = (lx, lz, y) => [p.x + lx * c + lz * s, y, p.z - lx * s + lz * c];
+    const cotas = [], suelo = [];
+    for (let i = 0; i <= N; i++) { const lx = -L / 2 + L * i / N, [x, , z] = mundo(lx, 0, 0); cotas.push(M.alturaPaso(x, z) + 0.05); suelo.push(Math.min(M.altura(x, z), ...[-W / 2, W / 2].map(lz => { const q = mundo(lx, lz, 0); return M.altura(q[0], q[2]); }))); }
+    const gmin = Math.min(...suelo) - 0.8, esp = 0.55, techo = Math.min(...cotas.slice(3, N - 2)) - esp - 0.5;
+    const arco = lx => { const u = lx / (L * 0.36); return Math.abs(u) >= 1 ? gmin : gmin + Math.max(0, techo - gmin) * Math.sqrt(1 - u * u); };
+    for (let i = 0; i < N; i++) {
+      const l0 = -L / 2 + L * i / N, l1 = -L / 2 + L * (i + 1) / N, y0 = cotas[i], y1 = cotas[i + 1];
+      // tablero: camino de tierra entre dos pretiles bajos
+      const b = W / 2, pr = 0.35, alto = 0.45;
+      quad(mundo(l0, -b + pr, y0), mundo(l0, b - pr, y0), mundo(l1, b - pr, y1), mundo(l1, -b + pr, y1), CAMINO);
+      for (const sg of [-1, 1]) {
+        const e = sg * b, i0 = sg * (b - pr);
+        quad(mundo(l0, i0, y0 + alto), mundo(l0, e, y0 + alto), mundo(l1, e, y1 + alto), mundo(l1, i0, y1 + alto), BORDE); // remate del pretil
+        quad(mundo(l1, i0, y1), mundo(l1, i0, y1 + alto), mundo(l0, i0, y0 + alto), mundo(l0, i0, y0), PIEDRA); // cara interior
+        // cara exterior: desde el pretil hasta el arco (o el pilar)
+        const a0 = Math.min(arco(l0 + (l1 - l0) * 0.0), y0 - esp), a1 = Math.min(arco(l1), y1 - esp);
+        quad(mundo(l0, e, a0), mundo(l1, e, a1), mundo(l1, e, y1 + alto), mundo(l0, e, y0 + alto), PIEDRA);
+      }
+      // intradós: la cara de abajo del arco
+      const a0 = Math.min(arco(l0), y0 - esp), a1 = Math.min(arco(l1), y1 - esp);
+      quad(mundo(l0, -b, a0), mundo(l0, b, a0), mundo(l1, b, a1), mundo(l1, -b, a1), BAJO);
+    }
+    // testeros en los extremos
+    for (const [lx, y, sg] of [[-L / 2, cotas[0], -1], [L / 2, cotas[N], 1]]) quad(mundo(lx, -W / 2, gmin), mundo(lx, W / 2, gmin), mundo(lx, W / 2, y + 0.45), mundo(lx, -W / 2, y + 0.45), PIEDRA);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, side: THREE.DoubleSide }));
+  m.castShadow = true; m.receiveShadow = true; return m;
 }
