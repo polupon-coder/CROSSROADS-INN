@@ -3051,6 +3051,15 @@ function intSetup(){
     const userLamp = W11 && W11.wlantern && WL.length; if(userLamp){ for(const kk in WLK){ const im = w11Inst(kk, WLK[kk]); if(im && kk === 'wlantern3'){ im.material.emissive = new THREE.Color(0xffc070); im.material.emissiveMap = im.material.map; im.material.emissiveIntensity = 0.6; } } L.length = 0; H.length = 0; K.length = 0; }   /* the modelled lantern replaces the bare globe */
     for(const [g, m, list] of [[new THREE.SphereGeometry(1, 10, 8), lampM, L], [new THREE.PlaneGeometry(1, 1), cardM, C], [new THREE.PlaneGeometry(1, 1), glowM, H], [new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.6, metalness:0.5 }), K]]){ if(!list.length) continue; const im = new THREE.InstancedMesh(g, m, list.length); list.forEach((mm, i) => im.setMatrixAt(i, mm)); im.frustumCulled = false; scene.add(im); }
   }
+  { /* your flat and your office are marked from the street: a gold medallion over their doors, a house and a magnifying glass */
+    const mk = (kind) => canvasTex(256, 300, (g) => { g.clearRect(0, 0, 256, 300); g.fillStyle = '#16110c'; g.beginPath(); g.arc(128, 120, 108, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = '#d4a84a'; g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(128, 120, 92, 0, 7); g.stroke();
+      g.fillStyle = '#e2b85a'; g.strokeStyle = '#e2b85a'; g.lineCap = 'round'; g.lineJoin = 'round';
+      if(kind === 'apt'){ g.beginPath(); g.moveTo(62, 124); g.lineTo(128, 62); g.lineTo(194, 124); g.lineTo(176, 124); g.lineTo(176, 178); g.lineTo(80, 178); g.lineTo(80, 124); g.closePath(); g.fill(); g.fillStyle = '#16110c'; g.fillRect(114, 134, 28, 44); g.fillRect(150, 132, 16, 16); }
+      else { g.lineWidth = 16; g.beginPath(); g.arc(112, 106, 38, 0, 7); g.stroke(); g.lineWidth = 22; g.beginPath(); g.moveTo(140, 134); g.lineTo(178, 172); g.stroke(); }
+      g.font = 'bold 34px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = '#e2b85a'; g.strokeStyle = '#16110c'; g.lineWidth = 8; const t = kind === 'apt' ? 'CASA' : 'OFICINA'; g.strokeText(t, 128, 280); g.fillText(t, 128, 280); });
+    for(const E of INT.entries){ if(E.type !== 'apt' && E.type !== 'office') continue;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:mk(E.type), alphaTest:0.5, fog:false, depthWrite:true })); sp.scale.set(0.95, 0.95*300/256, 1);
+      sp.position.set(E.p.x - Math.sin(E.facing)*0.6, E.p.y + 3.55, E.p.z - Math.cos(E.facing)*0.6); sp.renderOrder = 3; scene.add(sp); } }
 }
 // palettes for walls, trims and floors; every shop draws its own from its seed
 const INT_WALL = ['#7a6650', '#5e6a5c', '#86735a', '#5a6070', '#80604f', '#948268', '#6e5a4a', '#4e5e56', '#8a7a5a'];
@@ -7698,10 +7707,10 @@ function armSpread(arms, root, ang){ root.updateMatrixWorld(true); root.getWorld
     b.getWorldQuaternion(_asW); b.parent.getWorldQuaternion(_asP); b.quaternion.copy(_asP.invert().multiply(_asQ.multiply(_asW))); u.adj = (u.adj || new THREE.Quaternion()).copy(b.quaternion); } }
 /* the fingers folded into a closed fist, always: the rig's own clips leave them straight, so each finger joint is bent procedurally after the clip has posed it */
 const _fq = new THREE.Quaternion(), _fax = new V3();
-function foldFists(root){ let F = root.userData.fists;   /* (measured on this rig: the fingers curl into the palm about the bones' diagonal x/z axis, mirrored left to right) */
+function foldFists(root){ if(!window.__fistT) return;   /* (off: this hand mesh has bones for the index finger only, so folding it deformed the hand) */ let F = root.userData.fists;   /* (measured on this rig: the fingers curl into the palm about the bones' diagonal x/z axis, mirrored left to right) */
   if(F === undefined){ F = root.userData.fists = [];
-    for(const sd of ['Left', 'Right']) for(const f of ['Index', 'Middle', 'Ring', 'Pinky']) for(const j of [1, 2, 3]){ const b = root.getObjectByName('mixamorig' + sd + 'Hand' + f + j); if(b) F.push({ b, j, q0:b.quaternion.clone(), ax:new V3(sd === 'Left' ? 1 : -1, 0, sd === 'Left' ? -1 : 1).normalize() }); } }
-  for(const e of F) e.b.quaternion.copy(e.q0).multiply(_fq.setFromAxisAngle(e.ax, e.j === 1 ? 1.25 : e.j === 2 ? 1.4 : 1.0)); }
+    for(const sd of ['Left', 'Right']) for(const f of ['Index', 'Middle', 'Ring', 'Pinky']) for(const j of [1, 2, 3]){ const b = root.getObjectByName('mixamorig' + sd + 'Hand' + f + j); if(b) F.push({ b, j, q0:b.quaternion.clone(), sd, ax:new V3(sd === 'Left' ? -1 : 1, 0, sd === 'Left' ? -1 : 1).normalize()   /* (checked one by one on screen: these two axes close each hand into a fist) */ }); } }
+  const T = window.__fistT; for(const e of F){ const ax = T && T[e.sd] ? _fax.set(T[e.sd][0], 0, T[e.sd][1]).normalize() : e.ax, k = T && T.k || 0.8;   /* (a full 1.0 crumpled the mesh: this hand has bones for the index finger only) */ e.b.quaternion.copy(e.q0).multiply(_fq.setFromAxisAngle(ax, k*(e.j === 1 ? 1.25 : e.j === 2 ? 1.4 : 1.0))); } }
 function mirrorLeftHand(){
   const root = hero.root; if(!root) return;
   if(root.userData.handRig === undefined){
