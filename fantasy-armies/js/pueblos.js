@@ -1,0 +1,322 @@
+// Edificios de los pueblos de cada raza, modelados por código (low-poly facetado, color por vértice).
+// La entrada mira a +z. En los que echan humo, la boca de la chimenea (o la llama) es el punto más alto.
+import { PROCEDURALES } from './activos.js';
+import { Casa, PIEDRA, PIEDRA_OSC } from './casas.js';
+
+const PI = Math.PI, TAU = Math.PI * 2;
+const MAD = [0.3, 0.18, 0.1], MAD_C = [0.44, 0.29, 0.16], MAD_GRIS = [0.34, 0.28, 0.22], HUECO = [0.06, 0.05, 0.05];
+const def = (clave, sem, f) => { PROCEDURALES[clave] = () => { const c = new Casa(sem); f(c, c.r); return c.partes(); }; };
+// puerta en +z de una pared curva o recta
+function puertaArco(c, x, z, w, h, madera = MAD_C, marco = PIEDRA, n = 5) {
+  c.caja(w, h, 0.2, x, h / 2, z, madera, { varia: 0.06 });
+  for (let k = 0; k <= n; k++) { const a = PI - k / n * PI; c.caja(0.3, 0.36, 0.3, x + Math.cos(a) * (w / 2 + 0.12), h + Math.sin(a) * w * 0.32, z + 0.05, marco, { rz: a - PI / 2, tor: 0.04 }); }
+  for (const l of [-1, 1]) c.caja(0.28, h, 0.3, x + l * (w / 2 + 0.14), h / 2, z + 0.05, marco, { tor: 0.04 });
+}
+
+// ======================= HUMANOS =======================
+// Molino de viento: torre de piedra troncocónica, capuchón de paja y cuatro aspas de celosía
+def('molino_humano', 601, (c, r) => {
+  const n = 8;
+  for (let k = 0; k < 9; k++) { const y = k * 0.95, ra = 2.6 - k * 0.12; c.prisma(n, ra - 0.12, ra, 0.95, 0, y + 0.47, 0, k % 2 ? [0.78, 0.72, 0.6] : [0.72, 0.66, 0.55], { ry: k * 0.2, tor: 0.06, varia: 0.14 }); }
+  c.prisma(n, 0.4, 1.85, 2.6, 0, 8.55 + 1.3, 0, [0.72, 0.58, 0.3], { ry: 0.2, tor: 0.08, varia: 0.2 }); // capuchón de paja
+  c.prisma(n, 1.95, 2.0, 0.3, 0, 8.6, 0, [0.6, 0.47, 0.24], { ry: 0.2 });
+  puertaArco(c, 0, 2.55, 1.1, 1.9);
+  for (const y of [3.6, 6.2]) c.caja(0.6, 0.8, 0.3, 0, y, 2.6 - y * 0.12, HUECO, { varia: 0 });
+  // eje y aspas (en el frente, algo inclinadas hacia arriba)
+  const ex = 0, ey = 8.2, ez = 2.4;
+  c.prisma(6, 0.22, 0.22, 1.4, ex, ey, ez, MAD, { rx: PI / 2 - 0.12 });
+  for (let k = 0; k < 4; k++) {
+    const a = k * PI / 2 + 0.4, ca = Math.cos(a), sa = Math.sin(a);
+    c.caja(0.24, 6.4, 0.18, ex + ca * 3.2, ey + sa * 3.2, ez + 0.6, MAD, { rz: a - PI / 2 });
+    // celosía de la vela
+    for (let t = 1; t <= 5; t++) { const d = t * 1.15; c.caja(1.3, 0.1, 0.08, ex + ca * d - sa * 0.62, ey + sa * d + ca * 0.62, ez + 0.66, MAD_C, { rz: a - PI / 2 + PI / 2 }); }
+    c.caja(0.1, 5.4, 0.08, ex + ca * 3.5 - sa * 1.25, ey + sa * 3.5 + ca * 1.25, ez + 0.66, MAD_C, { rz: a - PI / 2 });
+    c.caja(1.2, 4.6, 0.04, ex + ca * 3.7 - sa * 0.65, ey + sa * 3.7 + ca * 0.65, ez + 0.62, [0.86, 0.8, 0.66], { rz: a - PI / 2, varia: 0.05 });
+  }
+});
+// Pozo con tejadillo
+def('pozo_humano', 607, (c, r) => {
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.caja(0.6, 0.9, 0.4, Math.cos(a) * 1.05, 0.45, Math.sin(a) * 1.05, k % 3 ? PIEDRA : PIEDRA_OSC, { ry: -a + PI / 2, tor: 0.06, varia: 0.2 }); }
+  c.prisma(10, 0.9, 0.9, 0.1, 0, 0.75, 0, [0.12, 0.22, 0.28], { varia: 0 });
+  for (const l of [-1, 1]) c.caja(0.2, 2.4, 0.2, l * 1.1, 1.6, 0, MAD);
+  c.caja(2.4, 0.16, 0.16, 0, 2.2, 0, MAD_C); c.prisma(8, 0.18, 0.18, 1.2, 0, 2.2, 0, MAD_C, { rz: PI / 2 });
+  for (const sz of [-1, 1]) c.caja(2.9, 0.1, 1.2, 0, 3.0, sz * 0.5, [0.5, 0.2, 0.11], { rx: sz * 0.7, tor: 0.05 });
+  c.caja(0.4, 0.4, 0.4, 0.2, 1.4, 0, MAD_C);
+});
+// Granero: tablas rojizas, gran portón y tejado a dos aguas de tablones
+def('granero_humano', 613, (c, r) => {
+  const W = 7, D = 5.5, h = 3.6, ROJO = [0.5, 0.17, 0.11];
+  c.caja(W, 0.5, D, 0, 0.25, 0, PIEDRA, { tor: 0.06 });
+  for (let u = -W / 2 + 0.3; u < W / 2; u += 0.6) for (const sz of [-1, 1]) c.caja(0.56, h, 0.18, u, 0.5 + h / 2, sz * D / 2, ROJO, { varia: 0.18, tor: 0.03 });
+  for (let u = -D / 2 + 0.3; u < D / 2; u += 0.6) for (const sx of [-1, 1]) c.caja(0.18, h, 0.56, sx * W / 2, 0.5 + h / 2, u, ROJO, { varia: 0.18, tor: 0.03 });
+  c.caja(W - 0.2, h, D - 0.2, 0, 0.5 + h / 2, 0, [0.3, 0.1, 0.07], { varia: 0 });
+  // hastiales y tejado
+  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) { const hh = 2.4 * (1 - k / 6); c.caja(0.18, hh, D / 6 * 0.98 * 2 * (1 - k / 6), sx * W / 2, h + 0.5 + hh / 2, 0, ROJO, { varia: 0.15 }); }
+  for (const sz of [-1, 1]) for (let u = -W / 2 - 0.4; u < W / 2 + 0.4; u += 0.55) c.caja(0.52, 0.12, 4.0, u + 0.27, h + 0.5 + 1.25, sz * 1.62, [0.36, 0.25, 0.16], { rx: sz * 0.9, varia: 0.2, tor: 0.04 });
+  c.caja(W + 1, 0.3, 0.3, 0, h + 0.5 + 2.55, 0, MAD);
+  // portón en +z con cruz de san Andrés
+  c.caja(2.6, 2.8, 0.12, 0, 1.9, D / 2 + 0.1, [0.62, 0.48, 0.3]);
+  for (const s of [-1, 1]) c.caja(3.6, 0.18, 0.08, 0, 1.9, D / 2 + 0.18, MAD, { rz: s * 0.83 });
+  c.caja(2.9, 0.2, 0.1, 0, 3.35, D / 2 + 0.18, MAD); c.caja(0.9, 0.9, 0.1, 0, 4.4, D / 2 + 0.12, HUECO, { varia: 0 });
+  for (let k = 0; k < 3; k++) c.prisma(8, 0.55, 0.55, 0.9, -W / 2 - 1 + k * 0.4, 0.45 + (k === 2 ? 0.9 : 0), D / 2 + 1 - k * 1.1 + (k === 2 ? 1.1 : 0), [0.86, 0.7, 0.32], { rz: PI / 2, ry: k, varia: 0.1 }); // balas de heno
+});
+// Torre de vigía: piedra abajo, madera arriba, tejado de cono
+def('torre_vigia_humana', 619, (c, r) => {
+  for (let k = 0; k < 10; k++) c.prisma(4, 1.75, 1.8, 0.62, 0, k * 0.62 + 0.31, 0, k % 2 ? PIEDRA : PIEDRA_OSC, { ry: PI / 4, tor: 0.06, varia: 0.15 });
+  puertaArco(c, 0, 1.3, 0.9, 1.6);
+  c.caja(3.6, 0.3, 3.6, 0, 6.35, 0, MAD);
+  for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [1.6, 1.6], [-1.6, 1.6]]) c.caja(0.22, 2.4, 0.22, x, 7.7, z, MAD);
+  for (const s of [-1, 1]) { c.caja(3.4, 0.9, 0.1, 0, 6.95, s * 1.62, MAD_C, { varia: 0.15 }); c.caja(0.1, 0.9, 3.4, s * 1.62, 6.95, 0, MAD_C, { varia: 0.15 }); }
+  c.prisma(4, 0.05, 3.0, 2.6, 0, 10.2, 0, [0.5, 0.2, 0.11], { ry: PI / 4, tor: 0.05, varia: 0.2 });
+  c.caja(0.08, 1.2, 0.08, 0, 12.0, 0, MAD); c.caja(0.9, 0.5, 0.04, 0.45, 12.3, 0, [0.24, 0.38, 0.8], { varia: 0 });
+});
+
+// ======================= ELFOS =======================
+const BLANCO = [0.86, 0.85, 0.8], BLANCO_S = [0.72, 0.72, 0.7], VIOLETA = [0.34, 0.24, 0.55], ORO = [0.85, 0.66, 0.26], HOJA = [0.42, 0.56, 0.3];
+// Torre élfica: fuste octogonal blanco esbelto, balcones en anillo, aguja violeta con remate de oro
+def('torre_elfa', 701, (c, r) => {
+  c.prisma(8, 2.2, 2.6, 0.8, 0, 0.4, 0, BLANCO_S, { ry: PI / 8 });
+  for (let k = 0; k < 7; k++) { const y = 0.8 + k * 1.5, ra = 1.6 - k * 0.07; c.prisma(8, ra - 0.07, ra, 1.5, 0, y + 0.75, 0, BLANCO, { ry: PI / 8, varia: 0.08 }); }
+  for (const y of [4.6, 9.4]) { c.prisma(8, 2.2, 1.6, 0.4, 0, y, 0, BLANCO_S, { ry: PI / 8 }); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + PI / 8; c.caja(0.12, 0.7, 0.12, Math.cos(a) * 2.05, y + 0.55, Math.sin(a) * 2.05, ORO, { varia: 0.05 }); } c.aro(2.05, 0.07, 0, y + 0.9, 0, ORO, { rx: PI / 2, n: 8 }); }
+  // ventanas ojivales
+  for (let k = 0; k < 4; k++) for (const y of [3.0, 6.6, 8.2]) { const a = k / 4 * TAU + 0.3 + y; c.caja(0.4, 1.0, 0.2, Math.sin(a) * 1.45, y, Math.cos(a) * 1.45, [0.25, 0.3, 0.5], { ry: a, varia: 0 }); c.prisma(4, 0.01, 0.3, 0.4, Math.sin(a) * 1.46, y + 0.7, Math.cos(a) * 1.46, BLANCO_S, { ry: a + PI / 4 }); }
+  puertaArco(c, 0, 1.55, 0.9, 2.0, [0.5, 0.36, 0.62], BLANCO_S);
+  c.prisma(8, 1.4, 1.4, 0.5, 0, 11.6, 0, BLANCO_S, { ry: PI / 8 });
+  c.prisma(8, 0.02, 1.75, 4.6, 0, 14.1, 0, VIOLETA, { ry: PI / 8, varia: 0.14 });
+  c.prisma(6, 0.02, 0.18, 1.4, 0, 17.0, 0, ORO); c.bola(0.22, 0, 16.4, 0, ORO);
+});
+// Casa élfica: sala redonda blanca, cubierta de hojas superpuestas como pétalos, porche de columnas
+def('casa_elfa', 709, (c, r) => {
+  c.prisma(10, 3.4, 3.6, 0.5, 0, 0.25, 0, BLANCO_S, { ry: 0.3 });
+  c.prisma(10, 3.0, 3.1, 3.2, 0, 2.1, 0, BLANCO, { ry: 0.3, varia: 0.06 });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + 0.3 + PI / 10; if (Math.abs(Math.sin(a) - 1) < 0.2) continue; c.caja(0.5, 1.6, 0.2, Math.cos(a) * 3.0, 2.2, Math.sin(a) * 3.0, [0.25, 0.3, 0.5], { ry: -a + PI / 2, varia: 0 }); }
+  c.prisma(10, 3.4, 3.2, 0.3, 0, 3.85, 0, ORO, { ry: 0.3 });
+  // pétalos: tres coronas de hojas que se cierran hacia arriba
+  for (let f = 0; f < 3; f++) for (let k = 0; k < 9; k++) {
+    const a = k / 9 * TAU + f * 0.35, rr = 3.1 - f * 0.95, y = 4.6 + f * 1.3;
+    c.caja(1.9 - f * 0.4, 0.12, 2.6, Math.cos(a) * rr, y, Math.sin(a) * rr, f % 2 ? [0.36, 0.5, 0.28] : HOJA, { ry: -a + PI / 2, rx: -0.75 - f * 0.12, varia: 0.18, tor: 0.08 });
+  }
+  c.prisma(6, 0.02, 0.4, 2.4, 0, 8.6, 0, ORO); c.bola(0.35, 0, 7.6, 0, VIOLETA);
+  // porche frontal
+  for (const l of [-1, 1]) c.prisma(6, 0.18, 0.2, 3.2, l * 1.1, 1.8, 3.8, BLANCO_S);
+  c.caja(3.0, 0.25, 1.4, 0, 3.5, 3.6, BLANCO, {}); c.caja(2.8, 0.06, 1.3, 0, 3.66, 3.6, ORO, {});
+  puertaArco(c, 0, 3.05, 1.0, 2.2, [0.5, 0.36, 0.62], BLANCO_S);
+});
+// Arco élfico (puerta ceremonial; se puede pasar por debajo)
+def('arco_elfo', 717, (c, r) => {
+  for (const l of [-1, 1]) { c.prisma(8, 0.35, 0.45, 6.2, l * 3, 3.1, 0, BLANCO, { ry: PI / 8 }); c.prisma(8, 0.6, 0.6, 0.4, l * 3, 0.2, 0, BLANCO_S); c.bola(0.4, l * 3, 6.4, 0, ORO); }
+  for (let k = 0; k <= 12; k++) { const t = k / 12, a = PI - t * PI, x = Math.cos(a) * 3, y = 6.2 + Math.sin(a) * 1.6; c.caja(0.65, 0.35, 0.45, x, y, 0, k % 4 === 0 ? ORO : BLANCO, { rz: Math.atan2(Math.cos(a) * 1.6, -Math.sin(a) * 3), varia: 0.05 }); }
+  for (let k = 0; k < 10; k++) c.bola(0.3 + r() * 0.2, (r() - 0.5) * 6, 6.6 + r() * 1.4, (r() - 0.5) * 0.6, HOJA, { varia: 0.2 }); // enredadera
+});
+// Fuente élfica con estanque
+def('fuente_elfa', 723, (c, r) => {
+  for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; c.caja(1.1, 0.6, 0.4, Math.cos(a) * 3, 0.3, Math.sin(a) * 3, BLANCO_S, { ry: -a + PI / 2, varia: 0.08 }); }
+  c.prisma(12, 2.85, 2.85, 0.1, 0, 0.45, 0, [0.25, 0.48, 0.62], { varia: 0.1 });
+  c.prisma(8, 0.4, 0.6, 2.4, 0, 1.4, 0, BLANCO); c.prisma(8, 1.3, 0.5, 0.4, 0, 2.7, 0, BLANCO_S); c.prisma(8, 1.15, 1.15, 0.06, 0, 2.92, 0, [0.35, 0.6, 0.75]);
+  c.prisma(6, 0.15, 0.25, 1.2, 0, 3.5, 0, BLANCO); c.bola(0.32, 0, 4.2, 0, ORO);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; c.caja(0.08, 1.0, 0.08, Math.cos(a) * 1.4, 2.4, Math.sin(a) * 1.4, [0.6, 0.8, 0.9], { rz: Math.cos(a) * 0.5, rx: -Math.sin(a) * 0.5, varia: 0 }); }
+});
+
+// ======================= ENANOS =======================
+const PIZ = [0.24, 0.26, 0.3], PIZ_C = [0.32, 0.34, 0.38], GRANITO = [0.46, 0.44, 0.42], GRANITO_O = [0.33, 0.31, 0.3], BRONCE = [0.62, 0.42, 0.18], FUEGO = [1.0, 0.5, 0.12];
+function sillares(c, W, D, h, sx = 0, sz = 0) { // muros de sillares grandes
+  for (let y = 0, f = 0; y < h - 0.05; y += 0.7, f++) {
+    for (let u = -W / 2 + (f % 2) * 0.5; u < W / 2; u += 1.0) { const a = Math.max(u, -W / 2), b = Math.min(u + 1.0, W / 2); if (b - a < 0.2) continue; for (const s of [-1, 1]) c.caja(b - a - 0.04, 0.66, 0.6, sx + (a + b) / 2, y + 0.35, sz + s * (D / 2 - 0.3), f % 3 ? GRANITO : GRANITO_O, { tor: 0.06, varia: 0.18 }); }
+    for (let u = -D / 2 + 0.6 + (f % 2) * 0.5; u < D / 2 - 0.6; u += 1.0) { const a = Math.max(u, -D / 2 + 0.6), b = Math.min(u + 1.0, D / 2 - 0.6); if (b - a < 0.2) continue; for (const s of [-1, 1]) c.caja(0.6, 0.66, b - a - 0.04, sx + s * (W / 2 - 0.3), y + 0.35, sz + (a + b) / 2, f % 3 ? GRANITO : GRANITO_O, { tor: 0.06, varia: 0.18 }); }
+  }
+}
+function losas(c, W, D, y0, alto, rot = 0) { // tejado bajo de losas de pizarra
+  const s = D / 2 + 0.5, lado = Math.hypot(s, alto), ang = Math.atan2(alto, s);
+  for (const sz of [-1, 1]) for (let f = 0; f < 4; f++) {
+    const t = (f + 0.5) / 4, z = sz * s * (1 - t), y = y0 + alto * t + 0.1;
+    for (let u = -W / 2 - 0.4 + (f % 2) * 0.45; u < W / 2 + 0.4; u += 0.9) c.caja(0.86, 0.2, lado / 4 * 1.3, u + 0.45, y, z, f % 2 ? PIZ : PIZ_C, { rx: sz * (ang - 0.06), varia: 0.2, tor: 0.06 });
+  }
+  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) { const hh = alto * (1 - k / 4); c.caja(0.6, hh, (D - 0.4) * (1 - k / 4), sx * (W / 2 - 0.3), y0 + hh / 2, 0, GRANITO_O, { tor: 0.05 }); }
+  c.caja(W + 1, 0.35, 0.5, 0, y0 + alto + 0.15, 0, BRONCE, { varia: 0.08 });
+}
+function puertaRedonda(c, x, z, r0 = 1.1) {
+  c.prisma(12, r0, r0, 0.22, x, r0, z, [0.38, 0.24, 0.12], { rx: PI / 2, varia: 0.08 });
+  c.aro(r0 + 0.12, 0.14, x, r0, z + 0.12, BRONCE, { n: 12 });
+  c.caja(r0 * 2.6, r0 * 1.0, 0.3, x, 0.4, z - 0.05, GRANITO_O, { varia: 0.1 });
+  for (let k = 0; k < 3; k++) c.caja(0.28, 0.28, 0.06, x - 0.4 + k * 0.4, r0 + 0.2, z + 0.14, ORO, { rz: PI / 4, varia: 0 }); // runas
+}
+// Casa enana: baja y maciza, sillares, tejado de pizarra y chimenea gruesa
+def('casa_enana', 801, (c, r) => {
+  const W = 7, D = 6, h = 2.8;
+  sillares(c, W, D, h); c.caja(W - 1, h, D - 1, 0, h / 2, 0, GRANITO_O, { varia: 0 });
+  losas(c, W, D, h, 1.9);
+  puertaRedonda(c, -1.0, D / 2 + 0.05);
+  for (const x of [1.7]) { c.caja(0.9, 0.8, 0.2, x, 1.6, D / 2 + 0.02, [0.9, 0.62, 0.25], { varia: 0 }); c.caja(1.2, 0.2, 0.4, x, 1.1, D / 2 + 0.1, GRANITO_O); c.caja(1.2, 0.3, 0.4, x, 2.1, D / 2 + 0.1, GRANITO_O); }
+  for (let k = 0; k < 9; k++) c.caja(1.3, 0.5, 1.2, 2.2, 2.4 + k * 0.5, -1.2, k % 2 ? GRANITO : GRANITO_O, { tor: 0.08 });
+  c.caja(1.6, 0.3, 1.5, 2.2, 6.95, -1.2, PIZ); c.caja(0.6, 0.06, 0.6, 2.2, 6.75, -1.2, HUECO, { varia: 0 });
+  for (const sx of [-1, 1]) c.caja(0.6, 0.5, 0.6, sx * 3.6, 0.25, D / 2 + 0.3, GRANITO_O, { tor: 0.1 });
+});
+// Forja: nave de piedra con hornada encendida y una chimenea enorme
+def('forja_enana', 809, (c, r) => {
+  const W = 9, D = 7, h = 3.6;
+  sillares(c, W, D, h); c.caja(W - 1, h, D - 1, 0, h / 2, 0, GRANITO_O, { varia: 0 });
+  losas(c, W, D, h, 2.2);
+  // boca de la forja abierta al frente, con resplandor
+  c.caja(2.6, 2.0, 0.3, 1.6, 1.0, D / 2 + 0.02, FUEGO, { varia: 0.2 });
+  c.caja(3.4, 0.6, 0.7, 1.6, 2.3, D / 2 + 0.1, GRANITO_O, { tor: 0.05 }); for (const l of [-1, 1]) c.caja(0.5, 2.3, 0.7, 1.6 + l * 1.5, 1.15, D / 2 + 0.1, GRANITO_O, { tor: 0.05 });
+  puertaRedonda(c, -2.4, D / 2 + 0.05, 1.0);
+  // yunque y barril delante
+  c.caja(1.0, 0.6, 0.5, 1.4, 0.3, D / 2 + 1.6, PIZ); c.caja(1.4, 0.35, 0.55, 1.4, 0.78, D / 2 + 1.6, [0.2, 0.2, 0.22]);
+  c.prisma(8, 0.45, 0.45, 1.0, -0.6, 0.5, D / 2 + 1.7, MAD_C); c.aro(0.46, 0.05, -0.6, 0.75, D / 2 + 1.7, BRONCE, { rx: PI / 2, n: 8 });
+  // chimenea troncocónica
+  for (let k = 0; k < 14; k++) { const ra = 1.4 - k * 0.04; c.prisma(8, ra - 0.04, ra, 0.6, -2.6, 3.6 + k * 0.6 + 0.3, -1.4, k % 2 ? GRANITO : GRANITO_O, { ry: k * 0.3, tor: 0.07 }); }
+  c.aro(1.0, 0.18, -2.6, 12.1, -1.4, BRONCE, { rx: PI / 2, n: 8 });
+});
+// Torre enana: cuadrada y achaparrada, almenas, estandarte
+def('torre_enana', 817, (c, r) => {
+  sillares(c, 5, 5, 8.4); c.caja(4, 8.4, 4, 0, 4.2, 0, GRANITO_O, { varia: 0 });
+  c.caja(6, 0.5, 6, 0, 8.65, 0, GRANITO);
+  for (let k = 0; k < 4; k++) for (let m = -1; m <= 1; m++) { const a = k * PI / 2, ca = Math.cos(a), sa = Math.sin(a); c.caja(1.1, 1.0, 0.6, ca * 2.7 - sa * m * 1.9, 9.4, sa * 2.7 + ca * m * 1.9, GRANITO, { ry: a, tor: 0.06 }); }
+  puertaRedonda(c, 0, 2.55, 1.0);
+  for (const y of [4.2, 6.6]) c.caja(0.45, 0.9, 0.2, 0, y, 2.52, [0.9, 0.62, 0.25], { varia: 0 });
+  c.caja(0.12, 3.4, 0.12, 1.8, 10.4, 1.8, MAD); c.caja(1.4, 1.0, 0.05, 2.5, 11.4, 1.8, [0.17, 0.6, 0.66], { varia: 0 });
+  c.caja(1.5, 0.12, 0.06, 2.55, 11.45, 1.84, ORO, { varia: 0 });
+});
+
+// ======================= ORCOS =======================
+const PIEL = [0.27, 0.17, 0.09], PIEL_O = [0.19, 0.11, 0.06], BARRO = [0.36, 0.28, 0.2], HUESO = [0.86, 0.8, 0.66], ROJO_O = [0.55, 0.12, 0.08], TRONCO = [0.3, 0.22, 0.15];
+// Choza orca: muro de barro y palos, techo cónico de pieles cosidas con colmillos
+def('choza_orca', 901, (c, r) => {
+  c.prisma(9, 2.9, 3.1, 2.4, 0, 1.2, 0, BARRO, { tor: 0.2, varia: 0.25 });
+  for (let k = 0; k < 18; k++) { const a = k / 18 * TAU; if (Math.abs(a - PI / 2) < 0.4) continue; c.prisma(5, 0.12, 0.16, 2.8, Math.cos(a) * 3.05, 1.3, Math.sin(a) * 3.05, TRONCO, { rz: (r() - 0.5) * 0.15, varia: 0.2 }); }
+  // techo de pieles: paños triangulares de tonos distintos
+  const n = 9;
+  for (let k = 0; k < n; k++) { const a0 = k / n * TAU, a1 = (k + 1) / n * TAU, R = 3.9, y0 = 2.2, yc = 6.0;
+    const tono = [PIEL, PIEL_O, [0.32, 0.22, 0.12]][k % 3];
+    c.tri([Math.cos(a0) * R, y0 + (r() - 0.5) * 0.3, Math.sin(a0) * R], [0, yc, 0], [Math.cos(a1) * R, y0 + (r() - 0.5) * 0.3, Math.sin(a1) * R], tono);
+    c.tri([Math.cos(a1) * R, y0, Math.sin(a1) * R], [0, yc, 0], [Math.cos(a0) * R, y0, Math.sin(a0) * R], PIEL_O);
+  }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.4; c.prisma(5, 0.05, 0.12, 2.2, Math.cos(a) * 0.3, 6.4, Math.sin(a) * 0.3, TRONCO, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 }); }
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.2; c.prisma(5, 0.02, 0.16, 1.2, Math.cos(a) * 3.6, 2.6, Math.sin(a) * 3.6, HUESO, { rz: -Math.cos(a) * 1.0, rx: Math.sin(a) * 1.0, varia: 0.05 }); } // colmillos en el alero
+  c.caja(1.4, 2.0, 0.3, 0, 1.0, 3.0, HUECO, { varia: 0 }); c.caja(1.8, 1.5, 0.08, 0.1, 1.5, 3.25, PIEL_O, { rz: 0.1 });
+  c.bola(0.45, 0, 2.7, 3.3, HUESO, { sx: 1.1, sy: 0.9 }); for (const l of [-1, 1]) c.prisma(5, 0.02, 0.12, 0.9, l * 0.5, 3.1, 3.3, HUESO, { rz: -l * 0.8 });
+});
+// Torre orca: atalaya de troncos inclinados, plataforma con pinchos y techo de pieles
+def('torre_orca', 909, (c, r) => {
+  for (const [x, z] of [[-1.7, -1.7], [1.7, -1.7], [1.7, 1.7], [-1.7, 1.7]]) c.prisma(6, 0.2, 0.28, 9, x * 0.85, 4.5, z * 0.85, TRONCO, { rz: -x * 0.05, rx: z * 0.05, tor: 0.1 });
+  for (const y of [2.2, 5.0]) for (const s of [-1, 1]) { c.caja(3.4, 0.2, 0.2, 0, y, s * 1.4, TRONCO, { rz: s * 0.6 }); c.caja(0.2, 0.2, 3.4, s * 1.4, y, 0, TRONCO, { rx: s * 0.6 }); }
+  c.caja(4.6, 0.35, 4.6, 0, 7.6, 0, MAD_GRIS, { tor: 0.1 });
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, R = 2.3; c.prisma(5, 0.02, 0.14, 1.6, Math.cos(a) * R, 8.4, Math.sin(a) * R, TRONCO, { rz: -Math.cos(a) * 0.3, rx: Math.sin(a) * 0.3 }); }
+  c.prisma(6, 0.05, 3.1, 2.2, 0, 10.7, 0, PIEL, { tor: 0.25, varia: 0.25 });
+  c.caja(0.1, 2.6, 0.1, 0, 12.4, 0, TRONCO); c.caja(1.4, 1.0, 0.04, 0.7, 13.2, 0, ROJO_O, { rz: 0.05, varia: 0 });
+  for (let k = 0; k < 7; k++) c.caja(1.0, 0.12, 0.3, 0, 0.8 + k * 1.0, 1.6, TRONCO, {}); // escalera
+});
+// Tótem orco: caras talladas apiladas, cuernos y pintura roja
+def('totem_orco', 917, (c, r) => {
+  c.prisma(6, 0.55, 0.65, 6, 0, 3, 0, TRONCO, { tor: 0.08 });
+  for (let k = 0; k < 3; k++) { const y = 1.3 + k * 1.7; c.caja(1.4, 1.2, 1.3, 0, y, 0, [TRONCO, MAD_GRIS, PIEL_O][k], { tor: 0.12 });
+    c.caja(0.9, 0.2, 0.1, 0, y + 0.25, 0.67, ROJO_O, { varia: 0 }); c.caja(0.8, 0.25, 0.1, 0, y - 0.35, 0.67, HUECO, { varia: 0 });
+    for (const l of [-1, 1]) c.prisma(4, 0.01, 0.1, 0.45, l * 0.3, y - 0.2, 0.68, HUESO, { rx: 0.3 }); }
+  for (const l of [-1, 1]) c.prisma(5, 0.02, 0.25, 2.2, l * 1.2, 6.4, 0, HUESO, { rz: -l * 0.9, tor: 0.05 });
+  c.bola(0.6, 0, 6.3, 0.1, HUESO, { sy: 0.85 });
+});
+// Estacas: empalizada corta de troncos afilados
+def('estacas_orcas', 923, (c, r) => {
+  for (let k = 0; k < 9; k++) { const x = -4 + k, h = 3 + r() * 1.2; c.prisma(6, 0.25, 0.3, h, x, h / 2, (r() - 0.5) * 0.3, TRONCO, { rz: (r() - 0.5) * 0.12, tor: 0.08 }); c.prisma(6, 0.02, 0.25, 0.8, x, h + 0.4, 0, MAD_GRIS, {}); }
+  for (const y of [1.0, 2.2]) c.caja(9, 0.2, 0.15, 0, y, 0.35, MAD_GRIS, { rz: (r() - 0.5) * 0.05 });
+});
+
+// ======================= GNOMOS =======================
+const LADRILLO = [0.62, 0.36, 0.24], LAD_O = [0.48, 0.27, 0.18], COBRE = [0.72, 0.42, 0.2], VERDIN = [0.3, 0.55, 0.48], LATON = [0.82, 0.66, 0.3], VIDRIO = [0.55, 0.75, 0.8];
+function engranaje(c, x, y, z, R, dientes, rgb, op = {}) {
+  c.prisma(dientes, R * 0.85, R * 0.85, 0.25, x, y, z, rgb, { rx: PI / 2, ...op });
+  for (let k = 0; k < dientes; k++) { const a = k / dientes * TAU; c.caja(0.26, R * 0.32, 0.24, x + Math.cos(a) * R * 0.92, y + Math.sin(a) * R * 0.92, z, rgb, { rz: a - PI / 2, varia: 0.08 }); }
+  c.prisma(6, R * 0.22, R * 0.22, 0.4, x, y, z + 0.05, MAD, { rx: PI / 2 });
+}
+// Casa gnoma: cuerpo redondo de ladrillo, cúpula de cobre con verdín, ventanas de ojo de buey y chimenea de tubo
+def('casa_gnoma', 1001, (c, r) => {
+  for (let k = 0; k < 6; k++) c.prisma(12, 2.6, 2.6, 0.5, 0, k * 0.5 + 0.25, 0, k % 2 ? LADRILLO : LAD_O, { ry: k * 0.13, tor: 0.04, varia: 0.12 });
+  for (let f = 0; f < 4; f++) { const a0 = f / 4 * PI / 2, a1 = (f + 1) / 4 * PI / 2; c.prisma(12, 2.8 * Math.cos(a1), 2.8 * Math.cos(a0), 2.8 * (Math.sin(a1) - Math.sin(a0)), 0, 3 + 2.8 * (Math.sin(a0) + Math.sin(a1)) / 2 * 0.8, 0, f % 2 ? VERDIN : COBRE, { ry: 0.13, varia: 0.14 }); }
+  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + PI / 4; c.aro(0.42, 0.1, Math.sin(a) * 2.6, 1.9, Math.cos(a) * 2.6, LATON, { ry: a, n: 8 }); c.prisma(8, 0.36, 0.36, 0.1, Math.sin(a) * 2.6, 1.9, Math.cos(a) * 2.6, VIDRIO, { rx: PI / 2, ry: a, varia: 0 }); }
+  c.prisma(10, 1.4, 1.4, 0.6, 0, 3.1, 0, LATON);
+  puertaArco(c, 0, 2.55, 1.0, 1.7, [0.3, 0.45, 0.6], LAD_O);
+  engranaje(c, -1.6, 2.4, 2.1, 0.7, 8, LATON, { ry: -0.6 });
+  // chimenea: tubo de latón con codo y sombrerete (punto más alto)
+  c.prisma(8, 0.3, 0.3, 4.6, 1.7, 4.6, -1.2, LATON, { varia: 0.08 }); c.aro(0.34, 0.08, 1.7, 4.0, -1.2, COBRE, { rx: PI / 2, n: 8 }); c.aro(0.34, 0.08, 1.7, 6.0, -1.2, COBRE, { rx: PI / 2, n: 8 });
+  c.prisma(8, 0.5, 0.32, 0.5, 1.7, 7.1, -1.2, COBRE);
+});
+// Taller gnomo: nave de ladrillo con gran engranaje en la fachada, claraboya y chimeneas
+def('taller_gnomo', 1009, (c, r) => {
+  const W = 8, D = 6, h = 3.4;
+  for (let y = 0, f = 0; y < h; y += 0.4, f++) for (const [w, d] of [[W, 0], [0, D]]) for (const s of [-1, 1]) c.caja(w || 0.4, 0.38, d || 0.4, w ? 0 : s * W / 2, y + 0.2, w ? s * D / 2 : 0, f % 2 ? LADRILLO : LAD_O, { varia: 0.1 });
+  c.caja(W - 0.3, h, D - 0.3, 0, h / 2, 0, LAD_O, { varia: 0 });
+  // tejado de chapa en dientes de sierra
+  for (let k = 0; k < 3; k++) { const z = -D / 2 + (k + 0.5) * D / 3; c.caja(W + 0.4, 0.15, D / 3 * 1.18, 0, h + 0.9, z + 0.05, k % 2 ? VERDIN : COBRE, { rx: -0.55, varia: 0.1 }); c.caja(W + 0.2, 1.2, 0.1, 0, h + 0.65, z + D / 6, VIDRIO, { varia: 0.05 }); }
+  engranaje(c, -1.6, 2.4, D / 2 + 0.2, 1.4, 12, LATON); engranaje(c, 0.3, 3.4, D / 2 + 0.3, 0.8, 8, COBRE);
+  c.caja(1.4, 2.2, 0.2, 2.2, 1.1, D / 2 + 0.05, [0.3, 0.45, 0.6]); c.caja(1.8, 0.25, 0.3, 2.2, 2.3, D / 2 + 0.1, LATON);
+  for (const [x, z, hh] of [[-2.8, -1.6, 7.6], [2.6, -2.0, 6.4]]) { c.prisma(8, 0.35, 0.4, hh - h, x, h + (hh - h) / 2, z, LATON, { varia: 0.08 }); c.prisma(8, 0.55, 0.36, 0.45, x, hh + 0.22, z, COBRE); c.aro(0.42, 0.08, x, h + 1.6, z, COBRE, { rx: PI / 2, n: 8 }); }
+  c.prisma(10, 0.6, 0.6, 1.4, W / 2 + 0.7, 0.7, 1.2, COBRE, { varia: 0.1 }); c.aro(0.62, 0.06, W / 2 + 0.7, 1.1, 1.2, LATON, { rx: PI / 2, n: 10 }); // caldera
+});
+// Torre de engranajes: fuste delgado, ruedas dentadas y una hélice arriba
+def('torre_engranaje', 1017, (c, r) => {
+  c.prisma(8, 1.5, 1.8, 1.2, 0, 0.6, 0, LAD_O, { tor: 0.05 });
+  for (let k = 0; k < 8; k++) c.prisma(8, 1.0 - k * 0.03, 1.05 - k * 0.03, 1.2, 0, 1.2 + k * 1.2 + 0.6, 0, k % 2 ? LADRILLO : LAD_O, { ry: k * 0.2, varia: 0.1 });
+  for (const [y, R, z] of [[4.0, 1.1, 0.95], [6.4, 0.7, 0.9], [8.4, 0.9, -0.95]]) engranaje(c, 0, y, z, R, 10, LATON, z < 0 ? { ry: PI } : {});
+  c.prisma(8, 1.6, 0.9, 0.6, 0, 11.0, 0, COBRE); c.prisma(8, 0.02, 1.5, 1.8, 0, 12.2, 0, VERDIN, { varia: 0.15 });
+  c.prisma(6, 0.1, 0.1, 1.4, 0, 13.6, 0, LATON);
+  for (let k = 0; k < 3; k++) { const a = k / 3 * TAU; c.caja(2.2, 0.06, 0.45, Math.cos(a) * 1.1, 14.3, Math.sin(a) * 1.1, [0.85, 0.82, 0.74], { ry: -a, rx: 0.4, varia: 0.05 }); }
+  puertaArco(c, 0, 1.6, 0.8, 1.5, [0.3, 0.45, 0.6], LAD_O);
+});
+
+// ======================= BESTIALES =======================
+const CUERO = [0.45, 0.33, 0.2], CUERO_O = [0.33, 0.23, 0.15], PELO = [0.27, 0.21, 0.16], OCRE = [0.7, 0.42, 0.18];
+// Tienda bestial: yurta de pieles con varas que asoman y cuernos sobre la entrada
+def('tienda_bestial', 1101, (c, r) => {
+  c.prisma(10, 3.0, 3.1, 2.0, 0, 1.0, 0, CUERO, { tor: 0.15, varia: 0.25 });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + 0.31; c.caja(0.1, 2.0, 0.6, Math.cos(a) * 3.08, 1.0, Math.sin(a) * 3.08, k % 2 ? OCRE : CUERO_O, { ry: -a, varia: 0.1 }); } // franjas pintadas
+  c.prisma(10, 0.5, 3.5, 2.3, 0, 3.1, 0, PELO, { tor: 0.2, varia: 0.25 });
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; c.prisma(5, 0.06, 0.1, 2.0, Math.cos(a) * 0.4, 4.7, Math.sin(a) * 0.4, TRONCO, { rz: Math.cos(a) * 0.5, rx: -Math.sin(a) * 0.5 }); }
+  c.caja(1.3, 1.8, 0.3, 0, 0.9, 3.0, HUECO, { varia: 0 });
+  for (const l of [-1, 1]) { c.caja(0.9, 2.0, 0.08, l * 0.75, 1.0, 3.25, CUERO_O, { ry: l * 0.4 }); c.prisma(5, 0.02, 0.2, 1.4, l * 0.7, 2.8, 3.2, HUESO, { rz: -l * 1.0, rx: 0.3 }); }
+  c.bola(0.4, 0, 2.5, 3.3, HUESO, { sy: 0.8 });
+});
+// Tótem bestial: poste con gran cráneo cornudo, plumas y cintas
+def('totem_bestial', 1109, (c, r) => {
+  c.prisma(6, 0.28, 0.36, 6.2, 0, 3.1, 0, TRONCO, { tor: 0.1 });
+  c.bola(0.75, 0, 6.2, 0.2, HUESO, { sx: 0.9, sz: 1.2 }); c.caja(0.7, 0.4, 0.6, 0, 5.8, 0.75, HUESO);
+  for (const l of [-1, 1]) { c.caja(0.2, 0.18, 0.1, l * 0.28, 6.3, 0.9, HUECO, { varia: 0 }); c.prisma(6, 0.03, 0.22, 1.6, l * 1.0, 6.9, 0.1, HUESO, { rz: -l * 0.9 }); c.prisma(6, 0.02, 0.14, 1.0, l * 1.7, 7.6, 0.1, HUESO, { rz: -l * 0.1 }); }
+  for (let k = 0; k < 5; k++) c.caja(0.2, 1.0, 0.04, (r() - 0.5) * 0.7, 4.6 - r() * 0.6, 0.35, [OCRE, ROJO_O, [0.9, 0.9, 0.85]][k % 3], { rz: (r() - 0.5) * 0.5 });
+  c.caja(1.8, 0.14, 0.14, 0, 4.0, 0, TRONCO); for (const l of [-1, 1]) c.prisma(5, 0.05, 0.1, 0.8, l * 0.9, 3.6, 0, PELO);
+});
+// Hoguera: círculo de piedras, troncos y llama facetada (la punta echa humo)
+def('hoguera_bestial', 1117, (c, r) => {
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.bola(0.38, Math.cos(a) * 1.5, 0.22, Math.sin(a) * 1.5, k % 2 ? PIEDRA : PIEDRA_OSC, { sy: 0.7 }); }
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.prisma(6, 0.14, 0.16, 1.9, Math.cos(a) * 0.4, 0.5, Math.sin(a) * 0.4, TRONCO, { ry: -a, rz: PI / 2 - 0.5 }); }
+  c.prisma(5, 0.02, 0.75, 1.6, 0, 1.1, 0, [1.0, 0.45, 0.1], { varia: 0.2 }); c.prisma(5, 0.02, 0.45, 1.5, 0.1, 1.5, 0.05, [1.0, 0.78, 0.25], { ry: 0.6, varia: 0.1 });
+  for (const l of [-1, 1]) c.caja(0.12, 1.8, 0.12, l * 1.8, 0.9, 0, TRONCO); c.caja(3.8, 0.12, 0.12, 0, 1.75, 0, TRONCO);
+});
+
+// ======================= SILVANOS =======================
+const CORTEZA = [0.34, 0.26, 0.18], CORTEZA_O = [0.24, 0.18, 0.13], MUSGO = [0.32, 0.46, 0.2], COPA = [0.3, 0.48, 0.22], SETA = [0.62, 0.2, 0.14], SETA_C = [0.92, 0.86, 0.72], LUZ = [0.95, 0.8, 0.4];
+// Árbol hogar: tronco enorme y retorcido con raíces, puerta y ventanas, copa de poliedros
+def('hogar_silvano', 1201, (c, r) => {
+  for (let k = 0; k < 9; k++) { const y = k * 1.1, ra = 2.4 - k * 0.12 + (k < 2 ? 0.6 - k * 0.3 : 0); c.prisma(9, ra - 0.1, ra, 1.1, Math.sin(k * 0.7) * 0.25, y + 0.55, Math.cos(k * 0.5) * 0.2, k % 2 ? CORTEZA : CORTEZA_O, { ry: k * 0.35, tor: 0.25, varia: 0.2 }); }
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.5; if (Math.abs(a % TAU - PI / 2) < 0.5) continue; c.prisma(5, 0.2, 0.6, 3.6, Math.cos(a) * 2.6, 0.6, Math.sin(a) * 2.6, CORTEZA_O, { ry: -a, rz: PI / 2 - 0.35, tor: 0.12 }); }
+  // ramas y copa
+  for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.2; c.prisma(5, 0.25, 0.5, 4.2, Math.cos(a) * 1.6, 10.8, Math.sin(a) * 1.6, CORTEZA, { ry: -a, rz: 0.9, tor: 0.1 }); }
+  for (let k = 0; k < 14; k++) { const a = r() * TAU, d = 1 + r() * 3.6; c.bola(1.8 + r() * 1.2, Math.cos(a) * d, 11.5 + r() * 3.2, Math.sin(a) * d, r() < 0.4 ? MUSGO : COPA, { varia: 0.22 }); }
+  // puerta en arco orgánico, ventanas redondas iluminadas y un farolillo
+  c.caja(1.2, 2.0, 0.4, 0, 1.0, 2.55, [0.42, 0.3, 0.16]); c.aro(0.75, 0.16, 0, 1.9, 2.6, MUSGO, { n: 8 });
+  for (const [a, y] of [[0.5, 4.6], [-0.7, 6.4], [2.4, 5.2]]) { c.prisma(8, 0.4, 0.4, 0.2, Math.sin(a) * 2.05, y, Math.cos(a) * 2.05, LUZ, { rx: PI / 2, ry: a, varia: 0 }); c.aro(0.45, 0.08, Math.sin(a) * 2.1, y, Math.cos(a) * 2.1, CORTEZA_O, { ry: a, n: 8 }); }
+  c.caja(0.08, 0.8, 0.08, 1.3, 2.9, 2.7, CORTEZA_O); c.bola(0.22, 1.3, 2.4, 2.7, LUZ);
+});
+// Casa seta: pie blanco con puerta y ventanas, sombrero rojo con motas
+def('casa_seta', 1209, (c, r) => {
+  c.prisma(10, 1.8, 2.3, 4.2, 0, 2.1, 0, SETA_C, { tor: 0.12, varia: 0.1 });
+  c.prisma(12, 3.6, 3.9, 0.5, 0, 4.4, 0, [0.82, 0.74, 0.6], { varia: 0.1 }); // laminillas
+  for (let f = 0; f < 4; f++) { const a0 = f / 4 * PI / 2, a1 = (f + 1) / 4 * PI / 2; c.prisma(12, 4.0 * Math.cos(a1) + 0.02, 4.0 * Math.cos(a0), 2.6 * (Math.sin(a1) - Math.sin(a0)), 0, 4.6 + 2.6 * (Math.sin(a0) + Math.sin(a1)) / 2, 0, SETA, { varia: 0.14, tor: 0.12 }); }
+  for (let k = 0; k < 10; k++) { const a = r() * TAU, t = 0.2 + r() * 0.7, rr = 4.0 * Math.cos(t * PI / 2), y = 4.6 + 2.6 * Math.sin(t * PI / 2); c.bola(0.32 + r() * 0.2, Math.cos(a) * rr * 0.96, y + 0.05, Math.sin(a) * rr * 0.96, SETA_C, { sy: 0.45 }); }
+  c.caja(1.0, 1.8, 0.3, 0, 0.9, 2.1, [0.42, 0.3, 0.16]); c.aro(0.55, 0.1, 0, 1.75, 2.2, MUSGO, { n: 8 });
+  for (const a of [0.9, -0.9, 2.6]) c.prisma(8, 0.32, 0.32, 0.15, Math.sin(a) * 2.0, 2.8, Math.cos(a) * 2.0, LUZ, { rx: PI / 2, ry: a, varia: 0 });
+  for (let k = 0; k < 4; k++) { const a = r() * TAU; c.bola(0.5, Math.cos(a) * 2.6, 0.3, Math.sin(a) * 2.6, MUSGO, { sy: 0.5 }); }
+});
+// Círculo de piedras: menhires con musgo y runas que brillan (no bloquea el paso)
+def('circulo_silvano', 1217, (c, r) => {
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, h = 2.4 + r() * 1.4; c.caja(1.0, h, 0.7, Math.cos(a) * 5.4, h / 2, Math.sin(a) * 5.4, PIEDRA, { ry: -a, rz: (r() - 0.5) * 0.15, tor: 0.25, varia: 0.2 }); c.caja(0.9, 0.3, 0.75, Math.cos(a) * 5.4, h - 0.05, Math.sin(a) * 5.4, MUSGO, { ry: -a, tor: 0.1 }); c.caja(0.3, 0.5, 0.1, Math.cos(a) * 5.0, h * 0.55, Math.sin(a) * 5.0, [0.4, 0.95, 0.7], { ry: -a + PI / 2, varia: 0 }); }
+  c.caja(2.2, 0.6, 1.4, 0, 0.3, 0, PIEDRA_OSC, { tor: 0.2 }); c.bola(0.4, 0, 0.9, 0, [0.4, 0.95, 0.7]);
+});

@@ -6,30 +6,37 @@ import { PROCEDURALES } from './activos.js';
 
 function azar(sem) { let s = sem >>> 0 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-const PIEDRA = [0.5, 0.45, 0.39], PIEDRA_OSC = [0.36, 0.33, 0.29], REVOCO = [0.78, 0.68, 0.5], MADERA = [0.3, 0.18, 0.1],
+export const PIEDRA = [0.5, 0.45, 0.39], PIEDRA_OSC = [0.36, 0.33, 0.29], REVOCO = [0.78, 0.68, 0.5], MADERA = [0.3, 0.18, 0.1],
   MADERA_CLARA = [0.42, 0.27, 0.15], HUECO = [0.07, 0.06, 0.05], CRISTAL = [0.16, 0.2, 0.2];
 
-class Casa {
+export class Casa {
   constructor(sem) { this.r = azar(sem); this.pos = []; this.col = []; }
-  // caja con giro (Euler) y un tono por cara; var: cuánto varía el tono entre caras
-  caja(w, h, d, x, y, z, rgb, { rx = 0, ry = 0, rz = 0, varia = 0.12, tor = 0 } = {}) {
-    const g = new THREE.BoxGeometry(w, h, d).toNonIndexed();
-    if (tor) { // cada esquina se desplaza igual en todas las caras que la comparten (sin grietas)
-      const p = g.attributes.position, m = new Map();
+  // añade una geometría (sin índices, en coordenadas locales): deformación por esquina (sin grietas),
+  // giro (Euler YXZ), traslado y un tono por cara (6 vértices) o por triángulo (porTri)
+  meter(g, x, y, z, rgb, { rx = 0, ry = 0, rz = 0, varia = 0.12, tor = 0, porTri = false } = {}) {
+    if (g.index) g = g.toNonIndexed();
+    const p = g.attributes.position;
+    if (tor) {
+      const m = new Map();
       for (let i = 0; i < p.count; i++) {
-        const k = Math.sign(p.getX(i)) + ',' + Math.sign(p.getY(i)) + ',' + Math.sign(p.getZ(i));
+        const k = p.getX(i).toFixed(2) + ',' + p.getY(i).toFixed(2) + ',' + p.getZ(i).toFixed(2);
         if (!m.has(k)) m.set(k, [(this.r() - 0.5) * tor, (this.r() - 0.5) * tor, (this.r() - 0.5) * tor]);
         const d = m.get(k); p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]);
       }
     }
     g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')));
     g.translate(x, y, z);
-    const p = g.attributes.position;
+    const paso = porTri ? 3 : 6;
     for (let i = 0; i < p.count; i++) {
-      if (i % 6 === 0) this._v = 1 - varia / 2 + this.r() * varia;
+      if (i % paso === 0) this._v = 1 - varia / 2 + this.r() * varia;
       this.pos.push(p.getX(i), p.getY(i), p.getZ(i)); this.col.push(rgb[0] * this._v, rgb[1] * this._v, rgb[2] * this._v);
     }
   }
+  caja(w, h, d, x, y, z, rgb, op = {}) { this.meter(new THREE.BoxGeometry(w, h, d), x, y, z, rgb, op); }
+  // prisma de n lados (centro en y); con rA = 0 es un cono
+  prisma(n, rA, rB, h, x, y, z, rgb, op = {}) { this.meter(new THREE.CylinderGeometry(Math.max(rA, 0.001), rB, h, n, 1, op.abierto || false), x, y, z, rgb, op); }
+  bola(r, x, y, z, rgb, op = {}) { const g = new THREE.IcosahedronGeometry(r, op.det || 0); g.scale(op.sx || 1, op.sy || 1, op.sz || 1); this.meter(g, x, y, z, rgb, { porTri: true, ...op }); }
+  aro(r, t, x, y, z, rgb, op = {}) { this.meter(new THREE.TorusGeometry(r, t, op.tl || 4, op.n || 10), x, y, z, rgb, op); }
   tri(a, b, c, rgb) { const v = 0.94 + this.r() * 0.1; for (const q of [a, b, c]) { this.pos.push(...q); this.col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); } }
   // hilada de piedras irregulares a lo largo de una pared (eje x si ejeX, si no eje z)
   piedras(x0, x1, y0, y1, fija, ejeX, fuera, grueso = 0.5, huecos = []) {

@@ -5,6 +5,7 @@ import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
 import './casas.js';
+import './pueblos.js';
 import './arcano.js';
 import { CELDA } from './mapa.js';
 

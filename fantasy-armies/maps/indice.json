@@ -166,5 +166,69 @@
   "descripcion": "Selva espesa cruzada por senderos que llevan a un claro central con ruinas cubiertas de vegetación. Los árboles ocultan y frenan a las tropas.",
   "ancho": 180,
   "alto": 128
+ },
+ {
+  "id": "villa-del-molino",
+  "archivo": "villa-del-molino.json",
+  "nombre": "Villa del Molino",
+  "descripcion": "Aldea humana a orillas de un río tranquilo: molinos en las lomas, campos de labor, graneros y tres puentes de piedra.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "torres-del-alba",
+  "archivo": "torres-del-alba.json",
+  "nombre": "Torres del Alba",
+  "descripcion": "Ciudad élfica de torres blancas y agujas violetas. Seis caminos de piedra parten de la fuente central, cruzan arcos ceremoniales y bordean estanques.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "bastion-nevado",
+  "archivo": "bastion-nevado.json",
+  "nombre": "Bastión Nevado",
+  "descripcion": "Pueblo enano entre dos cordilleras nevadas: forjas humeantes, casas de piedra y terrazas a las que solo se sube por rampas.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "campamento-de-guerra",
+  "archivo": "campamento-de-guerra.json",
+  "nombre": "Campamento de Guerra",
+  "descripcion": "Campamento de guerra orco: chozas de pieles en torno a tótems, atalayas de troncos, pozas de lava y una arena de estacas en el centro.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "colinas-engranaje",
+  "archivo": "colinas-engranaje.json",
+  "nombre": "Colinas Engranaje",
+  "descripcion": "Pueblo gnomo de lomas redondas: casas de cúpula de cobre, talleres humeantes y torres de engranajes en torno a una plaza hundida.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "sabana-de-la-manada",
+  "archivo": "sabana-de-la-manada.json",
+  "nombre": "Sabana de la Manada",
+  "descripcion": "Sabana de los bestiales: campamentos de tiendas de pieles alrededor de las hogueras, tótems de cráneos, crestas de roca y una charca en el centro.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "arboleda-hogar",
+  "archivo": "arboleda-hogar.json",
+  "nombre": "Arboleda Hogar",
+  "descripcion": "Hogar de los silvanos en lo hondo del bosque: árboles-casa, casas seta en los claros, un arroyo que se vadea y un círculo de piedras en el centro.",
+  "ancho": 180,
+  "alto": 128
+ },
+ {
+  "id": "gran-crater",
+  "archivo": "gran-crater.json",
+  "nombre": "El Gran Cráter",
+  "descripcion": "Un enorme cráter domina el centro: su anillo de roca solo se cruza por cuatro brechas y en el fondo brilla un lago con un cristal arcano.",
+  "ancho": 180,
+  "alto": 128
  }
 ]
