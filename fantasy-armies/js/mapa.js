@@ -86,6 +86,7 @@ export class Mapa {
       const ci = Math.floor(rnd() * gw), cj = Math.floor(rnd() * gh), r = 2.6 + rnd() * 2;
       const mi = gw - 1 - ci, mj = gh - 1 - cj;
       if (!apta(ci, cj) || !apta(mi, mj) || Math.hypot(ci - mi, cj - mj) < r * 2 + 4) continue; // no en el centro (se juntarían)
+      if (this.daninoBorde && Math.min(ci, gw - 1 - ci, cj, gh - 1 - cj) * CELDA > this.daninoBorde) continue; // solo cerca del borde
       let cerca = false; for (let j = cj - Math.ceil(r) - 4; j <= cj + r + 4 && !cerca; j++) for (let i = ci - Math.ceil(r) - 4; i <= ci + r + 4; i++) if (this.dentro(i, j) && D[j * gw + i]) { cerca = true; break; }
       if (cerca) continue;
       const ph = rnd() * 6.28, a1 = 0.2 + rnd() * 0.15, a2 = rnd() * 0.15; let n = 0;
@@ -249,6 +250,7 @@ export class Mapa {
       ...(this.contraste != null ? { contraste: this.contraste } : {}),
       ...(this.contrasteArboles ? { contrasteArboles: this.contrasteArboles } : {}),
       ...(this.puentesPropios ? { puentesPropios: true } : {}),
+      ...(this.daninoBorde ? { daninoBorde: this.daninoBorde } : {}),
       ...(this.agua ? { agua: this.agua } : {}),
       ...(this.hora ? { hora: this.hora } : {}), ...(this.tiempo ? { tiempo: this.tiempo } : {}),
     };
@@ -275,6 +277,7 @@ export class Mapa {
     m.agua = d.agua || null; // color del agua ('lila')
     m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla
     m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
+    m.daninoBorde = d.daninoBorde || null; // manchas dañinas solo a menos de estos metros del borde
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;

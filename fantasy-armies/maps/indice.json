@@ -155,7 +155,7 @@
   "id": "archipielago",
   "archivo": "archipielago.json",
   "nombre": "Archipiélago",
-  "descripcion": "Mar con cinco islas grandes unidas por caminos de tierra sinuosos. Cada ejército despliega en sus dos islas; la isla central lo domina todo.",
+  "descripcion": "Mar de islas grandes y escarpadas unidas por caminos de tierra sinuosos, que siguen hacia otras islas más allá del borde. Cada ejército despliega en sus dos islas; la isla central lo domina todo.",
   "ancho": 180,
   "alto": 128
  },
