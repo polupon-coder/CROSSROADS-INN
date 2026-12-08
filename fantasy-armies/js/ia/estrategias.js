@@ -215,7 +215,7 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
     if (egVisible) {
       const escolta = enem.filter(x => x !== eg && ia.dist(x.centro, eg.centro) < 16).length;
       const cerca = ia.dist(eg.centro, yo) < 60;
-      todos = ia.dif.id === 'experto' ? escolta <= 1 && cerca : escolta === 0 && cerca && ia.dif.flanqueo;
+      todos = ia.dif.experto ? escolta <= 1 && cerca : escolta === 0 && cerca && ia.dif.flanqueo;
     }
     // resto del ejército: línea de batalla con prioridad al general rival
     if (resto.length) {
@@ -239,7 +239,7 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
       const ref = resto.length ? ia.centroide(resto) : yo;
       puesto = m.mapa.puntoLibre(ref.x - Math.sin(dir) * atras, ref.z - Math.cos(dir) * atras);
     }
-    if (eg && egVisible && todos && ia.dif.id === 'experto' && g.fraccion > 0.7 && ia.dist(eg.centro, g.centro) < 25) ia.atacar(g, eg);
+    if (eg && egVisible && todos && ia.dif.experto && g.fraccion > 0.7 && ia.dist(eg.centro, g.centro) < 25) ia.atacar(g, eg);
     else ia.mover(g, puesto.x, puesto.z, dir);
     // habilidad: cuando hay tropas combatiendo cerca o el general sufre
     if (gs.listo(g)) {

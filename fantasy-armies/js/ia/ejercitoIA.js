@@ -56,13 +56,14 @@ export function ejercitoRival({ plantillaModo, raza, dificultad, mapa, presupues
   const doctrina = elegir(pesos, R);
   // mezcla: doctrina + algo de lo que pide el modo + ruido
   const base = DOCTRINAS[doctrina], pl = {};
-  const ruido = dificultad === 'facil' ? 0.9 : dificultad === 'dificil' ? 0.35 : 0.6;
+  const ruido = dificultad === 'facil' ? 0.7 : dificultad === 'dificil' ? 0.2 : 0.42;
   for (const k of new Set([...Object.keys(base), ...Object.keys(plantillaModo)])) pl[k] = (base[k] || 0) + (plantillaModo[k] || 0) * 0.5;
   for (const k in pl) pl[k] *= 1 - ruido / 2 + R() * ruido;
   const estrella = RAZAS_D.find(x => x.id === raza)?.estrella; if (estrella) pl[estrella] = (pl[estrella] || 0) * 1.5 + 1.5; // la tropa destacada de su raza, más a menudo duplicada
-  if (dificultad === 'facil') { pl.arcanistas = (pl.arcanistas || 0) * 0.4; pl.artilleria = (pl.artilleria || 0) * 0.5; } // el rival fácil usa tropas más simples
-  if (dificultad === 'dificil' && rival.length) { // el difícil contrarresta el ejército del jugador
-    const n = c => (rival.find(x => x.cat === c) || { n: 0 }).n, tot = rival.reduce((a, x) => a + x.n, 0) || 1;
+  if (dificultad === 'facil') { pl.arcanistas = (pl.arcanistas || 0) * 0.75; pl.artilleria = (pl.artilleria || 0) * 0.8; } // el rival fácil usa tropas más simples
+  if (dificultad !== 'facil' && rival.length) { // normal y difícil contrarrestan el ejército del jugador (el difícil del todo)
+    const k = dificultad === 'dificil' ? 1 : 0.55;
+    const n = c => k * (rival.find(x => x.cat === c) || { n: 0 }).n, tot = rival.reduce((a, x) => a + x.n, 0) || 1;
     pl.lanceros = (pl.lanceros || 0) + 6 * n('caballeria') / tot;
     pl.caballeria = (pl.caballeria || 0) + 5 * (n('arqueros') + n('artilleria') + n('arcanistas')) / tot;
     pl.arqueros = (pl.arqueros || 0) + 4 * (n('infanteria') + n('lanceros') + n('colosos')) / tot;

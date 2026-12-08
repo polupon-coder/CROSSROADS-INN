@@ -275,9 +275,9 @@ export const OBJETO = Object.fromEntries(OBJETOS.map(o => [o.id, o]));
 
 export const DIFICULTADES = [
   // fuerza: multiplicador del daño que hace el bot
-  { id: 'facil', nombre: 'Fácil', reaccion: 3.2, enfoque: false, flanqueo: false, presupuesto: 0.7, fuerza: 0.75 },
-  { id: 'normal', nombre: 'Normal', reaccion: 2.2, enfoque: false, flanqueo: false, presupuesto: 0.85, fuerza: 0.88 },
-  { id: 'dificil', nombre: 'Difícil', reaccion: 1.0, enfoque: true, flanqueo: true, presupuesto: 1, fuerza: 1 },
+  { id: 'facil', nombre: 'Fácil', reaccion: 2.3, enfoque: true, flanqueo: false, presupuesto: 0.85, fuerza: 0.92 },
+  { id: 'normal', nombre: 'Normal', reaccion: 1.4, enfoque: true, flanqueo: true, presupuesto: 1, fuerza: 1.02 },
+  { id: 'dificil', nombre: 'Difícil', reaccion: 0.65, enfoque: true, flanqueo: true, experto: true, presupuesto: 1.15, fuerza: 1.12 },
 ];
 
 export const DURACIONES = [{ s: 600, t: '10 minutos' }, { s: 900, t: '15 minutos' }, { s: 0, t: 'Sin límite' }];
