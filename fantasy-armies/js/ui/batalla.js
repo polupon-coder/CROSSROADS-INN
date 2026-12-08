@@ -764,7 +764,7 @@ export class Batalla {
     m.on('gemaUsada', d => this.efectoGema(d));
     this.dragon ||= new DragonVisual(this.escena);
     m.on('dragonAviso', d => this.dragon.aviso(d));
-    m.on('dragonAtaque', d => { this.dragon.ataque(d); this.escena.terreno.mancha(d.x, d.z, d.r * 1.05, 'fuego'); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
+    m.on('dragonAtaque', d => { this.dragon.ataque(d); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });

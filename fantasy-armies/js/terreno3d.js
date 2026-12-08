@@ -292,7 +292,8 @@ if (t != 7 && t != 8) {
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = vec3(0.11, 0.042, 0.028) * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
-  vec3 hv = texture2D(uHuella, vCentro / uMapa).rgb; // un valor por triángulo: manchas trianguladas
+  vec2 jit = fract(sin(vec2(dot(vCentro, vec2(12.99, 78.23)), dot(vCentro, vec2(39.35, 11.13)))) * 43758.5) - 0.5;
+  vec3 hv = texture2D(uHuella, (vCentro + jit * 1.6) / uMapa).rgb; // un valor por triángulo: manchas trianguladas
   float pis = floor(hv.r * 5.0 + 0.3) / 5.0, qm = floor(hv.g * 4.0 + 0.3) / 4.0, mg = floor(hv.b * 4.0 + 0.3) / 4.0;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.55, 0.42) + vec3(0.05, 0.04, 0.02), pis);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.058, 0.045), qm * 0.88);
@@ -402,9 +403,10 @@ if (uCuadricula > 0.0) {
       let t = tipoOrganico(cx, cz); // borde ondulado e irregular entre suelos (sin dientes de sierra)
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
       const ci = Math.min(nx - 1, Math.floor(cx / paso)), cj = Math.min(nz - 1, Math.floor(cz / paso));
-      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, azar = (h - Math.floor(h)) * 2 - 1; // un tono por triángulo
+      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, bx = Math.floor(cx / 2.5), bz = Math.floor(cz / 2.5), hb = Math.sin(bx * 91.3 + bz * 47.9) * 43758.5453;
+      const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((h - Math.floor(h)) * 2 - 1) * 0.3; // tono por bloques de ~2,5 m (como el exterior) y algo por triángulo
       const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
-      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(0.3, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
+      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(0.16, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
       // manchas grandes más claras u oscuras por el campo (zonas intermedias) y sombra bajo árboles y objetos
       const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
       const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 - somb[cj * nx + ci] * 0.85));

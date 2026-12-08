@@ -84,23 +84,12 @@ export class DragonVisual {
     E.temblor(0.9, 0.7);
     this.quemado(d.x, d.z, d.r);
   }
-  // Marca de tierra quemada que se apaga poco a poco
-  texQuemado() {
-    if (this._tq) return this._tq;
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    const g = x.createRadialGradient(64, 64, 8, 64, 64, 64); g.addColorStop(0, 'rgba(0,0,0,0.95)'); g.addColorStop(0.6, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-    for (let k = 0; k < 70; k++) { const a = Math.random() * 6.28, r = 30 + Math.random() * 34; x.fillStyle = `rgba(0,0,0,${Math.random() * 0.5})`; x.beginPath(); x.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 3 + Math.random() * 9, 0, 6.28); x.fill(); }
-    return (this._tq = new THREE.CanvasTexture(c));
-  }
+  // tierra quemada: varias manchas poligonales superpuestas en el suelo (borde irregular, triangulado)
   quemado(x, z, r) {
-    const E = this.E, R = r * 1.25, geo = new THREE.RingGeometry(0.01, R, 36, 8).rotateX(-Math.PI / 2);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, E.mapa.alturaPaso(x + p.getX(i), z + p.getZ(i)) + 0.09);
-    const uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (2 * R), 0.5 - p.getZ(i) / (2 * R));
-    const mat = new THREE.MeshBasicMaterial({ map: this.texQuemado(), color: 0x1c140e, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const m = new THREE.Mesh(geo, mat); m.position.set(x, 0, z); m.rotation.y = Math.random() * 6.28; m.renderOrder = 1; E.escena.add(m);
-    E.fx(45, u => { mat.opacity = 0.8 * (u < 0.6 ? 1 : (1 - u) / 0.4); }, () => { E.escena.remove(m); geo.dispose(); mat.dispose(); });
+    const T = this.E.terreno; if (!T?.mancha) return;
+    T.mancha(x, z, r * 0.95, 'fuego');
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = r * (0.55 + Math.random() * 0.45); T.mancha(x + Math.cos(a) * d, z + Math.sin(a) * d, r * (0.3 + Math.random() * 0.3), 'fuego'); }
   }
   actualizar(t) {
     this.aleteo.value = t * 3.4; // aleteo amplio y pausado
