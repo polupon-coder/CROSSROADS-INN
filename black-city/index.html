@@ -2562,7 +2562,7 @@ function streetDoor(spot, nx, nz, label, hint, y=0.18){
 }
 
 /* ----- the detective's loft above the printing works (7.75 x 5.95 m) ----- */
-const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2, amb:0.16, doors:[] };   /* twice the floor it had: a sleeping end behind a screen and a bathroom door at the other */
+const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2, amb:0.3, doors:[] };   /* twice the floor it had: a sleeping end behind a screen and a bathroom door at the other */
 {
   const R = APT, O = R.o, TL = new THREE.TextureLoader(), TX = (f, rx, ry) => { const t = TL.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = 4; return t; };   /* his flat in real materials: an oak floor with a sheen, panelled walls under faded striped paper */
   roomShell(R, new THREE.MeshStandardMaterial({ map:TX('kb/w48_oak_c.jpg', 2.7, 2.7), normalMap:TX('kb/w48_oak_n.jpg', 2.7, 2.7), normalScale:new THREE.Vector2(0.5, 0.5), color:0x8e8070, roughness:0.86, metalness:0, envMapIntensity:0 }),
@@ -5672,7 +5672,7 @@ function setupDetective(rigJSON, albedo, clipsJSON, opts={}){
   if(hero.root){ hero.mixer.stopAllAction(); hero.g.remove(hero.root); hero.actions = {}; hero.cur = null; }
   const { root, mesh } = buildRig(rigJSON);
   albedo.encoding = THREE.LinearEncoding; albedo.anisotropy = 4;
-  mesh.material = new THREE.MeshLambertMaterial({ map:albedo, emissive:0xffffff, emissiveMap:albedo, emissiveIntensity:0.14 }); charMat(mesh.material); hero.skin = mesh; heroDayTone();
+  mesh.material = new THREE.MeshLambertMaterial({ map:albedo, emissive:0xffffff, emissiveMap:albedo, emissiveIntensity:0.14 }); charMat(mesh.material); mesh.receiveShadow = true; hero.skin = mesh; heroDayTone();   /* he takes the shadows of the blinds and the furniture */
   mesh.castShadow = true; mesh.frustumCulled = false;
   hero.g.add(root);
   hero.mixer = new THREE.AnimationMixer(root);
@@ -7386,10 +7386,11 @@ function updateWorld(dt, time){
   if(INDOOR || DAY) state.bolt = 0;
   if(state.bolt > 0){ state.bolt -= dt; const b = state.bolt; hemi.intensity = 0.85 + ((b>0.28 || (b<0.18 && b>0.1)) ? 1.6 : 0); }
   else hemi.intensity = INDOOR ? (INDOOR.amb ?? 0.45) : DAY ? DAY_LOOK.hemiI : NIGHT_LOOK.hemiI;
+  moon.shadow.normalBias = INDOOR && INDOOR === window.__APT ? 0.012 : 0.14; moon.shadow.bias = INDOOR && INDOOR === window.__APT ? -0.0004 : -0.0008;   /* fine enough indoors for the bars of the blinds */
   if(INDOOR && INDOOR === window.__APT){ const A = INDOOR, bz = A.o.z - A.d/2;   /* the flat: by day soft daylight from the three back windows washes over the room and the detective; by night the pendants */
-    moon.position.set(A.o.x + (P.x - A.o.x)*0.3 + 2.5, 5.2, bz - 6.5); moon.target.position.set(A.o.x + (P.x - A.o.x)*0.3 + 1.2, 0, A.o.z + 0.5); moon.intensity = DAY ? 1.6 : 0.3; moon.castShadow = true; if(moon.shadow.camera.right !== 9){ Object.assign(moon.shadow.camera, { left:-9, right:9, top:7, bottom:-7, near:1, far:30 }); moon.shadow.camera.updateProjectionMatrix(); }   /* a hard low sun through the blinds: barred light and deep shade */   /* dramatic: a hard low key light through the windows, deep shadows */ moon.color.setHex(DAY ? 0xe8e4dc : 0x8a96aa);
-    A.wins.forEach(([cx], i) => { const l = ILIGHTS[i]; if(DAY){ l.position.set(A.o.x + cx, 2.1, bz + 1.3); l.color.setHex(0xefe2c8); l.intensity = 0.45; l.distance = 5; l.decay = 2; }
-      else { const q = [[-5.6, 0], [-3.0, 0], [5.6, 0]][i]; l.position.set(A.o.x + q[0], 2.05, A.o.z + q[1]); l.color.setHex(0xffb468); l.intensity = 1.5; l.distance = 5.5; l.decay = 2.0; } });   /* pools of lamplight, darkness between */
+    moon.position.set(A.o.x + (P.x - A.o.x)*0.3 + 2.5, 5.2, bz - 6.5); moon.target.position.set(A.o.x + (P.x - A.o.x)*0.3 + 1.2, 0, A.o.z + 0.5); moon.intensity = DAY ? 2.6 : 0.45; moon.castShadow = true; if(moon.shadow.camera.right !== 9){ Object.assign(moon.shadow.camera, { left:-9, right:9, top:7, bottom:-7, near:1, far:30 }); moon.shadow.camera.updateProjectionMatrix(); }   /* a hard low sun through the blinds: barred light and deep shade */   /* dramatic: a hard low key light through the windows, deep shadows */ moon.color.setHex(DAY ? 0xe8e4dc : 0x8a96aa);
+    A.wins.forEach(([cx], i) => { const l = ILIGHTS[i]; if(DAY){ l.position.set(A.o.x + cx, 2.1, bz + 1.3); l.color.setHex(0xefe2c8); l.intensity = 0.7; l.distance = 6; l.decay = 1.8; }
+      else { const q = [[-5.6, 0], [-3.0, 0], [5.6, 0]][i]; l.position.set(A.o.x + q[0], 2.05, A.o.z + q[1]); l.color.setHex(0xffb468); l.intensity = 1.1; l.distance = 6; l.decay = 1.8; } });   /* pools of lamplight, darkness between */
     const l3 = ILIGHTS[3]; l3.position.set(A.o.x - 1.5, 1.2, A.o.z + 1.6); l3.color.setHex(0xffb870); l3.intensity = DAY ? 0.15 : 0.55; l3.distance = 4; l3.decay = 2.0; }   /* the standard lamp by the armchair */
   else if(INDOOR && INDOOR.proc) moon.position.set(P.x + 4, P.y + 11, P.z + 24);   /* indoors the sun comes low through the shop windows, so the frames and the furniture throw real shadows */
   else if(DAY) moon.position.set(P.x-30, P.y+34, P.z-18); else moon.position.set(P.x-20, P.y+45, P.z-12);
@@ -7694,7 +7695,7 @@ function mirrorLeftHand(){
       const pm = pi >= 0 ? sk[0].boneInverses[pi].clone().invert() : new THREE.Matrix4(); const loc = pm.invert().multiply(m); const q = new THREE.Quaternion(); loc.decompose(new V3(), q, new V3()); H[k] = q; } } }
   }
   // both hands, never alike: each drifts between a loose inward curl and, now and then, a closed fist, on its own slow clock
-  const fight = player.punchT > 0 || player.guard || player.blockT > 0 || (hero.cur && /jab|cross|hook|heavy|block|bodyblock|punch|kick/.test(hero.cur));
+  const fight = player.punchT > 0 || player.guard || player.blockT > 0 || (hero.cur && /jab|cross|hook|heavy|block|bodyblock|punch|kick|walk|run|smoke/.test(hero.cur));   /* walking, running and smoking too: the fingers folded closed */
   const C = HERO.clips; if(!C) return;
   if(!root.userData.handPose){ const q = (clip, bone) => { const tr = C[clip] && C[clip].tracks.find(t => t.name === bone + '.quaternion'); if(!tr) return null; const n = tr.values.length/4, k = clip === 'jab' ? Math.floor(n*0.5) : 0; return new THREE.Quaternion().fromArray(tr.values, k*4); };   /* the fist taken at the moment the jab lands, when the hand is fully closed */
     root.userData.handPose = root.userData.handRig.map(H => ({ rR:q('relaxhand', H.r.name), rL:q('relaxhand', H.l.name), fR:q('jab', H.r.name), fL:q('jab', H.l.name) })); }
@@ -8615,7 +8616,7 @@ function buildHero(v){
 let DAY = false;
 const NIGHT_LOOK = { bg:0x2a2219, fog:0x2e251b, fogN:0, fogF:38, hemiSky:0x6a5a46, hemiGnd:0x1a1610, hemiI:1.05, sun:0xbfae92, sunI:0.42 };
 const DAY_LOOK = { bg:0xb9b4a8, fog:0xb9b4a8, fogN:0, fogF:40, hemiSky:0xe6e0d2, hemiGnd:0x5a5246, hemiI:1.1, sun:0xeae4d6, sunI:0.6 };   // an overcast, foggy day
-function heroDayTone(){ const m = hero.skin && hero.skin.material; if(!m) return; const d = DAY && !INDOOR, her = hero.variant === 'heroine'; const night = !DAY && !INDOOR; m.color.setScalar(her ? (d ? 0.7 : night ? 0.6 : 0.84) : (d ? 0.84 : night ? 0.66 : 0.6)); m.emissiveIntensity = her ? (d ? 0.03 : night ? 0.02 : 0.07) : (d ? 0.07 : night ? 0.03 : 0.015);   /* indoors no brighter than outside */   /* darker by night: the lamps light him, not his own glow */ m.userData.base = m.color.clone(); m.userData.wetApplied = -1; }   // by day the detective a touch less bright; she less again   // by day the detective a touch less bright
+function heroDayTone(){ const m = hero.skin && hero.skin.material; if(!m) return; const d = DAY && !INDOOR, her = hero.variant === 'heroine'; const night = !DAY && !INDOOR; m.color.setScalar(her ? (d ? 0.7 : night ? 0.6 : 0.84) : (d ? 0.84 : night ? 0.66 : 0.52)); m.emissiveIntensity = her ? (d ? 0.03 : night ? 0.02 : 0.07) : (d ? 0.07 : night ? 0.03 : 0);   /* indoors no brighter than outside */   /* darker by night: the lamps light him, not his own glow */ m.userData.base = m.color.clone(); m.userData.wetApplied = -1; }   // by day the detective a touch less bright; she less again   // by day the detective a touch less bright
 /* the day wears on: 10 min of day, 5 of dusk, 10 of night, 5 of dawn; the light blends all the way through, the lamps and windows come on halfway through the dusk */
 const CYCLE = { t:0, on:true, DAY:480, DUSK:120, NIGHT:600, DAWN:300 };   /* full night ten minutes in */ window.__cycle = CYCLE;
 function cycleNight(){ const C = CYCLE, T = C.DAY + C.DUSK + C.NIGHT + C.DAWN, t = C.t % T; if(t < C.DAY) return 0; if(t < C.DAY + C.DUSK) return (t - C.DAY)/C.DUSK; if(t < C.DAY + C.DUSK + C.NIGHT) return 1; return 1 - (t - C.DAY - C.DUSK - C.NIGHT)/C.DAWN; }
