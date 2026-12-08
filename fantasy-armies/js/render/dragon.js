@@ -24,6 +24,16 @@ export class DragonVisual {
           sh.uniforms.uAleteo = this.aleteo;
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uAleteo;')
             .replace('#include <begin_vertex>', `#include <begin_vertex>
+  // patas delanteras algo más pequeñas y plegadas hacia dentro, bajo el pecho
+  { float zn = transformed.z / ${tam.x.toFixed(4)}, yS = ${(-0.14 * tam.y).toFixed(4)};
+    float pf = smoothstep(0.19, 0.25, zn) * smoothstep(yS + ${(0.04 * tam.y).toFixed(4)}, yS - ${(0.04 * tam.y).toFixed(4)}, transformed.y);
+    float k = clamp((yS - transformed.y) / ${(0.36 * tam.y).toFixed(4)}, 0.0, 1.0);
+    vec3 pl = transformed;
+    pl.y = yS - (yS - transformed.y) * 0.62;                       // más cortas
+    pl.z = ${(0.33 * tam.x).toFixed(4)} + (transformed.z - ${(0.33 * tam.x).toFixed(4)}) * 0.75 - k * k * ${(0.13 * tam.x).toFixed(4)}; // garras recogidas hacia atrás
+    pl.x = ${(0.02 * tam.x).toFixed(4)} + (transformed.x - ${(0.02 * tam.x).toFixed(4)}) * (1.0 - 0.45 * k); // hacia dentro
+    pl.y += k * k * ${(0.06 * tam.y).toFixed(4)};
+    transformed = mix(transformed, pl, pf); }
   float ax = abs(transformed.x) / ${semi.toFixed(4)};
   float w = smoothstep(0.16, 0.9, ax);
   // alas extendidas en horizontal, paralelas al suelo (el modelo las tiene levantadas)
