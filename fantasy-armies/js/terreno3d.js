@@ -243,10 +243,10 @@ if (int(vTipo + 0.5) == 8) {
   float g = max(0.0, lc.r - 0.35);
   totalEmissiveRadiance += vec3(1.6, 0.55, 0.12) * (g * 1.4 + 0.12) * (0.75 + 0.25 * sin(uViento * 1.7 + vWPos.x * 0.25 + vWPos.z * 0.2));
 }`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera;');
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz;\nflat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera;
+flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz;
 uniform float uCuadricula;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono;
@@ -275,6 +275,8 @@ vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * va
 cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.08, 1.0), 0.5 + 0.5 * var1);
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
+// junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
+diffuseColor.rgb *= vMatiz < 0.0 ? mix(vec3(1.0), vec3(0.62, 0.72, 0.6), -vMatiz) : mix(vec3(1.0), vec3(1.28, 1.2, 0.96), vMatiz);
 // terreno volcánico: todo negro-marrón (menos la lava, que brilla)
 if (t != 7 && t != 8) {
   float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
@@ -352,13 +354,35 @@ if (uCuadricula > 0.0) {
     };
     // zonas de césped a otra escala (variedad): grandes manchas irregulares, con borde por triángulos
     const zonaVar = (x, z) => (Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052 - 0.7) + 0.6 * Math.sin((x + z) * 0.031 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.09)) > 0.25 ? 10 : 0;
+    // contacto con rocas, árboles y agua: ahí el suelo se rompe en matices de tono triangulados
+    const cont = new Float32Array(nx * nz), sumar = (x0, z0, R, f) => {
+      for (let j = Math.max(0, Math.floor((z0 - R) / paso)); j <= Math.min(nz - 1, Math.floor((z0 + R) / paso)); j++)
+        for (let i = Math.max(0, Math.floor((x0 - R) / paso)); i <= Math.min(nx - 1, Math.floor((x0 + R) / paso)); i++) {
+          const d = Math.hypot((i + 0.5) * paso - x0, (j + 0.5) * paso - z0), v = (1 - d / R) * f;
+          if (v > cont[j * nx + i]) cont[j * nx + i] = v;
+        }
+    };
+    for (const o of M.objetos) {
+      if (!/^(roca|piedra|arbol|casa_arbol|rocas)/.test(o.t)) continue;
+      const b = (OBJETO[o.t]?.bloqueo || 1) * (o.s || 1);
+      sumar(o.x, o.z, b + 2.8, /^arbol|^casa_arbol/.test(o.t) ? 0.85 : 1);
+    }
+    for (let cj = 0; cj < M.gh; cj++) for (let ci = 0; ci < M.gw; ci++) {
+      if (M.suelo[cj * M.gw + ci] !== 7) continue;
+      let orilla = false; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = ci + a, v = cj + b; if (M.dentro(u, v) && M.suelo[v * M.gw + u] !== 7) orilla = true; }
+      if (orilla) sumar((ci + 0.5) * CELDA, (cj + 0.5) * CELDA, 4, 0.9);
+    }
+    const mat = new Float32Array(ntri * 3);
     let k = 0;
     const tri = (a, b, c) => {
       const ta = tipoNodo[a[2]], tb = tipoNodo[b[2]], tc = tipoNodo[c[2]];
       const cx = (a[0] + b[0] + c[0]) / 3, cz = (a[1] + b[1] + c[1]) / 3;
       let t = tipoOrganico(cx, cz); // borde ondulado e irregular entre suelos (sin dientes de sierra)
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
-      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; k++; }
+      const ci = Math.min(nx - 1, Math.floor(cx / paso)), cj = Math.min(nz - 1, Math.floor(cz / paso));
+      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, azar = (h - Math.floor(h)) * 2 - 1; // un tono por triángulo
+      const m = t === 7 || t === 8 ? 0 : cont[cj * nx + ci] * azar;
+      for (const v of [a, b, c]) { pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const w = nx + 1;
@@ -369,6 +393,7 @@ if (uCuadricula > 0.0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.BufferAttribute(tip, 1));
+    g.setAttribute('aMatiz', new THREE.BufferAttribute(mat, 1));
     g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
     this.malla.geometry.dispose(); this.malla.geometry = g;
     this.geo = g;
@@ -589,7 +614,34 @@ function matOtono(mat) { // copas y hojas en ocres, naranjas y rojos (cada árbo
   };
   m.customProgramCacheKey = () => 'otono' + clave; OTONO.set(mat, m); return m;
 }
+const COPAS = new WeakMap();
+function matCopa(mat) { // copas con matices: cada árbol con su verde y cada faceta de hojas con su tono
+  let m = COPAS.get(mat); if (m) return m;
+  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCop;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vec3 ipC = instanceMatrix[3].xyz;
+#else
+  vec3 ipC = modelMatrix[3].xyz;
+#endif
+  vCop = fract(sin(dot(ipC.xz, vec2(39.346, 11.135))) * 24634.6345);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCop;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 c = diffuseColor.rgb; float verde = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.95);
+    vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+    float f = fract(sin(dot(floor(nw * 10.0 + 0.5), vec3(12.989, 78.233, 37.719))) * 43758.545) * 2.0 - 1.0; // tono por faceta
+    vec3 arbol = mix(vec3(0.86, 1.0, 1.08), vec3(1.14, 1.04, 0.78), vCop); // verde azulado … verde amarillento
+    vec3 faceta = f < 0.0 ? mix(vec3(1.0), vec3(0.66, 0.8, 0.74), -f) : mix(vec3(1.0), vec3(1.28, 1.22, 0.8), f);
+    diffuseColor.rgb = mix(c, c * arbol * faceta, verde); }`);
+  };
+  m.customProgramCacheKey = () => 'copa' + clave; COPAS.set(mat, m); return m;
+}
 function matPorTono(M, t, mat) {
+  if (/^(arbol|casa_arbol)/.test(t) && M.tono !== 'otono') return matCopa(matPorTono2(M, t, mat));
+  return matPorTono2(M, t, mat);
+}
+function matPorTono2(M, t, mat) {
   if (M.tono === 'otono' && /^(arbol|planta)/.test(t)) return matOtono(mat);
   if (M.tono === 'nieve' && !/^(arbol|planta|casa_arbol)/.test(t)) return matGris(mat, !/^puente/.test(t));
   if (M.tinteRocas && /^roca|^rocas/.test(t)) { const m = mat.clone(); m.color.setRGB(...M.tinteRocas, THREE.SRGBColorSpace); return m; } // tinte propio del mapa
