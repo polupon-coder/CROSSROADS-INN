@@ -4,7 +4,7 @@
 export const RAZAS = [
   { id: 'humanos',   nombre: 'Humanos',   color: '#3d6fd6', bandera: 'bandera_humanos',   estandarte: 'estandarte_humanos',   desc: 'Equilibrados y disciplinados.',
     mod: { hp: 1.05, atk: 1.05, def: 1.035, vel: 1, alc: 1, prec: 0.01 }, altura: 1.8,
-    estrella: 'lanceros', extra: { lanceros: { hp: 1.16, def: 1.3, atk: 1.12, antiCab: 1.3 } } },
+    estrella: 'lanceros', extra: { lanceros: { hp: 1.13, def: 1.26, atk: 1.1, antiCab: 1.3 } } },
   { id: 'elfos',     nombre: 'Elfos',     color: '#9b5de5', bandera: 'bandera_elfos',     estandarte: 'estandarte_elfos',     desc: 'Ágiles, precisos y letales a distancia.',
     mod: { hp: 0.97, atk: 1.02, def: 0.95, vel: 1.1, alc: 1.15, prec: 0.12 }, altura: 1.9,
     estrella: 'arqueros', extra: { arqueros: { atk: 1.3, alc: 1.12, prec: 0.08, cad: 0.9 } } },
