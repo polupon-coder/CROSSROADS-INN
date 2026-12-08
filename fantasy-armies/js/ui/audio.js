@@ -55,7 +55,7 @@ const MUESTRAS = {
   t_general: ['cuerno-guerra', 0.3, 1.25, 0, 300],
   t_infanteria: ['desenvainar', 0.34, 0.95, 0.04, 200],
   t_lanceros: ['espadas2', 0.26, 1.35, 0.04, 200],
-  t_caballeria: ['grito-carga', 0.26, 1.2, 0.04, 300],
+  t_caballeria: ['corneta', 0.3, 0.95, 0.04, 300],
   t_arqueros: ['arco', 0.4, 1.3, 0.04, 200],
   t_arcanistas: ['magia-blanca', 0.34, 1.45, 0.04, 200],
   t_artilleria: ['tambor-golpe', 0.45, 0.8, 0.04, 250],

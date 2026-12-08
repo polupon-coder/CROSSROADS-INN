@@ -295,8 +295,8 @@ if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && v
   vec2 jit = fract(sin(vec2(dot(vCentro, vec2(12.99, 78.23)), dot(vCentro, vec2(39.35, 11.13)))) * 43758.5) - 0.5;
   vec3 hv = texture2D(uHuella, (vCentro + jit * 1.6) / uMapa).rgb; // un valor por triángulo: manchas trianguladas
   float pis = floor(hv.r * 5.0 + 0.3) / 5.0, qm = floor(hv.g * 4.0 + 0.3) / 4.0, mg = floor(hv.b * 4.0 + 0.3) / 4.0;
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.6, 0.55, 0.42) + vec3(0.05, 0.04, 0.02), pis);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.058, 0.045), qm * 0.88);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTono == 4 ? diffuseColor.rgb * vec3(0.66, 0.72, 0.84) : diffuseColor.rgb * vec3(0.6, 0.55, 0.42) + vec3(0.05, 0.04, 0.02), pis); // en nieve, pisado gris azulado
+  diffuseColor.rgb = mix(diffuseColor.rgb, uTono == 4 ? vec3(0.09, 0.095, 0.11) : vec3(0.075, 0.058, 0.045), qm * 0.88);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.72, 1.25) + vec3(0.05, 0.09, 0.2), mg * 0.85);
 }
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.05, 0.042), vOscuro); // exterior: se funde con el fondo

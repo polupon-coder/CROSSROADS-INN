@@ -105,6 +105,7 @@ export class Escena {
       });
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
+      for (const p of mod.partes) contrasteTropa(p.mat);
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat });
     }));
     // anillos bajo cada soldado (color del equipo)
@@ -620,4 +621,21 @@ export class Escena {
   escombros(x, y, z, n = 16, color = 0x6b5a48) {
     for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, v = 4 + Math.random() * 7; this.particula(x, y + 0.4, z, color, Math.cos(a) * v, 7 + Math.random() * 8, Math.sin(a) * v, 0.6 + Math.random() * 0.5, 1.2, 16); }
   }
+}
+
+// tropas: más sol y sombra (menos luz ambiente), algo menos de brillo, más contraste y facetas planas
+function contrasteTropa(mat) {
+  if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
+  const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.flatShading = true;
+  if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.25;
+  if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.8);
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.22; reflectedLight.indirectDiffuse *= 0.55; reflectedLight.indirectSpecular *= 0.5;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.16 + 0.18, 0.0) * 0.9;\n#include <opaque_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'ctr|' + k0;
+  mat.needsUpdate = true;
 }
