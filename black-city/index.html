@@ -6162,7 +6162,7 @@ function updateSounds(dt){ if(!SND.ctx) return; const C = SND.ctx, p = player, p
   if(playing && !p.inCar && p.grounded && Math.hypot(p.vel.x, p.vel.z) > 3.2 && SND.splashT <= 0 && typeof onPuddle === 'function' && onPuddle(p.pos.x, p.pos.z)){ sndOnce('splash', 0.1, 0.95 + Math.random()*0.25); SND.splashT = 0.7;   /* a soft slap of water, not a plunge */ } }
 function onPuddle(x, z){ if(INDOOR || !PUD.meshes) return false; for(const m of PUD.meshes){ const p = m.geometry.parameters, r = Math.min(p.width, p.height)*0.35; if(Math.abs(m.position.x - x) < r && Math.abs(m.position.z - z) < r) return true; } return false; }
 // the music: three pieces in turn, quiet under everything, streamed as plain audio elements so they cost no memory
-const MUSIC = { el:null, i:Math.floor(Math.random()*3), vol:0.22, n:3, off:false };
+const MUSIC = { el:null, i:Math.floor(Math.random()*3), vol:0.22, n:5, off:false };   /* five stations: the three old tracks plus Chopin and «Chardonnay» */
 function nearRadio(){ if(!INDOOR) return null; for(const q of RADIOS) if(Math.hypot(q.x - player.pos.x, q.z - player.pos.z) < 1.5) return q; return null; }
 const FOODSHOP = { bakery:[6, 30, 'Un bollo y un café'], bar:[8, 40, 'Un plato de estofado y una cerveza'], diner:[10, 55, 'Un buen plato caliente'], hotel:[12, 60, 'La cena del hotel'] };   /* [cost, health, what] */
 function nearFood(){ const p = player; if(!INDOOR || p.hp >= 100) return null; for(const B of ICEBOX) if(B.room === INDOOR && Math.hypot(B.x - p.pos.x, B.z - p.pos.z) < 1.4) return { box:B };
@@ -6171,19 +6171,21 @@ function eatFood(){ const f = nearFood(); if(!f) return; const p = player;
   if(f.box){ if(state.time < (f.box.next || 0)){ toast(LANG === 'en' ? 'The ice box is empty for now.' : 'La nevera está vacía por ahora.', 1800, true); return; } f.box.next = state.time + 90; p.hp = Math.min(100, p.hp + 35); toast(LANG === 'en' ? 'Cold chicken from the ice box · +35' : 'Pollo frío de la nevera · +35', 2000, true); sndOnce('clunk', 0.2, 1.1); return; }
   const [cost, hp, what] = f.shop; if(COINS < cost){ toast((LANG === 'en' ? 'Not enough money: ' : 'No te llega: ') + cost + ' ¢', 1800, true); return; }
   COINS -= cost; $('coinN').textContent = COINS; p.hp = Math.min(100, p.hp + hp); sndOnce('coins', 0.4); toast(what + ' · −' + cost + ' ¢ · +' + hp, 2200, true); }
-function radioTurn(){ const names = LANG === 'en' ? ['Station 1: the band', 'Station 2: late-night jazz', 'Station 3: the piano', 'Radio off'] : ['Emisora 1: la orquesta', 'Emisora 2: jazz de madrugada', 'Emisora 3: el piano', 'Radio apagada']; sndOnce('clunk', 0.15, 1.8);
-  if(MUSIC.zone !== 'list'){ MUSIC.radio = true; MUSIC.zone = 'list'; MUSIC.off = false; MUSIC.i = 0; }   /* turning the radio: its own stations, whatever the place was playing */
-  else if(MUSIC.off){ MUSIC.off = false; MUSIC.i = 0; } else if(MUSIC.i + 1 >= MUSIC.n){ MUSIC.off = true; } else MUSIC.i++;
-  if(MUSIC.el){ if(MUSIC.off) MUSIC.el.pause(); else { MUSIC.el.src = 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; MUSIC.el.play().catch(() => {}); } } toast(MUSIC.off ? names[3] : names[MUSIC.i], 1800, true); }   /* tracks 4 and 5 (the solo trumpet and the march) are out */
-/* the music by place: Chopin's prelude at home and in the office, «Chardonnay» the first time out on the street, then the radio's own tracks */
-function musicZone(){ const home = INDOOR && (INDOOR.name === 'Tu apartamento' || INDOOR.name === 'Tu oficina'); if(!home) MUSIC.radio = false; if(home && !MUSIC.radio) return 'apt'; if(!INDOOR && !MUSIC.streetDone) return 'street'; return MUSIC.zone === 'street' ? 'street' : 'list'; }
-function musicSrc(z){ return z === 'apt' ? 'kb/snd_mus_apt.mp3' : z === 'street' ? 'kb/snd_mus_street.mp3' : 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; }
+function radioTurn(){ const names = LANG === 'en' ? ['Station 1: the band', 'Station 2: late-night jazz', 'Station 3: the piano', 'Station 4: Chopin', 'Station 5: Chardonnay', 'Radio off'] : ['Emisora 1: la orquesta', 'Emisora 2: jazz de madrugada', 'Emisora 3: el piano', 'Emisora 4: Chopin', 'Emisora 5: Chardonnay', 'Radio apagada']; sndOnce('clunk', 0.15, 1.8);
+  MUSIC.radio = true; MUSIC.zone = 'out'; MUSIC.fading = false; MUSIC.t0 = performance.now(); MUSIC.len = 52000 + Math.random()*16000;   /* turning the radio: its own stations, whatever the place was playing */
+  if(MUSIC.off){ MUSIC.off = false; MUSIC.i = 0; } else if(MUSIC.i + 1 >= MUSIC.n){ MUSIC.off = true; } else MUSIC.i++;
+  if(MUSIC.el){ if(MUSIC.off) MUSIC.el.pause(); else { MUSIC.el.src = 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; MUSIC.el.play().catch(() => {}); } } toast(MUSIC.off ? names[5] : names[MUSIC.i], 1800, true); }   /* tracks 4 and 5 (the solo trumpet and the march) are out */
+/* the music by place: Chopin's prelude at home and in the office; anywhere else a random track, a different one each time you step out, each one about a minute and then faded into another */
+const MUS_OUT = [0, 1, 2, 4];   /* snd_mus1-3 and «Chardonnay» (snd_mus5); snd_mus4 is the Chopin of home */
+function musicZone(){ const home = INDOOR && (INDOOR.name === 'Tu apartamento' || INDOOR.name === 'Tu oficina'); if(!home) MUSIC.radio = false; return home && !MUSIC.radio ? 'apt' : 'out'; }
+function musicSrc(z){ return z === 'apt' ? 'kb/snd_mus4.mp3' : 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; }
+function musicNext(){ const opts = MUS_OUT.filter(k => k !== MUSIC.i); MUSIC.i = opts[Math.floor(Math.random()*opts.length)]; MUSIC.zone = 'out'; MUSIC.t0 = performance.now(); MUSIC.len = 52000 + Math.random()*16000; MUSIC.fading = false; if(!MUSIC.off){ MUSIC.el.src = musicSrc('out'); MUSIC.el.volume = 0; MUSIC.el.play().catch(() => {}); } }
 function musicTick(){ if(!SND.ctx) return;
-  if(!MUSIC.el){ MUSIC.el = new Audio(); MUSIC.el.volume = MUSIC.vol; MUSIC.el.addEventListener('ended', () => { if(MUSIC.off) return; if(MUSIC.zone === 'apt'){ MUSIC.el.currentTime = 0; MUSIC.el.play().catch(() => {}); return; }
-      if(MUSIC.zone === 'street'){ MUSIC.streetDone = true; MUSIC.zone = 'list'; } else MUSIC.i = (MUSIC.i + 1) % MUSIC.n; MUSIC.el.src = musicSrc(MUSIC.zone); MUSIC.el.play().catch(() => {}); }); }
-  const z = musicZone(); if(z !== MUSIC.zone && !(z === 'list' && MUSIC.zone === 'list')){ const leaving = MUSIC.zone; MUSIC.zone = z; if(leaving === 'street' && z === 'apt') MUSIC.streetDone = true;   /* (back home before it ended: the street tune is not started again) */
-    if(!MUSIC.off){ MUSIC.el.src = musicSrc(z); MUSIC.el.play().catch(() => {}); } }
-  const want = state.mode === 'paused' || state.mode === 'map' ? MUSIC.vol*0.5 : MUSIC.vol; MUSIC.el.volume += (want - MUSIC.el.volume)*0.05; }
+  if(!MUSIC.el){ MUSIC.el = new Audio(); MUSIC.el.volume = MUSIC.vol; MUSIC.el.addEventListener('ended', () => { if(MUSIC.off) return; if(MUSIC.zone === 'apt'){ MUSIC.el.currentTime = 0; MUSIC.el.play().catch(() => {}); } else musicNext(); }); }
+  const z = musicZone(); if(z !== MUSIC.zone){ if(z === 'apt'){ MUSIC.zone = 'apt'; MUSIC.fading = false; if(!MUSIC.off){ MUSIC.el.src = musicSrc('apt'); MUSIC.el.volume = 0; MUSIC.el.play().catch(() => {}); } } else if(!MUSIC.radio) musicNext(); else MUSIC.zone = 'out'; }
+  if(MUSIC.zone === 'out' && !MUSIC.off && !MUSIC.fading && performance.now() - (MUSIC.t0 || 0) > (MUSIC.len || 60000)) MUSIC.fading = true;   /* about a minute: fade it out */
+  if(MUSIC.fading && MUSIC.el.volume < 0.01) musicNext();
+  const want = MUSIC.fading ? 0 : state.mode === 'paused' || state.mode === 'map' ? MUSIC.vol*0.5 : MUSIC.vol; MUSIC.el.volume = Math.max(0, Math.min(1, MUSIC.el.volume + (want - MUSIC.el.volume)*(MUSIC.fading ? 0.03 : 0.05))); }
 // the ambience of the street: voices and birds by day, the rumble of traffic, wind on the quays; muffled indoors
 function ambTick(dt){ const C = SND.ctx, P = player.pos, play = state.mode === 'play' || state.mode === 'paused';
   const quay = Math.max(0, 1 - Math.min(...LAND.map(([a, b, c, d]) => Math.min(Math.abs(P.x - a), Math.abs(P.x - b), Math.abs(P.z - c), Math.abs(P.z - d))))/30);
@@ -7233,12 +7235,12 @@ function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he h
   const A = APT.arm; if(!A){ WAKE.phase = null; return false; } const fx = Math.sin(A.ry), fz = Math.cos(A.ry);
   if(WAKE.phase === 'enter'){ if(INDOOR !== APT){ if((WAKE.t += dt) > 8) WAKE.phase = null; return false; }
     WAKE.phase = null; hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); if(hero.actions.carry){ hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); } if(hero.actions.relaxhand){ hero.actions.relaxhand.play(); hero.actions.relaxhand.setEffectiveWeight(1); } }   /* (every other clip stopped first: the door clip left running held him half still under the walk) */   /* the plain idle stance, not the door-opening clip */ p.pos.set(APT.o.x + 1.2, 0, APT.o.z + 0.15); p.facing = -Math.PI/2 - 0.12; p.vel.set(0, 0, 0); cam.yaw = Math.PI/2 + 0.12;   /* (further right: the light and the shadows fall across his body) */ cam.pitch = 0.3; cam.dist = cam.cur = 3.4;   /* (as the user framed it: from behind him, looking into the sitting room at the case board) */   /* on his feet by the window, in the bars of sunlight from the blinds, facing the camera */   /* he starts on his feet in the middle of the room */
-    const dog = COMP.find(q => q.kind === 'dog'); if(dog) setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau!'); }, 1200);
+    const dog = COMP.find(q => q.kind === 'dog'); if(dog) dog.asleep = false;   /* (quiet at the start: no bark, no «¡Guau!») */
     return false; }   /* (the note is mentioned when he passes the desk, not at the start) */
   if(WAKE.phase === 'sleep'){ p.vel.set(0, 0, 0); p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry;
     const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3);
     if(moving || (WAKE.t += dt) > 40){ WAKE.phase = 'wake'; WAKE.t = 0; sndOnce('ahman', 0.4, 0.9);
-      const dog = COMP.find(q => q.kind === 'dog'); if(dog){ setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); setTimeout(() => sndOnce('bark', 0.45, 1.05), 450); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau! ¡Guau!'); }, 500); } }
+      const dog = COMP.find(q => q.kind === 'dog'); if(dog) dog.asleep = false; }
     return true; }
   if(WAKE.phase === 'wake'){ WAKE.t += dt; const k = Math.min(1, WAKE.t/1.2), sm = k*k*(3 - 2*k);   /* he pushes himself up out of the chair and steps forward */
     p.pos.set(A.x + fx*(0.06 + 0.62*sm), 0, A.z + fz*(0.06 + 0.62*sm)); p.facing = A.ry;
@@ -8559,7 +8561,7 @@ function updateCompanions(dt){
         if(d < 9 && (C.zz = (C.zz || 0) - dt) <= 0){ C.zz = 3; pow({ x:C.pos.x, y:C.pos.y + 0.7, z:C.pos.z }, 'zzz'); } }
       else { if(C.lie && C.lie.rotation.z){ C.lie.rotation.z *= Math.max(0, 1 - dt*6); C.lie.position.y *= Math.max(0, 1 - dt*6); C.lie.scale.y = 1; if(C.act.Idle) C.act.Idle.timeScale = 1; if(Math.abs(C.lie.rotation.z) < 0.01){ C.lie.rotation.z = 0; C.lie.position.y = 0; } } if(C.act.Sit) C.act.Sit.timeScale = 1;
       compPlay(C, C.kind === 'dog' ? (moving ? 'Walk' : d < 4 ? 'Idle_Alert' : 'Sit') : (moving ? 'walk' : 'idle')); }
-      if(C.kind === 'dog' && d < 3.5 && !C.bub && Math.random() < dt*0.3){ compSay(C, '¡Guau!'); sndOnce('bark', 0.3); } }
+      if(C.kind === 'dog' && d < 3.5 && !C.bub && state.time > 45 && Math.random() < dt*0.3){ compSay(C, '¡Guau!'); sndOnce('bark', 0.3); } }
     C.g.visible = C.follow ? !p.inCar : C.g.visible;
     C.pos.y = groundHeight(C.pos.x, C.pos.z, C.pos.y + 0.6); C.g.rotation.y = C.face; C.mixer.update(dt);
     if(C.kind === 'dog'){ if(C.tail === undefined) C.tail = C.g.getObjectByName('Tail_Base') || null; if(C.tail){ C.tail.rotateX(-1.2); const m2 = C.tail.children[0]; if(m2) m2.rotateX(-0.3); } }   /* the tail carried low, not up like a flag */
