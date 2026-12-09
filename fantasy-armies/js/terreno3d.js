@@ -216,7 +216,7 @@ export class Terreno3D {
       for (const p of mod.partes) {
         const matT = matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, l.length);
-        im.castShadow = false; im.receiveShadow = false;
+        im.castShadow = false; im.receiveShadow = false; im.userData.tipo = t + ' (exterior)';
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r);
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
           let ye = this.alturaEntorno(o.x, o.z); if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
@@ -677,11 +677,34 @@ if (uCuadricula > 0.0) {
         });
         im.userData.tipo = t; im.userData.lista = lista;
         nuevo.add(im);
+        if (/^planta/.test(t)) im.castShadow = false; // matas pequeñas: su sombra apenas se ve y cuesta mucha geometría
+      }
+      // árboles del campo: de cerca se ven con el modelo completo y de lejos con su versión ligera, que es también
+      // la que proyecta la sombra siempre (de cerca, como silueta invisible: sin color ni profundidad)
+      if (/^arbol/.test(t) && ARBOLES_LOD.has(t)) {
+        const lig = await modeloObjeto(t + '_lod'), base = nuevo.children.filter(c => c.userData.tipo === t);
+        if (base.length) {
+          for (const c of base) { c.castShadow = false; c.userData.lodCerca = true; }
+          const m4b = new THREE.Matrix4(), soloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+          for (const p of lig.partes) for (const lejos of [false, true]) {
+            const im = new THREE.InstancedMesh(p.geo, lejos ? matPorTono(this.mapa, t, p.mat) : soloSombra, lista.length);
+            for (let k = 0; k < lista.length; k++) { base[0].getMatrixAt(k, m4b); im.setMatrixAt(k, m4b); }
+            im.castShadow = true; im.receiveShadow = lejos;
+            im.userData.tipo = t; im.userData.lista = lista; im.userData[lejos ? 'lodLejos' : 'lodCerca'] = true; im.visible = !lejos;
+            nuevo.add(im);
+          }
+        }
       }
     }));
     this.grupo.remove(this.objetos);
     this.objetos.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
-    this.objetos = nuevo; this.grupo.add(nuevo);
+    this.objetos = nuevo; this.grupo.add(nuevo); this._lodLejos = undefined;
+  }
+  // Árboles del campo: modelo completo con la cámara cerca, versión ligera con la cámara lejos
+  ajustarLOD(dist) {
+    const lejos = this._lodLejos ? dist > 95 : dist > 110; // con margen para no parpadear en el límite
+    if (lejos === this._lodLejos || !this.objetos) return; this._lodLejos = lejos;
+    for (const im of this.objetos.children) { if (im.userData.lodCerca) im.visible = !lejos; else if (im.userData.lodLejos) im.visible = lejos; }
   }
   // Una explosión cerca derriba casas (se hunden y se inclinan) y árboles (caen de lado). Devuelve los puntos derribados.
   romperCerca(x, z, r) {
@@ -759,6 +782,7 @@ function mecer(mat) {
   };
   mat.customProgramCacheKey = () => 'mece';
 }
+const ARBOLES_LOD = new Set(['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01']);
 // Versiones ligeras: «_mid» para el campo de batalla y «_lod» para el exterior y las piedras pequeñas.
 const LIGEROS = new Set(['roca_orca_oscura', 'roca_orca_grande', 'roca_alta', 'roca_alta_02', 'rocas_media', 'rocas_pico', 'rocas_normal', 'arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'planta_01', 'planta_base', 'planta_flor_01']);
 export function versionLigera(t, nivel) {

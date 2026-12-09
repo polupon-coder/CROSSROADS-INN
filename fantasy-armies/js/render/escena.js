@@ -63,6 +63,7 @@ export class Escena {
     sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 400 });
     sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6;
+    r.shadowMap.autoUpdate = false; // el mapa de sombras se redibuja en cuadros alternos (ver render)
     e.add(sol); e.add(sol.target);
     // luz ambiental para las tropas (como en el visor de Tripo): cielo claro, horizonte cálido y suelo oscuro
     {
@@ -560,6 +561,8 @@ export class Escena {
 
   render(dt) {
     if (dt) this.ajustarCalidad(dt);
+    // sombras a media frecuencia: a 60 fps el desfase de un cuadro no se aprecia y ahorra casi la mitad de la geometría
+    if ((this._nSombra = (this._nSombra || 0) + 1) % (this.calidad < 0.8 ? 3 : 2) === 1) this.renderer.shadowMap.needsUpdate = true; // equipo lento: uno de cada tres
     const s = this._tem;
     if (!s) return this.renderer.render(this.escena, this.camara);
     const k = s.f * (1 - s.t / s.dur) ** 2, c = this.camara.position, dx = (Math.random() - 0.5) * k, dy = (Math.random() - 0.5) * k, dz = (Math.random() - 0.5) * k;

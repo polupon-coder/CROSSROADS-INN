@@ -165,6 +165,7 @@ export class Batalla {
   cuadro() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
     this.cam.actualizar(dt);
+    this.escena.terreno.ajustarLOD(this.cam.dist);
     this.ajustarDesenfoque();
     // historial de fuerza de cada ejército para la gráfica final
     if (this.partida.fase === 'batalla' && !this.mundo.terminado) {
