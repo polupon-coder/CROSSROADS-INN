@@ -91,7 +91,7 @@ vec3 deformar(vec3 p, bool normal) {
 // Ángulos de un soldado en este instante.
 export function angulos(m, t, out, o) {
   const anda = Math.min(1, m.rapidez / 2);
-  const fase = t * 9 + m.id;
+  const fase = m.paso ?? (t * 9 + m.id); // la zancada avanza con lo recorrido (escena.js)
   let brazo, incl = 0;
   if (m.f.enCombate || m.golpe > 0) {
     // ciclo de ataque: tras el golpe se recupera y va alzando la espada hasta el siguiente tajo

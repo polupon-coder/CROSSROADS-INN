@@ -10,6 +10,7 @@ import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d)];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
 const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
+const EJE_Z = new THREE.Vector3(0, 0, 1), tmpQ2 = new THREE.Quaternion(), tmpE2 = new THREE.Vector3(), tmpEu = new THREE.Euler();
 
 // Polígono facetado dibujado en un lienzo: abanico de triángulos con alfas escalonados (aspecto low-poly)
 export function texFacetada(tam, lados, alfas, interior = 0.5, borde = 1) {
@@ -195,12 +196,14 @@ export class Escena {
         let y = m.y;
         if (!m.vivo) {
           if (m.muerteT > 2.2 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
-          const caida = Math.min(1, m.muerteT / 0.55);
+          // caída: acelera hacia el suelo, rebota un poco y se queda; cada uno cae hacia un lado distinto
+          const tc = m.muerteT / (g.cat === 'colosos' ? 0.9 : 0.6), c = Math.min(1, tc * tc), reb = tc > 1 ? Math.sin(Math.min(1, (tc - 1) * 2.2) * Math.PI) * 0.06 * Math.max(0, 1.6 - tc) : 0;
+          const lado = m.id % 4, giroC = (c - reb) * Math.PI / 2 * 0.9;
           y -= Math.max(0, m.muerteT - 0.9) * 1.4; // los caídos se hunden y desaparecen
-          tmpQ.setFromAxisAngle(EJE_Y, m.ang + giro);
-          const qx = new THREE.Quaternion().setFromAxisAngle(EJE_X, -caida * Math.PI / 2 * 0.92);
+          tmpQ.setFromAxisAngle(EJE_Y, (m.angV ?? m.ang) + giro);
+          const qx = lado < 2 ? new THREE.Quaternion().setFromAxisAngle(EJE_X, lado ? giroC : -giroC) : new THREE.Quaternion().setFromAxisAngle(EJE_Z, lado === 2 ? giroC : -giroC);
           tmpQ.multiply(qx);
-          tmpP.set(m.x, y + caida * 0.25, m.z);
+          tmpP.set(m.x, y + c * 0.25 - Math.min(1, m.muerteT * 4) * 0.08, m.z);
           tmpE.set(1, 1, 1);
           tmpM.compose(tmpP, tmpQ, tmpE);
           for (const im of g.mallas) im.setMatrixAt(k, tmpM);
@@ -208,9 +211,22 @@ export class Escena {
           k++; continue;
         }
         if (!visible) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
-        // pequeño balanceo al andar y estocada al golpear (sin animaciones de esqueleto)
+        // ---- paso: la zancada avanza con la distancia recorrida (sin patinar); parado, se asienta en el pie más cercano
         const anda = Math.min(1, m.rapidez / 2);
-        const fase = t * 9 + m.id;
+        const cab = g.cat === 'caballeria', col = g.cat === 'colosos', alto = g.alto || 2;
+        const zancada = alto * (cab ? 1.7 : col ? 1.15 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
+        if (m.paso === undefined) { m.paso = (m.id * 2.39) % 6.283; m.angV = m.ang; m.rapV = 0; m.acel = 0; m.hpV = m.hp; m.tocado = 0; }
+        if (m.rapidez > 0.05) m.paso += dt * m.rapidez / zancada * 6.283;
+        else { const obj = Math.round(m.paso / Math.PI) * Math.PI; m.paso += (obj - m.paso) * Math.min(1, dt * 5); }
+        const fase = m.paso;
+        // giro progresivo (sin volverse de golpe) y velocidad de giro para inclinarse en las curvas
+        let dA = m.ang - m.angV; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
+        const pasoGiro = dA * Math.min(1, dt * (cab ? 6 : col ? 4 : 9)); m.angV += pasoGiro;
+        const vGiro = dt > 0 ? pasoGiro / dt : 0;
+        // aceleración suavizada: se echa hacia delante al arrancar y hacia atrás al frenar
+        const acel = dt > 0 ? (m.rapidez - m.rapV) / dt : 0; m.rapV = m.rapidez; m.acel += (acel - m.acel) * Math.min(1, dt * 4);
+        // golpe recibido: retrocede un poco
+        if (m.hp < m.hpV - 0.5) m.tocado = 1; m.hpV = m.hp; m.tocado = Math.max(0, m.tocado - dt * 4);
         if (g.animada) angulos(m, t, g.animada.anim, k * 4);
         if (g.vat) { // ciclo de carrera según lo rápido que se mueve; parado, se asienta en el paso más cercano
           if (m.animCiclo === undefined) m.animCiclo = (m.id * 0.37) % 1;
@@ -218,8 +234,19 @@ export class Escena {
           else { const obj = Math.round(m.animCiclo * 2) / 2; m.animCiclo += (obj - m.animCiclo) * Math.min(1, dt * 6); }
           g.vat.ciclo[k] = m.animCiclo;
         }
-        if (!g.vat) y += Math.abs(Math.sin(fase)) * 0.09 * anda;
-        if (g.mov) { const a = g.mov.datos; a[k * 3] = fase * (g.cat === 'colosos' ? 0.55 : 1); a[k * 3 + 1] = m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6); a[k * 3 + 2] = m.golpe || 0; }
+        m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6);
+        const an = m.anima;
+        // rebote del cuerpo: dos por zancada al andar; el caballo, uno largo por galope; el coloso, pisadas pesadas
+        let cabeceo = 0, balanceo = 0;
+        if (!g.vat) {
+          if (cab) { y += (0.5 + 0.5 * Math.sin(fase)) * alto * 0.035 * an; cabeceo = Math.sin(fase + 0.9) * 0.05 * an; }
+          else if (col) { const pis = 1 - Math.abs(Math.sin(fase)); y += (1 - pis * pis * pis) * alto * 0.028 * an; balanceo = Math.sin(fase) * 0.045 * an; }
+          else { y += Math.abs(Math.sin(fase)) * alto * 0.028 * an; balanceo = Math.sin(fase) * 0.022 * an; }
+        } else balanceo = Math.sin(m.animCiclo * 6.283) * 0.015 * an;
+        if (an < 0.3) balanceo += Math.sin(t * 0.9 + m.id * 1.3) * 0.012 * (1 - an / 0.3); // parado: cambia el peso de pie
+        const inclAvance = an * (cab ? 0.07 : col ? 0.03 : 0.06) + Math.max(-0.1, Math.min(0.12, m.acel * (col ? 0.015 : 0.03)));
+        const alabeo = Math.max(-0.22, Math.min(0.22, -vGiro * m.rapidez * (cab ? 0.05 : 0.025)));
+        if (g.mov) { const a = g.mov.datos; a[k * 4] = fase; a[k * 4 + 1] = an; a[k * 4 + 2] = m.golpe || 0; a[k * 4 + 3] = t + m.id * 0.73; }
         // fin de la batalla: los vencedores saltan y alzan las armas; los vencidos hincan la rodilla
         let incl = 0, esc = 1;
         const cel = this.celebracion;
@@ -233,12 +260,12 @@ export class Escena {
             y -= 0.32 * k * (g.alto || 2) / 2; incl = 0.38 * k; esc = 1 - 0.12 * k; m.golpe = 0;
           }
         }
-        const est = g.animada ? 0 : m.golpe * m.golpe * 0.35;
-        const fx = Math.sin(m.ang), fz = Math.cos(m.ang);
+        const est = (g.animada ? 0 : m.golpe * m.golpe * 0.35) - m.tocado * 0.12;
+        const fx = Math.sin(m.angV), fz = Math.cos(m.angV);
         tmpP.set(m.x + fx * est, y, m.z + fz * est);
-        tmpQ.setFromAxisAngle(EJE_Y, m.ang + Math.sin(fase) * 0.04 * anda);
-        if (m.golpe > 0 && !g.animada) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, m.golpe * 0.12));
-        if (incl) tmpQ.multiply(new THREE.Quaternion().setFromAxisAngle(EJE_X, incl));
+        tmpQ.setFromAxisAngle(EJE_Y, m.angV + Math.sin(fase) * 0.04 * an);
+        const pitch = inclAvance + cabeceo + (m.golpe > 0 && !g.animada ? m.golpe * 0.12 : 0) - m.tocado * 0.14 + incl, roll = balanceo + alabeo;
+        if (pitch || roll) { tmpE2.set(pitch, 0, roll); tmpQ.multiply(tmpQ2.setFromEuler(tmpEu.setFromVector3(tmpE2))); }
         tmpE.set(1, esc, 1);
         tmpM.compose(tmpP, tmpQ, tmpE);
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
@@ -295,17 +322,30 @@ export class Escena {
 
   // ---------- efectos ----------
   // ---------- partículas (chispas, fuego, escombros) ----------
-  matParticula(color) {
+  matParticula(color, oscuro = false) {
     this._mp ||= {}; this._tb ||= [0, 1, 2, 3].map(() => texTriangulos(64, 3 + Math.floor(Math.random() * 3)));
-    const v = Math.floor(Math.random() * 4), k = color + '_' + v; // cuatro formas facetadas distintas, cada una girada
-    if (!this._mp[k]) { this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.3; }
+    const v = Math.floor(Math.random() * 4), k = color + '_' + v + (oscuro ? 'o' : ''); // cuatro formas facetadas distintas, cada una girada
+    if (!this._mp[k]) { this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color, transparent: true, opacity: oscuro ? 0.5 : 1, blending: oscuro ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.3; }
     return this._mp[k];
   }
-  particula(x, y, z, color, vx, vy, vz, tam, dur, grav = 9) {
+  particula(x, y, z, color, vx, vy, vz, tam, dur, grav = 9, oscuro = false, crece = 0) {
     this._parts ||= [];
     if (this._parts.length > 500) return;
-    const sp = new THREE.Sprite(this.matParticula(color)); sp.position.set(x, y, z); sp.scale.setScalar(tam); this.escena.add(sp);
-    this._parts.push({ sp, vx, vy, vz, t: 0, dur, tam, grav });
+    const sp = new THREE.Sprite(this.matParticula(color, oscuro)); sp.position.set(x, y, z); sp.scale.setScalar(tam); sp.renderOrder = oscuro ? 4 : 5; this.escena.add(sp);
+    this._parts.push({ sp, vx, vy, vz, t: 0, dur, tam, grav, crece });
+  }
+  // Tres tonos de un color: núcleo casi blanco, el color saturado y una sombra honda (para dar contraste)
+  tonos(c) { const b = new THREE.Color(c); return { claro: b.clone().lerp(new THREE.Color(1, 1, 1), 0.65).getHex(), medio: b.getHex(), hondo: b.clone().multiplyScalar(0.32).lerp(new THREE.Color(0x0c0a10), 0.35).getHex() }; }
+  // Humo oscuro que sube y se abre (mezcla normal: oscurece lo que tapa)
+  humoOscuro(x, y, z, r, color = 0x2a2420, n = 10, dur = 1.8) {
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = Math.random() * r;
+      this.particula(x + Math.cos(a) * d, y + 0.4 + Math.random(), z + Math.sin(a) * d, color, Math.cos(a) * 0.8, 1.6 + Math.random() * 1.8, Math.sin(a) * 0.8, 1.6 + Math.random() * 1.6, dur * (0.7 + Math.random() * 0.5), -0.4, true, 1.4); }
+  }
+  // Mancha quemada en el suelo, con un borde incandescente que se apaga antes
+  quemadura(x, y, z, r, brasa = 0xff7a30, dur = 4) {
+    const m = this.mallaFx('discoQ', 0x16110c, 0, true), b = this.mallaFx('anillo', brasa, 0);
+    const yy = this.mapa.alturaPaso(x, z) + 0.1; m.position.set(x, yy, z); b.position.set(x, yy + 0.02, z); m.rotation.y = Math.random() * 6.28; m.renderOrder = 1;
+    this.fx(dur, u => { const e = Math.min(1, u * 10); m.scale.setScalar(r * 0.8 * e); b.scale.setScalar(r * 0.75 * e); m.material.opacity = 0.36 * (u < 0.7 ? 1 : (1 - u) / 0.3); b.material.opacity = 0.85 * Math.max(0, 1 - u * 3.5); }, () => { this.quitarFx(m); this.quitarFx(b); });
   }
   chispas(x, y, z, color, n = 6, vel = 5, tam = 0.35, dur = 0.45) {
     for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, e = Math.random(); this.particula(x, y, z, color, Math.cos(a) * vel * e, vel * (0.4 + Math.random() * 0.8), Math.sin(a) * vel * e, tam * (0.6 + Math.random() * 0.8), dur * (0.6 + Math.random() * 0.8)); }
@@ -316,7 +356,7 @@ export class Escena {
       p.t += dt; const u = p.t / p.dur;
       if (u >= 1) { this.escena.remove(p.sp); return false; }
       p.vy -= p.grav * dt; p.sp.position.x += p.vx * dt; p.sp.position.y += p.vy * dt; p.sp.position.z += p.vz * dt;
-      p.sp.scale.setScalar(p.tam * (1 - u * 0.7)); return true;
+      p.sp.scale.setScalar(p.tam * (p.crece ? (1 + u * p.crece) * Math.min(1, (1 - u) / 0.25) : 1 - u * 0.7)); return true; // el humo crece y se deshace al final
     });
   }
   // Onda expansiva plana sobre el suelo
@@ -595,40 +635,48 @@ export class Escena {
   geoFx(n) {
     this._gfx ||= {};
     return this._gfx[n] ||= {
-      cupula: () => geoFacetada(new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0.7),
-      bolaF: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.6),
+      cupula: () => geoFacetada(new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0.38),
+      bolaF: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.35),
       humoF: () => new THREE.IcosahedronGeometry(1, 1),
-      tubo: () => geoFacetada(new THREE.CylinderGeometry(1, 1, 1, 9, 2, true).translate(0, 0.5, 0), 0.7),
+      tubo: () => geoFacetada(new THREE.CylinderGeometry(1, 1, 1, 9, 2, true).translate(0, 0.5, 0), 0.4),
       cono: () => new THREE.ConeGeometry(0.35, 1, 6).translate(0, 0.5, 0),
       caja: () => new THREE.BoxGeometry(1, 1, 1),
       anillo: () => new THREE.RingGeometry(0.82, 1, 14).rotateX(-Math.PI / 2),
-      disco: () => geoFacetada(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), 0.75),
-      bola: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.65),
+      disco: () => geoFacetada(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), 0.55),
+      bola: () => geoFacetada(new THREE.IcosahedronGeometry(1, 1), 0.4),
+      discoQ: () => { const g = new THREE.CircleGeometry(1, 13).rotateX(-Math.PI / 2).toNonIndexed(), p = g.attributes.position; // mancha quemada de borde irregular
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); if (r > 0.5) { const a = Math.atan2(z, x), k = 0.78 + 0.22 * Math.sin(a * 5 + 1.3) * Math.sin(a * 3); p.setX(i, x * k); p.setZ(i, z * k); } }
+        return geoFacetada(g, 0.6); },
     }[n]();
   }
-  mallaFx(geo, color, opacidad = 1) {
-    const gf = this.geoFx(geo); const m = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ color, vertexColors: !!gf.attributes.color, transparent: true, opacity: opacidad, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  mallaFx(geo, color, opacidad = 1, oscuro = false) {
+    const gf = this.geoFx(geo); const m = new THREE.Mesh(gf, new THREE.MeshBasicMaterial({ color, vertexColors: !!gf.attributes.color, transparent: true, opacity: opacidad, blending: oscuro ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
     m.renderOrder = 5; this.escena.add(m); return m;
   }
   quitarFx(m) { this.escena.remove(m); m.material.dispose(); }
   // Cúpula de energía que se levanta y late (escudos)
   cupula(x, y, z, r, color, dur = 1.8) {
-    const m = this.mallaFx('cupula', color, 0), borde = this.mallaFx('anillo', 0xffffff, 0);
-    m.position.set(x, y, z); borde.position.set(x, y + 0.15, z);
+    const T = this.tonos(color), m = this.mallaFx('cupula', T.medio, 0), int = this.mallaFx('cupula', T.claro, 0), borde = this.mallaFx('anillo', 0xffffff, 0), base = this.mallaFx('disco', T.hondo, 0, true);
+    m.position.set(x, y, z); int.position.set(x, y, z); borde.position.set(x, y + 0.15, z); base.position.set(x, y + 0.08, z); int.rotation.y = 0.6;
     this.fx(dur, u => { const e = Math.min(1, u * 5), lat = 0.75 + 0.25 * Math.sin(u * 30);
-      m.scale.set(r * e, r * e * 0.8, r * e); borde.scale.setScalar(r * e * 1.02);
-      m.material.opacity = 0.42 * lat * (1 - u * u); borde.material.opacity = 0.9 * (1 - u); }, () => { this.quitarFx(m); this.quitarFx(borde); });
+      m.scale.set(r * e, r * e * 0.8, r * e); int.scale.set(r * e * 0.55, r * e * 0.5, r * e * 0.55); borde.scale.setScalar(r * e * 1.02); base.scale.setScalar(r * e * 1.05);
+      m.material.opacity = 0.42 * lat * (1 - u * u); int.material.opacity = 0.3 * (1 - lat * 0.6) * (1 - u); borde.material.opacity = 0.9 * (1 - u); base.material.opacity = 0.4 * (1 - u); },
+    () => { this.quitarFx(m); this.quitarFx(int); this.quitarFx(borde); this.quitarFx(base); });
   }
   // Columna de luz que sube del suelo
   columnaLuz(x, y, z, r, alto, color, dur = 1.2) {
-    const m = this.mallaFx('tubo', color, 0); m.position.set(x, y, z);
-    this.fx(dur, u => { m.scale.set(r * (1 + u * 0.3), alto * Math.min(1, u * 4), r * (1 + u * 0.3)); m.material.opacity = 0.55 * (1 - u); m.rotation.y += 0.05; }, () => this.quitarFx(m));
+    const T = this.tonos(color), m = this.mallaFx('tubo', T.medio, 0), n = this.mallaFx('tubo', T.claro, 0), h = this.mallaFx('tubo', T.hondo, 0, true);
+    m.position.set(x, y, z); n.position.set(x, y, z); h.position.set(x, y, z);
+    this.fx(dur, u => { const sube = Math.min(1, u * 4), ab = 1 + u * 0.3;
+      m.scale.set(r * ab, alto * sube, r * ab); m.material.opacity = 0.6 * (1 - u); m.rotation.y += 0.05;
+      n.scale.set(r * 0.32, alto * 1.08 * sube, r * 0.32); n.material.opacity = 0.9 * (1 - u) * (0.8 + 0.2 * Math.sin(u * 40)); n.rotation.y -= 0.08;
+      h.scale.set(r * ab * 1.12, alto * 0.18 * sube, r * ab * 1.12); h.material.opacity = 0.35 * (1 - u); }, () => { this.quitarFx(m); this.quitarFx(n); this.quitarFx(h); });
   }
   // Púas de luz que brotan del suelo alrededor de un punto
   puas(x, y, z, r, color, n = 10, dur = 1) {
     for (let k = 0; k < n; k++) {
       const a = k / n * 6.28 + Math.random() * 0.4, d = r * (0.35 + Math.random() * 0.65), al = 3 + Math.random() * 4;
-      const m = this.mallaFx('cono', color, 0); const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      const T = this.tonos(color), m = this.mallaFx('cono', k % 3 === 0 ? T.claro : T.medio, 0); const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       m.position.set(px, this.mapa.alturaPaso(px, pz), pz); m.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
       const ret = Math.random() * 0.25;
       this.fx(dur + ret, (u, dt) => { const v = Math.max(0, (u * (dur + ret) - ret) / dur); const sube = Math.min(1, v * 6); m.scale.set(1.3, al * sube * (1 - v * 0.5), 1.3); m.material.opacity = v > 0 ? 0.9 * (1 - v) : 0; }, () => this.quitarFx(m));
@@ -643,8 +691,11 @@ export class Escena {
       const a = pts[k], b = pts[k + 1], m = new THREE.Mesh(this.geoFx('caja'), mat); m.renderOrder = 6;
       m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(0.35, 0.35, a.distanceTo(b) + 0.2); this.escena.add(m); segs.push(m);
     }
-    this.fx(dur, u => { mat.opacity = (u < 0.3 ? 1 : (1 - u) * 1.4) * (0.6 + 0.4 * Math.random()); }, () => { for (const m of segs) this.escena.remove(m); mat.dispose(); });
-    this.destello(x, y + 1, z, 0xffffff, 6, 0.3);
+    const halo = new THREE.MeshBasicMaterial({ color: this.tonos(color).medio, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    mat.color.set(this.tonos(color).claro);
+    for (let k = 0; k < 9; k++) { const a = pts[k], b = pts[k + 1], m = new THREE.Mesh(this.geoFx('caja'), halo); m.renderOrder = 5; m.position.copy(a).add(b).multiplyScalar(0.5); m.lookAt(b); m.scale.set(1.1, 1.1, a.distanceTo(b) + 0.4); this.escena.add(m); segs.push(m); }
+    this.fx(dur, u => { const f = (u < 0.3 ? 1 : (1 - u) * 1.4) * (0.6 + 0.4 * Math.random()); mat.opacity = f; halo.opacity = f * 0.45; }, () => { for (const m of segs) this.escena.remove(m); mat.dispose(); halo.dispose(); });
+    this.destello(x, y + 1, z, 0xffffff, 6, 0.3); this.quemadura(x, y, z, 1.6, color, 2.5);
   }
   // Proyectil que cae del cielo dejando estela y llama a alLlegar al tocar el suelo
   caida(x0, y0, z0, x, y, z, color, dur, tam, alLlegar) {
@@ -675,7 +726,7 @@ export class Escena {
   // Grietas incandescentes en el suelo
   grietas(x, y, z, r, color, n = 9, dur = 1.6) {
     for (let k = 0; k < n; k++) {
-      const a = k / n * 6.28 + Math.random() * 0.5, l = r * (0.6 + Math.random() * 0.6), m = this.mallaFx('caja', color, 0);
+      const a = k / n * 6.28 + Math.random() * 0.5, l = r * (0.6 + Math.random() * 0.6), m = this.mallaFx('caja', k % 2 ? this.tonos(color).claro : color, 0);
       const mx = x + Math.cos(a) * l / 2, mz = z + Math.sin(a) * l / 2;
       m.position.set(mx, this.mapa.alturaPaso(mx, mz) + 0.12, mz); m.rotation.y = -a; m.scale.set(0.01, 0.08, 0.35);
       this.fx(dur, u => { m.scale.x = l * Math.min(1, u * 8); m.material.opacity = 0.95 * (1 - u); }, () => this.quitarFx(m));
@@ -710,7 +761,7 @@ function contrasteTropa(mat) {
 // girando en el hombro, empuja el arma hacia delante al golpear y, parados, respiran levemente.
 // Cada soldado lleva su fase, cuánto anda y su golpe (atributo por instancia).
 function movimientoTropa(partes, mallas, H, n, cat) {
-  const datos = new Float32Array(n * 3), at = new THREE.InstancedBufferAttribute(datos, 3); at.setUsage(THREE.DynamicDrawUsage);
+  const datos = new Float32Array(n * 4), at = new THREE.InstancedBufferAttribute(datos, 4); at.setUsage(THREE.DynamicDrawUsage);
   const k = x => (x * H).toFixed(4), cab = cat === 'caballeria', col = cat === 'colosos';
   partes.forEach((p, i) => {
     p.geo.setAttribute('aMov', at); mallas[i].geometry = p.geo;
@@ -718,10 +769,10 @@ function movimientoTropa(partes, mallas, H, n, cat) {
     const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
     mat.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(mat, sh, r);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aMov;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMov;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
 { float u = position.y / ${H.toFixed(4)}, v = position.x / ${H.toFixed(4)}, zf = position.z / ${H.toFixed(4)};
-  float sw = sin(aMov.x) * aMov.y, sw2 = sin(aMov.x + 1.5708) * aMov.y, br = sin(aMov.x * 0.17) * (1.0 - aMov.y);
+  float sw = sin(aMov.x) * aMov.y, sw2 = sin(aMov.x + 1.5708) * aMov.y, br = sin(aMov.w * 1.6) * (1.0 - aMov.y);
   ${cab ? `// patas del caballo: delanteras contra traseras, y cada par alternando izquierda y derecha
   float ladoZ = smoothstep(-0.06, 0.06, zf) * 2.0 - 1.0, ladoX = smoothstep(-0.03, 0.03, v) * 2.0 - 1.0;
   float pata = 1.0 - smoothstep(0.2, 0.34, u);
@@ -744,7 +795,7 @@ function movimientoTropa(partes, mallas, H, n, cat) {
   transformed.y += br * smoothstep(0.4, 0.9, u) * ${k(0.008)};
 }`);
     };
-    mat.customProgramCacheKey = () => 'mov' + (cab ? 'c' : col ? 'g' : '') + '|' + k0;
+    mat.customProgramCacheKey = () => 'mov4' + (cab ? 'c' : col ? 'g' : '') + '|' + k0;
     mat.needsUpdate = true;
   });
   return { datos, at };
