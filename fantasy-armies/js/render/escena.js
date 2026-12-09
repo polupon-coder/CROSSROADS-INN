@@ -779,15 +779,17 @@ export function movimientoTropa(partes, mallas, H, n, cat) {
   const atq = new Float32Array(n * 4), at2 = new THREE.InstancedBufferAttribute(atq, 4); at2.setUsage(THREE.DynamicDrawUsage);
   const h = x => (x * H).toFixed(4), f = x => x.toFixed(3);
   // brazos según el arma de cada categoría: ángulo (negativo = hacia delante) y desplazamiento
+  // (el giro es en el hombro: lo que queda por encima de la mano, como la punta de una lanza, va al revés)
   const BR = {
-    espada: { A: `ang = sw * 0.3 + mix(-0.35 * gu - 1.9 * al, -0.55, tj); T.z = tj * ${h(0.03)};`, E: `ang = -sw * 0.14 - 0.3 * gu; T.z = gu * ${h(0.045)} + tj * ${h(0.03)};` },
-    lanza: { A: `ang = sw * 0.1 - 0.42 * gu - 0.15 * tj; T.z = tj * ${h(0.14)} - al * (1.0 - tj) * ${h(0.05)};`, E: `ang = -sw * 0.25 - 0.4 * gu;` },
-    arco: { A: `ang = sw * 0.3 - 0.45 * gu + 0.55 * al * (1.0 - tj); T.z = -al * (1.0 - tj) * ${h(0.05)};`, E: `ang = -sw * 0.2 - 0.5 * gu - 0.12 * al; T.z = gu * ${h(0.04)};` },
-    baston: { A: `ang = sw * 0.3 - 0.35 * gu - 0.75 * al * (1.0 - tj) + 0.2 * tj;`, E: `ang = -sw * 0.15 - 0.15 * gu - 0.35 * tj; T.y = al * (1.0 - tj) * ${h(0.08)};` },
-    puno: { A: `float pA = step(aAtq.w, 0.5); ang = sw * 0.4 + mix(-0.3 * gu, 0.5 * al * (1.0 - tj) - 1.4 * tj, pA); T.z = pA * tj * ${h(0.08)};`,
-            E: `float pE = step(0.5, aAtq.w); ang = -sw * 0.4 + mix(-0.3 * gu, 0.5 * al * (1.0 - tj) - 1.4 * tj, pE); T.z = pE * tj * ${h(0.08)};` },
+    espada: { A: `ang = sw * 0.3 + mix(-0.3 * gu - 1.6 * al, -0.5, tj); T.z = tj * ${h(0.02)};`, E: `ang = -sw * 0.14 - 0.25 * gu; T.z = gu * ${h(0.035)} + tj * ${h(0.02)};` },
+    mando: { A: `ang = sw * 0.3 + mix(-0.25 * gu - 1.0 * al, -0.45, tj);`, E: `ang = -sw * 0.2 - 0.15 * gu;` },
+    lanza: { A: `ang = sw * 0.1 + 0.28 * gu + 0.12 * al * (1.0 - tj) - 0.12 * tj; T.z = tj * ${h(0.07)} - al * (1.0 - tj) * ${h(0.03)};`, E: `ang = -sw * 0.25 - 0.3 * gu;` },
+    arco: { A: `ang = sw * 0.3 - 0.3 * gu + 0.45 * al * (1.0 - tj); T.z = -al * (1.0 - tj) * ${h(0.03)};`, E: `ang = -sw * 0.2 - 0.18 * gu + 0.08 * tj; T.z = gu * ${h(0.03)};` },
+    baston: { A: `ang = sw * 0.3 - 0.3 * gu - 0.6 * al * (1.0 - tj) + 0.15 * tj;`, E: `ang = -sw * 0.15 + 0.08 * gu - 0.12 * al * (1.0 - tj) + 0.28 * tj; T.y = al * (1.0 - tj) * ${h(0.035)};` },
+    puno: { A: `float pA = step(aAtq.w, 0.5); ang = sw * 0.4 + mix(-0.3 * gu, 0.35 * al * (1.0 - tj) - 0.95 * tj, pA); T.z = pA * tj * ${h(0.04)};`,
+            E: `float pE = step(0.5, aAtq.w); ang = -sw * 0.4 + mix(-0.3 * gu, 0.35 * al * (1.0 - tj) - 0.95 * tj, pE); T.z = pE * tj * ${h(0.04)};` },
   };
-  const arma = { lanceros: 'lanza', arqueros: 'arco', arcanistas: 'baston', colosos: 'puno' }[cat] || 'espada';
+  const arma = { lanceros: 'lanza', arqueros: 'arco', arcanistas: 'baston', colosos: 'puno', general: 'mando' }[cat] || 'espada';
   const glsl = `
 attribute vec2 aPieza; attribute vec4 aPiv; attribute vec4 aMov; attribute vec4 aAtq;
 mat3 pzRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
@@ -820,7 +822,7 @@ void pzPieza(out mat3 R, out vec3 T) {
   transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.008)} * step(aPieza.x, 0.5);
 }`);
     };
-    mat.customProgramCacheKey = () => 'pz1' + arma + '|' + k0;
+    mat.customProgramCacheKey = () => 'pz3' + arma + '|' + k0;
     mat.needsUpdate = true;
   });
   return { datos, at, atq, at2 };

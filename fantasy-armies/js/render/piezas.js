@@ -78,18 +78,35 @@ export function analizarPiezas(geo, H, cat) {
   // ---- piernas / patas: corte por la cadera
   function piernas(nPiernas, y0, y1, excl) {
     let mejor = null;
+    const xsT = []; for (const q of ocup) { const y = ys(q); if (y > 0.4 && y < 0.65) xsT.push(xs(q)); } const cxT = mediana(xsT);
     for (let yc = y1; yc >= y0; yc -= res) {
       const mask = new Uint8Array(N); let tot = 0;
       for (const q of ocup) if (ys(q) < yc && !excl[q]) { mask[q] = 1; tot++; }
       const { comps } = componentes(mask);
-      const suelo = comps.filter(o => o.minY < mn.y + 0.05 && o.n > tot * (nPiernas === 2 ? 0.12 : 0.04) && o.maxY > yc - res * 1.5).sort((p, q) => q.n - p.n).slice(0, nPiernas);
+      let suelo = comps.filter(o => o.minY < mn.y + 0.05 && o.n > tot * (nPiernas === 2 ? 0.08 : 0.04) && o.maxY > yc - res * 1.5);
+      if (nPiernas === 2) { // las dos más cercanas al tronco, una a cada lado (no la cabeza de un martillo apoyado en el suelo)
+        const iz = suelo.filter(o => o.cx < cxT).sort((p, q) => (cxT - p.cx) - (cxT - q.cx))[0], de = suelo.filter(o => o.cx >= cxT).sort((p, q) => (p.cx - cxT) - (q.cx - cxT))[0];
+        if (!iz || !de || de.cx - iz.cx < 0.06 || iz.n < tot * 0.12 * 0.5 || de.n < tot * 0.12 * 0.5) continue; suelo = [iz, de];
+      } else suelo = suelo.sort((p, q) => q.n - p.n).slice(0, nPiernas);
       if (suelo.length < nPiernas) continue;
-      if (nPiernas === 2) { const cx = (suelo[0].cx + suelo[1].cx) / 2; if (Math.abs(suelo[0].cx - suelo[1].cx) < 0.06) continue; suelo.cxm = cx; }
       mejor = { yc, comps: suelo }; break;
     }
     return mejor;
   }
   function marcarPierna(o, idp, yc, cx) {
+    // en cada altura, solo el trozo principal (no el asta o la hoja que pasa junto a la pierna)
+    { const porJ = new Map(); for (const q of o.celdas) { const j = Y(q); if (!porJ.has(j)) porJ.set(j, []); porJ.get(j).push(q); }
+      const fuera = new Set();
+      for (const cel of porJ.values()) {
+        const en = new Set(cel), vis = new Set(), grupos = [];
+        for (const q of cel) { if (vis.has(q)) continue; const g = [], st = [q]; vis.add(q);
+          while (st.length) { const a = st.pop(); g.push(a); for (const d of [1, -1, NX * NY, -NX * NY]) { const b = a + d; if (en.has(b) && !vis.has(b)) { vis.add(b); st.push(b); } } }
+          grupos.push(g); }
+        grupos.sort((a, b) => b.length - a.length);
+        for (const g of grupos.slice(1)) if (g.length < grupos[0].length * 0.5) for (const q of g) fuera.add(q);
+      }
+      if (fuera.size) o = { ...o, celdas: o.celdas.filter(q => !fuera.has(q)) };
+    }
     // pivote: centro de la sección superior
     let sx = 0, sz = 0, k = 0; for (const q of o.celdas) if (ys(q) > yc - res * 2) { sx += xs(q); sz += zs(q); k++; }
     const p = [k ? sx / k : o.cx, yc, k ? sz / k : o.cz]; const pi = pivotes.push(p) - 1;
@@ -114,25 +131,67 @@ export function analizarPiezas(geo, H, cat) {
     if (!anchos[0].length) return null;
     const pct = (arr, f) => { const v = arr.slice().sort((p, q) => p - q); return v[Math.min(v.length - 1, Math.floor(v.length * f))]; };
     const aL = Math.min(0.26, pct(anchos[0], 0.85)), aR = Math.min(0.26, pct(anchos[1], 0.85));
+    const frentes = [];
+    for (let j = vj(yCin0); j <= vj(yCin1); j++) for (let i = vi(cx - 0.05); i <= vi(cx + 0.05); i++) {
+      const k0 = vk(cz); if (!vox[id(i, j, k0)]) continue; let kF = k0; while (kF < NZ - 1 && vox[id(i, j, kF + 1)]) kF++; frentes.push(oz + (kF + 1) * res - cz);
+    }
+    const dF = frentes.length ? Math.min(0.3, frentes.sort((p, q) => p - q)[Math.floor(frentes.length * 0.85)]) : 0.15;
     const out = { cx, cz };
     for (const [lado, aa, idb] of [[-1, aL, PZ.BRAZO_A], [1, aR, PZ.BRAZO_E]]) {
       const mask = new Uint8Array(N);
-      for (const q of ocup) if (!excl[q] && !pieza[q] && ys(q) > ySuelo && (xs(q) - cx) * lado > aa + res) mask[q] = 1;
+      const libre = q => !pieza[q] || ((pieza[q] === PZ.PIERNA_I || pieza[q] === PZ.PIERNA_D) && Math.hypot(xs(q) - pivotes[pivVox[q]][0], zs(q) - pivotes[pivVox[q]][2]) > 0.11); // lo que empuña junto a la pierna
+      for (const q of ocup) if (!excl[q] && libre(q) && ys(q) > ySuelo && ((xs(q) - cx) * lado > aa + res || (zs(q) - cz > dF + res * 2 && (xs(q) - cx) * lado > 0.02)) && (info.tipo === 'coloso' || zs(q) > cz - 0.1)) mask[q] = 1; // lo de detrás (capa, carcaj) no es del brazo
+      // por debajo de la cintura, las telas que cuelgan a los lados (túnica, capa) no son del brazo: su sección es larga de delante atrás
+      for (let j = 0; j < (info.tipo === 'coloso' ? vj(yCin0) : NY); j++) {
+        const lim = j < vj(yCin0) ? 0.15 : 0.26; // arriba solo las capas (muy hondas)
+        const vis = new Uint8Array(NX * NZ);
+        for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+          if (!mask[id(i, j, k)] || vis[k * NX + i]) continue;
+          const cel = [], cola = [[i, k]]; vis[k * NX + i] = 1; let k0 = k, k1 = k;
+          while (cola.length) { const [a, b] = cola.pop(); cel.push(id(a, j, b)); k0 = Math.min(k0, b); k1 = Math.max(k1, b);
+            for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a2 = a + da, b2 = b + db; if (a2 >= 0 && b2 >= 0 && a2 < NX && b2 < NZ && !vis[b2 * NX + a2] && mask[id(a2, j, b2)]) { vis[b2 * NX + a2] = 1; cola.push([a2, b2]); } } }
+          if ((k1 - k0 + 1) * res > lim) for (const q of cel) if (Math.abs(xs(q) - cx) < aa + 0.07) mask[q] = 0; // lo más exterior (el asta) se queda
+        }
+      }
       const { comps } = componentes(mask);
-      const brazo = comps.filter(o => o.celdas.some(q => { const y = ys(q); return y > yBr0 && y < yBr1 && Math.abs(xs(q) - cx) < aa + res * 3.5; }) || (o.maxY - o.minY > 0.45 && o.n > 30)); // o un asta larga empuñada junto al cuerpo
+      const enHombro = comps.filter(o => o.celdas.some(q => { const y = ys(q); return y > yBr0 && y < yBr1 && Math.abs(xs(q) - cx) < aa + res * 3.5; })).sort((a, b) => b.n - a.n);
+      // el brazo es el bloque mayor pegado al hombro; los sueltos (flecos, hojas del faldón) no; un asta larga empuñada junto al cuerpo, sí
+      const brazo = comps.filter(o => o === enHombro[0] || (o.maxY - o.minY > 0.45 && o.n > 30));
       if (!brazo.length) continue;
+      // un asta (bastón, lanza) se sigue hacia abajo hasta el suelo aunque roce la túnica
+      let esAsta = () => false;
+      { const sel = new Set(); for (const o of brazo) for (const q of o.celdas) sel.add(q);
+        // columnas del asta: las que recorren en vertical más de media altura
+        const ysCol = new Map(); for (const q of sel) { const c = Z(q) * NX + X(q); if (!ysCol.has(c)) ysCol.set(c, new Set()); ysCol.get(c).add(Y(q)); }
+        const asta = new Set();
+        for (const c of ysCol.keys()) { const u = new Set(); for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { const v = ysCol.get(c + dk * NX + di); if (v) for (const y of v) u.add(y); } if (u.size * res > 0.55) asta.add(c); }
+        esAsta = q => asta.has(Z(q) * NX + X(q));
+        if (cat === 'arcanistas') for (const q of [...sel]) if (Y(q) < vj(yCin0) && !esAsta(q)) sel.delete(q); // en los magos, por debajo de la cintura solo el bastón
+        let jMin = NY; for (const q of sel) jMin = Math.min(jMin, Y(q));
+        // la huella del asta en su sección más baja (si es fina) baja en vertical hasta el suelo
+        const fila = [...sel].filter(q => Y(q) === jMin && esAsta(q));
+        if (fila.length && fila.length < 14) {
+          const huella = new Set(); for (const q of fila) for (let di = -2; di <= 2; di++) for (let dk = -2; dk <= 2; dk++) huella.add((Z(q) + dk) * NX + X(q) + di);
+          for (let j = jMin - 1; j >= 0; j--) { let hay = false; for (const h of huella) { const r = (Math.floor(h / NX) * NY + j) * NX + (h % NX); if (r >= 0 && r < N && vox[r] && !excl[r]) { sel.add(r); hay = true; } } if (!hay) break; }
+        }
+        brazo.length = 0; brazo.push({ celdas: [...sel] });
+      }
       // hombro: lo más alto del brazo pegado al tronco
       let yS = -1, sz = 0, k = 0;
-      for (const o of brazo) for (const q of o.celdas) if (Math.abs(xs(q) - cx) < aa + res * 3.5 && ys(q) < yBr1 + 0.04) { yS = Math.max(yS, ys(q)); sz += zs(q); k++; }
-      yS = Math.min(Math.max(yS - 0.03, yBr0 + 0.08), yBr1);
-      const p = [cx + lado * aa, yS, k ? sz / k : cz]; const pi = pivotes.push(p) - 1;
+      let sx = 0; for (const o of brazo) for (const q of o.celdas) if (!esAsta(q) && Math.abs(xs(q) - cx) < aa + res * 3.5 && ys(q) < yBr1 + 0.04) { yS = Math.max(yS, ys(q)); sz += zs(q); sx += xs(q); k++; }
+      if (k && yS < yBr0 + (yBr1 - yBr0) * 0.45) { let at = 0, tt = 0; for (const o of brazo) for (const q of o.celdas) { tt++; if (zs(q) < cz) at++; } if (at > tt * 0.5) continue; } // no llega al hombro: es una capa o un faldón, no un brazo
+      yS = Math.min(Math.max(yS - 0.06, yBr0 + 0.08), yBr1 - 0.04); // la articulación, algo por debajo de la hombrera
+      const p = [k ? sx / k : cx + lado * aa, yS, k ? sz / k : cz]; const pi = pivotes.push(p) - 1;
       const cola = [];
-      for (const o of brazo) for (const q of o.celdas) { pieza[q] = idb; peso[q] = 1; pivVox[q] = pi; cola.push(q); }
+      for (const o of brazo) for (const q of o.celdas) {
+        if (info.tipo === 'coloso' && ys(q) > yS + 0.05 && Math.abs(xs(q) - cx) < aa + 0.1) continue; // cuernos y hombreras junto a la cabeza se quedan
+        pieza[q] = idb; peso[q] = 1; pivVox[q] = pi; cola.push(q);
+      }
       // la unión con el hombro se dobla: el peso baja dentro del tronco en unos vóxeles
       let frente = cola, d = 0;
       while (frente.length && d < 3) {
         d++; const sig = [];
-        for (const q of frente) for (const dd of VEC) { const r = q + dd; if (r >= 0 && r < N && vox[r] && !pieza[r] && !excl[r] && ys(r) > yBr0 - 0.05) { pieza[r] = idb; peso[r] = 1 - d / 4; pivVox[r] = pi; sig.push(r); } }
+        for (const q of frente) for (const dd of VEC) { const r = q + dd; if (r >= 0 && r < N && vox[r] && !pieza[r] && !excl[r] && ys(r) > yBr0 - 0.05 && Math.hypot(xs(r) - p[0], ys(r) - p[1], zs(r) - p[2]) < 0.13) { pieza[r] = idb; peso[r] = 1 - d / 4; pivVox[r] = pi; sig.push(r); } }
         frente = sig;
       }
       info.brazos++; out[idb] = p;
@@ -227,7 +286,85 @@ export function analizarPiezas(geo, H, cat) {
     if (pz && pi >= 0) { const p = pivotes[pi]; aPiv[i * 4] = p[0] * H; aPiv[i * 4 + 1] = p[1] * H; aPiv[i * 4 + 2] = p[2] * H; aPiv[i * 4 + 3] = (p[3] || 0) * H; }
   }
   delete info.listaRuedas;
-  const r = { aPieza, aPiv, info };
+  // ---- triángulos entre dos piezas lejos de la articulación (la mano apoyada en la cadera, el puño junto a la
+  // rodilla, la punta del bastón en la túnica): se van enteros con una de las dos, duplicando sus vértices,
+  // para que al moverse no se estiren en hilos. Junto a la articulación se dejan suaves (la malla se dobla).
+  const RJ = [0, 0.1, 0.1, 0.14, 0.14, 0.1, 0.1, 0.1, 0.1, 0.12, 0.1, 0]; if (info.tipo === 'coloso') { RJ[3] = RJ[4] = 0.24; RJ[1] = RJ[2] = 0.14; }
+  const iArr = geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i);
+  const nuevos = [], dup = new Map(), pivDe = i => [aPiv[i * 4] / H, aPiv[i * 4 + 1] / H, aPiv[i * 4 + 2] / H];
+  // dueño de cada triángulo (pieza dominante con peso medio >= 0.5, si no el cuerpo)
+  const NT = iArr.length / 3, dueno = new Uint8Array(NT), domT = new Uint8Array(NT), areaT = new Float32Array(NT);
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+  for (let t = 0; t < NT; t++) {
+    const v = [iArr[t * 3], iArr[t * 3 + 1], iArr[t * 3 + 2]], suma = {};
+    for (const i of v) if (aPieza[i * 2]) suma[aPieza[i * 2]] = (suma[aPieza[i * 2]] || 0) + aPieza[i * 2 + 1];
+    const P = +(Object.keys(suma).sort((a, b) => suma[b] - suma[a])[0] || 0); domT[t] = P; dueno[t] = P && suma[P] / 3 >= 0.5 ? P : 0;
+    va.fromBufferAttribute(pos, v[0]); vb.fromBufferAttribute(pos, v[1]); vc.fromBufferAttribute(pos, v[2]); areaT[t] = vb.sub(va).cross(vc.sub(va)).length() / 2;
+  }
+  // vecinos por arista (vértices soldados por posición)
+  const sold = new Int32Array(n), cl = new Map();
+  for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 4e3 / H) + ',' + Math.round(pos.getY(i) * 4e3 / H) + ',' + Math.round(pos.getZ(i) * 4e3 / H); let o = cl.get(k); if (o === undefined) cl.set(k, o = i); sold[i] = o; }
+  const aris = new Map(), vec = Array.from({ length: NT }, () => []);
+  for (let t = 0; t < NT; t++) for (let e = 0; e < 3; e++) {
+    let a = sold[iArr[t * 3 + e]], b = sold[iArr[t * 3 + (e + 1) % 3]]; if (a > b) [a, b] = [b, a];
+    const k = a * 4194304 + b, o = aris.get(k); if (o === undefined) aris.set(k, t); else { vec[t].push(o); vec[o].push(t); }
+  }
+  // componentes de triángulos del mismo dueño: las pequeñas (esquirlas de hombrera, hojas, pinchos) se funden
+  // con lo que las rodea, para que no se arranquen al mover la pieza
+  const forz = new Int16Array(NT).fill(-1);
+  for (let pasada = 0; pasada < 2; pasada++) {
+    const comp = new Int32Array(NT).fill(-1), comps = [];
+    for (let t0 = 0; t0 < NT; t0++) {
+      if (comp[t0] >= 0) continue; const d = dueno[t0], pila = [t0], lista = [], borde = {}; comp[t0] = comps.length; let area = 0;
+      while (pila.length) { const t = pila.pop(); lista.push(t); area += areaT[t]; for (const u of vec[t]) { if (dueno[u] === d) { if (comp[u] < 0) { comp[u] = comps.length; pila.push(u); } } else borde[dueno[u]] = (borde[dueno[u]] || 0) + 1; } }
+      comps.push({ d, lista, area, borde });
+    }
+    const mayor = {}; for (const c of comps) mayor[c.d] = Math.max(mayor[c.d] || 0, c.area);
+    for (const c of comps) {
+      if (c.area >= mayor[c.d] * (c.d ? 0.12 : 0.02) || !Object.keys(c.borde).length || c.d === PZ.RUEDA) continue;
+      const nd = +Object.keys(c.borde).sort((a, b) => c.borde[b] - c.borde[a])[0];
+      for (const t of c.lista) { dueno[t] = nd; forz[t] = nd; }
+    }
+  }
+  let nForz = 0; for (let t = 0; t < NT; t++) if (forz[t] >= 0) nForz++; info.forzados = nForz;
+  for (let t = 0; t < iArr.length; t += 3) {
+    const v = [iArr[t], iArr[t + 1], iArr[t + 2]], pz = v.map(i => aPieza[i * 2]), w = v.map(i => aPieza[i * 2 + 1]);
+    const f = forz[t / 3];
+    if (f < 0 && pz[0] === pz[1] && pz[1] === pz[2] && w[0] === w[1] && w[1] === w[2]) continue;
+    // pieza dominante del triángulo
+    const P = f > 0 ? f : domT[t / 3]; if (!P) { if (f !== 0) continue; }
+    let ref = v[pz.indexOf(P)]; if (ref === undefined) { ref = -1; for (const u of vec[t / 3]) if (dueno[u] === P) { const j = iArr[u * 3 + [0, 1, 2].find(q => aPieza[iArr[u * 3 + q] * 2] === P)]; if (j !== undefined) { ref = j; break; } } }
+    if (P && ref < 0) continue;
+    if (f < 0) {
+      const pv = pivDe(ref);
+      const cxT = v.reduce((s, i) => s + pos.getX(i), 0) / 3 / H, cyT = v.reduce((s, i) => s + pos.getY(i), 0) / 3 / H, czT = v.reduce((s, i) => s + pos.getZ(i), 0) / 3 / H;
+      if (Math.hypot(cxT - pv[0], cyT - pv[1], czT - pv[2]) < RJ[P] && pz.every(x => x === P || x === 0)) continue; // junto a la articulación: se dobla
+    }
+    const con = f >= 0 ? f > 0 : dueno[t / 3] === P; // el triángulo se va con la pieza o se queda con el cuerpo
+    for (let q = 0; q < 3; q++) {
+      const i = v[q], quiere = con ? P : 0, wq = con ? 1 : 0;
+      if (pz[q] === quiere && w[q] === wq) continue;
+      const k = i + '|' + quiere; let j = dup.get(k);
+      if (j === undefined) { j = n + nuevos.length; nuevos.push([i, quiere, wq, ref]); dup.set(k, j); }
+      iArr[t + q] = j;
+    }
+  }
+  let aPz = aPieza, aPv = aPiv;
+  if (nuevos.length) {
+    const m = n + nuevos.length;
+    for (const nombre of Object.keys(geo.attributes)) {
+      const at = geo.attributes[nombre]; if (at.isInstancedBufferAttribute) continue;
+      const it = at.itemSize, arr = new Float32Array(m * it), get = [at.getX, at.getY, at.getZ, at.getW];
+      for (let i = 0; i < n; i++) for (let c = 0; c < it; c++) arr[i * it + c] = get[c].call(at, i);
+      nuevos.forEach(([i], k) => { for (let c = 0; c < it; c++) arr[(n + k) * it + c] = get[c].call(at, i); });
+      geo.setAttribute(nombre, new THREE.BufferAttribute(arr, it, at.normalized));
+    }
+    aPz = new Float32Array(m * 2); aPz.set(aPieza); aPv = new Float32Array(m * 4); aPv.set(aPiv);
+    nuevos.forEach(([i, quiere, wq, ref], k) => { const j = n + k; aPz[j * 2] = quiere; aPz[j * 2 + 1] = wq; if (quiere && ref >= 0) for (let c = 0; c < 4; c++) aPv[j * 4 + c] = aPiv[ref * 4 + c]; });
+    geo.setIndex(m > 65535 ? new THREE.Uint32BufferAttribute(iArr, 1) : new THREE.Uint16BufferAttribute(iArr, 1));
+  }
+  info.duplicados = nuevos.length;
+  const r = { aPieza: aPz, aPiv: aPv, info };
   geo.userData.piezas = r;
   return r;
 }
