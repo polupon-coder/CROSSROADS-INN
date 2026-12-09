@@ -152,10 +152,10 @@ export class Menu {
 
   // ---------------- 2/3. ejércitos ----------------
   elegirEjercitos() {
-    if (this.cfg.razas[0] === this.cfg.razas[1]) this.cfg.razas[1] = RAZAS.find(r => r.id !== this.cfg.razas[0]).id;
+    if (!this.cfg.razas[1]) this.cfg.razas[1] = RAZAS.find(r => r.id !== this.cfg.razas[0]).id;
     const fila = (equipo) => h('div', { class: 'fila-razas' }, ...RAZAS.map(r => {
       const elegida = this.cfg.razas[equipo] === r.id;
-      const ocupada = this.cfg.tipo !== 'anfitrion' && this.cfg.razas[1 - equipo] === r.id; // una raza no lucha contra sí misma
+      const ocupada = false; // cualquier raza puede enfrentarse a cualquier otra, también a sí misma
       const img = h('img', { class: 'retrato-raza' + (elegida ? ' general' : ''), src: ui(elegida ? 'general_' + r.id : r.estandarte) });
       const b = h('button', { class: 'tarjeta-raza' + (elegida ? ' elegida' : '') + (ocupada ? ' ocupada' : ''), style: `--color:${r.color}`, disabled: ocupada,
         title: ocupada ? 'Ya la ha elegido el otro ejército' : null,
@@ -346,7 +346,7 @@ export class Menu {
     this.pantalla(this.cabecera(1, 'Elige tu ejército', () => this.elegirTipo()),
       h('p', { class: 'nota' }, `Modo: ${M.nombre} · Escenario: ${p.datosMapa.nombre} · ${p.presupuesto} puntos · Tu rival lleva ${RAZA[p.razaAnfitrion].nombre}.`),
       aviso ? h('p', { class: 'error' }, aviso) : null,
-      h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza' + (r.id === p.razaAnfitrion ? ' ocupada' : ''), disabled: r.id === p.razaAnfitrion, style: `--color:${r.color}`,
+      h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
         onclick: () => {
           this.cfg.razas[1] = r.id; sonido('raza');
           this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo', alTerminar: () => {
