@@ -7738,8 +7738,10 @@ function mirrorLeftHand(){
       const pm = pi >= 0 ? sk[0].boneInverses[pi].clone().invert() : new THREE.Matrix4(); const loc = pm.invert().multiply(m); const q = new THREE.Quaternion(); loc.decompose(new V3(), q, new V3()); H[k] = q; } } }
   }
   // both hands, never alike: each drifts between a loose inward curl and, now and then, a closed fist, on its own slow clock
-  const fight = true;   /* the fingers always folded closed, whatever he is doing */   /* walking, running and smoking too: the fingers folded closed */
+  const fight = !(hero.cur && /^(walk|run)/.test(hero.cur) && !(player.punchT > 0 || player.guard || player.blockT > 0));   /* folded closed, except walking and running: there the clip's own hands swing as they always did */   /* walking, running and smoking too: the fingers folded closed */
   if(fight){ foldFists(root); return; }
+  if(root.userData.fists) for(const e of root.userData.fists) e.b.quaternion.copy(e.q0);   /* walking or running: the fingers as the clip has them */
+  return;
   const C = HERO.clips; if(!C) return;
   if(!root.userData.handPose){ const q = (clip, bone) => { const tr = C[clip] && C[clip].tracks.find(t => t.name === bone + '.quaternion'); if(!tr) return null; const n = tr.values.length/4, k = clip === 'jab' ? Math.floor(n*0.5) : 0; return new THREE.Quaternion().fromArray(tr.values, k*4); };   /* the fist taken at the moment the jab lands, when the hand is fully closed */
     root.userData.handPose = root.userData.handRig.map(H => ({ rR:q('relaxhand', H.r.name), rL:q('relaxhand', H.l.name), fR:q('jab', H.r.name), fL:q('jab', H.l.name) })); }
