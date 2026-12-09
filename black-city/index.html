@@ -6177,7 +6177,7 @@ function radioTurn(){ const names = LANG === 'en' ? ['Station 1: the band', 'Sta
   if(MUSIC.el){ if(MUSIC.off) MUSIC.el.pause(); else { MUSIC.el.src = 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; MUSIC.el.play().catch(() => {}); } } toast(MUSIC.off ? names[3] : names[MUSIC.i], 1800, true); }   /* tracks 4 and 5 (the solo trumpet and the march) are out */
 /* the music by place: Chopin's prelude at home and in the office, «Chardonnay» the first time out on the street, then the radio's own tracks */
 function musicZone(){ const home = INDOOR && (INDOOR.name === 'Tu apartamento' || INDOOR.name === 'Tu oficina'); if(!home) MUSIC.radio = false; if(home && !MUSIC.radio) return 'apt'; if(!INDOOR && !MUSIC.streetDone) return 'street'; return MUSIC.zone === 'street' ? 'street' : 'list'; }
-function musicSrc(z){ return z === 'apt' ? 'kb/snd_mus_apt.mp3' : z === 'street' ? 'kb/snd_mus_street.mp3' : 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; }
+function musicSrc(z){ return z === 'apt' ? 'kb/snd_mus4.mp3' : z === 'street' ? 'kb/snd_mus5.mp3' : 'kb/snd_mus' + (MUSIC.i + 1) + '.mp3'; }
 function musicTick(){ if(!SND.ctx) return;
   if(!MUSIC.el){ MUSIC.el = new Audio(); MUSIC.el.volume = MUSIC.vol; MUSIC.el.addEventListener('ended', () => { if(MUSIC.off) return; if(MUSIC.zone === 'apt'){ MUSIC.el.currentTime = 0; MUSIC.el.play().catch(() => {}); return; }
       if(MUSIC.zone === 'street'){ MUSIC.streetDone = true; MUSIC.zone = 'list'; } else MUSIC.i = (MUSIC.i + 1) % MUSIC.n; MUSIC.el.src = musicSrc(MUSIC.zone); MUSIC.el.play().catch(() => {}); }); }
