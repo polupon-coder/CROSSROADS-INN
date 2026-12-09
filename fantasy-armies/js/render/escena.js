@@ -6,6 +6,7 @@ import { modelo, textura } from '../activos.js';
 import { modeloDe, alturaModelo, RAZA } from '../datos.js';
 import { animarMallas, angulos } from './animacion.js';
 import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
+import { analizarPiezas } from './piezas.js';
 
 const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d)];
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -131,7 +132,7 @@ export class Escena {
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       for (const p of mod.partes) contrasteTropa(p.mat);
-      const mov = !vat && !animada && g.cat !== 'artilleria' ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat) : null;
+      const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat) : null;
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
     // anillos bajo cada soldado (color del equipo)
@@ -246,7 +247,18 @@ export class Escena {
         if (an < 0.3) balanceo += Math.sin(t * 0.9 + m.id * 1.3) * 0.012 * (1 - an / 0.3); // parado: cambia el peso de pie
         const inclAvance = an * (cab ? 0.07 : col ? 0.03 : 0.06) + Math.max(-0.1, Math.min(0.12, m.acel * (col ? 0.015 : 0.03)));
         const alabeo = Math.max(-0.22, Math.min(0.22, -vGiro * m.rapidez * (cab ? 0.05 : 0.025)));
-        if (g.mov) { const a = g.mov.datos; a[k * 4] = fase; a[k * 4 + 1] = an; a[k * 4 + 2] = m.golpe || 0; a[k * 4 + 3] = t + m.id * 0.73; }
+        if (g.mov) {
+          // ataque: alza el arma mientras recarga y la descarga en el golpe; en combate, en guardia
+          const s = f.s || {}, cad = s.cad || 1.2, pr = Number.isFinite(m.cd) ? 1 - Math.min(1, Math.max(0, m.cd / cad)) : 0;
+          m.guardia = (m.guardia || 0) + ((f.enCombate ? 1 : 0) - (m.guardia || 0)) * Math.min(1, dt * 3);
+          const enAtaque = f.enCombate || m.golpe > 0, gp = m.golpe || 0;
+          if (gp > (m.golpeV || 0) + 0.3) m.brazoG = 1 - (m.brazoG || 0); m.golpeV = gp; // el coloso alterna los puños
+          const al = enAtaque ? (pr < 0.15 ? 0 : pr > 0.8 ? 1 : ((pr - 0.15) / 0.65) ** 2 * (3 - 2 * (pr - 0.15) / 0.65)) : 0;
+          if (g.cat === 'artilleria') m.dist = (m.dist || 0) + dt * m.rapidez;
+          const a = g.mov.datos, b = g.mov.atq;
+          a[k * 4] = g.cat === 'artilleria' ? (m.dist || 0) - gp * gp * 0.5 : fase; a[k * 4 + 1] = an; a[k * 4 + 2] = gp; a[k * 4 + 3] = t + m.id * 0.73;
+          b[k * 4] = al; b[k * 4 + 1] = Math.pow(gp, 0.6); b[k * 4 + 2] = m.guardia; b[k * 4 + 3] = m.brazoG || 0;
+        }
         // fin de la batalla: los vencedores saltan y alzan las armas; los vencidos hincan la rodilla
         let incl = 0, esc = 1;
         const cel = this.celebracion;
@@ -260,11 +272,11 @@ export class Escena {
             y -= 0.32 * k * (g.alto || 2) / 2; incl = 0.38 * k; esc = 1 - 0.12 * k; m.golpe = 0;
           }
         }
-        const est = (g.animada ? 0 : m.golpe * m.golpe * 0.35) - m.tocado * 0.12;
+        const est = (g.animada ? 0 : g.cat === 'artilleria' ? -m.golpe * m.golpe * 0.5 : m.golpe * m.golpe * 0.15) - m.tocado * 0.12; // la máquina retrocede al disparar
         const fx = Math.sin(m.angV), fz = Math.cos(m.angV);
         tmpP.set(m.x + fx * est, y, m.z + fz * est);
         tmpQ.setFromAxisAngle(EJE_Y, m.angV + Math.sin(fase) * 0.04 * an);
-        const pitch = inclAvance + cabeceo + (m.golpe > 0 && !g.animada ? m.golpe * 0.12 : 0) - m.tocado * 0.14 + incl, roll = balanceo + alabeo;
+        const pitch = inclAvance + cabeceo + (m.golpe > 0 && !g.animada ? m.golpe * (g.cat === 'artilleria' ? -0.05 : 0.06) : 0) - m.tocado * 0.14 + incl, roll = balanceo + alabeo;
         if (pitch || roll) { tmpE2.set(pitch, 0, roll); tmpQ.multiply(tmpQ2.setFromEuler(tmpEu.setFromVector3(tmpE2))); }
         tmpE.set(1, esc, 1);
         tmpM.compose(tmpP, tmpQ, tmpE);
@@ -282,7 +294,7 @@ export class Escena {
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
       if (g.animada) g.animada.at.needsUpdate = true;
       if (g.vat) g.vat.at.needsUpdate = true;
-      if (g.mov) g.mov.at.needsUpdate = true;
+      if (g.mov) { g.mov.at.needsUpdate = true; g.mov.at2.needsUpdate = true; }
     }
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);
@@ -756,47 +768,60 @@ function contrasteTropa(mat) {
   mat.needsUpdate = true;
 }
 
-// Movimiento de brazos, piernas y armas sin esqueleto: la tarjeta gráfica balancea las piernas al andar
-// (en la caballería, las patas delanteras contra las traseras), mece brazos y armas en sentido contrario
-// girando en el hombro, empuja el arma hacia delante al golpear y, parados, respiran levemente.
-// Cada soldado lleva su fase, cuánto anda y su golpe (atributo por instancia).
-function movimientoTropa(partes, mallas, H, n, cat) {
+// Movimiento por piezas (ver piezas.js): cada pieza del modelo gira rígida sobre su articulación.
+// Piernas desde la cadera; brazo del arma y brazo contrario desde el hombro con todo lo que empuñan
+// (la espada se alza y descarga el tajo, la lanza baja y se clava, el arco se levanta y la cuerda se tensa,
+// el bastón se eleva, el escudo se adelanta, el coloso alterna puñetazos); en las monturas, cada pata con
+// su fase de galope, la cabeza cabecea y la cola se agita; las ruedas giran según la distancia recorrida.
+// Por instancia: aMov (fase o distancia, cuánto anda, golpe, tiempo) y aAtq (alzado, tajo, guardia, brazo).
+export function movimientoTropa(partes, mallas, H, n, cat) {
   const datos = new Float32Array(n * 4), at = new THREE.InstancedBufferAttribute(datos, 4); at.setUsage(THREE.DynamicDrawUsage);
-  const k = x => (x * H).toFixed(4), cab = cat === 'caballeria', col = cat === 'colosos';
+  const atq = new Float32Array(n * 4), at2 = new THREE.InstancedBufferAttribute(atq, 4); at2.setUsage(THREE.DynamicDrawUsage);
+  const h = x => (x * H).toFixed(4), f = x => x.toFixed(3);
+  // brazos según el arma de cada categoría: ángulo (negativo = hacia delante) y desplazamiento
+  const BR = {
+    espada: { A: `ang = sw * 0.3 + mix(-0.35 * gu - 1.9 * al, -0.55, tj); T.z = tj * ${h(0.03)};`, E: `ang = -sw * 0.14 - 0.3 * gu; T.z = gu * ${h(0.045)} + tj * ${h(0.03)};` },
+    lanza: { A: `ang = sw * 0.1 - 0.42 * gu - 0.15 * tj; T.z = tj * ${h(0.14)} - al * (1.0 - tj) * ${h(0.05)};`, E: `ang = -sw * 0.25 - 0.4 * gu;` },
+    arco: { A: `ang = sw * 0.3 - 0.45 * gu + 0.55 * al * (1.0 - tj); T.z = -al * (1.0 - tj) * ${h(0.05)};`, E: `ang = -sw * 0.2 - 0.5 * gu - 0.12 * al; T.z = gu * ${h(0.04)};` },
+    baston: { A: `ang = sw * 0.3 - 0.35 * gu - 0.75 * al * (1.0 - tj) + 0.2 * tj;`, E: `ang = -sw * 0.15 - 0.15 * gu - 0.35 * tj; T.y = al * (1.0 - tj) * ${h(0.08)};` },
+    puno: { A: `float pA = step(aAtq.w, 0.5); ang = sw * 0.4 + mix(-0.3 * gu, 0.5 * al * (1.0 - tj) - 1.4 * tj, pA); T.z = pA * tj * ${h(0.08)};`,
+            E: `float pE = step(0.5, aAtq.w); ang = -sw * 0.4 + mix(-0.3 * gu, 0.5 * al * (1.0 - tj) - 1.4 * tj, pE); T.z = pE * tj * ${h(0.08)};` },
+  };
+  const arma = { lanceros: 'lanza', arqueros: 'arco', arcanistas: 'baston', colosos: 'puno' }[cat] || 'espada';
+  const glsl = `
+attribute vec2 aPieza; attribute vec4 aPiv; attribute vec4 aMov; attribute vec4 aAtq;
+mat3 pzRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
+mat3 pzRotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+void pzPieza(out mat3 R, out vec3 T) {
+  R = mat3(1.0); T = vec3(0.0);
+  float idp = aPieza.x; if (idp < 0.5) return;
+  float an = aMov.y, fa = aMov.x, sw = sin(fa) * an, al = aAtq.x, tj = aAtq.y, gu = aAtq.z, ang = 0.0;
+  if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * 0.5; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
+  else if (idp < 3.5) { ${BR[arma].A} R = pzRotX(ang); }
+  else if (idp < 4.5) { ${BR[arma].E} R = pzRotX(ang); }
+  else if (idp < 8.5) { float ph = idp < 5.5 ? 0.0 : idp < 6.5 ? 0.6 : idp < 7.5 ? 3.1416 : 3.74; ang = -sin(fa + ph) * 0.6 * an; T.y = max(0.0, cos(fa + ph)) * an * ${h(0.03)}; R = pzRotX(ang); }
+  else if (idp < 9.5) { R = pzRotX(sin(fa + 1.2) * 0.12 * an + (1.0 - an) * (0.05 + sin(aMov.w * 0.5) * 0.06) + tj * 0.15); }
+  else if (idp < 10.5) { R = pzRotY(sin(aMov.w * 2.3) * 0.35 * (1.0 - an * 0.5) + sin(fa * 2.0) * 0.15 * an) * pzRotX(0.3 * an); }
+  else { R = pzRotX(fa / max(aPiv.w, 0.01)); }
+}`;
   partes.forEach((p, i) => {
-    p.geo.setAttribute('aMov', at); mallas[i].geometry = p.geo;
+    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
+    p.geo.setAttribute('aMov', at); p.geo.setAttribute('aAtq', at2); mallas[i].geometry = p.geo;
     if (p.mat.userData.mov) return; p.mat.userData.mov = true; // material compartido entre partidas: se prepara una sola vez
     const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
     mat.onBeforeCompile = (sh, r) => {
       if (prev) prev.call(mat, sh, r);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aMov;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + glsl)
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ mat3 R; vec3 T; pzPieza(R, T); objectNormal = normalize(mix(objectNormal, R * objectNormal, aPieza.y)); }')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-{ float u = position.y / ${H.toFixed(4)}, v = position.x / ${H.toFixed(4)}, zf = position.z / ${H.toFixed(4)};
-  float sw = sin(aMov.x) * aMov.y, sw2 = sin(aMov.x + 1.5708) * aMov.y, br = sin(aMov.w * 1.6) * (1.0 - aMov.y);
-  ${cab ? `// patas del caballo: delanteras contra traseras, y cada par alternando izquierda y derecha
-  float ladoZ = smoothstep(-0.06, 0.06, zf) * 2.0 - 1.0, ladoX = smoothstep(-0.03, 0.03, v) * 2.0 - 1.0;
-  float pata = 1.0 - smoothstep(0.2, 0.34, u);
-  transformed.z += ladoZ * ladoX * sw * pata * (0.34 - u) * ${k(0.45)};
-  transformed.y += max(0.0, ladoZ * ladoX * sw2) * pata * ${k(0.025)};
-  float arm = smoothstep(0.1, 0.17, abs(v)) * smoothstep(0.5, 0.6, u), lado = smoothstep(-0.03, 0.03, v) * 2.0 - 1.0, piv = 0.82;` :
-  `// piernas: balanceo desde la cadera, el pie levanta un poco al avanzar
-  float lado = smoothstep(-0.035, 0.035, v) * 2.0 - 1.0;
-  float pierna = 1.0 - smoothstep(0.26, 0.4, u);
-  transformed.z += lado * sw * pierna * (0.4 - u) * ${k(col ? 0.32 : 0.4)};
-  transformed.y += max(0.0, lado * sw2) * pierna * ${k(0.02)};
-  float arm = smoothstep(0.1, 0.17, abs(v)) * smoothstep(0.32, 0.44, u), piv = 0.7;`}
-  // brazos y armas: giran en el hombro, al contrario que la pierna de su lado (por encima del hombro el arma se inclina)
-  transformed.z -= lado * sw * arm * (piv - u) * ${k(0.3)};
-  transformed.z += arm * br * (piv - u) * ${k(0.03)};
-  // al golpear, brazos y arma se lanzan hacia delante
-  transformed.z += arm * aMov.z * max(0.0, u - 0.3) * ${k(0.32)};
-  transformed.y -= arm * aMov.z * max(0.0, u - piv) * ${k(0.18)};
+{ mat3 R; vec3 T; pzPieza(R, T);
+  transformed = mix(transformed, R * (transformed - aPiv.xyz) + aPiv.xyz + T, aPieza.y);
   // respiración del torso (parado)
-  transformed.y += br * smoothstep(0.4, 0.9, u) * ${k(0.008)};
+  transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.008)} * step(aPieza.x, 0.5);
 }`);
     };
-    mat.customProgramCacheKey = () => 'mov4' + (cab ? 'c' : col ? 'g' : '') + '|' + k0;
+    mat.customProgramCacheKey = () => 'pz1' + arma + '|' + k0;
     mat.needsUpdate = true;
   });
-  return { datos, at };
+  return { datos, at, atq, at2 };
 }
