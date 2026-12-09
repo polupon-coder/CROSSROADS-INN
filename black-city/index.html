@@ -7235,12 +7235,12 @@ function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he h
   const A = APT.arm; if(!A){ WAKE.phase = null; return false; } const fx = Math.sin(A.ry), fz = Math.cos(A.ry);
   if(WAKE.phase === 'enter'){ if(INDOOR !== APT){ if((WAKE.t += dt) > 8) WAKE.phase = null; return false; }
     WAKE.phase = null; hero.lock = 0; if(hero.mixer){ hero.mixer.stopAllAction(); hero.cur = null; heroPlay('idle', { fade:0, restart:true }); if(hero.actions.carry){ hero.actions.carry.play(); hero.actions.carry.setEffectiveWeight(0); } if(hero.actions.relaxhand){ hero.actions.relaxhand.play(); hero.actions.relaxhand.setEffectiveWeight(1); } }   /* (every other clip stopped first: the door clip left running held him half still under the walk) */   /* the plain idle stance, not the door-opening clip */ p.pos.set(APT.o.x + 1.2, 0, APT.o.z + 0.15); p.facing = -Math.PI/2 - 0.12; p.vel.set(0, 0, 0); cam.yaw = Math.PI/2 + 0.12;   /* (further right: the light and the shadows fall across his body) */ cam.pitch = 0.3; cam.dist = cam.cur = 3.4;   /* (as the user framed it: from behind him, looking into the sitting room at the case board) */   /* on his feet by the window, in the bars of sunlight from the blinds, facing the camera */   /* he starts on his feet in the middle of the room */
-    const dog = COMP.find(q => q.kind === 'dog'); if(dog) setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau!'); }, 1200);
+    const dog = COMP.find(q => q.kind === 'dog'); if(dog) dog.asleep = false;   /* (quiet at the start: no bark, no «¡Guau!») */
     return false; }   /* (the note is mentioned when he passes the desk, not at the start) */
   if(WAKE.phase === 'sleep'){ p.vel.set(0, 0, 0); p.pos.set(A.x + fx*0.06, 0, A.z + fz*0.06); p.facing = A.ry;
     const moving = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.3);
     if(moving || (WAKE.t += dt) > 40){ WAKE.phase = 'wake'; WAKE.t = 0; sndOnce('ahman', 0.4, 0.9);
-      const dog = COMP.find(q => q.kind === 'dog'); if(dog){ setTimeout(() => { dog.asleep = false; sndOnce('bark', 0.5); setTimeout(() => sndOnce('bark', 0.45, 1.05), 450); if(dog.act.Bark){ dog.cur = null; compPlay(dog, 'Bark'); } compSay(dog, '¡Guau! ¡Guau!'); }, 500); } }
+      const dog = COMP.find(q => q.kind === 'dog'); if(dog) dog.asleep = false; }
     return true; }
   if(WAKE.phase === 'wake'){ WAKE.t += dt; const k = Math.min(1, WAKE.t/1.2), sm = k*k*(3 - 2*k);   /* he pushes himself up out of the chair and steps forward */
     p.pos.set(A.x + fx*(0.06 + 0.62*sm), 0, A.z + fz*(0.06 + 0.62*sm)); p.facing = A.ry;
@@ -8561,7 +8561,7 @@ function updateCompanions(dt){
         if(d < 9 && (C.zz = (C.zz || 0) - dt) <= 0){ C.zz = 3; pow({ x:C.pos.x, y:C.pos.y + 0.7, z:C.pos.z }, 'zzz'); } }
       else { if(C.lie && C.lie.rotation.z){ C.lie.rotation.z *= Math.max(0, 1 - dt*6); C.lie.position.y *= Math.max(0, 1 - dt*6); C.lie.scale.y = 1; if(C.act.Idle) C.act.Idle.timeScale = 1; if(Math.abs(C.lie.rotation.z) < 0.01){ C.lie.rotation.z = 0; C.lie.position.y = 0; } } if(C.act.Sit) C.act.Sit.timeScale = 1;
       compPlay(C, C.kind === 'dog' ? (moving ? 'Walk' : d < 4 ? 'Idle_Alert' : 'Sit') : (moving ? 'walk' : 'idle')); }
-      if(C.kind === 'dog' && d < 3.5 && !C.bub && Math.random() < dt*0.3){ compSay(C, '¡Guau!'); sndOnce('bark', 0.3); } }
+      if(C.kind === 'dog' && d < 3.5 && !C.bub && state.time > 45 && Math.random() < dt*0.3){ compSay(C, '¡Guau!'); sndOnce('bark', 0.3); } }
     C.g.visible = C.follow ? !p.inCar : C.g.visible;
     C.pos.y = groundHeight(C.pos.x, C.pos.z, C.pos.y + 0.6); C.g.rotation.y = C.face; C.mixer.update(dt);
     if(C.kind === 'dog'){ if(C.tail === undefined) C.tail = C.g.getObjectByName('Tail_Base') || null; if(C.tail){ C.tail.rotateX(-1.2); const m2 = C.tail.children[0]; if(m2) m2.rotateX(-0.3); } }   /* the tail carried low, not up like a flag */
