@@ -1438,9 +1438,7 @@ export class Batalla {
     E.destello(x, y + 2, z, c, radio * 1.6, 0.6); E.luzImpacto(x, y, z, c, 90, 0.8);
     E.chispas(x, y + 1, z, c, 30, 8, 0.8, 1);
     if (g.tipo === 'rayo') { // columna de luz desde el cielo
-      const rayo = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      rayo.position.set(x, y + 20, z); E.escena.add(rayo);
-      let t = 0; const anim = () => { t += 0.05; rayo.material.opacity = 0.9 * (1 - t); rayo.scale.set(1 + t, 1, 1 + t); if (t < 1) requestAnimationFrame(anim); else { E.escena.remove(rayo); rayo.geometry.dispose(); } }; anim();
+      E.columnaLuz(x, y, z, 1.6, 26, c, 0.9); E.destello(x, y + 1, z, 0xffffff, 5, 0.3);
     }
     if (g.tipo === 'fuego') for (let k = 0; k < 7; k++) setTimeout(() => { const a = Math.random() * 6.28, r = Math.random() * radio; E.explosion(x + Math.cos(a) * r, z + Math.sin(a) * r, 'bala', 2.4); }, k * 90);
     if (!mudo) sonido({ cura: 'cura', escudo: 'cura', hielo: 'hielo', veneno: 'veneno', rayo: 'rayo', sismo: 'sismo' }[g.tipo] || 'explosion', 1);

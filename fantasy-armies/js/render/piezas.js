@@ -83,10 +83,11 @@ export function analizarPiezas(geo, H, cat) {
       const mask = new Uint8Array(N); let tot = 0;
       for (const q of ocup) if (ys(q) < yc && !excl[q]) { mask[q] = 1; tot++; }
       const { comps } = componentes(mask);
-      let suelo = comps.filter(o => o.minY < mn.y + 0.05 && o.n > tot * (nPiernas === 2 ? 0.08 : 0.04) && o.maxY > yc - res * 1.5);
+      const grueso = o => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of o.celdas) { if (ys(q) > mn.y + 0.08) continue; const x = xs(q), z = zs(q); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return x1 - x0 > 0.06 && z1 - z0 > 0.06; }; // un asta no es una pierna
+      let suelo = comps.filter(o => o.minY < mn.y + 0.05 && o.n > tot * (nPiernas === 2 ? 0.08 : 0.04) && o.maxY > yc - res * 1.5 && (nPiernas !== 2 || (grueso(o) && (info.tipo === 'coloso' || Math.abs(o.cx - cxT) < 0.24))));
       if (nPiernas === 2) { // las dos más cercanas al tronco, una a cada lado (no la cabeza de un martillo apoyado en el suelo)
         const iz = suelo.filter(o => o.cx < cxT).sort((p, q) => (cxT - p.cx) - (cxT - q.cx))[0], de = suelo.filter(o => o.cx >= cxT).sort((p, q) => (p.cx - cxT) - (q.cx - cxT))[0];
-        if (!iz || !de || de.cx - iz.cx < 0.06 || iz.n < tot * 0.12 * 0.5 || de.n < tot * 0.12 * 0.5) continue; suelo = [iz, de];
+        if (!iz || !de || de.cx - iz.cx < 0.06 || Math.min(iz.n, de.n) < Math.max(iz.n, de.n) * 0.3 || iz.n < tot * 0.12 * 0.5 || de.n < tot * 0.12 * 0.5) continue; suelo = [iz, de];
       } else suelo = suelo.sort((p, q) => q.n - p.n).slice(0, nPiernas);
       if (suelo.length < nPiernas) continue;
       mejor = { yc, comps: suelo }; break;
@@ -159,13 +160,15 @@ export function analizarPiezas(geo, H, cat) {
       const brazo = comps.filter(o => o === enHombro[0] || (o.maxY - o.minY > 0.45 && o.n > 30));
       if (!brazo.length) continue;
       // un asta (bastón, lanza) se sigue hacia abajo hasta el suelo aunque roce la túnica
-      let esAsta = () => false;
+      let esAsta = () => false, cercaAsta = q => esAsta(q);
       { const sel = new Set(); for (const o of brazo) for (const q of o.celdas) sel.add(q);
         // columnas del asta: las que recorren en vertical más de media altura
         const ysCol = new Map(); for (const q of sel) { const c = Z(q) * NX + X(q); if (!ysCol.has(c)) ysCol.set(c, new Set()); ysCol.get(c).add(Y(q)); }
         const asta = new Set();
         for (const c of ysCol.keys()) { const u = new Set(); for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { const v = ysCol.get(c + dk * NX + di); if (v) for (const y of v) u.add(y); } if (u.size * res > 0.55) asta.add(c); }
         esAsta = q => asta.has(Z(q) * NX + X(q));
+        const colsA = [...asta].map(c => [ox + ((c % NX) + 0.5) * res, oz + (Math.floor(c / NX) + 0.5) * res]);
+        if (info.tipo !== 'coloso') cercaAsta = q => { const x = xs(q), z = zs(q); for (const [a, b] of colsA) if (Math.hypot(x - a, z - b) < 0.12) return true; return false; }; // banderín, guarda
         if (cat === 'arcanistas') for (const q of [...sel]) if (Y(q) < vj(yCin0) && !esAsta(q)) sel.delete(q); // en los magos, por debajo de la cintura solo el bastón
         let jMin = NY; for (const q of sel) jMin = Math.min(jMin, Y(q));
         // la huella del asta en su sección más baja (si es fina) baja en vertical hasta el suelo
@@ -174,14 +177,23 @@ export function analizarPiezas(geo, H, cat) {
           const huella = new Set(); for (const q of fila) for (let di = -2; di <= 2; di++) for (let dk = -2; dk <= 2; dk++) huella.add((Z(q) + dk) * NX + X(q) + di);
           for (let j = jMin - 1; j >= 0; j--) { let hay = false; for (const h of huella) { const r = (Math.floor(h / NX) * NY + j) * NX + (h % NX); if (r >= 0 && r < N && vox[r] && !excl[r]) { sel.add(r); hay = true; } } if (!hay) break; }
         }
+        // el asta entera: su sección completa aunque una mitad quede detrás del cuerpo
+        for (const q of [...sel]) if (esAsta(q)) for (let dk = -3; dk <= 3; dk++) for (let di = -2; di <= 2; di++) { const r = q + dk * NX * NY + di; if (r >= 0 && r < N && vox[r] && !pieza[r] && !excl[r] && Y(r) === Y(q)) sel.add(r); }
         brazo.length = 0; brazo.push({ celdas: [...sel] });
       }
       // hombro: lo más alto del brazo pegado al tronco
       let yS = -1, sz = 0, k = 0;
-      let sx = 0; for (const o of brazo) for (const q of o.celdas) if (!esAsta(q) && Math.abs(xs(q) - cx) < aa + res * 3.5 && ys(q) < yBr1 + 0.04) { yS = Math.max(yS, ys(q)); sz += zs(q); sx += xs(q); k++; }
+      let sx = 0; for (const o of brazo) for (const q of o.celdas) if (!cercaAsta(q) && Math.abs(xs(q) - cx) < aa + res * 3.5 && ys(q) < yBr1 + 0.04 && (info.tipo !== 'montura' || Math.abs(zs(q) - cz) < 0.14)) { yS = Math.max(yS, ys(q)); sz += zs(q); sx += xs(q); k++; }
       if (k && yS < yBr0 + (yBr1 - yBr0) * 0.45) { let at = 0, tt = 0; for (const o of brazo) for (const q of o.celdas) { tt++; if (zs(q) < cz) at++; } if (at > tt * 0.5) continue; } // no llega al hombro: es una capa o un faldón, no un brazo
       yS = Math.min(Math.max(yS - 0.06, yBr0 + 0.08), yBr1 - 0.04); // la articulación, algo por debajo de la hombrera
-      const p = [k ? sx / k : cx + lado * aa, yS, k ? sz / k : cz]; const pi = pivotes.push(p) - 1;
+      { let mY = 1e9, MY = -1e9, nn = 0; for (const o of brazo) for (const q of o.celdas) { nn++; mY = Math.min(mY, ys(q)); MY = Math.max(MY, ys(q)); } if (mY > yBr1 - 0.04 || (info.tipo === 'humano' && (nn < 100 || MY - mY < 0.12) && !brazo.some(o => o.celdas.some(esAsta)))) continue; } // solo una punta de lanza o un trozo suelto
+      let p;
+      if (k < 40 && (info.tipo === 'montura' || cat === 'lanceros')) { // no llega al hombro (lo empuñado sin el brazo): gira en la mano, por el extremo bajo de lo que no es asta
+        let mY = 1e9; const cel = []; for (const o of brazo) for (const q of o.celdas) if (!esAsta(q) && ys(q) > yCin0 - 0.25) { cel.push(q); mY = Math.min(mY, ys(q)); } // la mano, no el regatón del suelo
+        if (!cel.length) for (const o of brazo) for (const q of o.celdas) { cel.push(q); mY = Math.min(mY, ys(q)); }
+        let gx = 0, gy = 0, gz = 0, g = 0; for (const q of cel) if (ys(q) < mY + res * 3) { gx += xs(q); gy += ys(q); gz += zs(q); g++; }
+        p = [gx / g, gy / g, gz / g, -1]; // w < 0: giro corto de muñeca
+      } else p = [k ? sx / k : cx + lado * aa, k ? yS : yBr1 - 0.08, k ? sz / k : cz]; const pi = pivotes.push(p) - 1;
       const cola = [];
       for (const o of brazo) for (const q of o.celdas) {
         if (info.tipo === 'coloso' && ys(q) > yS + 0.05 && Math.abs(xs(q) - cx) < aa + 0.1) continue; // cuernos y hombreras junto a la cabeza se quedan
@@ -257,7 +269,9 @@ export function analizarPiezas(geo, H, cat) {
       const zC0 = zF + 0.05, zC1 = zF + 0.15;
       let yCb = 0, kC = 0; for (const q of ocup) { const z = zs(q); if (z > zC0 - res && z < zC0 + res && ys(q) > pat.yc) { yCb += ys(q); kC++; } }
       const pC = [xm, kC ? yCb / kC : ySilla, zC0]; const piC = pivotes.push(pC) - 1;
-      for (const q of ocup) { const z = zs(q); if (z > zC0 && !pieza[q] && ys(q) > pat.yc - 0.1) { pieza[q] = PZ.CABEZA; peso[q] = Math.min(1, (z - zC0) / (zC1 - zC0)); pivVox[q] = piC; } }
+      { const mC = new Uint8Array(N); for (const q of ocup) { if (zs(q) > zC0 && !pieza[q] && ys(q) > pat.yc - 0.1) mC[q] = 1; }
+        for (const o of componentes(mC).comps) { if (o.minY > ySilla - 0.02) continue; // lo suelto por arriba (la hoja del jinete) no es la cabeza
+          for (const q of o.celdas) { pieza[q] = PZ.CABEZA; peso[q] = Math.min(1, (zs(q) - zC0) / (zC1 - zC0)); pivVox[q] = piC; } } }
       // cola: detrás de las patas traseras
       const zT = zB - 0.06; let yT = -1; for (const q of ocup) { const z = zs(q); if (z < zT + res && z > zT - res) yT = Math.max(yT, ys(q)); }
       const pT = [xm, yT - 0.03, zT]; const piT = pivotes.push(pT) - 1;
@@ -311,7 +325,7 @@ export function analizarPiezas(geo, H, cat) {
   }
   // componentes de triángulos del mismo dueño: las pequeñas (esquirlas de hombrera, hojas, pinchos) se funden
   // con lo que las rodea, para que no se arranquen al mover la pieza
-  const forz = new Int16Array(NT).fill(-1);
+  const forz = new Int16Array(NT).fill(-1); const refF = new Int32Array(NT).fill(-1);
   for (let pasada = 0; pasada < 2; pasada++) {
     const comp = new Int32Array(NT).fill(-1), comps = [];
     for (let t0 = 0; t0 < NT; t0++) {
@@ -321,9 +335,19 @@ export function analizarPiezas(geo, H, cat) {
     }
     const mayor = {}; for (const c of comps) mayor[c.d] = Math.max(mayor[c.d] || 0, c.area);
     for (const c of comps) {
+      if (pasada === 0 && c.d === 0 && !Object.keys(c.borde).length && c.area < mayor[0] * 0.02) { // isla suelta y fina (punta de hoja): la pieza de los vóxeles de alrededor
+        const cuenta = {};
+        for (const t of c.lista) for (let e = 0; e < 3; e++) { const q = vVox[iArr[t * 3 + e]], i0 = X(q), j0 = Y(q), k0 = Z(q);
+          for (let dk = -2; dk <= 2; dk++) for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const i = i0 + di, j = j0 + dj, kk = k0 + dk; if (i < 0 || j < 0 || kk < 0 || i >= NX || j >= NY || kk >= NZ) continue; const r = id(i, j, kk); if (vox[r]) { const pz = peso[r] >= 0.5 ? pieza[r] : 0; cuenta[pz] = (cuenta[pz] || 0) + 1; } } }
+        const nd = +(Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a])[0] || 0);
+        if (nd && nd !== PZ.RUEDA) { let ref = -1; for (let i = 0; i < n; i++) if (aPieza[i * 2] === nd && aPieza[i * 2 + 1] >= 0.99) { ref = i; break; } if (ref >= 0) for (const t of c.lista) { dueno[t] = nd; forz[t] = nd; refF[t] = ref; } }
+        continue;
+      }
       if (c.area >= mayor[c.d] * (c.d ? 0.12 : 0.02) || !Object.keys(c.borde).length || c.d === PZ.RUEDA) continue;
       const nd = +Object.keys(c.borde).sort((a, b) => c.borde[b] - c.borde[a])[0];
-      for (const t of c.lista) { dueno[t] = nd; forz[t] = nd; }
+      let rv = -1; if (nd) for (const t of c.lista) { for (const u of vec[t]) if (dueno[u] === nd) for (let e = 0; e < 3; e++) { const j = iArr[u * 3 + e]; if (aPieza[j * 2] === nd) { rv = j; break; } } if (rv >= 0) break; }
+      if (nd && rv < 0) continue;
+      for (const t of c.lista) { dueno[t] = nd; forz[t] = nd; refF[t] = rv; }
     }
   }
   let nForz = 0; for (let t = 0; t < NT; t++) if (forz[t] >= 0) nForz++; info.forzados = nForz;
@@ -333,7 +357,7 @@ export function analizarPiezas(geo, H, cat) {
     if (f < 0 && pz[0] === pz[1] && pz[1] === pz[2] && w[0] === w[1] && w[1] === w[2]) continue;
     // pieza dominante del triángulo
     const P = f > 0 ? f : domT[t / 3]; if (!P) { if (f !== 0) continue; }
-    let ref = v[pz.indexOf(P)]; if (ref === undefined) { ref = -1; for (const u of vec[t / 3]) if (dueno[u] === P) { const j = iArr[u * 3 + [0, 1, 2].find(q => aPieza[iArr[u * 3 + q] * 2] === P)]; if (j !== undefined) { ref = j; break; } } }
+    let ref = v[pz.indexOf(P)]; if (ref === undefined) ref = refF[t / 3];
     if (P && ref < 0) continue;
     if (f < 0) {
       const pv = pivDe(ref);
