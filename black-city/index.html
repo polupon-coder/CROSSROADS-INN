@@ -7718,7 +7718,16 @@ function foldFists(root){   /* (both models: the coat model's left fingers were 
 /* smoking in the coat, the arms cut into the thick sleeves and the body: both are eased out from the sides while the clip plays */
 function coatSmokeArms(){ const root = hero.root; if(!root || hero.variant !== 'night') return; const U = root.userData;
   if(!U.cArms) U.cArms = ['mixamorigLeftArm', 'mixamorigRightArm'].map(n => root.getObjectByName(n)).filter(Boolean);
-  const want = hero.cur === 'smoke' ? 0.26 : 0; U.cSA = (U.cSA || 0) + (want - (U.cSA || 0))*0.1; if(U.cSA > 0.005) armSpread(U.cArms, root, U.cSA); }
+  const want = hero.cur === 'smoke' ? 0.26 : 0; U.cSA = (U.cSA || 0) + (want - (U.cSA || 0))*0.1; if(U.cSA > 0.005) armSpread(U.cArms, root, U.cSA);
+  /* lighting up, the hands came in through the lapels: the arms are carried forward, clear of the chest, except while a hand is up at the mouth (checked on the coat model on its own) */
+  const a = hero.actions && hero.actions.smoke, t = hero.cur === 'smoke' && a ? a.time : -1, w = t < 0 ? 0 : Math.min(1, Math.max(0, (t - 1.2)/0.8)) * Math.min(1, Math.max(0, (9.5 - t)/0.8)); if(w <= 0) return;
+  if(!U.cSm) U.cSm = ['Left', 'Right'].map(sd => ['Arm', 'ForeArm', 'Hand'].map(n => root.getObjectByName('mixamorig' + sd + n)));
+  root.updateMatrixWorld(true); root.getWorldQuaternion(_csR); _csF.set(0, 0, 1).applyQuaternion(_csR); _csS.set(1, 0, 0).applyQuaternion(_csR); root.getWorldPosition(_csO);
+  const push = (b, fw, out) => { b.getWorldPosition(_asA); b.children[0].getWorldPosition(_asB); const d = _asB.sub(_asA).normalize(), sd = Math.sign(_csT.copy(_asA).sub(_csO).dot(_csS)) || 1;
+    const d2 = _csT.copy(d).addScaledVector(_csF, fw).addScaledVector(_csS, sd*out).normalize(); _asQ.setFromUnitVectors(d, d2); b.getWorldQuaternion(_asW); b.parent.getWorldQuaternion(_asP); b.quaternion.copy(_asP.invert().multiply(_asQ.multiply(_asW))); b.updateMatrixWorld(true); };
+  for(const [ua, fa, hd] of U.cSm){ if(!ua || !fa || !hd) continue; ua.getWorldPosition(_asA); hd.getWorldPosition(_csT); const sh = _asA.y - _csT.y, h = Math.max(0.1, _asA.distanceTo(_csT)), low = Math.min(1, Math.max(0, (sh/h - 0.15)/0.35));
+    push(ua, 0.22*w, 0); push(fa, 0.35*w*low, 0.1*w*low); } }
+const _csR = new THREE.Quaternion(), _csF = new V3(), _csS = new V3(), _csO = new V3(), _csT = new V3();
 function mirrorLeftHand(){
   const root = hero.root; if(!root) return;
   if(root.userData.handRig === undefined){
@@ -8320,6 +8329,12 @@ function updateMist(dt){
     w.sp.position.set(P.x + Math.cos(w.a)*w.r, P.y + w.h + Math.sin(w.ph)*0.2, P.z + Math.sin(w.a)*w.r);
     w.sp.scale.set(w.s*1.6, w.s*0.7, 1); w.sp.material.color.copy(col).multiplyScalar(DAY ? 1.06 : 1.35); w.sp.material.opacity = DAY ? 0.3 : 0.38; }
 }
+/* hurt in a fight, once it is over he thinks he should eat something to get his strength back */
+const HUNGER = { said:-99, n:0 };
+function hungerThought(){ if(state.mode !== 'play' || player.hp >= 85 || player.hp <= 0 || player.lastCombat < 0 || HUNGER.said === player.lastCombat || state.time - player.lastCombat < 3.5) return;
+  if(enemies.some(e => !e.dead && e.alert && distXZ(e.pos, player.pos) < 16)) return;
+  HUNGER.said = player.lastCombat; const T = [['Debería comer algo para reponer fuerzas.', 'I should eat something to get my strength back.'], ['Debería comprar comida.', 'I should buy some food.']][HUNGER.n++ % 2];
+  toast('«' + T[LANG === 'en' ? 1 : 0] + '»', 2800, true); }
 /* ================= weather ================= */
 function updateWeather(dt){
   const W = WEATHER;
@@ -9121,7 +9136,7 @@ function frame(now){
   updateCarDoors(rdt); updatePrompt();
   if(state.mode==='play'){ updateThrowables(dt); updateKick(dt); pedBlock(); updateArrest(dt); if(window.__updCross) window.__updCross(dt); updateBubbles(rdt); updateAnimals(dt); updateCityTick(rdt); }
   if((CITY.visT = (CITY.visT || 0) - rdt) <= 0){ CITY.visT = 0.25; updateDistricts(); }
-  PUD.uTime.value = clockT; updateWeather(rdt); updateDayCycle(rdt); updateMist(rdt);
+  PUD.uTime.value = clockT; hungerThought(); updateWeather(rdt); updateDayCycle(rdt); updateMist(rdt);
   updateWorld(rdt, clockT);
   updateInterior(dt); updateChests(dt); updateEdNpcs(dt);
   if(hero.ready){ animateHero(dt, clockT); if(!DBG.has('nohand')) mirrorLeftHand(); fingersFollowIndex(hero.root); heroineArms(); coatSmokeArms();   /* the smoking clip keeps its own left hand */ updateHat(dt); }
