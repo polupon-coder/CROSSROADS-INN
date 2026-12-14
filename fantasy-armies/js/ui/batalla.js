@@ -1027,6 +1027,11 @@ export class Batalla {
     const A = this.mundo.adarve; if (!A || this.equipo !== A.defensor) return false;
     const tir = sel.filter(f => A.puedeSubir(f)); if (!tir.length) return false;
     const e0 = this.tramoAdarveEn(px, py, p); if (!e0) return false;
+    return this.subirATramo(tir, e0, encolar);
+  }
+  // sube los tiradores al tramo e0 (y, si son varios, a los tramos libres más cercanos)
+  subirATramo(tir, e0, encolar) {
+    const A = this.mundo.adarve;
     const libres = A.tramosAdarve().filter(e => e === e0 || A.libre(e) || (tir.some(f => f.puestoMuro === e.id)));
     if (!libres.includes(e0) || (!A.libre(e0) && !tir.some(f => f.puestoMuro === e0.id))) return false;
     const usados = new Set();
@@ -1519,6 +1524,14 @@ export class Batalla {
       // barras de vida de murallas, torres y puertas (solo cuando se les hace daño)
       this.barrasPiedra = new Map(F.estructuras.map(e => { const b = h('div', { class: 'barra-piedra' + (e.tipo === 'puerta' ? ' puerta' : '') }, h('i')); this.capaEtiquetas.append(b); return [e, b]; }));
       this.etiqPlaza = h('div', { class: 'etiqueta-plaza' }, h('i')); this.capaEtiquetas.append(this.etiqPlaza);
+      // defendiendo: un botón sobre cada tramo con escalera para subir a él los tiradores elegidos
+      const A = m.adarve;
+      this.botonesAdarve = new Map(A && this.equipo === A.defensor ? A.tramosAdarve().map(e => {
+        const b = h('button', { class: 'btn-adarve', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
+          onclick: ev => { ev.stopPropagation(); const tir = [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)); if (tir.length && this.subirATramo(tir, e, false)) { sonido('orden'); this.firmaSel = null; } } },
+          h('span', { class: 'flecha-adarve' }, '▲'), tr('Subir'));
+        b.style.display = 'none'; this.capaEtiquetas.append(b); return [e, b];
+      }) : []);
       this.construirBandera(P, y - 0.18);
     }
   }
@@ -1573,6 +1586,13 @@ export class Batalla {
       this.anilloPlaza.material.opacity = fs.toma > 0 ? 0.6 + 0.4 * Math.sin(t * 6) : 0.75;
       this.rellenoPlaza.material.opacity = 0.08 + 0.4 * k;
       this.ondearBandera(k, t);
+      const A = m.adarve, tir = A && this.botonesAdarve.size ? [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)) : [];
+      for (const [e, b] of this.botonesAdarve) {
+        const suyo = tir.some(f => f.puestoMuro === e.id), ver = tir.length && !e.roto && !suyo && A.libre(e);
+        const q = ver && this.escena.proyectar(e.x - e.escalera.nx * 1.5, m.mapa.altura(e.x, e.z) + F.alto + 2.2, e.z - e.escalera.nz * 1.5);
+        if (!q || !q.visible) { b.style.display = 'none'; continue; }
+        b.style.display = ''; b.style.transform = `translate(${q.x | 0}px, ${q.y | 0}px)`;
+      }
       const verP = fs.toma > 0 && pr.visible;
       this.etiqPlaza.style.display = verP ? '' : 'none';
       if (verP) { this.etiqPlaza.style.transform = `translate(${pr.x | 0}px, ${pr.y | 0}px)`; this.etiqPlaza.firstChild.style.width = (k * 100).toFixed(1) + '%'; this.etiqPlaza.classList.toggle('disputa', fs.disputa); }

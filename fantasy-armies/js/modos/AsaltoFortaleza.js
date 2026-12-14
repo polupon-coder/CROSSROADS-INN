@@ -31,7 +31,7 @@ export class AsaltoFortaleza extends GameMode {
     this.defiendes = this.partida.config.equipoJugador === 1; // el jugador guarnece la fortaleza y el bot la asalta
     this.nivel = this.defiendes ? NIVELES_ASALTO.normal : NIVELES_ASALTO[dif] || NIVELES_ASALTO.normal;
     const fs = this.agregarSistema('fortaleza', new FortalezaSystem(m, this.nivel));
-    fs.guarnecer(m.equipos[1].raza, this.nivel.adarves);
+    if (!this.defiendes) fs.guarnecer(m.equipos[1].raza, this.nivel.adarves); // defendiendo, los arqueros del muro los pones tú
     // la guarnición espera dentro, a la defensiva (vuelve a su puesto si se aleja)
     if (!this.defiendes) for (const f of m.formaciones) if (f.equipo === 1 && !f.fija) f.postura = 'defensiva';
   }

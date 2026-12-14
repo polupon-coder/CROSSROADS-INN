@@ -826,3 +826,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .etiqueta-plaza { position: absolute; left: 0; top: 0; width: 90px; height: 9px; margin: -5px 0 0 -45px; background: rgba(20,14,9,.85); border: 1px solid var(--oro, #d9b26a); border-radius: 2px; pointer-events: none; }
 .etiqueta-plaza i { display: block; height: 100%; background: var(--oro, #d9b26a); }
 .etiqueta-plaza.disputa i { background: #c0503a; }
+.btn-adarve { position: absolute; left: 0; top: 0; margin: -17px 0 0 -40px; width: 80px; height: 34px; display: flex; align-items: center; justify-content: center; gap: 5px;
+  background: rgba(16,26,48,.94); color: var(--oro, #d9b26a); border: 2px solid var(--oro, #d9b26a); border-radius: 6px; font-family: inherit; font-weight: 700; font-size: 14px; line-height: 1; cursor: pointer; pointer-events: auto; z-index: 3; }
+.btn-adarve:active { background: var(--oro, #d9b26a); color: #101a30; }
+.flecha-adarve { font-size: 11px; }
