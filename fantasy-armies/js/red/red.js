@@ -23,10 +23,10 @@ export class Red {
       let ws;
       try { ws = new WebSocket(direccionServidor()); } catch (e) { return mal(e); }
       const t = setTimeout(() => { ws.close(); mal(new Error('El servidor no responde.')); }, 9000);
-      ws.onopen = () => { clearTimeout(t); this.ws = ws; ok(this); };
+      ws.onopen = () => { clearTimeout(t); this.ws = ws; clearInterval(this.latido); this.latido = setInterval(() => this.enviar({ t: 'ping' }), 30000); ok(this); };
       ws.onerror = () => { clearTimeout(t); mal(new Error('No se pudo conectar con el servidor de partidas en línea.')); };
-      ws.onclose = () => { this.ws = null; this.emitir('cerrada', {}); };
-      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (er) { return; } this.emitir(m.t, m); };
+      ws.onclose = () => { clearInterval(this.latido); this.ws = null; this.emitir('cerrada', {}); };
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (er) { return; } if (m.t === 'pong') return; this.emitir(m.t, m); };
     });
   }
   enviar(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }

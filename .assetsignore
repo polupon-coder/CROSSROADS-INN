@@ -1,0 +1,9 @@
+.git
+.wrangler
+.gitignore
+cloudflare
+wrangler.jsonc
+render.yaml
+node_modules
+fantasy-armies/servidor.js
+fantasy-armies/package.json

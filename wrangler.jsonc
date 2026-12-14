@@ -1,0 +1,16 @@
+// Despliegue en Cloudflare Workers (plan gratuito).
+// Cloudflare → Workers & Pages → Crear → Importar un repositorio → este repositorio, rama main.
+// Comando de despliegue: npx wrangler deploy (el que propone por defecto). Sin comando de compilación.
+{
+  "name": "crossroads-inn",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/fantasy-armies/ws", "/ws"]
+  },
+  "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Salas" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salas"] }],
+  "observability": { "enabled": false }
+}

@@ -21,6 +21,13 @@ del navegador y se cambia con el botón ES | EN.
 BOSQUE ENCANTADO está en la carpeta [`bosque-encantado/`](bosque-encantado/README.md),
 con su propio servidor (servicio web de Render con «Root Directory» = `bosque-encantado`).
 
+## Cloudflare (plan gratuito, sin límite de ancho de banda)
+
+El portal, BLACK CITY y FANTASY ARMIES (con sus partidas en línea) se publican también como un Worker
+de Cloudflare: `wrangler.jsonc` en la raíz y `cloudflare/worker.js` (enlace de salas con un Durable Object).
+Cloudflare → Workers & Pages → Crear → Importar un repositorio → este repositorio, rama `main`,
+comando de despliegue `npx wrangler deploy`. Cada push a `main` se publica solo.
+
 ## Añadir o cambiar un juego
 
 Todo está en la lista `JUEGOS` al principio del código de `index.html`:
