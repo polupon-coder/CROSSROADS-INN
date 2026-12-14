@@ -1,6 +1,6 @@
 # Crossroads Inn · Posada del Cruce
 
-**Dirección del portal: https://crossroads-inn-upa3.onrender.com**
+**Dirección del portal: https://crossroads-inn.polupon.workers.dev**
 
 Portal con todos los juegos: cada tarjeta lleva a su juego publicado en Render.
 Es una página estática (sin servidor), en español e inglés: sale en el idioma

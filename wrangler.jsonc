@@ -3,6 +3,8 @@
 // Comando de despliegue: npx wrangler deploy (el que propone por defecto). Sin comando de compilación.
 {
   "name": "crossroads-inn",
+  "workers_dev": true,
+  "preview_urls": false,
   "main": "cloudflare/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": {

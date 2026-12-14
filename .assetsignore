@@ -7,3 +7,10 @@ render.yaml
 node_modules
 fantasy-armies/servidor.js
 fantasy-armies/package.json
+bosque-encantado/servidor.js
+bosque-encantado/motor.js
+bosque-encantado/herramientas
+bosque-encantado/test
+bosque-encantado/package.json
+fantasy-armies/test
+fantasy-armies/herramientas
