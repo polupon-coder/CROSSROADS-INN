@@ -18,6 +18,8 @@ export function prepararFortaleza(d) {
   F.poly = d.poly || (I ? [[I.x, I.z], [I.x + I.w, I.z], [I.x + I.w, I.z + I.h], [I.x, I.z + I.h]] : []);
   F.centro = F.poly.length ? { x: F.poly.reduce((a, p) => a + p[0], 0) / F.poly.length, z: F.poly.reduce((a, p) => a + p[1], 0) / F.poly.length } : { x: d.plaza.x, z: d.plaza.z };
   if (d.centro) F.centro = d.centro;
+  // la bandera (y su plaza de captura) justo delante de la portada del torreón, que mira al sur (+z)
+  if (F.plaza && F.homenaje) { const H = F.homenaje, r = 5; F.plaza = { x: H.x, z: H.z + H.d / 2 + 9, r }; } // radio pequeño: hay que llegar hasta el mástil
   F.estructuras = [...F.muros, ...F.torres, ...F.puertas];
   F.porId = Object.fromEntries(F.estructuras.map(e => [e.id, e]));
   for (const e of F.estructuras) e.roto = false;

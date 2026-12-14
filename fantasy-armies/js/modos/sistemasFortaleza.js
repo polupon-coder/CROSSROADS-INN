@@ -6,7 +6,7 @@ const VIDA = { muro: 2600, torre: 3200, puerta: 1500, principal: 2100 };
 // cuánto daño hace cada cosa a la piedra (multiplica el ataque normal)
 const CONTRA_PIEDRA = { bala: 6, magia: 2.2 };
 const ALCANCE_TORRE = 28, CADENCIA_TORRE = 1.7, ALCANCE_AVANZADA = 22;
-export const TIEMPO_TOMA = 25; // segundos en la plaza sin defensores para tomar la fortaleza
+export const TIEMPO_TOMA = 3; // segundos junto a la bandera, sin defensores, para capturarla
 
 export class FortalezaSystem {
   // nivel: { vida, torre (daño de las torres), adarves (tramos con arqueros) }
@@ -64,7 +64,63 @@ export class FortalezaSystem {
     }
     return this._tram;
   }
-  ocupante(e) { return this.mundo.formaciones.find(f => f.viva && f.fija && f.puestoMuro === e.id) || null; }
+  ocupante(e) { return this.mundo.formaciones.find(f => f.viva && f.fija && !f.asalto && f.puestoMuro === e.id) || null; }
+  tramoDe(f) { return f.puestoMuro != null ? this.F.estructuras.find(q => q.id === f.puestoMuro) || null : null; }
+  // enemigos de 'equipo' sobre el adarve del tramo e
+  enemigosEn(e, equipo) { return this.mundo.formaciones.filter(g => g.viva && g.fija && g.puestoMuro === e.id && g.equipo !== equipo); }
+  // infantería y lanceros suben por la escalera interior a pelear en el adarve
+  puedeEscalar(f) { return !!f && f.viva && (f.cat === 'infanteria' || f.cat === 'lanceros'); }
+  asaltar(f, g) {
+    if (!this.puedeEscalar(f) || !g || !g.fija) return false;
+    const e = this.tramoDe(g); if (!e || e.roto || !e.escalera || !e.pie) return false;
+    const m = this.mundo, M = m.mapa;
+    if (f.fija) { if (f.puestoMuro === e.id) { f.orden = { tipo: 'atacar', objetivo: g }; for (const s of f.miembros) s.reobj = 0; return true; } this.bajar(f); }
+    const a = M.regionDe(f.centro.x, f.centro.z), b = M.regionDe(e.pie.x, e.pie.z);
+    if (a >= 0 && b >= 0 && a !== b) return false; // no hay paso hasta el pie de la escalera
+    m._iniciarOrden(f, { tipo: 'mover', x: e.pie.x, z: e.pie.z, dir: angFuera(this.F, e) + Math.PI });
+    if (f.orden) f.orden.asalto = e;
+    f.vaAsalto = e;
+    if (Math.hypot(f.centro.x - e.pie.x, f.centro.z - e.pie.z) < 5.5) this.escalar(f, e);
+    return true;
+  }
+  // sube por la escalera: aparecen en lo alto del tramo, listos para pelear a lo largo del adarve
+  escalar(f, e) {
+    const m = this.mundo, F = this.F, es = e.escalera;
+    f.antes = { cols: f.cols, forma: f.forma, postura: f.postura };
+    f.fija = true; f.asalto = true; f.puestoMuro = e.id; f.vaAsalto = null; f.orden = null; f.cola = []; f.calma = 0;
+    f.yFija = m.mapa.altura(e.x, e.z) + F.alto - 0.35;
+    const dir = angFuera(F, e), L = e.largo / 2 - 0.6, w = F.grosor / 2 - 0.45;
+    const tTop = Math.max(-L, Math.min(L, es.tc - es.sg * es.run / 2));
+    f.pos = { x: e.x, z: e.z }; f.puesto = { x: e.x, z: e.z, dir }; f.dir = f.dirObjetivo = dir;
+    let k = 0;
+    for (const s of f.miembros) if (s.vivo) {
+      const t = Math.max(-L, Math.min(L, tTop + es.sg * Math.floor(k / 2) * 0.9)), o = (k % 2 ? 1 : -1) * w * 0.6;
+      s.x = e.x + es.ux * t + es.nx * o; s.z = e.z + es.uz * t + es.nz * o; s.y = f.yFija; s.objetivo = null; s.reobj = 0; s.desvio = null; k++;
+    }
+    m.emit('adarve', { f, e, sube: true });
+  }
+  // lleva al soldado (que pelea en el adarve) hacia (tx, tz) sin salirse del camino de ronda
+  pasoMuro(s, tx, tz, dt) {
+    const f = s.f, e = this.tramoDe(f); if (!e || !e.escalera) return;
+    const es = e.escalera, F = this.F, m = this.mundo;
+    let vx = 0, vz = 0;
+    const dx = tx - s.x, dz = tz - s.z, d = Math.hypot(dx, dz), v = f.s.vel * f.mods.vel * 0.85;
+    if (d > 0.15) { const k = Math.min(v, d * 2.5) / d; vx = dx * k; vz = dz * k; }
+    m.rejilla.cerca(s.x, s.z, 1.8, o => {
+      if (o === s || !o.vivo || !o.f.fija || o.f.puestoMuro !== f.puestoMuro) return;
+      const rx = s.x - o.x, rz = s.z - o.z, dd = Math.hypot(rx, rz), min = f.s.radio + o.f.s.radio;
+      if (dd < min && dd > 1e-4) { const em = (min - dd) / min * 5; vx += rx / dd * em; vz += rz / dd * em; }
+      else if (dd <= 1e-4) { vx += m.rand() - 0.5; vz += m.rand() - 0.5; }
+    });
+    let x = s.x + vx * dt, z = s.z + vz * dt;
+    const L = e.largo / 2 - 0.5, w = F.grosor / 2 - 0.4;
+    let t = (x - e.x) * es.ux + (z - e.z) * es.uz, o = (x - e.x) * es.nx + (z - e.z) * es.nz;
+    t = Math.max(-L, Math.min(L, t)); o = Math.max(-w, Math.min(w, o));
+    x = e.x + es.ux * t + es.nx * o; z = e.z + es.uz * t + es.nz * o;
+    s.rapidez = Math.hypot(x - s.x, z - s.z) / dt;
+    if (s.rapidez > 0.4) s.ang = Math.atan2(x - s.x, z - s.z);
+    s.x = x; s.z = z; s.y = f.yFija;
+  }
   libre(e) { return !e.roto && !!e.escalera && !this.ocupante(e); }
   puedeSubir(f) { return !!f && f.viva && f.equipo === this.defensor && f.esDistancia && f.cat !== 'artilleria' && !f.esGeneral && !f.prefijada; }
   // sube una formación de tiradores al adarve del tramo e (mirando hacia fuera)
@@ -87,6 +143,7 @@ export class FortalezaSystem {
     const m = this.mundo, e = this.F.estructuras.find(q => q.id === f.puestoMuro);
     const p = e && e.pie ? e.pie : m.mapa.puntoLibre(f.centro.x, f.centro.z), dir = e ? angFuera(this.F, e) + Math.PI : f.dir;
     const a = f.antes || {};
+    f.asalto = false; f.calma = 0;
     f.fija = false; f.puestoMuro = null; f.yFija = null; f.antes = null;
     f.cols = a.cols || f.s.cols; f.forma = a.forma || 'linea'; f.postura = a.postura || 'agresiva';
     f.colocar(p.x, p.z, dir);
@@ -138,8 +195,8 @@ export class FortalezaSystem {
       this.danar(e, danio * CONTRA_PIEDRA[tipo] * (1 - 0.5 * d / r) * (this.mundo.fuerza ? this.mundo.fuerza[equipo] ?? 1 : 1), tipo);
     }
   }
-  // Qué puede golpear cuerpo a cuerpo cada tropa: todos las puertas; los colosos también muros y torres
-  golpeable(f, e) { return e.tipo === 'puerta' || f.cat === 'colosos'; }
+  // Todas las tropas pueden golpear la piedra (las puertas ceden antes; los colosos derriban muros y torres)
+  golpeable(f, e) { return true; }
 
   alPaso(dt) {
     const m = this.mundo, F = this.F;
@@ -151,15 +208,36 @@ export class FortalezaSystem {
       if (d < 5.5 || (!f.orden && d < 10)) this.subir(f, e);
       else if (!f.orden || f.orden.adarve !== e) f.vaAdarve = null;
     }
+    // infantes camino de una escalera para asaltar el adarve
+    for (const f of m.formaciones) {
+      const e = f.vaAsalto; if (!e) continue;
+      if (!f.viva || f.fija || e.roto || !this.enemigosEn(e, f.equipo).length) { f.vaAsalto = null; continue; }
+      const d = Math.hypot(f.centro.x - e.pie.x, f.centro.z - e.pie.z);
+      if (d < 5.5 || (!f.orden && d < 10)) this.escalar(f, e);
+      else if (!f.orden || f.orden.asalto !== e) f.vaAsalto = null;
+    }
+    // en el adarve sin nadie con quien pelear: bajan por la escalera
+    for (const f of m.formaciones) {
+      if (!f.viva || !f.fija || !f.asalto) continue;
+      const e = this.tramoDe(f);
+      if (e && !e.roto && this.enemigosEn(e, f.equipo).length) f.calma = 0;
+      else if ((f.calma = (f.calma || 0) + dt) > 1.5) this.bajar(f);
+    }
     // ---- sitiadores golpeando y batiendo la piedra ----
     for (const f of m.formaciones) {
       if (f.equipo !== this.atacante || !f.viva) continue;
       const o = f.orden, elegida = o && o.tipo === 'asedio' && !o.est.roto ? o.est : null;
-      const tiro = f.cat === 'artilleria' || f.cat === 'arcanistas';
-      if (f.s.tipo !== 'cac' && !tiro) continue; // las flechas no hacen nada a la piedra
+      if (f.fija) continue;
+      const tiro = f.cat === 'artilleria' || f.cat === 'arcanistas' || f.s.tipo === 'magia' || f.s.tipo === 'canon';
+      const flechas = !tiro && f.s.tipo !== 'cac';
       for (const s of f.miembros) {
         if (!s.vivo || s.cd > 0) continue;
-        if (tiro) {
+        if (flechas) {
+          // los arqueros tiran a la piedra si se les manda, o si no tienen a nadie a tiro y están quietos
+          if (!elegida && (s.objetivo || f.movimiento || f.enemigosCerca.length)) continue;
+          const e = elegida && distEstructura(elegida, s.x, s.z, F) <= f.s.alc ? elegida : !elegida ? this.masCercana(s, f.s.alc * 0.8, () => true, true) : null;
+          if (e) this.flechazo(s, e);
+        } else if (tiro) {
           if (s.objetivo && !elegida) continue; // ya dispara a tropas
           const e = elegida && distEstructura(elegida, s.x, s.z, F) <= f.s.alc ? elegida : this.masCercana(s, f.s.alc, () => true, true);
           if (e) this.batir(s, e);
@@ -213,6 +291,7 @@ export class FortalezaSystem {
     const m = this.mundo, f = s.f, st = f.s;
     let atk = st.atk * f.mods.atk * (st.mecanica ? f.mods.atkMec : 1) * (st.golpes || 1);
     if (f.cat === 'colosos') atk *= e.tipo === 'puerta' ? 2 : 1.4;
+    else if (e.tipo !== 'puerta') atk *= 0.35; // la piedra aguanta mucho más que la madera
     if (f.cat === 'caballeria') atk *= 0.5; // los caballos no derriban puertas
     if (m.fuerza) atk *= m.fuerza[f.equipo] ?? 1;
     s.ang = Math.atan2(e.x - s.x, e.z - s.z);
@@ -231,6 +310,18 @@ export class FortalezaSystem {
     if (st.tipo === 'canon') m.proyectiles.push({ tipo: 'bala', de: s, x0: s.x, z0: s.z, y0: s.y + 1.4, x1, z1, y1, t: 0, dur: d / 30 + 0.6, arco: d * 0.3, danio: st.atk * f.mods.atk * f.mods.atkMec, area: st.area, equipo: f.equipo, raza: f.raza });
     else m.proyectiles.push({ tipo: 'magia', de: s, x0: s.x, z0: s.z, y0: s.y + 1.6, x1, z1, y1, t: 0, dur: d / 22 + 0.1, arco: d * 0.05, danio: st.atk * f.mods.atk * f.mods.atkDist, area: st.area, perfora: st.perfora, equipo: f.equipo, raza: f.raza });
     m.emit('disparo', { m: s, tipo: st.tipo === 'canon' ? 'bala' : 'magia' });
+  }
+  // flecha contra la piedra: poco daño, pero todo suma
+  flechazo(s, e) {
+    const m = this.mundo, f = s.f, st = f.s;
+    const dx = s.x - e.x, dz = s.z - e.z, l = Math.hypot(dx, dz) || 1, dd = distEstructura(e, s.x, s.z, this.F);
+    const a = m.rand() * Math.PI * 2, err = m.rand() * 1.2;
+    const x1 = e.x + dx / l * (l - dd) * 0.7 + Math.cos(a) * err, z1 = e.z + dz / l * (l - dd) * 0.7 + Math.sin(a) * err;
+    const d = Math.hypot(x1 - s.x, z1 - s.z), y1 = m.mapa.altura(x1, z1) + this.F.alto * (0.4 + m.rand() * 0.5);
+    s.ang = Math.atan2(x1 - s.x, z1 - s.z); s.cd = st.cad * (0.9 + m.rand() * 0.2); s.golpe = 1; f.ultimoDisparo = m.t;
+    const danio = st.atk * f.mods.atk * f.mods.atkDist * 0.12 * (m.fuerza ? m.fuerza[f.equipo] ?? 1 : 1);
+    m.proyectiles.push({ tipo: 'flecha', de: s, obj: null, est: e, danioEst: danio, x0: s.x, z0: s.z, y0: s.y + 1.4, x1, z1, y1, t: 0, dur: (d / 34 + 0.15) * 1.15, arco: d * 0.28, danio: 0, equipo: f.equipo, raza: f.raza });
+    m.emit('disparo', { m: s, tipo: 'flecha' });
   }
   dispararTorre(t, obj) {
     const m = this.mundo, y0 = m.mapa.altura(t.x, t.z) + (t.avanzada ? 9 : this.F.alto + 3.5);

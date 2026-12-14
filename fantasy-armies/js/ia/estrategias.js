@@ -201,7 +201,7 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
     const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F;
     const tropas = ia.tropas.filter(f => !f.fija);
     if (!tropas.length) return;
-    const enem = ia.enemigas, dentro = enem.filter(g => fs.dentro(g.centro.x, g.centro.z));
+    const enem = ia.enemigas, dentro = enem.filter(g => !g.fija && fs.dentro(g.centro.x, g.centro.z));
     const cx = F.centro.x, cz = F.centro.z, expuestos = new Set(fs.expuestos());
     const haciaDentro = (x, z, d) => { const dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz) || 1; return M.puntoLibre(x + dx / l * d, z + dz / l * d); };
     // aberturas: puertas derribadas y brechas (las que dan al campo)
@@ -212,6 +212,24 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
     const cerca = F.muros.filter(e => expuestos.has(e) && !e.roto).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z))[0] || principal;
     const tiradores = tropas.filter(f => f.esDistancia); let choque = tropas.filter(f => !f.esDistancia);
     const dirA = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
+    // guardia de la bandera: un cuerpo a cuerpo no se separa nunca de ella (se captura en pocos segundos)
+    const P = F.plaza;
+    if (!this.guardia || !this.guardia.viva || this.guardia.fija) this.guardia = choque.length >= 2 ? (choque.find(f => f.cat === 'lanceros') || choque.find(f => f.cat === 'infanteria') || choque[choque.length - 1]) : null;
+    const G = this.guardia;
+    if (G) {
+      choque = choque.filter(f => f !== G);
+      const g = enem.filter(x => !x.fija && m.alcanzable(G, x, true) && ia.dist(x.centro, P) < P.r + 10).sort((a, b) => ia.dist(a.centro, P) - ia.dist(b.centro, P))[0];
+      if (g) ia.atacar(G, g); else { const q = M.puntoLibre(P.x, P.z - P.r * 0.4); ia.mover(G, q.x, q.z, dirA(q, foco)); }
+    }
+    // 0) asaltantes en el adarve: la infantería y los lanceros más cercanos suben por la escalera a echarlos
+    const arriba = enem.filter(g => g.fija && g.asalto);
+    for (const g of arriba) {
+      const e = fs.tramoDe(g); if (!e || !e.pie) continue;
+      const ya = choque.filter(f => f.vaAsalto === e);
+      const f = ya[0] || choque.filter(f => fs.puedeEscalar(f) && !f.vaAsalto).sort((a, b) => ia.dist(a.centro, e.pie) - ia.dist(b.centro, e.pie))[0];
+      if (!f) continue;
+      ia.atacar(f, g); choque = choque.filter(x => x !== f);
+    }
     // 1) enemigos dentro: todo el cuerpo a cuerpo a por ellos; los tiradores disparan desde donde estén
     if (dentro.length) {
       for (const f of choque) { const g = ia.mejorObjetivo(f, dentro); if (g) ia.atacar(f, g); }
@@ -307,7 +325,22 @@ export class EstrategiaAsaltante extends EstrategiaAniquilacion {
     const cerca = (f, r) => moviles.filter(g => m.alcanzable(f, g) && ia.dist(g.centro, f.centro) < r);
     const disparar = f => { const g = visibles.filter(x => m.alcanzable(f, x) && ia.dist(x.centro, f.centro) < f.s.alc * 1.05).sort((a, b) => ia.dist(a.centro, f.centro) - ia.dist(b.centro, f.centro))[0]; if (g) { ia.atacar(f, g); return true; } return false; };
     if (abierto) { // dentro: a por la guarnición y a la plaza
+      // los arqueros del adarve: parte de la infantería y los lanceros suben por las escaleras interiores a por ellos
+      const muros = visibles.filter(g => g.fija && !g.asalto && (e => e && !e.roto && e.pie)(fs.tramoDe(g)));
+      const escala = new Set();
+      if (muros.length) {
+        const aptos = tropas.filter(f => fs.puedeEscalar(f) && !cerca(f, 12).length);
+        let cupo = Math.ceil(aptos.length / 2);
+        for (const g of muros) {
+          if (cupo <= 0) break;
+          const e = fs.tramoDe(g), libres = aptos.filter(f => !escala.has(f));
+          const f = libres.find(f => f.vaAsalto === e) || libres.sort((a, b) => ia.dist(a.centro, e.pie) - ia.dist(b.centro, e.pie))[0];
+          if (!f) break;
+          escala.add(f); cupo--; ia.atacar(f, g);
+        }
+      }
       tropas.forEach((f, k) => {
+        if (escala.has(f)) return;
         if (f.esDistancia && disparar(f)) return;
         const g = ia.mejorObjetivo(f, cerca(f, f.esDistancia ? 10 : 28));
         if (g) { ia.atacar(f, g); return; }

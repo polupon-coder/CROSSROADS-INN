@@ -97,6 +97,7 @@ export class IA {
   atacar(f, g) {
     const o = f.orden;
     if (o && o.tipo === 'atacar' && o.objetivo === g) return;
+    if (f.vaAsalto && g.fija && this.mundo.adarve && this.mundo.adarve.tramoDe(g) === f.vaAsalto) return; // ya va escaleras arriba
     this.mundo.ordenar(f, { tipo: 'atacar', objetivo: g });
   }
   detener(f) { if (f.orden) this.mundo.ordenar(f, { tipo: 'detener' }); }

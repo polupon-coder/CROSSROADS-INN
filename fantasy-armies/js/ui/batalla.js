@@ -382,7 +382,7 @@ export class Batalla {
       } else if (est.fortaleza) {
         const F = est.fortaleza, pr = F.puertas.find(p => p.principal) || F.puertas[0];
         const toma = Math.round(F.toma / F.total * 100);
-        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.estandarte) }), h('span', { class: toma ? 'bien' : '' }, `${tr('plaza')} ${toma}%`)),
+        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.estandarte) }), h('span', { class: toma ? 'bien' : '' }, `${tr('bandera')} ${toma}%`)),
           h('span', { class: 'vs' }, tr('asalto')),
           h('div', { class: 'lado rival' }, h('img', { src: ui(r1.estandarte) }), h('span', {}, `${tr('puerta')} ${pr.roto ? '†' : Math.ceil(pr.hp / pr.hpMax * 100) + '%'} · ${F.torres}/${F.nTorres}`)));
       } else if (est.generales) {
@@ -812,7 +812,7 @@ export class Batalla {
       if (Math.random() < 0.35) { this.escena.chispas(s.x + Math.sin(s.ang) * 1.2, s.y + 1.2, s.z + Math.cos(s.ang) * 1.2, e.tipo === 'puerta' ? 0xb08a5a : 0xcfc4ae, 3, 3, 0.3, 0.4); sonido('golpe', vol(s.x, s.z) * 0.6); }
     });
     m.on('disparoTorre', ({ t }) => { if (Math.random() < 0.5) sonido('flecha', vol(t.x, t.z) * 0.6); });
-    m.on('plaza', () => { this.aviso('Tus tropas entran en la plaza del torreón', 'bueno', 'ico_fortaleza'); sonido('cuerno'); });
+    m.on('plaza', () => { const def = this.mundo.adarve && this.equipo === this.mundo.adarve.defensor; this.aviso(tr(def ? 'El enemigo rodea tu bandera' : 'Tus tropas rodean la bandera'), def ? 'malo' : 'bueno', 'ico_fortaleza'); sonido('cuerno'); });
   }
 
   fin(r) {
@@ -1519,6 +1519,41 @@ export class Batalla {
       // barras de vida de murallas, torres y puertas (solo cuando se les hace daño)
       this.barrasPiedra = new Map(F.estructuras.map(e => { const b = h('div', { class: 'barra-piedra' + (e.tipo === 'puerta' ? ' puerta' : '') }, h('i')); this.capaEtiquetas.append(b); return [e, b]; }));
       this.etiqPlaza = h('div', { class: 'etiqueta-plaza' }, h('i')); this.capaEtiquetas.append(this.etiqPlaza);
+      this.construirBandera(P, y - 0.18);
+    }
+  }
+  // bandera del torreón: la del defensor baja y la del asaltante sube a medida que se captura
+  construirBandera(P, y0) {
+    const m = this.mundo, A = m.adarve, H = 11;
+    const g = new THREE.Group(); g.position.set(P.x, y0, P.z); this.marcas.add(g);
+    const mat = c => new THREE.MeshLambertMaterial({ color: c });
+    const palo = new THREE.Mesh(new THREE.BoxGeometry(0.24, H, 0.24), mat(0x4a3524)); palo.position.y = H / 2; g.add(palo);
+    const pie = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.3), mat(0x6d6557)); pie.position.y = 0.25; g.add(pie);
+    const remate = new THREE.Mesh(new THREE.OctahedronGeometry(0.32), mat(0xffd36a)); remate.position.y = H + 0.25; g.add(remate);
+    const pano = equipo => {
+      const r = RAZA[m.equipos[equipo].raza], cv = document.createElement('canvas'); cv.width = 128; cv.height = 80;
+      const x = cv.getContext('2d'); x.fillStyle = r.color; x.fillRect(0, 0, 128, 80);
+      x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 52, 128, 28);
+      x.strokeStyle = '#ffd36a'; x.lineWidth = 6; x.strokeRect(3, 3, 122, 74);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const geo = new THREE.PlaneGeometry(3, 1.9, 10, 2); geo.translate(1.5 + 0.12, -0.95, 0);
+      const me = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+      me.userData.x0 = Float32Array.from(geo.attributes.position.array); g.add(me); return me;
+    };
+    const def = A ? A.defensor : 1;
+    this.bandera = { g, H, def: pano(def), at: pano(1 - def) };
+    this.bandera.at.visible = false; this.bandera.at.rotation.y = Math.PI; // al otro lado del mástil
+  }
+  ondearBandera(k, t) {
+    const B = this.bandera; if (!B) return;
+    const arriba = B.H - 0.1, abajo = 2.3;
+    B.def.position.y = arriba - (arriba - abajo) * k;
+    B.at.position.y = abajo + (arriba - abajo) * k; B.at.visible = k > 0.01;
+    for (const [me, f] of [[B.def, 0], [B.at, 1.7]]) {
+      if (!me.visible) continue;
+      const p = me.geometry.attributes.position, x0 = me.userData.x0;
+      for (let i = 0; i < p.count; i++) { const x = x0[i * 3]; p.array[i * 3 + 2] = Math.sin(t * 4.2 + f - x * 1.6) * 0.16 * x; }
+      p.needsUpdate = true;
     }
   }
   actualizarMarcasModo() {
@@ -1537,6 +1572,7 @@ export class Batalla {
       const P = F.plaza, k = fs.toma / TIEMPO_TOMA, pr = this.escena.proyectar(P.x, m.mapa.altura(P.x, P.z) + 3, P.z);
       this.anilloPlaza.material.opacity = fs.toma > 0 ? 0.6 + 0.4 * Math.sin(t * 6) : 0.75;
       this.rellenoPlaza.material.opacity = 0.08 + 0.4 * k;
+      this.ondearBandera(k, t);
       const verP = fs.toma > 0 && pr.visible;
       this.etiqPlaza.style.display = verP ? '' : 'none';
       if (verP) { this.etiqPlaza.style.transform = `translate(${pr.x | 0}px, ${pr.y | 0}px)`; this.etiqPlaza.firstChild.style.width = (k * 100).toFixed(1) + '%'; this.etiqPlaza.classList.toggle('disputa', fs.disputa); }

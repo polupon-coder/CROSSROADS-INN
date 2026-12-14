@@ -16,9 +16,9 @@ export class AsaltoFortaleza extends GameMode {
   static nombre = 'Asalto a la fortaleza';
   static nombreIngles = 'Fortress Assault';
   static descripcion = 'Elige tu ejército y asalta la fortaleza de una raza: foso, murallas con arqueros, torres de defensa, puertas que derribar, una ciudad interior y su guarnición.';
-  static frase = 'Derriba sus puertas y toma la plaza del torreón.';
+  static frase = 'Derriba sus puertas y captura la bandera del torreón.';
   static resumen = 'Prima el asedio: artillería y colosos contra la piedra, infantería contra las puertas.';
-  static victoria = ['Mantener tropas en la plaza del torreón, sin defensores en ella, durante ' + TIEMPO_TOMA + ' segundos.', 'Eliminar a toda la guarnición (los arqueros de las murallas no cuentan).', 'Si tu ejército cae o se agota el tiempo, la fortaleza resiste.'];
+  static victoria = ['Capturar la bandera del torreón: llegar hasta ella y aguantar ' + TIEMPO_TOMA + ' segundos sin defensores al lado.', 'Eliminar a toda la guarnición (los arqueros de las murallas no cuentan).', 'Si tu ejército cae o se agota el tiempo, la fortaleza resiste.'];
   static usaBase = false;
   static asalto = true;
   static soloBots = true;
@@ -37,7 +37,7 @@ export class AsaltoFortaleza extends GameMode {
   }
   configurarVictoria(vcs) {
     const fs = this.sistemas.fortaleza, m = this.mundo, d = this.defiendes;
-    vcs.agregarCondicion('toma', () => fs.toma >= TIEMPO_TOMA ? { ganador: 0, motivo: d ? 'El enemigo ha tomado la fortaleza.' : '¡Has tomado la fortaleza!' } : null);
+    vcs.agregarCondicion('toma', () => fs.toma >= TIEMPO_TOMA ? { ganador: 0, motivo: d ? 'El enemigo ha capturado tu bandera.' : '¡Has capturado la bandera!' } : null);
     vcs.agregarCondicion('guarnicion', () => !m.formaciones.some(f => f.equipo === 1 && f.viva && !f.prefijada) ? { ganador: 0, motivo: d ? 'Tu guarnición ha caído.' : '¡La guarnición ha caído!' } : null);
     vcs.agregarCondicion('asaltantes', () => !m.formaciones.some(f => f.equipo === 0 && f.viva) ? { ganador: 1, motivo: d ? '¡El asalto se ha estrellado contra tus murallas!' : 'Tu ejército ha caído ante las murallas.' } : null);
     vcs.agregarDesempate('resiste', () => ({ ganador: 1, motivo: d ? '¡Tiempo agotado: tu fortaleza ha resistido el asedio!' : 'Tiempo agotado: la fortaleza ha resistido el asedio.' }));

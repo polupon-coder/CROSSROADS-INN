@@ -295,6 +295,7 @@ export class Mapa {
     m.estiloPuente = d.estiloPuente || null; m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.daninoBorde = d.daninoBorde || null; // manchas dañinas solo a menos de estos metros del borde
     m.fortaleza = d.fortaleza ? prepararFortaleza(d.fortaleza) : null; // mapas de asalto
+    if (m.fortaleza && m.fortaleza.plaza) { const P = m.fortaleza.plaza; m.objetos = m.objetos.filter(o => /puente/.test(o.t) || Math.hypot(o.x - P.x, o.z - P.z) > P.r + 2); } // la bandera, a la vista
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;

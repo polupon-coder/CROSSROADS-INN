@@ -170,6 +170,12 @@ export class Mundo {
       if (orden.tipo === 'adarve' && orden.est.id === f.puestoMuro) return;
       this.adarve.bajar(f);
     }
+    // infantes peleando en el adarve: a por otro de su mismo tramo, o bajan y van a por él
+    if (f.fija && f.asalto && orden.tipo === 'atacar') {
+      const g = orden.objetivo;
+      if (g && g.viva && g.fija && g.puestoMuro === f.puestoMuro) { f.orden = { tipo: 'atacar', objetivo: g }; for (const m of f.miembros) m.reobj = 0; return; }
+      this.adarve.bajar(f);
+    }
     if (f.fija && orden.tipo === 'atacar') { if (orden.objetivo && orden.objetivo.viva && orden.objetivo.equipo !== f.equipo) { f.orden = { tipo: 'atacar', objetivo: orden.objetivo }; for (const m of f.miembros) m.reobj = 0; } return; } // desde el adarve: solo elegir a quién tirar
     if (f.fija && orden.tipo !== 'postura') return; // arqueros de la muralla: no se mueven de su adarve
     if (orden.tipo === 'formacion') { f.forma = orden.forma; if (orden.forma === 'linea') f.cols = f.s.cols; return; }
@@ -200,6 +206,11 @@ export class Mundo {
     }
     if (orden.tipo === 'atacar') {
       if (!orden.objetivo || !orden.objetivo.viva || orden.objetivo.equipo === f.equipo) return;
+      if (orden.objetivo.fija && this.adarve && this.adarve.asaltar(f, orden.objetivo)) return; // infantería y lanceros suben por la escalera
+      if (orden.objetivo.fija && this.adarve && !f.esDistancia && f.equipo === this.adarve.atacante) { // sin paso a la escalera: a golpear su muralla
+        const e = this.adarve.tramoDe(orden.objetivo);
+        if (e && !e.roto) { f.orden = { tipo: 'asedio', est: e, ruta: null, tRuta: -99 }; return; }
+      }
       if (!this.alcanzable(f, orden.objetivo, true)) return; // a los arqueros de la muralla solo se les dispara
       f.orden = { tipo: 'atacar', objetivo: orden.objetivo, ruta: null, tRuta: -99 };
       return;
@@ -378,7 +389,7 @@ export class Mundo {
     m.reobj -= dt;
     if (m.objetivo && (!m.objetivo.vivo)) m.objetivo = null;
     const o = f.orden;
-    if (f.fija) return this.actuarFijo(m, dt);
+    if (f.fija) return f.asalto ? this.actuarMuro(m, dt) : this.actuarFijo(m, dt);
     const combate = ((o && o.tipo === 'atacar') || f.enemigosCerca.length > 0) && !(o && o.tipo === 'asedio' && s.tipo !== 'cac');
     if (combate && (m.reobj <= 0 || !m.objetivo)) {
       m.reobj = 0.6 + this.rand() * 0.5;
@@ -438,7 +449,7 @@ export class Mundo {
     // separación
     const R = s.radio;
     this.rejilla.cerca(m.x, m.z, R + 1.7, o2 => {
-      if (o2 === m) return;
+      if (o2 === m || o2.f.fija) return;
       const rx = m.x - o2.x, rz = m.z - o2.z, dd = Math.hypot(rx, rz), min = R + o2.f.s.radio;
       if (dd < min && dd > 0.0001) {
         const empuje = (min - dd) / min * (o2.f.equipo !== f.equipo ? 6 : 4) * (o2.f.s.masa || 1) / (s.masa || 1);
@@ -478,6 +489,23 @@ export class Mundo {
     } else m.ang = lerpAng(m.ang, f.dir, Math.min(1, dt * 4));
   }
 
+  // Infante en el adarve: avanza por el camino de ronda y golpea a los enemigos de su tramo
+  actuarMuro(m, dt) {
+    const f = m.f, s = f.s;
+    m.y = f.yFija; m.rapidez = 0;
+    if (m.objetivo && (!m.objetivo.vivo || !m.objetivo.f.fija || m.objetivo.f.puestoMuro !== f.puestoMuro)) m.objetivo = null;
+    if ((m.reobj -= dt) <= 0 || !m.objetivo) { m.reobj = 0.4 + this.rand() * 0.4; m.objetivo = this.elegirObjetivo(m); }
+    const obj = m.objetivo;
+    let tx = m.x, tz = m.z;
+    if (obj) {
+      const d = Math.sqrt(dist2(m, obj)), alc = s.alc + s.radio + obj.f.s.radio;
+      if (d > alc * 0.92) { tx = obj.x; tz = obj.z; }
+      if (d <= alc + 0.3 && m.cd <= 0) { this.golpear(m, obj); m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
+    }
+    this.adarve.pasoMuro(m, tx, tz, dt);
+    if (obj) m.ang = ang(obj.x - m.x, obj.z - m.z);
+  }
+
   // ---- asedio: alcance y punto desde el que golpear o batir una estructura ----
   distEstructura(e, x, z) { const F = this.mapa.fortaleza; return F ? distEst(e, x, z, F) : Infinity; }
   alcanceAsedio(f) { return f.esDistancia ? f.s.alc * 0.85 : 2.2 + f.anchura() / 2; }
@@ -506,7 +534,7 @@ export class Mundo {
       const R = f.s.radio;
       this.vistaDe(f);
       this.rejilla.cerca(m.x, m.z, R + 1.7, o => {
-        if (o === m || !o.vivo || o.id < m.id) return;
+        if (o === m || !o.vivo || o.id < m.id || !!o.f.fija !== !!f.fija) return;
         const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz), min = R + o.f.s.radio;
         if (d >= min) return;
         const ux = d > 1e-4 ? dx / d : Math.cos(m.id), uz = d > 1e-4 ? dz / d : Math.sin(m.id);
@@ -535,7 +563,7 @@ export class Mundo {
     this.rejilla.cerca(m.x, m.z, Math.min(r, 38), e => {
       if (e.f.equipo === f.equipo || !e.vivo) return;
       if (!this.esVisible(f.equipo, e.f)) return;
-      if (e.f.fija && s.tipo === 'cac') return;
+      if (s.tipo === 'cac' && (e.f.fija || f.fija) && !(e.f.fija && f.fija && e.f.puestoMuro === f.puestoMuro)) return; // cuerpo a cuerpo: solo en el mismo adarve
       let d = dist2(m, e);
       if (s.minAlc && d < s.minAlc * s.minAlc) return;
       if (pref && e.f !== pref) d *= s.tipo === 'cac' ? 2.2 : 4;
@@ -678,6 +706,7 @@ export class Mundo {
       if (p.t < p.dur) { quedan.push(p); continue; }
       if (p.tipo === 'flecha') {
         if (p.obj && p.obj.vivo) this.aplicarDanio(p.obj, this.danio(p.de, p.obj, p.danio * (this.cubiertoPorCasa(p.x0, p.z0, p.obj) ? 0.45 : 1)), p.de);
+        if (p.est && this.adarve) this.adarve.danar(p.est, p.danioEst, 'flecha');
       } else if (p.tipo === 'cura') {
         this.rejilla.cerca(p.x1, p.z1, p.area, a => { if (a.vivo && a.f.equipo === p.equipo) a.hp = Math.min(a.f.s.hp, a.hp + p.cura * (1 - 0.5 * Math.hypot(a.x - p.x1, a.z - p.z1) / p.area)); });
         this.emit('curacion', { x: p.x1, z: p.z1, area: p.area });
