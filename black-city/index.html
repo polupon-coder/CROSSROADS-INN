@@ -1156,7 +1156,7 @@ district('CT', 'Chinatown', [84, 256, -120, 120], () => {
   block({ D, x0:87, x1:154, z0:51, z1:106, edges:{ n:'row', e:'row' }, opts:base });
   block({ D, x0:166, x1:242, z0:51, z1:106, edges:{ n:'row', w:'row' }, opts:base });
   strip(84, 87, -HZ-FACE, -HZ-ROAD, D); strip(84, 87, HZ+ROAD, HZ+FACE, D);
-  buildRow(1, -106, 106, [[-HZ-ROAD-WALK, -HZ+ROAD+WALK], [-ROAD-WALK, ROAD+WALK], [HZ-ROAD-WALK, HZ+ROAD+WALK]], { ...base, faceX:242 });   // the streets pass through to the shore
+  buildRow(-1, -106, 106, [[-HZ-ROAD-WALK, -HZ+ROAD+WALK], [-ROAD-WALK, ROAD+WALK], [HZ-ROAD-WALK, HZ+ROAD+WALK]], { ...base, faceX:254 });   // the streets pass through to the shore; the row's fronts look out over the quay, its backs against the blocks (no walled-in lane between)
   { // the paifang over the street, just past Little Italy: lacquered columns on stone drums, gilded rings, bracket sets under a two-tier tiled roof with upswept eaves, lanterns and a pair of stone lions
     const gx = 96, gold = new THREE.MeshStandardMaterial({ color:0xb8903a, roughness:0.35, metalness:0.75 }), green = new THREE.MeshStandardMaterial({ color:0x2a4a3a, roughness:0.6 }), lion = new THREE.MeshStandardMaterial({ color:0x8a8478, roughness:0.9 });
     const B = (w, h, d, m, x, y, z, rx = 0) => { const o = mk(new THREE.BoxGeometry(w, h, d), m, x, y, z); o.rotation.x = rx; o.castShadow = true; return o; };
@@ -1181,7 +1181,7 @@ district('CT', 'Chinatown', [84, 256, -120, 120], () => {
   // the pavilion square
   plazaBase(185, 223, -39, -6, 'CTP');   /* the square cut to half: a block either side */
   block({ D, x0:166, x1:185, z0:-39, z1:-6, edges:{ w:'row', e:'row' }, opts:{ ...base, depth:7 } });
-  block({ D, x0:223, x1:242, z0:-39, z1:-6, edges:{ w:'row', e:'row' }, opts:{ ...base, depth:7 } });
+  block({ D, x0:223, x1:242, z0:-39, z1:-6, edges:{ w:'row' }, opts:{ ...base, depth:7 } });   /* fronts on the square only: its back runs solid into the quay row (no blind lane behind) */
   curbLamps(185, 223, 0, 0, 'x', -38.4); curbLamps(185, 223, 0, 0, 'x', -6.6);
   {
     const px = 204, pz = -22.5;
