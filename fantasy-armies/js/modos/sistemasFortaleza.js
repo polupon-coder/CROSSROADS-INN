@@ -82,6 +82,7 @@ export class FortalezaSystem {
     this.mundo.rejilla.cerca(Z.x, Z.z, Z.r, s => { if (s.vivo && s.f.equipo === this.atacante && !s.f.fija && Math.hypot(s.x - Z.x, s.z - Z.z) <= Z.r) n++; });
     return n;
   }
+  aceiteUtil() { return this.enZonaAceite() >= 3; }
   aceite(eq = this.defensor) {
     if (!this.puedeAceite(eq)) return false;
     this.aceiteUsado = true;

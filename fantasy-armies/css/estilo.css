@@ -826,8 +826,13 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .etiqueta-plaza { position: absolute; left: 0; top: 0; width: 90px; height: 9px; margin: -5px 0 0 -45px; background: rgba(20,14,9,.85); border: 1px solid var(--oro, #d9b26a); border-radius: 2px; pointer-events: none; }
 .etiqueta-plaza i { display: block; height: 100%; background: var(--oro, #d9b26a); }
 .etiqueta-plaza.disputa i { background: #c0503a; }
-.btn-adarve, .btn-aceite { position: absolute; left: 0; top: 0; margin: -21px 0 0 -21px; width: 42px; height: 42px; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center;
-  background: rgba(16,26,48,.94); color: var(--oro, #d9b26a); border: 2px solid var(--oro, #d9b26a); font-family: inherit; font-size: 17px; line-height: 1; cursor: pointer; pointer-events: auto; z-index: 3; }
-.btn-adarve:active, .btn-aceite:active { background: var(--oro, #d9b26a); color: #101a30; }
-.btn-aceite { color: #ff9a3c; border-color: #ff9a3c; width: 48px; height: 48px; margin: -24px 0 0 -24px; }
-.btn-aceite.lleno { box-shadow: 0 0 0 4px rgba(255,154,60,.35); }
+.btn-adarve { position: absolute; left: 0; top: 0; margin: -20px 0 0 -20px; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: none; border: none; color: var(--oro, #d9b26a); cursor: pointer; pointer-events: auto; z-index: 3; filter: drop-shadow(0 1px 2px rgba(0,0,0,.85)); }
+.btn-adarve svg { display: block; }
+.btn-adarve:active { color: #fff3c4; }
+.btn-aceite { position: absolute; left: max(14px, env(safe-area-inset-left)); bottom: 14px; width: 52px; height: 52px; border-radius: 50%; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(16,26,48,.94); color: #ff9a3c; border: 2px solid #ff9a3c; cursor: pointer; pointer-events: auto; z-index: 5; }
+.btn-aceite svg { display: block; width: 26px; height: 26px; }
+.btn-aceite:disabled { opacity: .35; filter: grayscale(.7); cursor: default; }
+.btn-aceite:not(:disabled) { box-shadow: 0 0 0 4px rgba(255,154,60,.35); }
+.btn-aceite:not(:disabled):active { background: #ff9a3c; color: #101a30; }

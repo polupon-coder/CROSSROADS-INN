@@ -202,7 +202,7 @@ export class Batalla {
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
-    if (this.vistaFortaleza) { this.vistaFortaleza.actualizar(dt); const A = this.mundo.adarve; this.vistaFortaleza.marcasAdarve(A && this.equipo === A.defensor && [...this.seleccion].some(f => f.equipo === this.equipo && A.puedeSubir(f)), dt); }
+    if (this.vistaFortaleza) { this.vistaFortaleza.actualizar(dt); const A = this.mundo.adarve; this.vistaFortaleza.marcasAdarve(A && this.equipo === A.defensor && !(this.botonesAdarve && this.botonesAdarve.size) && [...this.seleccion].some(f => f.equipo === this.equipo && A.puedeSubir(f)), dt); }
     if (this.partida.fase === 'despliegue') this.actualizarGuiaColocar();
     this.actualizarFlotantes(dt);
     this.actualizarEtiquetas();
@@ -1536,15 +1536,16 @@ export class Batalla {
       this.botonesAdarve = new Map(A && this.equipo === A.defensor ? A.tramosAdarve().map(e => {
         const b = h('button', { class: 'btn-adarve', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
           onclick: ev => { ev.stopPropagation(); const tir = [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)); if (tir.length && this.subirATramo(tir, e, false)) { sonido('orden'); this.firmaSel = null; } } },
-          '▲');
+          );
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 4 L21 19 H3 Z" fill="currentColor"/></svg>';
         b.style.display = 'none'; this.capaEtiquetas.append(b); return [e, b];
       }) : []);
       // defendiendo: aceite hirviendo desde lo alto de la puerta principal (una sola vez)
       if (A && this.equipo === A.defensor) {
         this.btnAceite = h('button', { class: 'btn-aceite', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
-          onclick: ev => { ev.stopPropagation(); if (this.partida.fase === 'batalla' && A.aceite(this.equipo)) this.firmaSel = null; } });
+          onclick: ev => { ev.stopPropagation(); if (this.partida.fase === 'batalla' && A.aceiteUtil() && A.aceite(this.equipo)) this.firmaSel = null; } });
         this.btnAceite.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2c1 4 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1-3 0-6 0-8z" fill="currentColor"/></svg>';
-        this.btnAceite.style.display = 'none'; this.capaEtiquetas.append(this.btnAceite);
+        this.btnAceite.style.display = 'none'; this.capa.append(this.btnAceite); // esquina inferior izquierda
       }
       this.construirBandera(P, y - 0.18);
     }
@@ -1602,10 +1603,10 @@ export class Batalla {
       this.ondearBandera(k, t);
       const A = m.adarve, tir = A && this.botonesAdarve.size ? [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)) : [];
       if (this.btnAceite) {
-        const ok = this.partida.fase === 'batalla' && A.puedeAceite(this.equipo), p = A.principal();
-        const q = ok && this.escena.proyectar(p.x + p.escalera.nx * 1.2, m.mapa.altura(p.x, p.z) + F.alto + 2.6, p.z + p.escalera.nz * 1.2);
-        if (!q || !q.visible) this.btnAceite.style.display = 'none';
-        else { this.btnAceite.style.display = ''; this.btnAceite.style.transform = `translate(${q.x | 0}px, ${q.y | 0}px)`; this.btnAceite.classList.toggle('lleno', A.enZonaAceite() > 0); }
+        const ok = this.partida.fase === 'batalla' && A.puedeAceite(this.equipo);
+        this.btnAceite.style.display = ok ? '' : 'none';
+        // solo se puede usar cuando hay asaltantes bajo la puerta
+        if (ok) this.btnAceite.disabled = !A.aceiteUtil();
       }
       for (const [e, b] of this.botonesAdarve) {
         const suyo = tir.some(f => f.puestoMuro === e.id), ver = tir.length && !e.roto && !suyo && A.libre(e);
