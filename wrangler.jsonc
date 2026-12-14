@@ -7,12 +7,39 @@
   "preview_urls": false,
   "main": "cloudflare/worker.js",
   "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // listados de imágenes y página de MANA (ver cloudflare/preparar.js)
+  "build": { "command": "node cloudflare/preparar.js" },
+  // los servidores de los juegos usan express, socket.io y fs: aquí se cambian por versiones mínimas
+  "alias": {
+    "socket.io": "./cloudflare/compat/socketio.js",
+    "express": "./cloudflare/compat/express.js",
+    "fs": "./cloudflare/compat/fs.js",
+    "node:fs": "./cloudflare/compat/fs.js",
+    "http": "./cloudflare/compat/http.js",
+    "node:http": "./cloudflare/compat/http.js"
+  },
+  "define": { "__dirname": "\"/src\"" },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/fantasy-armies/ws", "/ws"]
+    "run_worker_first": ["/fantasy-armies/ws", "/ws", "/*/socket.io/*", "/*/api/*"]
   },
-  "durable_objects": { "bindings": [{ "name": "SALAS", "class_name": "Salas" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salas"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "SALAS", "class_name": "Salas" },
+      { "name": "PIRATAS", "class_name": "PIRATAS" },
+      { "name": "HEROES", "class_name": "HEROES" },
+      { "name": "ESCUELA", "class_name": "ESCUELA" },
+      { "name": "REGIUM", "class_name": "REGIUM" },
+      { "name": "IMPERIO", "class_name": "IMPERIO" },
+      { "name": "MANA", "class_name": "MANA" },
+      { "name": "BOSQUE", "class_name": "BOSQUE" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Salas"] },
+    { "tag": "v2", "new_sqlite_classes": ["PIRATAS", "HEROES", "ESCUELA", "REGIUM", "IMPERIO", "MANA", "BOSQUE"] }
+  ],
   "observability": { "enabled": false }
 }

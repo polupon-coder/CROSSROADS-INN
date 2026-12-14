@@ -1,0 +1,695 @@
+/* PIRATAS — estilos */
+:root {
+  --ink: #2a1d10;
+  --paper: #f3e6c8;
+  --paper-2: #e8d5a8;
+  --wood: #3b2414;
+  --wood-2: #573620;
+  --wood-3: #7a4d2b;
+  --gold: #d9a43b;
+  --gold-2: #f2c76a;
+  --sea: #1f5f7a;
+  --sea-2: #2b7896;
+  --sea-deep: #143f55;
+  --reef: #3f8a8a;
+  --sand: #d9c08a;
+  --grass: #7f9a4a;
+  --fog: #1b2228;
+  --red: #b5382a;
+  --green: #3f8f4a;
+  --muted: #8a7a5e;
+  --cell: min(calc((100vw - 510px) / 12.4), calc((100vh - 112px) / 12.4), 84px);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 17px;
+  color: var(--paper);
+  background: linear-gradient(#0a060340, #0a060366), url(img/mesa.webp) center / cover fixed #1d120a;
+}
+button { font: inherit; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* ---------- barra superior */
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 14px;
+  /* Franja oscura semitransparente sobre la mesa. */
+  background: #0a0603a6;
+}
+.brand { font-family: 'Pirata One', cursive; font-size: 30px; color: var(--gold-2); letter-spacing: 1px; text-shadow: 0 2px 0 #000; }
+.status { flex: 1; font-size: 16px; color: var(--paper-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-btn {
+  /* Todos iguales: cuadrados, con una letra o un símbolo. */
+  width: 40px; height: 40px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  background: #0003; color: var(--gold-2); border: 1px solid #a8784566; border-radius: 6px;
+  font-family: 'Pirata One', cursive; font-size: 24px; line-height: 1; text-shadow: 0 1px 0 #000;
+}
+.top-btn img { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 1px 0 #000); }
+.top-btn:hover { background: #0006; }
+
+#soundBtn svg { display: block; filter: drop-shadow(0 1px 0 #000); }
+#soundBtn.muted { color: #a08a6a; }
+.room-code { font-family: 'Pirata One', cursive; font-size: 20px; color: var(--gold); letter-spacing: 2px; }
+
+/* ---------- botones */
+.btn {
+  /* Tablón: puntas con clavos a escala y madera del centro recortada, sin estirar. */
+  border: solid transparent; border-width: 0 16px;
+  border-image: url(img/tablon.webp) 0 110 / 0 16px stretch;
+  background: url(img/tablon-centro.webp) center / cover padding-box;
+  color: var(--paper);
+  text-shadow: 0 1px 2px #000;
+  border-radius: 0;
+  padding: 8px 4px;
+  filter: drop-shadow(0 2px 2px #0009);
+  transition: transform .06s, filter .1s;
+}
+.btn.small { border-width: 0 11px; border-image-width: 0 11px; padding: 4px 2px; }
+.btn:hover:not(:disabled) { filter: brightness(1.15) drop-shadow(0 2px 2px #0009); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.red, .btn.green { border: 1px solid #1a0f07; border-image: none; border-radius: 7px; padding: 7px 16px; }
+.btn.gold {
+  /* Cartel de pergamino: bordes rotos a escala, papel del centro estirado (es liso). */
+  border: 12px solid transparent; border-radius: 0;
+  border-image: url(img/cartel.webp) 44 fill / 12px stretch;
+  background: none; color: #2a1606; font-weight: 700; text-shadow: 0 1px 0 #f6e7c4; padding: 2px 10px;
+  filter: drop-shadow(0 2px 2px #0008);
+}
+.btn.gold:hover:not(:disabled) { filter: brightness(1.06) drop-shadow(0 2px 3px #000a); }
+.btn.gold:disabled { opacity: .6; }
+.btn.red { background: linear-gradient(#c6493a, #8d2a1f); }
+.btn.green { background: linear-gradient(#4f9e58, #2e6d36); }
+.btn.small.red, .btn.small.green { padding: 3px 9px; }
+.btn.small.gold { padding: 0 6px; border-width: 9px; border-image-width: 9px; }
+.btn.big { font-size: 20px; padding: 10px 20px; }
+.btn.small { font-size: 14px; padding: 3px 9px; }
+.btn.block { width: 100%; }
+.input {
+  font: inherit; padding: 8px 12px; border-radius: 7px;
+  border: 1px solid var(--wood-3); background: var(--paper); color: var(--ink);
+}
+.error { color: #ff9d8a; min-height: 1.2em; margin: 6px 0 0; }
+
+/* ---------- portada */
+.home { display: grid; place-items: center; min-height: calc(100vh - 52px); padding: 16px; }
+.home-card {
+  width: min(500px, 100%);
+  display: flex; flex-direction: column; gap: 12px; text-align: center;
+  padding: 46px 52px;
+  color: var(--ink);
+}
+.home-card.parchment::before { -webkit-mask-box-image: url(img/pergamino.webp) 60 / 30px round; mask-border: url(img/pergamino.webp) 60 / 30px round; }
+/* La sombra va en el contenedor, porque la máscara recortaría la del propio pergamino. */
+.home, .lobby, .panel { filter: drop-shadow(0 8px 12px #000b); }
+.home-title { margin: 0; line-height: 0; text-align: center; }
+.home-title img { width: 100%; max-width: 380px; height: auto; filter: drop-shadow(0 3px 3px #0007); }
+.brand img { display: block; height: 34px; width: auto; filter: drop-shadow(0 2px 2px #000); }
+.join-row { display: flex; gap: 8px; }
+.join-row #joinBtn { flex: none; min-width: 110px; align-self: stretch; }
+.join-row .input { flex: 1; text-transform: uppercase; letter-spacing: 4px; text-align: center; }
+
+/* ---------- sala */
+.lobby { display: grid; place-items: center; padding: 20px 16px; }
+.parchment {
+  color: var(--ink);
+  padding: 26px;
+  position: relative;
+  isolation: isolate;
+}
+/* El papel con la silueta rota (máscara con bordes repetidos, sin estirar) y el tostado de los
+   bordes. Encima, una segunda hoja interior sin máscara tapa la costura de 1 px que la máscara
+   deja a veces entre el borde y el centro. */
+.parchment::before, .parchment::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  background: url(img/pergamino-centro.webp) center / cover no-repeat;
+}
+.parchment::before {
+  inset: 0;
+  box-shadow: inset 0 0 26px 8px #8a4f1fa0, inset 0 0 6px 2px #5a2f0f80;
+  -webkit-mask-box-image: url(img/pergamino.webp) 60 / 26px round;
+  mask-border: url(img/pergamino.webp) 60 / 26px round;
+}
+.parchment::after {
+  inset: 24px;
+  box-shadow: inset 0 0 18px 4px #8a4f1f55;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent), linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent), linear-gradient(transparent, #000 8px, #000 calc(100% - 8px), transparent);
+  mask-composite: intersect;
+}
+.lobby-card { width: min(560px, 100%); padding: 36px 44px; box-sizing: border-box; min-width: 0; }
+.lobby-card h2 { font-family: 'Pirata One', cursive; font-size: 36px; margin: 0 0 6px; color: var(--wood); }
+.player-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #8a6a3a55; }
+.flag { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #0006; flex: none; }
+.player-row .name { flex: 1; font-weight: 600; }
+.tag { font-size: 13px; padding: 1px 7px; border-radius: 10px; background: #0001; border: 1px solid #0002; }
+.share { display: flex; gap: 8px; margin: 12px 0; }
+.share .btn.gold, .local-add .btn.gold { flex: none; min-width: 96px; }
+.lobby-btns { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.lobby-btns .btn.gold { min-height: 46px; font-size: 18px; }
+.lobby-btns .btn.flag-btn { min-height: 56px; font-size: 26px; }
+.share .input { flex: 1; font-size: 14px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+
+/* ---------- partida */
+.game {
+  display: grid;
+  grid-template-columns: auto minmax(320px, 420px);
+  gap: 14px;
+  padding: 10px 14px;
+  justify-content: center;
+  align-items: start;
+}
+.board-wrap { position: relative; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+/* Acciones flotando sobre la esquina inferior derecha del tablero. */
+/* Ventanas flotantes: pergamino con el marco de madera del tablero. */
+.framed {
+  color: var(--ink);
+  border: 26px solid transparent;
+  /* El corte (64) coincide con el grosor de la madera: el pergamino empieza justo donde acaba el marco. */
+  border-image: url(img/marco.webp) 64 / 26px;
+  background: url(img/pergamino-centro.webp) center / cover padding-box;
+  filter: drop-shadow(0 8px 14px #000b);
+}
+.log-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* Crónica y Chat: letra pirata grande, clara y con sombra para leerse bien sobre la madera. */
+.btn.log-btn { font-family: 'Pirata One', cursive; font-size: 24px; letter-spacing: .5px; color: #fff3dc; text-shadow: 0 1px 0 #000, 0 0 6px #000c; padding: 3px 2px 5px; }
+.unread { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #c0392b; color: #fff; font-size: 13px; line-height: 20px; }
+.actions-float.log-float { left: 34px; top: 34px; right: auto; bottom: auto; width: 380px; }
+.log-float .log { max-height: 320px; }
+.actions-float {
+  position: absolute; right: 34px; bottom: 34px; z-index: 20;
+  width: 320px; max-height: calc(100% - 80px); overflow: auto;
+  padding: 4px 6px 6px;
+}
+.actions-float .float-head { display: flex; align-items: center; justify-content: space-between; cursor: move; touch-action: none; }
+.actions-float h3 { font-family: 'Pirata One', cursive; font-weight: 400; font-size: 22px; margin: 0 0 6px; color: var(--wood); }
+.float-toggle { background: none; border: 0; font-size: 20px; color: var(--wood); padding: 0 4px; }
+.actions-float.collapsed .actions { display: none; }
+.actions-float.collapsed { width: 190px; }
+.status .me-turn { color: var(--gold-2); font-family: 'Pirata One', cursive; font-size: 22px; font-weight: 400; }
+.status .sep { opacity: .4; margin: 0 4px; }
+.status .short { display: none; }
+.status .clock { font-variant-numeric: tabular-nums; padding: 0 8px; border-radius: 6px; background: #0007; }
+.status .clock.low { color: #ff9d8a; }
+.status .ico { height: 1.55em; vertical-align: -0.45em; }
+/* Terminar turno: el banderín rojo, con su remate y su cola a escala. */
+.btn.flag-btn {
+  border-style: solid; border-color: transparent; border-width: 0 64px 0 11px; border-radius: 0;
+  border-image: url(img/banderin.webp) 0 230 0 40 fill / 0 64px 0 11px stretch;
+  /* Borde izquierdo 11px y cola derecha 64px: se compensa para que el texto quede centrado en el banderín. */
+  /* Texto siempre en el centro del banderín, a cualquier ancho. */
+  background: none; min-height: 46px; padding: 4px 0 8px 53px;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  color: #fff3dc; font-family: 'Pirata One', cursive; font-size: 22px; text-shadow: 0 1px 2px #000c;
+  filter: brightness(.78) saturate(1.05) drop-shadow(0 2px 2px #0009);
+}
+.btn.flag-btn:hover:not(:disabled) { filter: brightness(.9) saturate(1.05) drop-shadow(0 2px 2px #0009); }
+
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, var(--cell));
+  grid-template-rows: repeat(12, var(--cell));
+  margin: 22px;
+  background: #e3cfa6; /* tono del mapa: no asoman líneas entre casillas */
+  box-shadow: 0 10px 30px #000a;
+  user-select: none;
+}
+/* Marco de madera alrededor del tablero; las esquinas de hierro montan un poco sobre las casillas. */
+.board::after {
+  content: ''; position: absolute; inset: -22px; pointer-events: none; z-index: 7;
+  border: 42px solid transparent;
+  border-image: url(img/marco.webp) 110 / 42px;
+}
+.cell { position: relative; overflow: visible; }
+.cell.fog {
+  /* Lo no descubierto es una carta náutica antigua, tenue: una sola imagen cuadrada que cubre
+     todo el tablero, a su proporción (sin estirar). */
+  background: url(img/niebla-mapa.webp) #e8d3a4;
+  background-size: calc(var(--cell) * 12) calc(var(--cell) * 12);
+  background-position: calc(var(--cell) * var(--x) * -1) calc(var(--cell) * var(--y) * -1);
+}
+/* El mar, los arrecifes y la playa se dibujan en el lienzo de debajo (.sea-layer). */
+.sea-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.cell.reach::after, .cell.target::after { z-index: 3; }
+.cell.mar, .cell.arrecife, .cell.tierra, .cell.puerto { background: transparent; }
+/* Debajo de toda la tierra va la vegetación normal: poblados y colinas se funden con ella. */
+.cell.tierra::after { content: ''; position: absolute; inset: 0; z-index: -1; background: url(img/tierra.webp) center / cover; }
+.cell.tierra { isolation: isolate; }
+.cell.tierra.islet::after { display: none; }
+.veil-layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+/* Fuera de tu vista: un velo oscuro (la tierra se oscurece con su propio filtro). */
+
+.land {
+  position: absolute; inset: 0;
+  /* Cada casilla de tierra muestra la lámina entera, a su tamaño. */
+  background: url(img/tierra.webp) center / cover var(--sand);
+}
+.land.poblado, .land.colina {
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+}
+.land.poblado { background: url(img/poblado.webp) center / cover; }
+.land.colina { background: url(img/colina.webp) center / cover; }
+.land.puerto { background: var(--port-img) center / cover; transform: rotate(var(--rot)); }
+.land.solo {
+  /* Islote: la misma vegetación, recortada en forma redondeada y fundida con su playa. */
+  background: url(img/tierra.webp) center / cover;
+  -webkit-mask-image: radial-gradient(closest-side, #000 60%, transparent 80%);
+  mask-image: radial-gradient(closest-side, #000 60%, transparent 80%);
+}
+.port-icon {
+  position: absolute; left: 2px; top: 2px;
+  width: 34%; height: 34%; border-radius: 50%; display: grid; place-items: center;
+  font-size: calc(var(--cell) * .2); background: #f3e6c8e6; border: 1.5px solid #5a3a1c;
+  box-shadow: 0 1px 3px #0009; z-index: 2;
+}
+.port-name {
+  position: absolute; left: 50%; bottom: -2px; transform: translate(-50%, 100%);
+  font-size: 11px; line-height: 1; white-space: nowrap; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000;
+  pointer-events: none; z-index: 3;
+}
+.mark { position: absolute; right: 2px; top: 1px; font-size: 12px; text-shadow: 0 1px 1px #000; z-index: 2; }
+.cell.reach { cursor: pointer; }
+.cell.reach::after {
+  content: attr(data-cost); position: absolute; inset: 3px;
+  border: 2px dashed var(--gold-2); border-radius: 6px;
+  color: var(--gold-2); font-size: 12px; font-weight: 700; display: grid; place-items: end;
+  padding: 0 3px 1px 0; text-shadow: 0 1px 2px #000;
+  background: #f2c76a22;
+}
+.cell.reach:hover::after { background: #f2c76a55; }
+.cell.clickable { cursor: pointer; }
+.cell.clickable:hover { outline: 2px solid var(--gold-2); outline-offset: -2px; z-index: 4; }
+.cell.target::after {
+  content: ''; position: absolute; inset: 2px; border: 2px solid #ff6b57; border-radius: 50%;
+  animation: pulse 1.2s infinite;
+}
+@keyframes pulse { 50% { opacity: .35; } }
+
+.ship {
+  position: absolute; left: -2%; top: -8%; width: 104%; height: 104%;
+  object-fit: contain; z-index: 5; pointer-events: none;
+  filter: drop-shadow(0 3px 2px #0009);
+}
+.ship-badge {
+  position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%);
+  width: 40%; height: 5px; border-radius: 3px; z-index: 6; border: 1px solid #000a;
+}
+/* Mercantes más claros; la Armada, con tono de acero azulado. */
+.ship.me-ship { filter: drop-shadow(0 0 4px var(--gold-2)) drop-shadow(0 3px 2px #0009); }
+
+/* ---------- panel lateral */
+.panel { display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 72px); overflow: auto; padding-bottom: 6px; }
+/* En ordenador el panel nunca se corta: Logros y los botones quedan fijos y, si falta sitio,
+   solo se desplaza la lista de barcos a la vista. En pantallas muy bajas, el panel se desplaza. */
+@media (min-width: 901px) and (min-height: 820px) {
+  .panel { overflow: hidden; height: calc(100vh - 72px); }
+  .panel > * { flex: none; }
+  /* Los dos papiros reparten toda la altura disponible. */
+  .panel > .me-box { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-evenly; max-height: 430px; }
+  .panel > .rivals-box { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+  .rivals-box .rivals-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
+}
+.box { padding: 18px 30px; }
+.ico, .ship-head .ico { height: 1.75em; width: auto; vertical-align: -0.55em; }
+.choice-ico { height: 46px; width: auto; }
+.toast-ico { display: block; height: 92px; margin: 0 auto 4px; }
+.ico.head { height: 1.05em; vertical-align: -0.12em; }
+.ico.place { height: 1.3em; vertical-align: -0.3em; margin-right: -1px; }
+h2 .ico.place { height: 1.05em; vertical-align: -0.12em; }
+/* Iconos de las acciones (pestañas del puerto y botones) más grandes. */
+.tabs button .ico { height: 2.3em; vertical-align: -0.8em; margin-right: 3px; }
+.tabs button { padding: 4px 3px; }
+@media (min-width: 901px) { .tabs button { white-space: nowrap; } }
+.btn .ico:not(.place) { height: 2.1em; vertical-align: -0.75em; margin-right: 3px; }
+.btn.small .ico { height: 1.8em; vertical-align: -0.6em; }
+.ico.good { height: 2.5em; vertical-align: -0.85em; margin-right: 2px; }
+.box h3 { font-family: 'Pirata One', cursive; font-weight: 400; font-size: 24px; margin: 0 0 6px; color: var(--wood); }
+/* Títulos de los paneles centrados (icono y texto juntos); avisos y mercancías también al centro. */
+.box > .hint { text-align: center; }
+.goods { justify-items: center; }
+.goods > span { display: inline-flex; align-items: center; gap: 4px; }
+.box h3 { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
+.ship-head { display: flex; gap: 16px; align-items: center; }
+.ship-head img { width: 76px; height: 76px; object-fit: contain; }
+.ship-head .who { font-family: 'Pirata One', cursive; font-size: 26px; line-height: 1; }
+/* Logros y oro propios a la derecha del nombre, alineados a la derecha. */
+.who-wrap { flex: 1; min-width: 0; }
+.who-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.who-row .mine { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; white-space: nowrap; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 26px; margin-top: 10px; font-size: 16px; }
+.stat { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 3px; }
+.stat b { font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 4px; background: #0002; overflow: hidden; margin-top: 2px; }
+.bar > i { display: block; height: 100%; background: linear-gradient(90deg, #b5382a, #e3833a); }
+.bar.ok > i { background: linear-gradient(90deg, #3f8f4a, #7cc06b); }
+.levels { display: flex; gap: 6px 8px; flex-wrap: wrap; margin-top: 10px; }
+.lvl { font-size: 13px; padding: 1px 7px; white-space: nowrap; border-radius: 10px; background: #5a3a1c22; border: 1px solid #5a3a1c55; }
+.actions { display: flex; flex-direction: column; gap: 6px; }
+.actions .row .btn { flex: 1; }
+.pips { display: inline-flex; gap: 4px; vertical-align: middle; }
+.pips i { width: 12px; height: 12px; border-radius: 50%; background: var(--gold); border: 1px solid #0007; }
+.pips i.off { background: #0002; }
+.status .pips i.off { background: #fff2; border-color: #fff5; }
+.target-row { display: flex; align-items: center; gap: 6px; padding: 5px 0; flex-wrap: wrap; }
+.target-row .name { flex: 1; font-weight: 600; min-width: 120px; }
+.hint { font-size: 14px; color: #6b5a3e; font-style: italic; }
+.goods { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px 12px; font-size: 15px; }
+.scores { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.score { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 4px 4px; border-radius: 8px; min-width: 0; }
+.score .name { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; line-height: 1.2; white-space: nowrap; }
+.score .name .txt { overflow: hidden; text-overflow: ellipsis; }
+.score .flag { flex: none; }
+.score .flag { width: 12px; height: 12px; }
+.score b { font-size: 18px; white-space: nowrap; }
+/* El capitán al que le toca, resaltado. */
+.score.turn { background: #5a3a1c1c; box-shadow: inset 0 0 0 1px #8a5a2a66; }
+.score.turn .name { font-weight: 700; }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs button { flex: 1; background: #0001; border: 1px solid #5a3a1c44; border-radius: 6px 6px 0 0; padding: 3px; color: var(--ink); }
+.tabs button.on { background: #5a3a1c22; font-weight: 700; }
+.log { max-height: 180px; overflow: auto; font-size: 14px; line-height: 1.3; }
+.log p { margin: 0 0 3px; }
+.chat-form { display: flex; gap: 6px; margin-top: 6px; }
+.chat-form input { flex: 1; font-size: 14px; padding: 4px 8px; }
+
+/* ---------- ventanas */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center; padding: 16px;
+  /* Las ventanas no oscurecen el fondo: la partida se sigue viendo detrás. */
+  background: transparent;
+}
+.dialog { width: min(640px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 10px 14px; position: relative; }
+.dialog h2 { font-family: 'Pirata One', cursive; font-weight: 400; font-size: 34px; margin: 0 0 8px; color: var(--wood); }
+.close { position: absolute; right: 6px; top: 0; background: none; border: 0; font-size: 28px; color: var(--wood); }
+table.trade { width: 100%; border-collapse: collapse; font-size: 16px; }
+table.trade th, table.trade td { padding: 5px 4px; text-align: center; border-bottom: 1px dashed #8a6a3a55; }
+table.trade th { font-size: 14px; color: #6b5a3e; font-weight: 600; }
+table.trade td:first-child, table.trade th:first-child { text-align: left; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; }
+.stepper button { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid #5a3a1c; background: #fff6; color: var(--ink); font-weight: 700; }
+.stepper button:disabled { opacity: .3; }
+.stepper span { min-width: 18px; display: inline-block; font-weight: 700; }
+.summary { margin: 10px 0; font-size: 17px; }
+.up-row { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed #8a6a3a55; }
+.prices-port { margin-bottom: 10px; }
+.prices-port h4 { margin: 4px 0; font-size: 18px; }
+
+/* ---------- combate */
+.combat-modal .dialog { width: min(720px, 100%); }
+.duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+.fighter { text-align: center; }
+.fighter > img { width: 120px; height: 100px; object-fit: contain; }
+.fighter > img.flip, .ship-head img.flip { transform: scaleX(-1); }
+.fighter .fname { font-family: 'Pirata One', cursive; font-size: 24px; }
+.vs { font-family: 'Pirata One', cursive; font-size: 40px; color: var(--red); }
+.badges { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; min-height: 22px; margin-top: 4px; }
+.badge { font-size: 12px; padding: 1px 6px; border-radius: 9px; background: #5a3a1c22; border: 1px solid #5a3a1c55; }
+.badge.adv { background: #d9a43b55; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 8px; }
+.choice { display: flex; flex-direction: column; gap: 2px; padding: 10px 6px; text-align: center; }
+.btn.choice:not(.red):not(.green):not(.gold) { border-width: 0 30px; border-image-width: 0 30px; }
+.choice .big-ico { font-size: 28px; }
+.choice small { font-size: 13px; opacity: .85; }
+.history { margin-top: 10px; }
+.round-log { padding: 6px 8px; margin-bottom: 6px; background: #5a3a1c14; border-radius: 6px; font-size: 15px; }
+.dice { display: inline-flex; gap: 3px; vertical-align: middle; margin: 0 4px; }
+.die {
+  width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center;
+  background: #fffaf0; color: var(--ink); border: 1px solid #5a3a1c; font-weight: 700; font-size: 14px;
+}
+.die.hit { background: #c6493a; color: #fff; border-color: #6d1d14; }
+.die.roll { animation: roll .5s ease-out; }
+@keyframes roll { 0% { transform: rotate(-200deg) scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.waiting { text-align: center; font-style: italic; margin: 10px 0; }
+
+/* ---------- avisos */
+.toasts { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast {
+  background: #1d130bee; color: var(--paper); padding: 8px 16px; border-radius: 8px;
+  border: 1px solid var(--gold); box-shadow: 0 4px 16px #000a; max-width: min(520px, 92vw); text-align: center;
+  animation: toastIn .25s ease-out;
+}
+.toast.tesoro { border-color: var(--gold-2); color: var(--gold-2); font-weight: 700; }
+.toast.peligro, .toast.hundido, .toast.error { border-color: #ff6b57; }
+@keyframes toastIn { from { transform: translateY(10px); opacity: 0; } }
+
+.final-table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.final-table td, .final-table th { padding: 6px; border-bottom: 1px dashed #8a6a3a55; text-align: center; }
+.final-table td:nth-child(2) { text-align: left; }
+.winner-title { font-family: 'Pirata One', cursive; font-size: 44px; text-align: center; color: var(--wood); margin: 0; }
+
+.rules h3 { font-family: 'Pirata One', cursive; font-weight: 400; font-size: 24px; margin: 12px 0 4px; color: var(--wood); }
+.rules p, .rules li { margin: 3px 0; }
+
+/* ---------- móvil */
+@media (max-width: 900px) {
+  /* Mapa a todo el ancho: marco fino y casillas lo más grandes posible. */
+  :root { --cell: min(calc((100vw - 24px) / 12), 60px); }
+  .game { grid-template-columns: minmax(0, 1fr); padding: 4px 0; gap: 10px; }
+  .board-wrap { min-width: 0; }
+  .board { margin: 6px; }
+  .board::after { inset: -6px; border-width: 14px; border-image-width: 14px; }
+  .panel { min-width: 0; padding: 0 8px; }
+  .panel { max-height: none; overflow: visible; }
+  .status { font-size: 14px; }
+  .brand img { height: 30px; }
+  .choices { grid-template-columns: 1fr; }
+  .fighter > img { width: 80px; height: 70px; }
+  .port-name { display: none; }
+  .topbar { flex-wrap: wrap; row-gap: 4px; }
+  /* Acciones: barra compacta abajo que no tapa el mapa (los botones en fila). */
+  .actions-float { position: fixed; left: 4px !important; right: 4px !important; top: auto !important; bottom: 4px !important; width: auto; max-height: 34vh; padding: 0 2px 2px; }
+  .actions-float.framed { border-width: 14px; border-image-width: 14px; }
+  .actions-float h3 { font-size: 18px; margin: 0; }
+  .actions-float .actions { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .actions-float .actions .btn.block { width: auto; flex: 1 1 45%; font-size: 14px; padding: 4px 2px; }
+  .actions-float .actions .btn.flag-btn { flex-basis: 100%; min-height: 40px; font-size: 18px; }
+  /* Botones de una sola línea y altura fija: el tablón y el cartel no se recortan ni se estiran. */
+  .actions-float .actions .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 42px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .actions-float .actions .btn .long { display: none; }
+  .actions-float .actions .btn.gold { font-size: 13.5px; padding-left: 4px; padding-right: 4px; }
+  /* El banderín compensa su cola (64 px) con el mismo hueco a la izquierda: texto centrado. */
+  .actions-float .actions .btn.flag-btn { padding: 0 0 4px 53px; }
+  .btn .ico:not(.place) { height: 1.7em; }
+  .actions-float .actions .hint { display: none; }
+  .log-float { z-index: 21; max-height: 60vh; }
+  body.float-open .game { padding-bottom: calc(34vh + 12px); }
+  /* Tabla de comercio en el móvil: columnas estrechas y el icono encima del nombre. */
+  table.trade { font-size: 13px; }
+  table.trade th { font-size: 11px; }
+  table.trade th, table.trade td { padding: 4px 1px; }
+  table.trade td:first-child { font-size: 12px; line-height: 1.1; }
+  table.trade td:first-child .ico.good { display: block; height: 2em; margin: 0 0 2px; }
+  .stepper { gap: 1px; }
+  .stepper button { width: 22px; height: 22px; font-size: 13px; }
+  .stepper span { min-width: 12px; }
+  .dialog { padding: 4px 2px; }
+  .dialog.framed, .modal .framed { border-width: 14px; border-image-width: 14px; }
+  .modal { padding: 6px; }
+  .dialog h2 { font-size: 26px; }
+  /* Pestañas del puerto: icono encima, texto pequeño; caben las cuatro. */
+  .tabs button { font-size: 13px; padding: 3px 1px; min-width: 0; }
+  .tabs button .ico { display: block; height: 1.9em; margin: 0 auto 1px; }
+  /* Mejoras: nombre y nivel arriba, coste y botón debajo. */
+  .up-row { grid-template-columns: 1fr auto; row-gap: 2px; font-size: 15px; }
+  .up-row > span:first-child { grid-column: 1 / -1; }
+  .up-row .btn { font-size: 13px; padding: 3px 8px; }
+  /* Portada y sala sin desbordar. */
+  .home-card { padding: 22px 20px; }
+  .lobby-card { padding: 24px 22px; }
+  .lobby-card h2 { font-size: 28px; }
+  .join-row .input, .share .input { min-width: 0; }
+  .home-card { max-width: 100%; min-width: 0; }
+  .home-card > *, .home-card .input { min-width: 0; max-width: 100%; }
+  .home-card .input { width: 100%; }
+  .ship-head { gap: 8px; }
+  .ship-head img { width: 56px; height: 56px; }
+  .ship-head .who { font-size: 22px; }
+  .who-row .mine { font-size: 15px; }
+  .who-wrap { min-width: 0; }
+  body.float-min .game { padding-bottom: 90px; }
+  .actions-float .float-head { cursor: default; }
+  /* Barra superior ordenada: título y botones en una línea; el turno, en otra y corto. */
+  .topbar { padding: 4px 8px; gap: 6px; }
+  .brand { margin-right: auto; }
+  .room-code { font-size: 17px; }
+  .room-code { display: none; }
+  .status { order: 5; flex-basis: 100%; white-space: nowrap; line-height: 1.3; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+  .status .long { display: none; }
+  .status .short { display: inline; }
+  .status .clock { margin-left: auto; }
+  .status .me-turn { font-size: 18px; }
+}
+
+/* ---------- panel del jugador: datos en una línea, solo icono y número */
+.chips { display: flex; justify-content: space-between; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 17px; white-space: nowrap; }
+.chip b { font-variant-numeric: tabular-nums; }
+.chip.low b { color: var(--red); }
+.goods-line { justify-content: space-around; margin-top: 8px; }
+.goods-line .ico.good { height: 2.1em; margin: 0; }
+.levels { justify-content: space-between; }
+.lvl { padding: 1px 6px; }
+
+/* ---------- rivales (logros y barcos a la vista) */
+.rivals-box h3 { margin-bottom: 4px; }
+.rival { padding: 6px 8px; border-radius: 8px; opacity: .72; }
+.rival + .rival { margin-top: 4px; }
+.rival.seen { opacity: 1; background: #5a3a1c18; box-shadow: inset 0 0 0 1.5px #8a5a2a88; }
+.rival.turn .name { font-weight: 700; }
+.rival.turn .name::before { content: '➤ '; color: var(--red); }
+.rival-row { display: flex; align-items: center; gap: 8px; }
+.rival-row .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
+.rival.neutral .name { font-weight: 600; }
+.rival-row .hull, .rival-row .pts { white-space: nowrap; }
+.rival-row .pts { font-size: 17px; }
+.ico.tiny { height: 1em; vertical-align: -0.1em; }
+.rival-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rival .hint { margin-left: 20px; }
+
+
+/* Atributos del barco: cada uno una vez, con su valor y su nivel. */
+.attrs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 14px; }
+.attr { display: flex; flex-direction: column; align-items: center; gap: 1px; text-align: center; }
+.attr .ico { height: 2.1em; margin: 0; vertical-align: 0; }
+.attr b { font-size: 17px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.attr .name { font-size: 13px; color: #5a4a30; line-height: 1.1; }
+.attr .lv { font-size: 13px; color: #6b5a3e; padding: 0 6px; border-radius: 8px; background: #5a3a1c1c; }
+.attr.low b { color: var(--red); }
+.cargo { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.cargo .goods-line { flex: 1; margin: 0; }
+.cargo .profit { padding-left: 10px; border-left: 1px solid #8a6a3a55; }
+.rivals-list { display: flex; flex-direction: column; gap: 6px; }
+.rival + .rival { margin-top: 0; }
+.rival { padding: 8px 10px; }
+
+.chip.good { flex-direction: column; gap: 0; font-size: 15px; }
+.chip.good small, .chip.profit small { font-size: 12px; color: #5a4a30; line-height: 1.1; }
+.chip.profit { flex-direction: column; gap: 0; }
+
+.chip.good, .chip.profit { align-items: center; }
+.chip.good .ico.good, .chip.profit .ico { margin: 0; }
+
+/* Barcos del tablero vueltos hacia la izquierda. */
+.ship.flip { transform: scaleX(-1); }
+/* Texto sobre madera: crema claro, más grueso y con contorno oscuro para leerse bien. */
+.btn:not(.gold):not(.red):not(.green):not(.flag-btn) {
+  color: #fff6e2; font-weight: 600; letter-spacing: .2px;
+  text-shadow: 0 0 2px #000, 0 1px 2px #000, 0 0 6px #000c, 1px 1px 0 #2a1606, -1px -1px 0 #2a1606;
+}
+.btn:not(.gold):not(.red):not(.green):disabled { opacity: .6; }
+.btn .ico.small:not(.place) { height: 1.5em; vertical-align: -0.45em; }
+
+/* Franja de vida (casco) bajo el nombre. */
+.life .bar { height: 7px; margin: 3px 0 2px; }
+.rival .life { margin-left: 20px; }
+.me-life { width: 150px; max-width: 100%; }
+
+/* Botones del panel Rivales: pequeños y discretos, como notas en el pergamino. */
+.rival-acts { gap: 4px; margin-top: 4px; margin-left: 20px; }
+.rival-acts .btn.small {
+  font-size: 13px; padding: 1px 8px; border-radius: 6px; border: 1px solid #8a5a2a88;
+  background: #5a3a1c14; color: var(--ink); text-shadow: none; box-shadow: none; filter: none; font-weight: 600;
+}
+.rival-acts .btn.small:hover:not(:disabled) { background: #5a3a1c2e; filter: none; }
+.rival-acts .btn.small.red { color: #8d2a1f; border-color: #8d2a1f66; }
+.rival-acts .btn.small.green { color: #2e6d36; border-color: #2e6d3666; }
+.rival-acts .btn .ico:not(.place) { height: 1.45em; vertical-align: -0.4em; margin-right: 2px; }
+
+/* ---------- zoom del mapa en el móvil */
+.board-view { max-width: 100%; }
+.zoom-btn {
+  position: absolute; z-index: 15; top: 6px; right: 6px;
+  width: 60px; height: 60px; padding: 0; border: 0; background: none;
+  filter: drop-shadow(0 3px 4px #000c);
+}
+.zoom-btn img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* cristal (zona transparente de la ilustración) y signo centrado sobre él */
+.zoom-btn .lens-glass {
+  position: absolute; left: 34%; top: 35%; width: 52%; height: 52%; transform: translate(-50%, -50%);
+  border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fbf3dcee, #e3cfa0dd);
+}
+.zoom-btn .lens-sign {
+  position: absolute; left: 34%; top: 35%; transform: translate(-50%, -54%);
+  font: 700 28px/1 Georgia, serif; color: #3b2414; text-shadow: 0 1px 0 #fff8;
+}
+@media (max-width: 900px) {
+  body.zoomed .board-view {
+    /* Ventana cuadrada sobre el mapa acercado (unas 6,5 casillas de ancho); se mueve con el dedo. */
+    width: calc(100vw - 8px); height: calc(100vw - 8px);
+    overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    border: 3px solid #3a2414; border-radius: 6px; box-shadow: 0 6px 16px #000a;
+  }
+  body.zoomed .board { --cell: calc((100vw - 14px) / 6.5); margin: 0; width: calc(var(--cell) * 12); }
+  body.zoomed .board::after { display: none; }
+}
+
+/* Idioma */
+.lang-btn { font-size: 20px; letter-spacing: .5px; }
+
+/* Mismo dispositivo: pantalla para pasar el dispositivo sin ver el mapa del otro */
+.handoff { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px;
+  background: linear-gradient(#0a0603e6, #0a0603f2), url(img/mesa.webp) center / cover; }
+.handoff-card { width: min(440px, 100%); text-align: center; padding: 34px 30px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.handoff-card h2 { font-family: 'Pirata One', cursive; font-weight: 400; font-size: 40px; margin: 0; color: var(--wood); display: flex; align-items: center; gap: 10px; }
+.local-add { margin-top: 10px; }
+
+/* ---------- portada */
+.cover {
+  min-height: calc(100vh - 52px); min-height: calc(100dvh - 52px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6vh;
+  padding: 24px 16px; box-sizing: border-box; text-align: center;
+  background: radial-gradient(ellipse at center, #0000 30%, #0a0603b3 100%);
+}
+.cover-title { width: min(92vw, 900px); height: auto; filter: drop-shadow(0 6px 10px #000) drop-shadow(0 0 30px #000a); }
+.btn.cover-play { font-size: 30px; min-width: 220px; padding: 12px 30px; font-family: 'Pirata One', cursive; letter-spacing: 1px; }
+.cover-by {
+  margin: 0; position: relative; top: 4vh;
+  font-style: italic; font-size: 18px; color: var(--paper-2); text-shadow: 0 1px 2px #000, 0 0 8px #000;
+}
+.cover-by::before, .cover-by::after { content: '—'; margin: 0 10px; color: var(--gold); }
+body.on-cover .brand { visibility: hidden; }
+
+/* ---------- gráfica de evolución (clasificación final) */
+.chart-title { font-family: 'Pirata One', cursive; font-size: 22px; color: var(--wood); text-align: center; margin: 14px 0 4px; }
+.chart-title .ico { height: 1.2em; vertical-align: -0.3em; }
+.evo-chart { display: block; width: 100%; height: auto; font-size: 12px; fill: #5a3a1c; }
+.evo-chart .g { stroke: #8a6a3a40; stroke-width: 1; }
+.evo-chart .goal { stroke: #a0782a; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.evo-chart .line { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 1px 0 #0005); }
+.evo-chart .dot { stroke: #f3e3bf; stroke-width: 1.5; }
+.evo-chart .axis { font-style: italic; }
+.evo-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 4px 0 12px; font-size: 15px; }
+.evo-legend i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+/* ---------- ventana de consecuencias al perder */
+.dialog.loss h2 { text-align: center; margin-top: 0; }
+.loss-art { display: block; width: 150px; height: auto; margin: 14px auto 10px; filter: drop-shadow(0 5px 6px #0008); }
+@media (max-width: 900px) {
+  .loss-art { width: 96px; margin: 12px auto 6px; }
+  .dialog.loss h2 { font-size: 26px; margin-bottom: 2px; }
+  .loss-intro { font-size: 15px; margin: 2px 0 10px; line-height: 1.35; }
+  .loss-cons { padding: 6px 10px 8px; margin-bottom: 10px; }
+  .loss-cons h3 { font-size: 19px; margin-bottom: 4px; }
+  .cons { margin: 5px 0; font-size: 15px; gap: 8px; }
+  .cons .cons-ico { width: 28px; height: 28px; }
+}
+.loss-intro { margin: 4px 0 14px; font-style: italic; font-size: 17px; line-height: 1.45; color: #5a3d22; text-align: center; }
+.loss-cons { background: #3b24120f; border: 1px solid #8a6a3a55; border-radius: 10px; padding: 10px 14px 12px; margin-bottom: 14px; }
+.loss-cons h3 { margin: 0 0 8px; text-align: center; font-family: 'Pirata One', cursive; font-size: 22px; color: var(--wood); }
+.cons { display: flex; align-items: center; gap: 10px; margin: 7px 0; line-height: 1.35; }
+.cons .cons-ico { width: 34px; height: 34px; object-fit: contain; flex: none; filter: drop-shadow(0 1px 1px #0006); }
+.cons.bad { color: #7d1f14; font-weight: 600; }
+.cons.good { color: #2f5a2a; }
+.cons .ico { height: 1.35em; vertical-align: -0.35em; }
+.cons-sep { border-top: 1px dashed #8a6a3a66; margin: 10px 0 4px; }

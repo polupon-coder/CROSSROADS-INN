@@ -1,0 +1,3288 @@
+/* Fuentes medievales incluidas en el proyecto (licencia OFL) */
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/assets/fonts/IMFellEnglish.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: italic;
+  src: url('/assets/fonts/IMFellEnglish-Italic.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('/assets/fonts/EBGaramond.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f4ecd8;
+  --paper-2: #ebe0c4;
+  --ink: #2b2118;
+  --ink-soft: #6b5a45;
+  --line: #cbb994;
+  --accent: #8a2f24;
+  --ok: #3f7d3a;
+  --legal: #5aa05a;
+  --move: #4a86c5;
+  --attack: #c0392b;
+  --conquer: #d4a017;
+  /* El tablero ocupa el alto disponible, igual que el panel lateral:
+     100vh − barra superior (40px) − márgenes (32px) − números de columna (22px) − separaciones (21px) */
+  --cell: min(calc((100vh - 115px) / 8), calc((100vw - 451px) / 8));
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  /* Papiro antiguo: textura sutil repetida + viñeta suave en los bordes */
+  background-color: #e6d7b5;
+  background-image: radial-gradient(ellipse at 50% 35%, #fff8e600 55%, #8a6b4333 100%),
+    url('/assets/ui/papiro.webp');
+  background-size: 100% 100%, 512px 512px;
+  background-attachment: fixed, fixed;
+  color: var(--ink);
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 16px;
+}
+h1,
+h2,
+h3,
+.brand {
+  font-family: 'IM Fell English', Georgia, serif;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.4em;
+}
+h3 {
+  font-size: 1.05rem;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(255, 250, 240, 0.6);
+  color: var(--ink);
+  padding: 6px 12px;
+  border-radius: 6px;
+  transition: background 0.15s, transform 0.05s;
+}
+button:hover:not(:disabled) {
+  background: #efe2c2;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+button.primary {
+  background: var(--accent);
+  color: #fff8ec;
+  border-color: #6e241b;
+}
+button.primary:hover:not(:disabled) {
+  background: #9e3a2d;
+}
+button.selected {
+  outline: 3px solid var(--conquer);
+}
+button.link {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  text-decoration: underline;
+  color: var(--ink-soft);
+}
+input,
+select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f6eedb;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.card {
+  /* Paneles translúcidos: dejan intuir el papiro del fondo (las ilustraciones siguen opacas) */
+  background-color: rgba(247, 240, 222, 0.62);
+  backdrop-filter: blur(1px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 2px 6px #0000001a;
+  margin-bottom: 12px;
+}
+.muted {
+  color: var(--ink-soft);
+}
+.error {
+  color: var(--attack);
+}
+.ok {
+  color: var(--ok);
+}
+.hint {
+  background: rgba(255, 248, 225, 0.6);
+  border-left: 3px solid var(--conquer);
+  padding: 6px 8px;
+  margin: 6px 0;
+}
+.banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--accent);
+  color: white;
+  text-align: center;
+  padding: 4px;
+  z-index: 10;
+}
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 4px;
+  border: 1px solid #0004;
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+/* ---------- Inicio y lobby ---------- */
+.home,
+.lobby {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+.title {
+  font-size: clamp(2.6rem, 8vw, 4.2rem);
+  text-align: center;
+  color: var(--accent);
+  text-shadow: 0 2px 0 #fff8;
+}
+.title.small {
+  font-size: 2.2rem;
+}
+.subtitle {
+  text-align: center;
+  color: var(--ink-soft);
+  margin-top: -8px;
+}
+.home-card {
+  max-width: 420px;
+  margin: 24px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.home-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.divider {
+  text-align: center;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  width: 140px;
+}
+.link-input {
+  flex: 1;
+  min-width: 200px;
+}
+.seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.seats .seat {
+  border-width: 3px;
+  margin: 0;
+}
+.seats .seat:nth-child(3) {
+  order: 4;
+}
+.seat-name {
+  font-size: 1.15rem;
+}
+.color-btn {
+  color: white;
+  min-width: 90px;
+  text-shadow: 0 1px 1px #0006;
+}
+.color-btn.selected {
+  outline: 3px solid var(--ink);
+}
+
+/* ---------- Partida ---------- */
+.topbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 16px;
+  background: #3a2c1e;
+  color: #f4ecd8;
+  flex-wrap: wrap;
+}
+.topbar .brand {
+  font-size: 1.3rem;
+  margin: 0;
+}
+.active-player {
+  padding: 2px 10px;
+  border-radius: 12px;
+  color: white;
+  font-weight: 600;
+  text-shadow: 0 1px 1px #0006;
+}
+.room-code {
+  margin-left: auto;
+}
+.room-code .link {
+  color: #e7d9b8;
+}
+.layout {
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  align-items: flex-start;
+}
+.board-col {
+  flex: 0 0 auto;
+}
+.side {
+  flex: 1 1 360px;
+  min-width: 320px;
+  max-width: 560px;
+  /* Mismo borde superior e inferior que el tablero (bajo la fila de números de columna) */
+  margin-top: 22px;
+  height: calc(100vh - 94px);
+  overflow-y: auto;
+}
+
+.board-wrap {
+  position: relative;
+  padding: 22px 0 0 22px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(8, var(--cell));
+  grid-template-rows: repeat(8, var(--cell));
+  gap: 3px;
+  /* Sin marco: las losetas se apoyan directamente sobre el papiro */
+}
+.axis {
+  position: absolute;
+  display: flex;
+  color: var(--ink-soft);
+  font-family: 'IM Fell English', serif;
+  font-size: 0.8rem;
+}
+.axis.cols {
+  top: 2px;
+  left: 22px;
+  gap: 3px;
+}
+.axis.cols span {
+  width: var(--cell);
+  text-align: center;
+}
+.axis.rows {
+  top: 22px;
+  left: 4px;
+  flex-direction: column;
+  gap: 3px;
+}
+.axis.rows span {
+  height: var(--cell);
+  line-height: var(--cell);
+}
+
+.cell {
+  position: relative;
+  border-radius: 5px;
+  overflow: visible;
+  background: #e9dfc5;
+  cursor: pointer;
+}
+.cell.empty {
+  background: repeating-linear-gradient(45deg, #efe6cf, #efe6cf 6px, #e7dcc0 6px, #e7dcc0 12px);
+}
+.tile-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.capital-banner {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: white;
+  font-size: 0.62rem;
+  padding: 0 5px;
+  border-radius: 6px;
+  max-width: 95%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px #0008;
+  z-index: 2;
+}
+.mark-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  pointer-events: none;
+  z-index: 3;
+}
+.mark-legal .mark-overlay {
+  box-shadow: inset 0 0 0 3px var(--legal);
+  background: #5aa05a33;
+}
+.mark-move .mark-overlay {
+  box-shadow: inset 0 0 0 3px var(--move);
+  background: #4a86c533;
+}
+.mark-attack .mark-overlay {
+  box-shadow: inset 0 0 0 3px var(--attack);
+  background: #c0392b33;
+  animation: pulse 1.2s infinite;
+}
+.mark-conquer .mark-overlay {
+  box-shadow: inset 0 0 0 4px var(--conquer);
+  background: #d4a01744;
+  animation: pulse 1.2s infinite;
+}
+.mark-from .mark-overlay {
+  box-shadow: inset 0 0 0 3px var(--conquer);
+}
+.mark-selected .mark-overlay {
+  box-shadow: inset 0 0 0 4px var(--ink);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Pila de hasta 3 fichas: disposición en triángulo para que siempre se lean */
+.stack {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.token {
+  position: absolute;
+  padding: 0;
+  border: 3px solid var(--owner);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f4ebdc;
+  box-shadow: 0 2px 4px #000a, inset 0 0 0 1px #fff8;
+  pointer-events: auto;
+}
+.token img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.token.sel {
+  outline: 3px solid var(--conquer);
+  outline-offset: 1px;
+}
+.token.used {
+  opacity: 0.65;
+}
+/* Todas las fichas del mismo tamaño (el de una casilla con 3 tropas) */
+.stack .token {
+  width: 54%;
+  height: 54%;
+}
+.stack.n1 .token {
+  left: 23%;
+  top: 23%;
+}
+.stack.n2 .token {
+  top: 23%;
+}
+.stack.n2 .token:nth-child(1) {
+  left: -1%;
+}
+.stack.n2 .token:nth-child(2) {
+  left: 47%;
+}
+.stack.n3 .token:nth-child(1) {
+  left: 23%;
+  top: -3%;
+}
+.stack.n3 .token:nth-child(2) {
+  left: -3%;
+  top: 47%;
+}
+.stack.n3 .token:nth-child(3) {
+  left: 49%;
+  top: 47%;
+}
+.ghost {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px dashed var(--ink-soft);
+  background: #f3e8cf99;
+  font-size: 0.7rem;
+  display: grid;
+  place-items: center;
+  z-index: 5;
+}
+
+/* Murallas: sobre los lados de la Capital */
+/* Murallas del color del equipo, con juntas de sillería */
+.wall {
+  position: absolute;
+  background-color: var(--owner);
+  background-image: repeating-linear-gradient(90deg, #fff3 0 5px, #0004 5px 7px);
+  border: 1px solid #2b2118;
+  box-shadow: 0 1px 3px #0009, inset 0 1px 0 #fff5;
+  z-index: 6;
+  border-radius: 2px;
+}
+.wall.destroyed {
+  background: none;
+  border: 2px dashed var(--owner);
+  box-shadow: none;
+  opacity: 0.7;
+}
+.wall.target {
+  cursor: crosshair;
+  box-shadow: 0 0 0 3px var(--attack);
+  animation: pulse 1s infinite;
+}
+.wall-N,
+.wall-S {
+  left: 8%;
+  right: 8%;
+  height: 9px;
+}
+.wall-N {
+  top: -6px;
+}
+.wall-S {
+  bottom: -6px;
+}
+.wall-E,
+.wall-O {
+  top: 8%;
+  bottom: 8%;
+  width: 9px;
+  background-image: repeating-linear-gradient(0deg, #fff3 0 5px, #0004 5px 7px);
+}
+.wall-E {
+  right: -6px;
+}
+.wall-O {
+  left: -6px;
+}
+
+/* Panel lateral */
+.tile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tile-chip img {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+}
+.grid-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.grid-buttons button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+}
+.grid-buttons small {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+.grid-buttons button.built {
+  background: rgba(227, 239, 217, 0.6);
+  opacity: 0.8;
+}
+details summary {
+  cursor: pointer;
+  font-family: 'IM Fell English', serif;
+  margin: 8px 0 4px;
+}
+.end-turn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+}
+.check {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.legend {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.lg {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.lg.move {
+  background: var(--move);
+}
+.lg.attack {
+  background: var(--attack);
+}
+.lg.conquer {
+  background: var(--conquer);
+}
+.prompt {
+  border: 2px solid var(--conquer);
+  background-color: rgba(255, 246, 222, 0.7);
+}
+.waiting {
+  font-style: italic;
+}
+.error-card {
+  border-color: var(--attack);
+  color: var(--attack);
+  cursor: pointer;
+}
+.winner {
+  border-width: 3px;
+  text-align: center;
+}
+.trade table {
+  border-collapse: collapse;
+  margin: 6px 0;
+}
+.trade td,
+.trade th {
+  padding: 2px 4px;
+  font-size: 0.85rem;
+}
+.trade input {
+  width: 52px;
+  padding: 2px 4px;
+}
+
+.dice {
+  display: inline-flex;
+  gap: 4px;
+  vertical-align: middle;
+}
+.die {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: #f6eedb;
+  border: 1px solid #0005;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  opacity: 0.55;
+}
+.die.best {
+  opacity: 1;
+  border: 2px solid var(--ink);
+}
+.combat {
+  margin-top: 12px;
+  max-width: calc(8 * var(--cell) + 60px);
+}
+.combat.live {
+  border: 2px solid var(--attack);
+}
+.combat-sides {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.combat-sides .vs {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.combat-summary {
+  margin: 8px 0 0;
+  font-size: 0.92rem;
+}
+
+.players .player {
+  border-left: 5px solid;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  background: rgba(255, 250, 240, 0.35);
+}
+.players .player.active {
+  background: rgba(255, 243, 214, 0.55);
+  box-shadow: 0 0 0 1px var(--conquer);
+}
+.player-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.player-head .conquests {
+  margin-left: auto;
+  font-weight: 600;
+}
+.offline {
+  font-size: 0.75rem;
+  color: var(--attack);
+  margin-left: 6px;
+}
+.resources {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+.res {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px 0 3px;
+  border-radius: 10px;
+  background: #f6eedb;
+  border: 1px solid var(--line);
+}
+.res img {
+  width: 24px;
+  height: 24px;
+}
+/* Costes con iconos de recurso */
+.cost {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.cost > span {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: var(--ink);
+}
+.cost img {
+  width: 20px;
+  height: 20px;
+}
+.res-comida {
+  background: #eef3cf;
+}
+.res-madera {
+  background: #dfe9cf;
+}
+.res-piedra {
+  background: #e7e3da;
+}
+.res-agua {
+  background: #d7e9f1;
+}
+.buildings-head {
+  font-size: 0.8rem;
+  margin-top: 6px;
+}
+/* Edificios del jugador: ilustración con el nombre debajo; sin construir, en baja opacidad */
+.buildings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px 6px;
+  margin: 2px 0 6px;
+}
+.bld {
+  margin: 0;
+  text-align: center;
+}
+.bld img {
+  opacity: 0.3;
+  filter: grayscale(0.6);
+  transition: opacity 0.2s, filter 0.2s;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+.bld.on img {
+  opacity: 1;
+  filter: none;
+  border: 2px solid var(--owner);
+  box-shadow: 0 1px 3px #0003;
+}
+.bld figcaption {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  line-height: 1.1;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bld.on figcaption {
+  color: var(--ink);
+  font-weight: 600;
+}
+.army {
+  display: flex;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.army .zero {
+  opacity: 0.4;
+}
+
+/* Tu ejército con las fichas ilustradas */
+.army-figures {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.army-figures figure {
+  margin: 0;
+}
+.mini-token {
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 3px solid;
+  overflow: hidden;
+  background: #f4ebdc;
+  opacity: 0.35;
+  filter: grayscale(0.6);
+}
+.mini-token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.wall-token {
+  border-radius: 6px;
+  background-image: repeating-linear-gradient(90deg, #fff3 0 8px, #0004 8px 10px) !important;
+}
+.army-figures figure.on .mini-token {
+  opacity: 1;
+  filter: none;
+}
+.army-figures figcaption {
+  font-size: 0.7rem;
+  line-height: 1.15;
+  color: var(--ink-soft);
+}
+.army-figures figure.on figcaption {
+  color: var(--ink);
+}
+
+/* Resumen de los rivales */
+.player.summary {
+  padding: 5px 8px;
+}
+.bld-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 5px 0;
+  font-size: 0.72rem;
+  align-items: center;
+}
+.bld-chip {
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  color: #0005;
+}
+.bld-chip.on {
+  background: var(--owner);
+  border-color: var(--owner);
+  color: #fff;
+  text-shadow: 0 1px 1px #0005;
+}
+.log ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  font-size: 0.88rem;
+}
+.log li {
+  border-left: 3px solid var(--line);
+  padding: 2px 6px;
+  margin-bottom: 3px;
+}
+
+@media (max-width: 900px) {
+  :root {
+    --cell: calc((100vw - 64px) / 8.4);
+  }
+  .layout {
+    flex-direction: column;
+  }
+  .side {
+    max-height: none;
+    max-width: none;
+    width: 100%;
+  }
+  .seats {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cell.capital .capital-banner {
+  font-size: 0.7rem;
+  font-weight: 600;
+  bottom: 5px;
+}
+
+/* Botones de construcción con la ilustración del edificio */
+.build-btn {
+  padding: 4px 6px 6px;
+}
+.build-btn img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-bottom: 3px;
+  border: 1px solid var(--line);
+}
+.build-btn.built img {
+  border-color: var(--ok);
+}
+
+.wall-icon {
+  width: 22px;
+  height: 22px;
+  vertical-align: -6px;
+}
+
+/* Tropas de los rivales en pastillas enmarcadas, como los recursos */
+.army-pills {
+  margin-top: 4px;
+}
+.unit-pill {
+  background: rgba(255, 250, 240, 0.7);
+}
+.unit-pill.zero {
+  opacity: 0.45;
+}
+.unit-pill img {
+  width: 18px;
+  height: 18px;
+  margin: 0 2px;
+}
+
+/* Resumen de rivales: tres filas de la misma altura (edificios, tropas, recursos) */
+.sum-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.sum-row > .res,
+.sum-row > .bld-chip {
+  height: 26px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+}
+.sum-row.bld-chips {
+  margin: 4px 0 0;
+  font-size: 0.7rem;
+}
+.sum-row .bld-chip {
+  padding: 0 4px;
+  border-radius: 6px;
+}
+/* Recursos del panel propio, del tamaño de las fichas de tropa */
+.resource-figures {
+  /* Misma rejilla de 4 columnas que los edificios: cada recurso centrado bajo un edificio */
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px 6px;
+}
+.res-big {
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.sum-row > .res,
+.sum-row > .bld-chip {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sum-row.bld-chips {
+  font-size: 0.64rem;
+  gap: 3px;
+}
+.sum-row .bld-chip {
+  padding: 0 2px;
+}
+
+@media (max-width: 900px) {
+  .side {
+    height: auto;
+    margin-top: 0;
+  }
+}
+
+/* ---------- Panel de jugadores compacto: cabe entero en el alto del tablero ---------- */
+.card.players {
+  padding: 8px 10px;
+}
+.players .player {
+  margin-bottom: 6px;
+}
+.players .player:last-child {
+  margin-bottom: 0;
+}
+.players .player.mine {
+  padding: 5px 8px 6px;
+}
+.player-head {
+  line-height: 1.2;
+}
+.buildings-head {
+  margin-top: 3px;
+  font-size: 0.74rem;
+}
+.buildings {
+  gap: 3px 6px;
+  margin: 1px 0 2px;
+}
+.bld img {
+  aspect-ratio: 16 / 10;
+}
+.bld figcaption {
+  font-size: 0.68rem;
+  margin-top: 1px;
+}
+.mini-token {
+  width: 38px;
+  height: 38px;
+}
+.res-big {
+  width: 38px;
+  height: 38px;
+}
+.army-figures figcaption {
+  font-size: 0.66rem;
+}
+.player.summary {
+  padding: 4px 8px 5px;
+}
+.sum-row {
+  height: 26px;
+  margin-top: 3px;
+}
+.sum-row > .res,
+.sum-row > .bld-chip {
+  height: 24px;
+}
+.sum-row .res img,
+.sum-row .unit-pill img {
+  width: 18px;
+  height: 18px;
+}
+/* En pantallas bajas el panel de jugadores se escala para que él y el chat quepan enteros */
+@media (max-height: 940px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.93;
+  }
+}
+@media (max-height: 880px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.86;
+  }
+}
+@media (max-height: 820px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.8;
+  }
+}
+@media (max-height: 770px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.74;
+  }
+}
+@media (max-height: 725px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.68;
+  }
+}
+@media (max-height: 710px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.64;
+  }
+}
+@media (max-height: 680px) and (min-width: 901px) {
+  .card.players {
+    zoom: 0.57;
+  }
+}
+
+/* ---------- Paneles flotantes ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #2b211855;
+  display: grid;
+  place-items: center;
+  z-index: 50;
+}
+.modal-backdrop.top {
+  z-index: 80;
+  background: #2b2118aa;
+}
+.modal {
+  position: relative;
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background-color: rgba(247, 240, 222, 0.97);
+  box-shadow: 0 10px 30px #0006;
+  padding: 16px 18px;
+  margin: 0;
+}
+.modal h4 {
+  margin: 10px 0 4px;
+  font-family: 'IM Fell English', serif;
+  font-size: 0.9rem;
+}
+.modal-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+  border-radius: 50%;
+}
+.modal-actions {
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+.trade-players {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.trade-players button {
+  border-width: 2px;
+}
+.res-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.res-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4px;
+}
+.res-picker img {
+  width: 40px;
+  height: 40px;
+}
+.res-picker span {
+  font-size: 0.8rem;
+}
+.res-picker small {
+  color: var(--ink-soft);
+}
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 10px 0;
+  text-align: center;
+}
+.offer small {
+  display: block;
+  color: var(--ink-soft);
+}
+.offer .cost img {
+  width: 44px;
+  height: 44px;
+}
+.offer .cost {
+  font-size: 1.2rem;
+}
+.offer-arrow {
+  font-size: 1.6rem;
+  color: var(--ink-soft);
+}
+
+/* ---------- Chat en una línea (con Comerciar y Desplegar) ---------- */
+.chat-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  margin-top: 8px;
+  height: 42px;
+}
+.chat-bar > button {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  font-family: 'IM Fell English', serif;
+  font-size: 0.8rem;
+}
+.chat-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 252, 244, 0.55);
+  overflow: hidden;
+}
+.chat-last {
+  flex: 0 1 auto;
+  max-width: 55%;
+  padding: 0 8px;
+  font-size: 0.82rem;
+  line-height: 28px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--line);
+}
+.chat-line form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.chat-line input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0 8px;
+  border-radius: 0;
+}
+.chat-line input:focus {
+  outline: none;
+}
+.chat-expand {
+  width: 36px;
+  padding: 0 !important;
+  font-size: 1rem !important;
+}
+/* Historial flotante */
+.chat-history {
+  height: min(60vh, 520px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 252, 244, 0.6);
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 0.88rem;
+}
+.chat-history p {
+  margin: 0 0 3px;
+  line-height: 1.3;
+}
+.chat-history .ev {
+  color: var(--ink-soft);
+  border-left: 3px solid var(--line);
+  padding-left: 6px;
+}
+.modal.wide {
+  width: min(620px, calc(100vw - 32px));
+}
+.chat-modal-input {
+  display: flex;
+  gap: 6px;
+}
+.chat-modal-input input {
+  flex: 1;
+}
+
+/* ---------- Acciones del turno sin panel propio ---------- */
+.turn-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.turn-actions button {
+  padding: 3px 12px;
+  font-size: 0.9rem;
+}
+.end-turn-top {
+  background: #b3362f !important;
+  color: #fff !important;
+  border-color: #7e231e !important;
+}
+/* Edificios construibles y tropas reclutables: se pueden pulsar */
+.bld.can,
+.army-figures figure.can {
+  cursor: pointer;
+}
+.bld.can img {
+  opacity: 0.85;
+  filter: none;
+  border: 2px dashed #3f7d3a;
+  animation: pulse 1.6s infinite;
+}
+.army-figures figure.can .mini-token {
+  opacity: 0.85;
+  filter: none;
+  outline: 2px dashed #3f7d3a;
+  outline-offset: 1px;
+}
+.army-figures figure.sel .mini-token {
+  outline: 3px solid var(--conquer);
+}
+/* Aviso flotante sobre el tablero */
+.board-col {
+  position: relative;
+}
+.turn-hint {
+  position: absolute;
+  left: 30px;
+  right: 8px;
+  bottom: 4px;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  background-color: rgba(247, 240, 222, 0.92);
+  z-index: 20;
+}
+.turn-hint p {
+  margin: 2px 0;
+}
+.turn-hint .unit-panel p {
+  margin: 2px 0;
+}
+.action-status {
+  align-self: center;
+  font-size: 0.85rem;
+  color: #e7d9b8;
+  margin-right: 4px;
+}
+.action-status b {
+  color: #fff;
+}
+
+/* El lateral coincide con el tablero: el chat queda pegado al borde inferior */
+@media (min-width: 901px) {
+  .side {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .side > .card {
+    flex-shrink: 0;
+  }
+  .side > .chat-bar {
+    margin-top: auto;
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 901px) {
+  /* El panel de jugadores ocupa todo el alto libre: sus bordes coinciden con los del tablero */
+  .side > .card.players {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+}
+
+/* ---------- Coste al pasar el cursor ---------- */
+.bld,
+.army-figures figure {
+  position: relative;
+}
+.cost-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 4px);
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(252, 247, 234, 0.98);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #0004;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+.cost-tip b {
+  display: block;
+  font-size: 0.78rem;
+  margin-bottom: 2px;
+}
+.cost-tip .cost img {
+  width: 22px;
+  height: 22px;
+}
+.bld:hover .cost-tip,
+.army-figures figure:hover .cost-tip {
+  display: block;
+}
+.bld img,
+.army-figures figure {
+  cursor: pointer;
+}
+/* Ventana de confirmación */
+.confirm-body {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.confirm-body p {
+  margin: 4px 0;
+}
+.confirm-bld {
+  width: 160px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.confirm-unit {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid;
+  object-fit: cover;
+}
+.confirm-body .cost img {
+  width: 30px;
+  height: 30px;
+}
+/* El coste se superpone centrado sobre el elemento (así nunca queda recortado por el lateral) */
+.cost-tip {
+  bottom: auto;
+  top: 45%;
+  transform: translate(-50%, -50%);
+}
+.cost-tip .cost {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.cost-tip img {
+  opacity: 1 !important;
+  filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+  aspect-ratio: auto !important;
+  width: 22px !important;
+  height: 22px !important;
+}
+
+/* ---------- Guía de la Fase I (arriba del lateral) ---------- */
+.phase1-guide {
+  border: 2px solid var(--conquer);
+  padding: 8px 10px;
+}
+.phase1-guide p {
+  margin: 4px 0;
+}
+.drawn {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.drawn img {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+@media (min-width: 901px) {
+  .side > .card.players {
+    overflow-y: auto;
+  }
+}
+
+/* ---------- Recompensas ---------- */
+.reward-options {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.reward-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  font-family: 'IM Fell English', serif;
+}
+
+/* ---------- Dados ---------- */
+.dice-board {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 10px;
+  text-align: center;
+  margin: 8px 0;
+}
+.dice-board .vs {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.side-dice p {
+  margin: 0 0 6px;
+}
+.dice.big .die {
+  width: 44px;
+  height: 44px;
+  font-size: 1.4rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px #0003;
+}
+.dice.big {
+  gap: 6px;
+}
+.faith-used {
+  display: block;
+  color: #2f5d9b;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.faith-ask {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 4px;
+}
+.combat-summary {
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ---------- Avisos ---------- */
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 60;
+  pointer-events: none;
+}
+.toast {
+  background: rgba(252, 247, 234, 0.97);
+  border: 1px solid var(--line);
+  border-left: 4px solid #3f7d3a;
+  border-radius: 8px;
+  padding: 6px 14px;
+  box-shadow: 0 4px 14px #0004;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  animation: toast-in 0.25s ease-out;
+}
+.toast .cost img {
+  width: 26px;
+  height: 26px;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.banner-text {
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+/* ---------- Pergamino del autor: fondo de ventanas flotantes y panel lateral ---------- */
+/* border-image conserva el borde rasgado y el doble filete sin deformarlos. */
+.modal,
+.side {
+  border-style: solid;
+  border-width: 34px;
+  border-color: transparent;
+  border-image: url('/assets/ui/pergamino.webp') 90 fill / 34px stretch;
+  background: none !important;
+  background-color: transparent !important;
+  box-shadow: none;
+  filter: drop-shadow(0 8px 16px #3a220f66);
+  border-radius: 0;
+  backdrop-filter: none;
+}
+.modal {
+  padding: 4px 10px 6px;
+}
+.modal-close {
+  top: -14px;
+  right: -14px;
+}
+@media (min-width: 901px) {
+  .side {
+    padding: 0 2px;
+  }
+}
+/* Dentro del lateral, los paneles se funden con el pergamino */
+.side > .card {
+  background: none !important;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.side > .chat-bar {
+  border-top: 1px solid #8a6b4355;
+  border-radius: 0;
+}
+.side .player {
+  background: rgba(255, 248, 230, 0.35);
+}
+.modal .modal-close {
+  top: -6px;
+  right: -4px;
+  background: rgba(255, 248, 230, 0.8);
+  border-color: #8a6b43;
+}
+
+/* ---------- Heráldica y separador ---------- */
+.coat {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px #0005);
+  margin-right: 2px;
+}
+.coat-big {
+  width: 32px;
+  height: 32px;
+}
+.seat-coat {
+  float: right;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px #0006);
+}
+.ornament {
+  height: 16px;
+  margin: 2px 8% 8px;
+  background: url('/assets/ui/separador.webp') center / contain no-repeat;
+  opacity: 0.85;
+}
+.modal h3 {
+  text-align: center;
+  margin-bottom: 0;
+}
+/* Lateral: bloques de jugador y chat sin separadores decorativos */
+.side .players .player {
+  margin-bottom: 0;
+}
+.side .players .player + .player {
+  margin-top: 10px;
+}
+.side > .chat-bar {
+  border-top: none !important;
+}
+
+/* ---------- Portada y sala sobre pergamino ---------- */
+.sc {
+  font-family: 'IM Fell English', 'EB Garamond', serif;
+  letter-spacing: 0.04em;
+}
+.center {
+  text-align: center;
+}
+.parchment {
+  border-style: solid;
+  border-width: 40px;
+  border-color: transparent;
+  border-image: url('/assets/ui/pergamino.webp') 90 fill / 40px stretch;
+  filter: drop-shadow(0 10px 22px #3a220f66);
+}
+.ink-input {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 2px solid #6e4b22 !important;
+  border-radius: 0 !important;
+  font-family: 'IM Fell English', serif;
+  font-size: 1.25rem;
+  padding: 4px 2px !important;
+  color: var(--ink);
+}
+.ink-input::placeholder {
+  color: #8a7250;
+  font-style: italic;
+}
+.ink-input:focus {
+  outline: none;
+  border-bottom-color: var(--accent) !important;
+}
+/* Sellos de lacre */
+.seal {
+  display: inline-grid;
+  place-items: center;
+  width: 118px;
+  height: 118px;
+  padding: 16px;
+  border: none !important;
+  color: #f7e6c4 !important;
+  font-family: 'IM Fell English', serif;
+  font-size: 1rem;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 1px 1px #0008;
+  background: radial-gradient(circle at 38% 32%, #c0392b, #8a1f17 55%, #5a120d) !important;
+  clip-path: polygon(50% 0%, 61% 4%, 72% 2%, 79% 10%, 90% 12%, 92% 23%, 100% 30%, 97% 41%, 100% 52%, 95% 62%, 98% 74%, 89% 80%, 86% 91%, 75% 92%, 66% 100%, 55% 96%, 45% 100%, 35% 95%, 24% 98%, 18% 89%, 8% 86%, 7% 75%, 0% 67%, 4% 56%, 0% 45%, 5% 35%, 2% 24%, 11% 18%, 13% 7%, 24% 7%, 33% 1%, 42% 4%);
+  box-shadow: inset 0 0 18px #0006;
+  transition: transform 0.1s, filter 0.1s;
+}
+.seal:hover:not(:disabled) {
+  transform: scale(1.05);
+  filter: brightness(1.08);
+}
+.seal.small {
+  width: 92px;
+  height: 92px;
+  font-size: 0.9rem;
+}
+.seal.green {
+  background: radial-gradient(circle at 38% 32%, #4f8a3f, #2e5c24 55%, #1b3a15) !important;
+}
+.seal:disabled {
+  opacity: 0.45;
+}
+
+/* Portada */
+.home {
+  max-width: none;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+  padding: 24px;
+}
+.cover {
+  height: min(86vh, 820px);
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  box-shadow: 0 16px 40px #3a220f88;
+  border-radius: 3px;
+}
+.home-form {
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+}
+.home-form label {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 1.05rem;
+}
+.home-form .ornament {
+  width: 90%;
+  margin: 6px 0 0;
+}
+.home-form p {
+  margin: 0;
+}
+.join-row {
+  width: 100%;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.join-row .code-input {
+  width: 180px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+}
+
+/* Sala */
+.lobby {
+  max-width: 1000px;
+  padding: 28px 16px;
+}
+.lobby-sheet {
+  padding: 10px 26px 6px;
+}
+.lobby-title {
+  font-family: 'IM Fell English', serif;
+  text-align: center;
+  font-size: 2.4rem;
+  color: var(--ink);
+  margin: 4px 0 8px;
+}
+.share {
+  justify-content: center;
+  flex-wrap: nowrap;
+}
+.share .link-input {
+  max-width: 460px;
+  font-size: 1rem;
+}
+.lobby .seats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 30px;
+  margin: 10px 0;
+}
+.lobby .seat {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 10px;
+  border-left: 4px solid var(--owner);
+  background: rgba(255, 248, 230, 0.35);
+  border-radius: 4px;
+}
+.lobby .seat.free {
+  opacity: 0.8;
+}
+.lobby .seat-coat {
+  float: none;
+  width: 104px;
+  height: 104px;
+  flex: 0 0 auto;
+}
+.lobby .seat.free .seat-coat {
+  filter: grayscale(0.7) opacity(0.6);
+}
+.seat-label {
+  font-size: 1rem;
+  color: #6e4b22;
+}
+.seat-name {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.7rem;
+  color: var(--owner);
+  line-height: 1.1;
+}
+.seat-meta {
+  font-size: 0.9rem;
+}
+.lobby-actions {
+  justify-content: center;
+  gap: 40px;
+  margin: 8px 0;
+}
+.lobby .seats .seat:nth-child(3) {
+  order: 0;
+}
+
+/* ---------- Botones con perfil de escudo y fondo beige ---------- */
+.seal {
+  --shield: polygon(0% 0%, 100% 0%, 100% 50%, 96% 64%, 88% 76%, 76% 87%, 50% 100%, 24% 87%, 12% 76%, 4% 64%, 0% 50%);
+  position: relative;
+  isolation: isolate;
+  width: 116px;
+  height: 132px;
+  padding: 10px 14px 34px;
+  clip-path: var(--shield);
+  background: #6e4b22 !important; /* perfil del escudo */
+  color: var(--ink) !important;
+  text-shadow: none;
+  box-shadow: none;
+  font-size: 1.05rem;
+}
+.seal::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  clip-path: var(--shield);
+  background: radial-gradient(circle at 50% 30%, #fbf2dc, #e8d6ae 70%, #d9c190);
+}
+.seal::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: -1;
+  clip-path: var(--shield);
+  box-shadow: inset 0 0 0 1px #8a6b43;
+}
+.seal.small {
+  width: 92px;
+  height: 106px;
+  padding: 8px 10px 26px;
+  font-size: 0.95rem;
+}
+.seal.green {
+  background: #2e5c24 !important;
+  color: #1f3f18 !important;
+}
+.seal:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+/* Crédito de la portada */
+.home {
+  position: relative;
+}
+.credit {
+  position: absolute;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 0.9rem;
+  color: #6e4b22;
+}
+/* El ajuste de tamaño del panel de jugadores lo hace el propio componente (zoom calculado) */
+.card.players {
+  zoom: 1 !important;
+  overflow: hidden !important;
+}
+
+/* ---------- Nunca blanco puro: máximo blanco roto ---------- */
+:root {
+  --off-white: #f6eedb;
+}
+button,
+input,
+select,
+textarea {
+  background-color: rgba(246, 238, 219, 0.75);
+}
+.die {
+  background: var(--off-white) !important;
+}
+.res,
+.unit-pill,
+.bld-chip {
+  background-color: rgba(246, 238, 219, 0.75);
+}
+.cost-tip,
+.toast {
+  background: rgba(243, 233, 210, 0.98) !important;
+}
+.res-picker button,
+.reward-options button,
+.trade-players button {
+  background: rgba(243, 233, 210, 0.7);
+}
+/* Edificios: sin marco ni fondo; construidos a todo color, pendientes atenuados */
+.bld img,
+.bld.on img,
+.bld.can img {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-radius: 0;
+}
+.bld.on img {
+  filter: drop-shadow(0 2px 2px #3a220f55);
+}
+.bld.can img {
+  opacity: 0.8;
+  filter: drop-shadow(0 0 4px #3f7d3a);
+}
+.build-btn img,
+.confirm-bld {
+  border: none !important;
+  background: transparent !important;
+}
+
+/* ---------- Tropas sin activar (falta su edificio militar): sin color y veladas ---------- */
+.token.locked img {
+  filter: grayscale(1) sepia(0.15) brightness(1.05);
+  opacity: 0.7;
+}
+.token.locked {
+  border-color: color-mix(in srgb, var(--owner) 55%, #b9ad97) !important;
+}
+.army-figures figure.on.locked .mini-token {
+  opacity: 0.75;
+  filter: grayscale(1) sepia(0.15);
+}
+.unit-pill.locked:not(.zero) img {
+  opacity: 0.55;
+}
+.unit-pill.locked:not(.zero) {
+  color: #7a6a52;
+}
+
+/* ---------- Proclama de victoria ---------- */
+.victory {
+  text-align: center;
+  padding: 0 10px 4px;
+}
+.victory-shield {
+  height: min(24vh, 210px);
+  filter: drop-shadow(0 6px 10px #3a220f66);
+  margin: 2px 0 6px;
+}
+.victory-line {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  margin: 4px 0;
+}
+.victory-name {
+  font-family: 'IM Fell English', serif;
+  font-size: 2.6rem;
+  line-height: 1.1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.victory-name .coat {
+  width: 46px;
+  height: 46px;
+}
+.victory-title {
+  width: min(70%, 380px);
+  margin: 4px auto 6px;
+  display: block;
+}
+.victory-buildings {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 4px 0;
+}
+.victory-buildings img {
+  width: 58px;
+  height: 44px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px #3a220f55);
+}
+.victory-stats {
+  margin: 4px 0 8px;
+}
+.victory-actions {
+  justify-content: center;
+  gap: 40px;
+}
+.card.winner {
+  text-align: center;
+}
+.card.winner h2 {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.3rem;
+}
+
+/* ---------- Hoja de reglas ---------- */
+.rules-btn {
+  padding: 3px 14px;
+  font-family: 'IM Fell English', serif;
+  font-size: 0.95rem;
+  background: #efe2c2 !important;
+  color: var(--ink) !important;
+  border: 1px solid #b8892f !important;
+}
+.modal.wide:has(.rules) {
+  width: min(820px, calc(100vw - 32px));
+}
+.rules-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.rules-tabs button {
+  font-family: 'IM Fell English', serif;
+  padding: 3px 10px;
+  font-size: 0.9rem;
+}
+.rules-tabs button.selected {
+  outline: none;
+  background: #6e4b22 !important;
+  color: #f6eedb !important;
+}
+.rules-body {
+  height: min(62vh, 560px);
+  overflow-y: auto;
+  padding: 0 6px 6px;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.rules-body h4 {
+  margin: 12px 0 4px;
+}
+.rules-body ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.rules-body li {
+  margin-bottom: 3px;
+}
+.rules-lead {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.15rem;
+}
+.rules-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+.rules-table td,
+.rules-table th {
+  border-bottom: 1px solid #8a6b4344;
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: middle;
+}
+.rules-bld {
+  width: 70px;
+  height: 52px;
+  object-fit: contain;
+}
+.rules .cost img {
+  width: 20px;
+  height: 20px;
+}
+.dice-table td:last-child {
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Placeholder del código en minúsculas normales (el código sí se escribe en mayúsculas) */
+.code-input::placeholder {
+  text-transform: none;
+  letter-spacing: 0.05em;
+}
+
+/* Cerrar ventana: solo la cruz, sin fondo ni círculo */
+.modal .modal-close,
+.modal-close {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 1.9rem;
+  top: 2px;
+  right: 6px;
+  opacity: 0.75;
+}
+.modal .modal-close:hover,
+.modal-close:hover {
+  opacity: 1;
+  background: none !important;
+}
+
+/* ---------- Portada a pantalla completa con el formulario integrado ---------- */
+.home {
+  max-width: none;
+  height: 100vh;
+  min-height: 560px;
+  padding: 10px;
+  gap: 0;
+  display: block;
+  box-sizing: border-box;
+}
+.home-sheet {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6vh;
+  position: relative;
+  padding: 0 20px;
+}
+.home-title {
+  height: 17vh;
+  max-width: 80%;
+  object-fit: contain;
+}
+.home-shield {
+  height: 38vh;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px #3a220f44);
+}
+.home-form {
+  width: auto;
+  padding: 0;
+  gap: 1.2vh;
+  margin-top: 0.8vh;
+}
+.home-form .name-input {
+  width: 300px;
+  text-align: center;
+  font-size: 1.4rem;
+}
+.home-form .name-input::placeholder {
+  text-align: center;
+}
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.home-actions .seal {
+  width: 104px;
+  height: 118px;
+  padding: 8px 10px 30px;
+  font-size: 1rem;
+}
+.home-or {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 1.2rem;
+  color: #6e4b22;
+  margin: 0 10px;
+}
+.home-actions .code-input {
+  width: 130px;
+  text-align: center;
+}
+.home-sheet .credit {
+  bottom: 0;
+}
+.home-actions .code-input {
+  width: 220px;
+}
+.home-back {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 1.05rem;
+}
+
+/* Botones de escudo: silueta curva (sin vértices) y sin línea interior */
+.seal {
+  --shield-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 115' preserveAspectRatio='none'%3E%3Cpath d='M0 0H100V52C100 84 76 102 50 115C24 102 0 84 0 52Z'/%3E%3C/svg%3E");
+  clip-path: none;
+  -webkit-mask: var(--shield-mask) center / 100% 100% no-repeat;
+  mask: var(--shield-mask) center / 100% 100% no-repeat;
+}
+.seal::before {
+  clip-path: none;
+  -webkit-mask: var(--shield-mask) center / 100% 100% no-repeat;
+  mask: var(--shield-mask) center / 100% 100% no-repeat;
+}
+.seal::after {
+  display: none;
+}
+
+/* Portada: la línea bajo el nombre (y el código) es el separador ornamental */
+.home-form .ink-input {
+  border-bottom: none !important;
+  padding-bottom: 16px !important;
+  background: url('/assets/ui/separador-linea.webp') center bottom / 100% auto no-repeat !important;
+}
+.home-actions {
+  gap: 34px;
+}
+
+/* Historial del chat: fondo más velado, sin blanco intenso */
+.chat-history {
+  background: rgba(236, 222, 190, 0.35) !important;
+}
+.chat-modal-input input,
+.chat-line {
+  background: rgba(236, 222, 190, 0.35) !important;
+}
+
+/* Proclama con más aire */
+.victory {
+  padding: 18px 24px 14px;
+}
+.victory-line {
+  margin: 10px 0;
+}
+.victory-name {
+  margin: 6px 0;
+}
+.victory-title {
+  margin: 22px auto 30px;
+}
+.victory-actions {
+  gap: 48px;
+  margin-bottom: 6px;
+}
+.chat-modal-input input {
+  border: 1px solid #b59a6e !important;
+}
+.chat-modal-input input:focus {
+  outline: none;
+  border-color: #8a6b43 !important;
+}
+
+/* Lateral: menos hueco entre el panel de jugadores y la barra del chat… */
+@media (min-width: 901px) {
+  .side > .card.players {
+    margin-bottom: 2px !important;
+    padding-bottom: 0 !important;
+  }
+}
+/* …y ese espacio se reparte en el panel propio, que respira más entre filas */
+.players-fit > .player:not(.summary) .buildings {
+  margin-bottom: 8px;
+}
+.players-fit > .player:not(.summary) .army-figures {
+  margin-top: 4px;
+}
+.players-fit > .player:not(.summary) .resource-figures {
+  margin-top: 10px;
+}
+
+/* Jugadores máquina */
+.seat-free-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+/* Jugador local (mismo ordenador): nombre y añadir, en una fila */
+.add-local {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.add-local .ink-input {
+  width: 8.5em;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 1rem;
+}
+.add-local .link {
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0 4px;
+}
+/* Cambio de jugador en el mismo ordenador */
+.handoff {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 4px;
+}
+.handoff-coat {
+  width: 96px;
+  height: 96px;
+}
+.handoff-title {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.8rem;
+  color: var(--owner);
+  margin: 0;
+  text-align: center;
+}
+.add-bot {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  color: #6e4b22;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.add-bot button {
+  padding: 2px 10px;
+  font-style: normal;
+}
+.bot-tag {
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 0.8em;
+  color: #6e4b22;
+  border: 1px solid #b59a6e;
+  border-radius: 8px;
+  padding: 0 6px;
+  margin-left: 6px;
+}
+.takeover {
+  font-size: 0.8em;
+  margin-left: 6px;
+}
+
+/* Barra superior: acciones del turno */
+.action-status {
+  display: inline-flex;
+  gap: 6px;
+}
+.action-status .act {
+  font-size: 0.85rem;
+  padding: 2px 9px;
+  border-radius: 10px;
+  border: 1px solid #ffffff33;
+}
+.action-status .act.on {
+  background: #3f7d3a;
+  color: #f7efdc;
+}
+.action-status .act.busy {
+  background: #b8862b;
+  color: #fff8e6;
+}
+.action-status .act.off {
+  color: #c9b896;
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+/* Ventana de Murallas */
+.walls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.wall-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wall-row button {
+  margin-left: auto;
+}
+.army-figures figure.clickable {
+  cursor: pointer;
+}
+.army-figures figure.clickable:hover {
+  filter: brightness(1.08);
+}
+.center-actions {
+  justify-content: center !important;
+}
+.action-status .act.off {
+  text-decoration: none;
+  color: #a8987a;
+  opacity: 0.6;
+}
+
+.banner-text {
+  white-space: pre-line;
+}
+/* Mundo: «Estoy preparado» se apaga al confirmar */
+.seal.dim {
+  background: #9a8f7c !important;
+  color: #7d7262 !important;
+  filter: grayscale(0.8);
+  opacity: 0.7;
+}
+
+/* Torreón sobre el tablero */
+.cell .tower-token {
+  position: absolute;
+  width: 62%;
+  height: 62%;
+  left: 19%;
+  top: 19%;
+  z-index: 3;
+}
+/* Fila de tropas del propio panel: 5 tropas + Murallas + Torreón */
+.players-fit > .player:not(.summary) .army-figures:not(.resource-figures) {
+  grid-template-columns: repeat(7, 1fr);
+}
+
+/* Portada: la ilustración de la batalla a todo el ancho; título, autor y «Jugar» en el cielo */
+.home:has(.home-battle) {
+  padding: 0;
+  background: #ece5da url('/assets/ui/portada-batalla.webp') center bottom / 100% auto no-repeat;
+  overflow: hidden;
+}
+.home-battle {
+  justify-content: flex-start;
+  padding-top: 5vh;
+  gap: 0.6vh;
+  height: 100%;
+}
+.home-battle .home-title {
+  height: 17vh;
+}
+.home-credit {
+  margin: 0 0 1.6vh;
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 1.1rem;
+  color: #4a3420;
+}
+.home-play.seal {
+  width: 112px;
+  height: 128px;
+  padding: 8px 10px 34px;
+  font-size: 1.35rem;
+}
+/* Ventana de pergamino con el nombre y los escudos */
+.home-modal {
+  width: min(520px, 92vw);
+}
+.home-modal .home-form {
+  padding: 18px 8px 8px;
+  gap: 18px;
+}
+
+/* Mundo (sala de espera): el mismo fondo de la portada bajo el pergamino */
+.app:has(.lobby) {
+  min-height: 100vh;
+  background: #ece5da url('/assets/ui/portada-batalla.webp') center bottom / 100% auto no-repeat fixed;
+}
+.app:has(.lobby) .lobby {
+  padding-top: 4vh;
+}
+/* «Jugar» abajo, sobre la paja de la ilustración */
+.home-battle .home-play {
+  position: absolute;
+  left: 50%;
+  bottom: 4vh;
+  transform: translateX(-50%);
+}
+.home-battle .home-play:hover:not(:disabled) {
+  transform: translateX(-50%) scale(1.05);
+}
+
+/* Mundo: más aire entre título, enlace, Capitales y escudos */
+.lobby-sheet {
+  padding-top: 26px !important;
+  padding-bottom: 22px !important;
+}
+.lobby-sheet .lobby-title {
+  margin: 0 0 22px;
+}
+.lobby-sheet .share {
+  margin-bottom: 30px;
+}
+.lobby-sheet .seats {
+  gap: 18px;
+  margin-bottom: 34px;
+}
+.lobby-sheet .seat {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.lobby-sheet .lobby-actions {
+  margin-bottom: 26px;
+}
+
+/* Tablero y lateral: más separados y centrados como un bloque en el eje de la pantalla */
+@media (min-width: 901px) {
+  :root {
+    --cell: min(calc((100vh - 115px) / 8), calc((100vw - 475px) / 8));
+  }
+  .layout {
+    justify-content: center;
+    gap: 40px;
+  }
+}
+
+/* ---------- Móvil: el panel lateral va debajo del tablero, a todo el ancho ---------- */
+@media (max-width: 900px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 6px 10px;
+    padding: 6px 10px;
+    font-size: 0.9rem;
+  }
+  .topbar .brand {
+    font-size: 1.1rem;
+  }
+  .topbar button {
+    padding: 3px 10px;
+  }
+  .layout {
+    padding: 8px 8px 16px;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .board-col {
+    align-self: center;
+  }
+  .turn-hint {
+    position: static;
+    margin: 6px 0 0 22px;
+    font-size: 1.2rem;
+  }
+  /* El lateral crece con su contenido (sin caja con scroll propio) */
+  .side {
+    flex: none;
+    height: auto !important;
+    overflow: visible !important;
+    margin-top: 0;
+    border-width: 20px;
+    border-image-width: 20px;
+  }
+  .side > .card.players {
+    overflow: visible;
+  }
+  .mini-token,
+  .res-big {
+    width: 38px;
+    height: 38px;
+  }
+  .army-figures {
+    gap: 2px;
+  }
+  .army-figures figcaption {
+    font-size: 0.62rem;
+  }
+  .modal {
+    max-width: calc(100vw - 16px);
+    border-width: 22px;
+    border-image-width: 22px;
+  }
+  .reward-options {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 900px) {
+  /* Edificios de los rivales en dos filas de 4, con el nombre entero */
+  .sum-row.bld-chips {
+    flex-wrap: wrap;
+    height: auto;
+    font-size: 0.7rem;
+  }
+  .sum-row.bld-chips > .bld-chip {
+    flex: 1 1 calc(25% - 3px);
+    height: 22px;
+  }
+  /* Chat: la caja de escribir ocupa toda la línea (el historial sigue en ▴) */
+  .chat-last {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* En el móvil el fondo se desplaza con la página (sin franjas al hacer scroll) */
+  body {
+    background-attachment: scroll, scroll;
+  }
+}
+@media (max-width: 900px) {
+  /* Opciones de las ventanas flotantes en una sola fila */
+  .reward-options {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .reward-options button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+  }
+  /* Barra superior en dos filas: Imperio · Mundo · fase … salir / turno y acciones */
+  .topbar {
+    gap: 6px 8px;
+    font-size: 0.85rem;
+  }
+  .topbar .room-code {
+    display: contents;
+  }
+  .topbar .brand { order: 1; }
+  .topbar .room-name { order: 2; }
+  .topbar .phase { order: 3; }
+  .topbar .room-code .exit-btn { order: 4; margin-left: auto; }
+  .topbar::after {
+    content: '';
+    order: 5;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .topbar .active-player { order: 6; }
+  .topbar .action-status { order: 7; }
+  .topbar .turn-actions { order: 8; margin-right: 0; }
+  .topbar .rules-btn { order: 9; margin-left: auto; }
+  /* Sonido en la primera fila, justo a la izquierda de «salir» (mismo orden: va antes en el HTML) */
+  .topbar .sound-btn { order: 4; margin-left: auto; }
+  .topbar .room-code .exit-btn { margin-left: 4px !important; }
+  .topbar .active-player,
+  .topbar .action-status .act,
+  .topbar button {
+    font-size: 0.8rem;
+    padding: 2px 8px;
+  }
+}
+@media (max-width: 900px) {
+  /* Portada en móvil: «Jugar» centrado entre el título y el inicio del dibujo (≈60% inferior de la ilustración) */
+  .home-battle {
+    box-sizing: border-box;
+    padding-bottom: 60vw;
+  }
+  /* Mismo tono que el cielo de la ilustración: sin corte visible donde empieza la imagen */
+  .home:has(.home-battle) {
+    background-color: #eee8dc;
+  }
+  .home-battle .home-play {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    margin: auto 0;
+  }
+  .home-battle .home-play:hover:not(:disabled) {
+    transform: scale(1.05);
+  }
+}
+
+/* ---------- Móvil: Mundo (sala de espera) en una columna dentro del pergamino ---------- */
+@media (max-width: 900px) {
+  .app:has(.lobby) .lobby {
+    padding: 12px 8px 24px;
+  }
+  .lobby-sheet {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+  .lobby-sheet .lobby-title {
+    font-size: 2rem;
+    margin-bottom: 14px;
+  }
+  .lobby-sheet .share {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .share .link-input {
+    min-width: 0;
+    font-size: 0.85rem;
+  }
+  .lobby .seats,
+  .lobby-sheet .seats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .lobby .seat,
+  .lobby-sheet .seat {
+    gap: 10px;
+    padding: 8px;
+    min-width: 0;
+  }
+  .lobby .seat-coat {
+    width: 64px;
+    height: 64px;
+  }
+  .seat-name {
+    font-size: 1.35rem;
+  }
+  .lobby-actions,
+  .lobby-sheet .lobby-actions {
+    flex-wrap: nowrap;
+    gap: 24px;
+    margin-bottom: 16px;
+  }
+}
+@media (max-width: 900px) {
+  /* Capital vacante: el texto se ajusta al ancho de la tarjeta y «Sistema» pasa de línea si no cabe */
+  .lobby .seat > :last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .lobby .seat-coat {
+    width: 56px;
+    height: 56px;
+  }
+  .seat-free-actions button {
+    padding: 3px 10px;
+  }
+  .add-bot {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .add-bot button {
+    padding: 2px 8px;
+  }
+}
+@media (max-width: 380px) {
+  /* Móviles estrechos (o con letra grande): todo en una fila sin salirse */
+  .lobby .seat,
+  .lobby-sheet .seat {
+    gap: 6px;
+    padding: 8px 6px;
+  }
+  .lobby .seat-coat {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 430px) {
+  /* Los tres niveles de COM en una fila: botones compactos y borde del pergamino más fino */
+  .add-bot {
+    gap: 3px;
+    font-size: 0.85rem;
+  }
+  .add-bot button {
+    padding: 2px 5px;
+  }
+  .parchment.lobby-sheet {
+    border-width: 24px;
+    border-image-width: 24px;
+  }
+}
+
+/* ---------- Tropas como símbolos sencillos en el tablero y en el panel lateral ---------- */
+.icon-alt {
+  display: none !important;
+}
+.token > img:not(.icon-alt) {
+  display: none !important;
+}
+.token .icon-alt {
+  display: block !important;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 13%;
+  box-sizing: border-box;
+}
+/* Panel lateral: las mismas fichas con símbolo (las ventanas de elegir conservan las ilustraciones) */
+.mini-token > img:not(.icon-alt):has(+ .icon-alt) {
+  display: none !important;
+}
+.mini-token .icon-alt {
+  display: block !important;
+  width: 100%;
+  height: 100%;
+  padding: 6%;
+  box-sizing: border-box;
+  object-fit: contain;
+}
+.mini-token:has(.icon-alt) {
+  background: color-mix(in srgb, var(--owner) 30%, #f4ebdc);
+}
+/* Fondo con el color suave del jugador, como las fichas ilustradas */
+.token {
+  background: color-mix(in srgb, var(--owner) 30%, #f4ebdc);
+}
+.token.locked .icon-alt {
+  opacity: 0.45;
+}
+@media (max-width: 900px) {
+  /* Móvil: mismo tamaño de símbolo que antes */
+  .token .icon-alt {
+    padding: 0;
+    transform: scale(1.35);
+  }
+  /* Losetas iniciales: 2 filas de 2 a todo el ancho */
+  .tile-choices {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tile-choices button {
+    justify-content: center;
+  }
+}
+
+/* Botón para silenciar los sonidos, junto a Reglas */
+.sound-btn {
+  padding: 2px 8px !important;
+  font-size: 1rem;
+  line-height: 1;
+  background: #efe2c2 !important;
+  border: 1px solid #b8892f !important;
+}
+
+/* Portada y Mundo: idioma y música, discretos en la esquina */
+.corner-btns {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid #b8892f;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #efe2c2cc;
+}
+.lang-switch button {
+  height: 28px;
+  min-width: 32px;
+  padding: 0 7px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #6e4b22 !important;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  box-shadow: none !important;
+}
+.lang-switch button.on {
+  background: #6e4b22 !important;
+  color: #f7efdc !important;
+}
+.music-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  color: #3a2c1e !important;
+  padding: 0 !important;
+  font-size: 1.05rem;
+  line-height: 1;
+  background: #efe2c2cc !important;
+  border: 1px solid #b8892f !important;
+}
+
+/* Aviso de fin de turno automático (5 s), centrado sobre el tablero */
+.auto-end {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  transform: translate(-50%, -50%);
+  z-index: 25;
+  padding: 12px 18px;
+  text-align: center;
+  background-color: rgba(247, 240, 222, 0.96);
+  box-shadow: 0 6px 18px #3a220f55;
+}
+.auto-end p {
+  margin: 0 0 8px;
+}
+.auto-end .row {
+  justify-content: center;
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .auto-end {
+    width: calc(100% - 40px);
+  }
+}
+
+/* Salir (cruz roja) y sonido: botones cuadrados del mismo tamaño, con el icono centrado */
+.topbar .sound-btn,
+.topbar .exit-btn {
+  width: 32px;
+  height: 28px;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 0.95rem;
+  border-radius: 6px;
+  color: #3a2c1e !important;
+}
+.topbar .exit-btn {
+  margin-left: 10px;
+  background: #b0302a !important;
+  border: 1px solid #7d1f1a !important;
+  color: #fff !important;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.topbar .exit-btn:hover {
+  background: #c43a33 !important;
+}
+
+@media (max-width: 900px) {
+  /* Primera fila de la barra siempre en una línea: sin el paso de la Fase I, con sonido y salir al final */
+  .topbar .step-label {
+    display: none;
+  }
+  .topbar .brand,
+  .topbar .room-name,
+  .topbar .phase {
+    white-space: nowrap;
+  }
+  .topbar .room-name,
+  .topbar .phase {
+    font-size: 0.8rem;
+  }
+  .topbar .brand {
+    font-size: 1rem;
+  }
+  .topbar {
+    column-gap: 7px;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Reglas en la primera fila, junto al sonido y salir */
+  .topbar .rules-btn {
+    order: 4;
+    margin-left: auto;
+    height: 28px;
+    padding: 0 8px !important;
+  }
+  .topbar .sound-btn {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  /* Si no cabe todo, se recorta el texto (Mundo y fase), nunca los botones */
+  .topbar {
+    column-gap: 5px;
+  }
+  .topbar .room-name,
+  .topbar .phase {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.74rem;
+  }
+  .topbar .brand {
+    font-size: 0.95rem;
+    flex: 0 0 auto;
+  }
+  .topbar .rules-btn,
+  .topbar .sound-btn,
+  .topbar .exit-btn {
+    flex: 0 0 auto;
+  }
+  .topbar .rules-btn {
+    font-size: 0.74rem !important;
+    padding: 0 6px !important;
+  }
+  .topbar .sound-btn,
+  .topbar .exit-btn {
+    width: 30px;
+  }
+}
+
+.turn-group {
+  display: contents;
+}
+@media (max-width: 900px) {
+  /* Barra en rejilla de dos filas: arriba Imperio · Mundo · fase … Reglas · sonido · salir (el texto se recorta
+     si no cabe, los botones nunca bajan); abajo, el turno y las acciones. */
+  .topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    column-gap: 6px;
+    row-gap: 6px;
+  }
+  .topbar::after {
+    display: none;
+  }
+  .topbar .room-code {
+    display: contents;
+  }
+  .topbar .brand { grid-row: 1; grid-column: 1; }
+  .topbar .room-name { grid-row: 1; grid-column: 2; }
+  .topbar .phase { grid-row: 1; grid-column: 3; }
+  .topbar .rules-btn { grid-row: 1; grid-column: 4; margin-left: 0; }
+  .topbar .sound-btn { grid-row: 1; grid-column: 5; margin-left: 0; }
+  .topbar .room-code .exit-btn { grid-row: 1; grid-column: 6; margin-left: 0 !important; }
+  .topbar .turn-group {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+  }
+  .topbar .room-name,
+  .topbar .phase {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Palabra corta para el móvil («R.» en lugar de «Ronda») */
+.word-short {
+  display: none;
+}
+@media (max-width: 900px) {
+  .topbar .word-long { display: none; }
+  .topbar .word-short { display: inline; }
+}
+
+/* ---------- Evolución de la partida (gráficos al terminar) ---------- */
+:root {
+  --chart-surface: #f3ead6;
+}
+.modal.wide:has(.evolution) {
+  width: min(860px, calc(100vw - 24px));
+}
+.evolution {
+  max-height: min(78vh, 900px);
+  overflow-y: auto;
+  padding: 0 4px;
+}
+.evo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.evo-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.evo-legend .link {
+  margin-left: auto;
+}
+.evo-chart {
+  margin: 0 0 8px;
+}
+.evo-chart figcaption {
+  font-family: 'IM Fell English', serif;
+  font-size: 0.95rem;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.evo-chart.big figcaption {
+  font-size: 1.1rem;
+}
+.evo-plot {
+  position: relative;
+}
+.evo-plot > svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.evo-grid {
+  stroke: #8a6b4333;
+  stroke-width: 1;
+}
+.evo-cross {
+  stroke: #6b5a4588;
+  stroke-width: 1;
+}
+.evo-axis {
+  font-size: 11px;
+  fill: var(--ink-soft);
+}
+.evo-label {
+  font-size: 12px;
+  fill: var(--ink);
+}
+.evo-tip {
+  position: absolute;
+  top: 6px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: rgba(250, 244, 230, 0.97);
+  border: 1px solid #b59a6e;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  color: var(--ink);
+  white-space: nowrap;
+  box-shadow: 0 3px 10px #3a220f33;
+  z-index: 2;
+}
+.evo-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.evo-tip-row b {
+  margin-left: auto;
+  padding-left: 10px;
+}
+.evo-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 4px 34px;
+}
+.evo-lead-title {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.evo-strip {
+  flex: 1;
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  margin-right: 96px;
+}
+.evo-strip span {
+  flex: 1;
+  border-radius: 2px;
+}
+.evo-summary {
+  margin: 4px 0 12px 34px;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+.evo-grid-charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 18px;
+}
+.evo-note {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  margin: 6px 0 0;
+}
+.evo-table-wrap {
+  overflow-x: auto;
+}
+.evo-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.evo-table th,
+.evo-table td {
+  border-bottom: 1px solid #8a6b4333;
+  padding: 3px 6px;
+  text-align: left;
+}
+.evo-table small {
+  color: var(--ink-soft);
+}
+@media (max-width: 900px) {
+  .evo-grid-charts {
+    grid-template-columns: 1fr;
+  }
+  .evo-strip {
+    margin-right: 0;
+  }
+  .evo-lead,
+  .evo-summary {
+    margin-left: 0;
+  }
+}
+/* Proclama: los 4 escudos (tablero, chat, evolución, portada) en una fila */
+.victory-actions:has(> :nth-child(4)) {
+  gap: 18px;
+  flex-wrap: nowrap;
+}
+@media (max-width: 900px) {
+  /* Móvil: los 4 escudos en dos filas de dos, sin cortarse */
+  .victory-actions:has(> :nth-child(4)) {
+    display: grid !important;
+    grid-template-columns: repeat(2, auto);
+    justify-content: center;
+    gap: 12px 28px;
+  }
+}
+
+.evo-tip-parts {
+  color: var(--ink-soft);
+  padding-left: 8px;
+}
+
+/* ---------- Botones-escudo: escudo metálico ilustrado ---------- */
+.seal,
+.seal.green,
+.seal.dim {
+  background: url('/assets/ui/escudo-boton.webp') center / 100% 100% no-repeat !important;
+  -webkit-mask: none;
+  mask: none;
+  clip-path: none;
+  box-shadow: none;
+  width: 116px;
+  height: 143px;
+  padding: 18px 20px 38px;
+  color: var(--ink) !important;
+  filter: drop-shadow(0 3px 4px #3a220f66);
+}
+.seal::before,
+.seal::after {
+  display: none;
+}
+.seal.small {
+  width: 92px;
+  height: 114px;
+  padding: 14px 15px 30px;
+}
+.home-actions .seal {
+  width: 104px;
+  height: 128px;
+  padding: 16px 17px 34px;
+}
+.home-play.seal {
+  width: 116px;
+  height: 143px;
+  padding: 18px 20px 38px;
+}
+/* El botón principal se distingue por el texto en verde */
+.seal.green {
+  color: #24501c !important;
+  font-weight: 600;
+}
+.seal:hover:not(:disabled) {
+  transform: scale(1.04);
+  filter: drop-shadow(0 4px 6px #3a220f88) brightness(1.04);
+}
+.seal.dim {
+  color: #6f6455 !important;
+  filter: grayscale(0.7) drop-shadow(0 3px 4px #3a220f44);
+  opacity: 0.75;
+}
+.seal:disabled {
+  opacity: 0.5;
+}

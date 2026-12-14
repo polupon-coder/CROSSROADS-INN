@@ -1,0 +1,2802 @@
+/* Fuentes medievales incluidas en el proyecto (licencia OFL) */
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('/fonts/IMFellEnglish.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IM Fell English SC';
+  src: url('/fonts/IMFellEnglishSC.ttf') format('truetype');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'EB Garamond';
+  src: url('/fonts/EBGaramond.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --bg: #15110d;
+  --bg-2: #211a14;
+  --wood: #2c2219;
+  --gold: #c9a24a;
+  --gold-soft: #e6cf8f;
+  --parch: #eadcb8;
+  --parch-2: #d9c79c;
+  --ink: #2b2118;
+  --text: #efe4cc;
+  --muted: #a8977a;
+  --ok: #7fb069;
+  --bad: #d9705f;
+  --card-w: clamp(54px, 7.2vw, 96px);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  text-transform: uppercase;
+  font-variant-numeric: lining-nums;
+  /* Mesa de madera con viñeta */
+  background-color: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 40%, #0000 40%, #0a0705d0 100%), url('/ui/madera.webp');
+  background-size: 100% 100%, cover;
+  background-position: center;
+  background-attachment: fixed, fixed;
+  color: var(--text);
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 17px;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2,
+h3,
+h4,
+.brand,
+.title {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-weight: normal;
+  letter-spacing: 0.03em;
+  margin: 0 0 0.4em;
+}
+button,
+input,
+select {
+  font: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 1px solid #8a6e3f;
+  background: linear-gradient(#4a3a28, #2a2016);
+  box-shadow: inset 0 1px 0 #c9a24a55, 0 2px 6px #0008;
+  padding: 7px 14px;
+  border-radius: 0;
+  transition: filter 0.15s, transform 0.05s, background 0.15s;
+}
+button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button.primary {
+  background: linear-gradient(#d8b65e, #a9832f);
+  border-color: #e7cd84;
+  color: #22180e;
+  font-weight: 600;
+}
+button.link {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--gold-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 4px 0;
+}
+button.small {
+  font-size: 0.8rem;
+  padding: 3px 8px;
+}
+input,
+select {
+  background: #1b1510;
+  border: 1px solid #6b5636;
+  border-radius: 0;
+  padding: 7px 10px;
+}
+.error {
+  color: var(--bad);
+  margin-top: 8px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.muted {
+  color: var(--muted);
+}
+.ok {
+  color: var(--ok);
+}
+.banner {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  background: #3a2e22;
+  border: 1px solid var(--gold);
+  border-top: none;
+  padding: 6px 16px;
+  border-radius: 0;
+}
+.banner.error {
+  top: 34px;
+  color: var(--bad);
+  border-radius: 0;
+}
+
+/* Marco de bronce para ventanas y mensajes (con el centro de metal incluido) */
+.framed,
+.panel,
+.summary,
+.gameover,
+.curtain-box,
+.online-choices > div {
+  /* El marco lleva su propio centro de metal y los adornos que sobresalen */
+  border-style: solid;
+  border-color: transparent;
+  border-width: 39px 37px 35px 37px;
+  border-image: url('/ui/marco-plano.webp') 109 104 97 103 fill / 39px 37px 35px 37px round;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  position: relative;
+}
+/* Adornos del centro de cada lado: uno solo, a su tamaño, sin estirarse */
+.framed::before,
+.panel::before,
+.summary::before,
+.gameover::before,
+.curtain-box::before,
+.online-choices > div::before {
+  content: '';
+  position: absolute;
+  inset: -39px -37px -35px -37px;
+  pointer-events: none;
+  background:
+    url('/ui/orn-arriba.webp') top center / auto 39px no-repeat,
+    url('/ui/orn-abajo.webp') bottom center / auto 35px no-repeat,
+    url('/ui/orn-izq.webp') left center / 37px auto no-repeat,
+    url('/ui/orn-der.webp') right center / 37px auto no-repeat;
+}
+
+/* Botón redondo de bronce */
+.coin {
+  font-variant-numeric: lining-nums;
+  width: 56px;
+  height: 56px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: url('/ui/boton.webp') center / cover no-repeat;
+  color: #fff3d0;
+  font-family: 'EB Garamond', serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-shadow: 0 0 4px #000, 0 0 8px #000, 0 1px 2px #000;
+  box-shadow: 0 4px 10px #000b;
+  transition: transform 0.12s, filter 0.12s;
+}
+.coin:hover:not(:disabled) {
+  transform: scale(1.08) rotate(-4deg);
+  filter: brightness(1.25);
+}
+.coin:disabled {
+  filter: grayscale(1) brightness(0.45);
+  opacity: 1;
+}
+
+/* Botón de gema: cristal en aro de bronce (números de la apuesta) */
+.gem {
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: url('/ui/boton-gema.webp') center / cover no-repeat;
+  box-shadow: 0 5px 12px #000c;
+  color: #f4fbff;
+  font-family: 'EB Garamond', serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  text-shadow: 0 0 6px #001018, 0 0 12px #001018, 0 1px 2px #000;
+  transition: transform 0.12s, filter 0.12s;
+}
+.gem:hover:not(:disabled) {
+  transform: scale(1.1);
+  filter: brightness(1.25) saturate(1.2);
+}
+.gem:disabled {
+  filter: grayscale(1) brightness(0.4);
+  opacity: 1;
+}
+
+/* Botón de moneda con nombre debajo (acciones y menú) */
+.coin-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--parch);
+}
+.coin-btn .coin {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  /* los símbolos quedan algo bajos: se suben al centro del botón */
+  padding-bottom: 7%;
+  font-family: 'DejaVu Sans', Arial, sans-serif;
+  font-size: 1.15rem;
+}
+.coin-btn.big .coin {
+  width: 60px;
+  height: 60px;
+  font-size: 1.7rem;
+}
+.coin-btn .coin-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.coin-btn.big .coin-label {
+  font-size: 0.95rem;
+  color: var(--parch);
+}
+.coin-btn:hover:not(:disabled) {
+  filter: none;
+}
+.coin-btn:hover:not(:disabled) .coin {
+  transform: scale(1.08) rotate(-6deg);
+  filter: brightness(1.25);
+}
+.coin-btn:disabled .coin {
+  filter: grayscale(1) brightness(0.45);
+}
+
+/* ------------------------------------------------------------------ Portada */
+.home {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 20px 16px 28px;
+  overflow: hidden;
+}
+/* Fondo: la misma portada, desenfocada y oscura */
+.home-bg {
+  position: absolute;
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(24px) brightness(0.35);
+}
+/* La portada completa, con su título */
+.cover {
+  position: relative;
+  display: block;
+  max-height: calc(100vh - 190px);
+  max-width: 100%;
+  width: auto;
+  box-shadow: 0 16px 50px #000;
+}
+.home-content {
+  position: relative;
+}
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 18px;
+}
+
+/* Botones de iniciar: marco simple de bronce */
+button.start {
+  border: 13px solid transparent;
+  border-width: 13px 30px;
+  border-image: url('/ui/placa.webp') 42 76 fill / 13px 30px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 8px 6px;
+  min-width: 250px;
+  font-family: 'IM Fell English', serif;
+  font-size: 1.25rem;
+  color: #f3dfa6;
+  text-shadow: 0 1px 2px #000, 0 0 8px #000;
+  filter: drop-shadow(0 4px 10px #000c);
+}
+button.start:hover:not(:disabled) {
+  filter: brightness(1.3) drop-shadow(0 4px 10px #000c);
+  color: #fff3d0;
+}
+
+/* Ordenador: ilustración a la derecha y botones a la izquierda */
+@media (min-width: 701px) {
+  /* Dos mitades iguales: ilustración a la izquierda y botones a la derecha, cada uno centrado en su eje */
+  .home {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    justify-items: center;
+    gap: 0;
+  }
+  .home-bg {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .cover {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .home-content {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cover {
+    max-height: calc(100vh - 40px);
+  }
+  .menu {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .menu button.start {
+    width: 320px;
+  }
+}
+
+/* ------------------------------------------------------------------ Páginas */
+.page {
+  min-height: 100%;
+  padding: 24px 16px 48px;
+  display: flex;
+  justify-content: center;
+}
+.sheet {
+  width: min(760px, 100%);
+}
+.sheet.wide {
+  width: min(1180px, 100%);
+}
+.sheet h1 {
+  color: var(--gold);
+  font-size: 2.2rem;
+}
+.back {
+  margin-bottom: 12px;
+}
+.lead {
+  color: var(--parch);
+  max-width: 70ch;
+}
+.copy {
+  word-break: break-all;
+}
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 320px;
+  margin: 12px 0 18px;
+}
+.online-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.online-choices > div {
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+/* Elección de reino */
+.reinos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+.reino-tile {
+  position: relative;
+  border-radius: 0;
+  padding: 14px 12px 12px;
+  background-size: cover;
+  background-position: center;
+  border: 2px solid #0000;
+  box-shadow: 0 6px 20px #0008;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  isolation: isolate;
+  opacity: 0.7;
+  transition: opacity 0.2s, border-color 0.2s;
+}
+.reino-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #0000 30%, #120d09e6 75%);
+  z-index: -1;
+}
+.reino-tile.selected,
+.reino-tile:hover {
+  opacity: 1;
+}
+.reino-tile.selected {
+  border-color: var(--rc);
+  box-shadow: 0 0 0 1px var(--gold), 0 8px 24px #000a;
+}
+.reino-tile.clickable {
+  cursor: pointer;
+}
+.reino-tile .regente {
+  width: 100%;
+}
+.reino-name {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.15rem;
+  color: var(--gold-soft);
+  text-align: center;
+  text-shadow: 0 1px 4px #000;
+}
+.reino-name small {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--parch);
+  font-style: italic;
+}
+.reino-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.reino-body select,
+.reino-body input,
+.reino-body button {
+  width: 100%;
+}
+.holder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+}
+.setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+}
+.setup-foot > span {
+  margin-right: auto;
+  color: var(--muted);
+}
+
+/* Regente con escudo en el reverso */
+.regente {
+  perspective: 900px;
+  aspect-ratio: 88 / 63;
+  width: 160px;
+}
+.regente.small {
+  width: 74px;
+  flex: none;
+}
+.regente-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s;
+  transform-style: preserve-3d;
+}
+.regente.flipped .regente-inner {
+  transform: rotateY(180deg);
+}
+.regente img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  backface-visibility: hidden;
+  border-radius: 0;
+  box-shadow: 0 3px 10px #000a;
+}
+.regente .back {
+  transform: rotateY(180deg);
+}
+
+/* ------------------------------------------------------------------ Preparación (simétrica) */
+.setup {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 12px 28px;
+}
+.setup .sheet {
+  width: min(760px, 100%);
+}
+.setup-head {
+  width: min(1100px, 100%);
+  display: grid;
+  grid-template-columns: 60px 1fr 60px;
+  align-items: center;
+}
+.setup-head h1 {
+  font-family: 'EB Garamond', serif;
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+  text-align: center;
+  color: var(--gold);
+  margin: 0;
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+  letter-spacing: 0.08em;
+}
+.setup-head-right {
+  justify-self: end;
+}
+.tronos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 14px;
+  width: min(1100px, 100%);
+}
+.trono {
+  position: relative;
+  width: clamp(140px, 18vw, 200px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.trono-img {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: 0 8px 22px #000d;
+  outline: 3px solid transparent;
+  transition: transform 0.15s, filter 0.2s, outline-color 0.2s;
+}
+.trono-img img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+}
+.trono-img:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.trono-img:hover:not(:disabled) {
+  transform: translateY(-3px);
+}
+.trono.libre .trono-img {
+  filter: brightness(0.8);
+}
+.trono.libre .trono-img:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.trono.mio .trono-img {
+  outline-color: var(--gold);
+}
+.trono-caption {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.15rem;
+  color: var(--gold-soft);
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trono:not(.libre) .trono-caption {
+  color: var(--tc);
+}
+.trono.libre .trono-caption {
+  color: var(--muted);
+}
+.trono-sub {
+  font-size: 0.9rem;
+  color: var(--muted);
+  min-height: 1.2em;
+}
+.trono-extra .coin-btn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+}
+.trono-extra .coin-label {
+  display: none;
+}
+.trono-extra {
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.trono-extra input {
+  width: 100%;
+  text-align: center;
+}
+.setup-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(340px, 100%);
+}
+.big-input {
+  width: 100%;
+  text-align: center;
+  font-size: 1.15rem;
+  padding: 10px;
+}
+.online-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(340px, 100%);
+  margin-top: 6vh;
+}
+.online-entry > button.start {
+  width: 100%;
+}
+.join-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  align-items: center;
+}
+.join-row button.start {
+  min-width: 0;
+}
+.big-input.code {
+  letter-spacing: 0.2em;
+}
+.error.center {
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .tronos {
+    gap: 14px 10px;
+  }
+  .trono {
+    width: calc((100vw - 24px - 10px) / 2);
+  }
+}
+
+/* ------------------------------------------------------------------ Mesa */
+.table {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 12px;
+  /* Tamaño de las cartas: grandes, ajustadas al ancho y al alto de la pantalla */
+  --card-w: clamp(64px, min(10vw, 15vh), 160px);
+  --lugar-lg: clamp(60px, min(13vw, 14vh), 170px);
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 6px 2px;
+  border-bottom: 1px solid #5a4630;
+}
+.imp-escudo {
+  height: 40px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+}
+.imp-gem {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+  background: url('/ui/boton-gema.webp') center / cover no-repeat;
+  box-shadow: 0 4px 10px #000c;
+}
+/* El cristal toma el color del reino donde tiene lugar la guerra */
+.imp-gem::after {
+  content: '';
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: var(--gc);
+  mix-blend-mode: color;
+}
+.imp-gem::before {
+  content: '';
+  position: absolute;
+  inset: 20%;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #ffffff99 0%, #ffffff22 18%, transparent 40%);
+}
+.imp-gem.claro::after {
+  mix-blend-mode: hard-light;
+  opacity: 0.9;
+}
+.mine-face {
+  width: 84px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+  border-radius: 3px;
+  align-self: center;
+}
+.war-info {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.top-coins .coin {
+  filter: brightness(0.72) contrast(1.25) saturate(1.35);
+}
+.imp-gem {
+  filter: contrast(1.15) saturate(1.5);
+}
+.top-coins {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+}
+.top-coins .coin-label {
+  display: none;
+}
+.chips,
+.tabbar,
+.mobile-only {
+  display: none;
+}
+.menu-box {
+  display: flex;
+  gap: 26px;
+  padding: 10px 22px;
+}
+.war-n b {
+  color: var(--gold-soft);
+  font-size: 1.15rem;
+}
+.war-b {
+  color: var(--muted);
+}
+.imperial {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--parch);
+}
+.imperial img {
+  height: 30px;
+  border: 1px solid var(--imp);
+}
+.imperial b {
+  color: var(--gold-soft);
+}
+.topbar nav {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
+
+/* Rivales: tiras sencillas, sin cajas */
+.rivals {
+  display: grid;
+  grid-template-columns: repeat(var(--rivals), minmax(0, 1fr));
+  gap: 14px;
+}
+.seat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  background: #0f0b0899;
+  transition: background 0.25s, box-shadow 0.25s;
+}
+.seat.turn {
+  background: #2b1f1299;
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.seat.targetable {
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+.seat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seat-face {
+  height: 46px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.seat-info {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+.pname {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crown {
+  color: var(--gold);
+  font-weight: normal;
+}
+.meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.bidline {
+  font-size: 0.95rem;
+  color: var(--parch);
+}
+.bidline b {
+  color: var(--gold-soft);
+  font-size: 1.05rem;
+}
+.bidline.hit b {
+  color: var(--ok);
+}
+.bidline.miss b {
+  color: var(--bad);
+}
+.cities {
+  font-variant-numeric: lining-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cities b {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+/* Lugares (territorios y ciudades) */
+.lugares {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+.lugares.lg {
+  grid-template-columns: repeat(7, var(--lugar-lg));
+  justify-content: center;
+  gap: 8px;
+}
+.lugar {
+  aspect-ratio: 88 / 63;
+  border-radius: 3px;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  background: none;
+  display: block;
+  box-shadow: 0 3px 8px #000c;
+}
+.lugar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lugar.reserva {
+  border: 1px dashed #5a4a35;
+  box-shadow: none;
+  background: #0004;
+}
+.lugar.target {
+  cursor: pointer;
+  outline: 3px solid var(--bad);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    outline-color: #ffb3a7;
+    transform: scale(1.06);
+  }
+}
+
+/* Campo de batalla */
+.field {
+  position: relative;
+  flex: 1;
+  min-height: calc(var(--card-w) * 1.4 + 70px);
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 8px;
+}
+.field-shade {
+  position: absolute;
+  inset: 0;
+  background: #0b080680;
+}
+.battle {
+  position: relative;
+  display: flex;
+  gap: clamp(8px, 2vw, 26px);
+  justify-content: center;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  min-height: calc(var(--card-w) * 1.4 + 26px);
+}
+.battle.past {
+  opacity: 0.8;
+}
+.played {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  animation: deal 0.28s ease-out;
+}
+@keyframes deal {
+  from {
+    transform: translateY(18px) scale(0.92);
+    opacity: 0;
+  }
+}
+.played .who {
+  font-size: 0.9rem;
+  color: var(--parch);
+  text-shadow: 0 1px 3px #000;
+}
+.played.winner .tropa {
+  box-shadow: 0 0 0 3px var(--gold), 0 0 30px #e6cf8fb0;
+  transform: translateY(-8px);
+}
+.played.winner .who {
+  color: var(--gold-soft);
+  font-weight: 700;
+}
+.status {
+  position: relative;
+  margin-top: 10px;
+  font-size: 1.1rem;
+  color: var(--parch);
+  text-shadow: 0 1px 4px #000;
+  text-align: center;
+}
+.status.mine {
+  color: var(--gold-soft);
+  font-weight: 600;
+}
+
+/* Tropas */
+.tropa {
+  width: var(--card-w);
+  aspect-ratio: 63 / 88;
+  border-radius: calc(var(--card-w) * 0.045);
+  padding: 0;
+  border: none;
+  background: none;
+  display: block;
+  box-shadow: 0 6px 16px #000d;
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+}
+.tropa img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tropa.imperial-card {
+  box-shadow: 0 0 0 2px var(--gold), 0 6px 16px #000d;
+}
+button.tropa.playable:hover:not(:disabled) {
+  transform: translateY(-14px);
+  filter: brightness(1.1);
+}
+button.tropa:disabled {
+  opacity: 1;
+}
+.tropa.dim {
+  filter: grayscale(0.75) brightness(0.5);
+}
+
+/* Mi reino */
+.mine {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 0;
+}
+.mine.active .mine-head {
+  color: var(--gold-soft);
+}
+.mine-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.mine-head .pname {
+  font-size: 1.1rem;
+}
+.hand {
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+}
+/* Si no caben, las cartas se solapan un poco */
+.hand .tropa + .tropa {
+  margin-left: min(10px, calc((100vw - 40px - var(--n) * var(--card-w)) / (var(--n) - 1)));
+}
+
+/* Ventanas de apuesta y de reparto (dentro del campo) */
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  width: min(600px, 100%);
+}
+.bid-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  padding: 4px 0;
+  background: none;
+}
+.bid-panel .panel-title {
+  text-shadow: 0 1px 4px #000, 0 0 10px #000;
+}
+.bid-panel .gem {
+  width: 48px;
+  height: 48px;
+  font-size: 1.3rem;
+}
+.bid-panel .bids {
+  gap: 8px;
+}
+.bid-panel .panel-title {
+  font-size: 1.1rem;
+}
+.panel-title {
+  font-family: 'IM Fell English', serif;
+  font-size: 1.3rem;
+  color: var(--gold-soft);
+  text-align: center;
+}
+.num {
+  font-family: 'EB Garamond', serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  font-size: 1.3em;
+  color: var(--gold);
+}
+.bids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.resolve-actions {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Avisos pequeños (apuestas de los rivales) */
+.toasts {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 8px;
+  align-items: center;
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 230px;
+  padding: 8px 12px 8px 8px;
+  background: #140e0af0;
+  border: 1px solid var(--gold);
+  box-shadow: 0 8px 20px #000c;
+  animation: slide 0.25s ease-out;
+}
+.toast img {
+  height: 44px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.toast-title {
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+@keyframes slide {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+
+/* Capas */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #0b0806e6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 16px 8px;
+  overflow-y: auto;
+}
+/* Centrada si cabe; si es más alta que la pantalla, empieza arriba y se desplaza */
+.overlay > * {
+  margin: auto 0;
+}
+.overlay.soft {
+  background: #0b080699;
+}
+
+/* Ventana grande: guerra nueva, territorio o ciudad ganada… */
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  max-width: min(520px, calc(100vw - 16px));
+  text-align: center;
+  animation: pop 0.3s ease-out;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+.notice-plays {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  align-items: flex-end;
+  padding-top: 14px;
+  --card-w: min(110px, calc((100vw - 100px - (var(--np) - 1) * 8px) / var(--np)));
+}
+.notice .notice-plays img {
+  width: 100%;
+  box-shadow: none;
+  border-radius: 0;
+}
+.notice-plays .played.loser .tropa {
+  filter: brightness(0.55);
+}
+.notice-plays .played.winner .tropa {
+  transform: translateY(-14px) scale(1.08);
+}
+.notice img {
+  width: min(420px, calc(100vw - 112px));
+  border-radius: 4px;
+  box-shadow: 0 8px 24px #000;
+}
+.notice.k-pergamino img {
+  width: min(460px, calc(100vw - 112px));
+}
+.notice h2 {
+  color: var(--gold);
+  font-size: 2rem;
+  margin: 6px 0 0;
+}
+.notice h2 {
+  font-size: clamp(1.25rem, 6.4vw, 2rem);
+  white-space: nowrap;
+}
+.notice .who {
+  font-size: 0.8rem;
+  line-height: 1.1;
+  text-align: center;
+}
+.notice.good h2 {
+  color: var(--gold-soft);
+}
+.notice.bad h2 {
+  color: var(--bad);
+}
+.notice p {
+  margin: 0;
+  color: var(--parch);
+  font-size: 1.1rem;
+}
+
+/* Resumen de la guerra */
+.summary,
+.gameover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  width: min(820px, 100%);
+}
+.summary h2,
+.gameover h1 {
+  color: var(--gold);
+  text-align: center;
+  margin: 0;
+}
+.sum-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.sum-row {
+  display: grid;
+  grid-template-columns: 70px minmax(90px, 1fr) auto minmax(0, 2.4fr);
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  background: #0006;
+}
+.sum-face {
+  width: 70px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.sum-name {
+  font-weight: 600;
+}
+.sum-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.4rem;
+}
+.sum-row.hit .sum-score b {
+  color: var(--ok);
+}
+.sum-row.miss .sum-score b {
+  color: var(--bad);
+}
+.pips {
+  display: flex;
+  gap: 3px;
+}
+.pips i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+}
+.pips i.on {
+  background: var(--gold);
+}
+.pips i.over {
+  background: var(--bad);
+  border-color: var(--bad);
+}
+.pips i.zero {
+  width: auto;
+  height: auto;
+  border: none;
+  font-style: normal;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.sum-cards {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sum-cards img {
+  height: 58px;
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+  border-radius: 3px;
+  box-shadow: 0 3px 8px #000c;
+  animation: pop 0.4s ease-out;
+}
+.sum-cards img.lost {
+  filter: grayscale(1) brightness(0.45);
+  outline: 2px solid var(--bad);
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.gameover-crown {
+  display: flex;
+  gap: 10px;
+}
+.gameover-crown img {
+  width: 220px;
+  border-radius: 4px;
+  box-shadow: 0 8px 24px #000;
+}
+.ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+}
+.rank-row {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.chart {
+  margin: 0;
+  width: 100%;
+}
+.chart svg {
+  width: 100%;
+  height: auto;
+}
+.chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.chart .grid {
+  stroke: #3d3122;
+}
+.chart figcaption {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* Cortina entre personas en el mismo dispositivo */
+.curtain {
+  min-height: 100%;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.curtain-box {
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  max-width: 420px;
+}
+.curtain-box .regente {
+  width: 220px;
+}
+.curtain-box h2 {
+  color: var(--gold);
+}
+
+/* Panel lateral */
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 100%);
+  z-index: 45;
+  background: #1b1510f7;
+  border-left: 1px solid var(--gold);
+  box-shadow: -10px 0 30px #000a;
+  display: flex;
+  flex-direction: column;
+}
+.drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #3d3122;
+}
+.drawer-head h2 {
+  color: var(--gold);
+  margin: 0;
+}
+.drawer-body {
+  overflow-y: auto;
+  padding: 12px 16px 24px;
+}
+.log {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.95rem;
+}
+/* Los textos largos (reglas y crónica) se leen mejor en minúsculas */
+.rules,
+.log,
+input {
+  text-transform: none;
+}
+.rules h3 {
+  color: var(--gold);
+  margin-top: 1.1em;
+}
+.rules h4 {
+  color: var(--gold-soft);
+  margin: 0.9em 0 0.3em;
+}
+.rules table {
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.rules td,
+.rules th {
+  border: 1px solid #4a3b29;
+  padding: 4px 8px;
+  text-align: left;
+}
+.rules li.sub {
+  margin-left: 1.4em;
+  list-style: circle;
+}
+.sheet .rules {
+  line-height: 1.5;
+}
+
+/* ------------------------------------------------------------------ Mesa en el móvil: dos apartados */
+@media (max-width: 700px) {
+  .table {
+    padding-bottom: 76px;
+  }
+  .mobile-only {
+    display: inline-flex;
+  }
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .war-info {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.2;
+  }
+  /* Rivales en fichas */
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(var(--rivals, 4), 1fr);
+    gap: 6px;
+  }
+  .chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 2px 6px;
+    border: none;
+    background: #0f0b08b0;
+    box-shadow: none;
+  }
+  /* Tu regente encima de los rivales; a los lados, tu nombre y tus marcadores */
+  .me-chip-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    /* fondo del color de tu reino, oscurecido */
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+
+  .me-side.left {
+    color: #fff;
+  }
+  .me-chip-row .mine-chip {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+  }
+  .me-side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 1.15rem;
+    color: var(--parch);
+  }
+  /* centrados en el mismo eje que los regentes rivales de debajo */
+  .me-side {
+    align-items: center;
+    text-align: center;
+  }
+  .me-side.left {
+    font-weight: 600;
+  }
+  .me-side b {
+    color: var(--gold);
+    font-size: 1.3rem;
+  }
+  .tab-batalla .mine-head {
+    display: none;
+  }
+  .tab-reinos .me-chip-row {
+    display: none;
+  }
+  .chip.turn {
+    background: #3a2a16d0;
+    box-shadow: inset 0 0 0 1px var(--gold);
+  }
+  .chip img {
+    width: 100%;
+    max-width: 84px;
+    aspect-ratio: 88 / 63;
+    object-fit: cover;
+  }
+  .chip-line {
+    display: flex;
+    font-size: 1.05rem;
+    gap: 10px;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+  .chip-bid {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--gold-soft);
+  }
+  .chip-cities {
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  /* Barra de apartados */
+  .tabbar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 6px 8px 8px;
+    background: linear-gradient(#0d090700, #0d0907f0 30%);
+  }
+  .tabbar button.start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    min-width: 0;
+    white-space: nowrap;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    font-size: 1.15rem;
+    filter: brightness(0.6) drop-shadow(0 4px 10px #000c);
+  }
+  .tabbar button.start.on {
+    filter: brightness(1.15) drop-shadow(0 4px 10px #000c);
+  }
+  /* Apartado Batalla: campo y mano */
+  .tab-batalla .rivals,
+  .tab-batalla .my-lugares {
+    display: none;
+  }
+  /* Apartado Reinos: los lugares de todos, grandes */
+  .tab-reinos .mine .hand,
+  .tab-reinos .chips,
+  .tab-reinos .field,
+  .tab-reinos .hand {
+    display: none;
+  }
+  /* Tu reino siempre arriba */
+  .tab-reinos .mine {
+    order: 1;
+  }
+  .tab-reinos .rivals {
+    order: 2;
+  }
+  .tab-reinos .rivals {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .tab-reinos .seat-face {
+    display: initial;
+    height: 52px;
+  }
+  .tab-reinos .seat .pname,
+  .tab-reinos .mine-head .pname {
+    font-size: 1.25rem;
+  }
+  .tab-reinos .bidline {
+    font-size: 1.1rem;
+  }
+  /* Lugares el doble de grandes: dos por fila y sin huecos vacíos */
+  .tab-reinos .lugares,
+  .tab-reinos .lugares.lg {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .tab-reinos .lugar.reserva {
+    display: none;
+  }
+  /* Cartas grandes: en la mano, filas de hasta 4; en la batalla, todas en una fila */
+  .hand {
+    flex-wrap: wrap;
+    gap: 6px;
+    --card-w: min(32vw, calc((100vw - 24px - 3 * 6px) / min(var(--n), 4)));
+  }
+  .hand .tropa + .tropa {
+    margin-left: 0;
+  }
+  .battle {
+    flex-wrap: nowrap;
+    gap: 6px;
+    --card-w: min(30vw, calc((100vw - 28px - (var(--np) - 1) * 6px) / var(--np)));
+  }
+  .field {
+    min-height: auto;
+    padding: 12px 4px;
+  }
+  .mine-head {
+    gap: 10px 14px;
+  }
+}
+
+/* Pantalla en vertical: madera girada para que no se amplíe tanto */
+@media (orientation: portrait) {
+  body {
+    background-image: radial-gradient(ellipse at 50% 40%, #0000 40%, #0a0705d0 100%), url('/ui/madera-vertical.webp');
+  }
+}
+
+/* ------------------------------------------------------------------ Móvil */
+@media (max-width: 700px) {
+  body {
+    font-size: 16px;
+  }
+  /* En el móvil, la portada se ve entera */
+  .home {
+    justify-content: flex-start;
+  }
+  .cover {
+    width: 100%;
+    max-height: none;
+  }
+  .menu {
+    flex-direction: column;
+    width: 100%;
+  }
+  .menu button.start {
+    width: 100%;
+  }
+  .table {
+    --card-w: clamp(52px, 18vw, 92px);
+    --lugar-lg: calc((100vw - 20px - 6 * 4px) / 7);
+  }
+  .lugares.lg {
+    gap: 4px;
+  }
+  .topbar {
+    gap: 8px 12px;
+  }
+  .topbar nav {
+    margin-left: 0;
+  }
+  .rivals {
+    grid-template-columns: repeat(min(var(--rivals), 2), minmax(0, 1fr));
+    gap: 8px;
+  }
+  .seat-face,
+  .seat .meta {
+    display: none;
+  }
+  .seat .bidline {
+    font-size: 0.85rem;
+  }
+  .cities b {
+    font-size: 1.3rem;
+  }
+  .toasts {
+    width: calc(100vw - 20px);
+  }
+  .sum-row {
+    grid-template-columns: 52px 1fr auto;
+  }
+  .sum-face {
+    width: 52px;
+  }
+  .sum-cards {
+    grid-column: 1 / -1;
+  }
+  .rank-row {
+    grid-template-columns: 1fr;
+  }
+  .gameover-crown img {
+    width: 150px;
+  }
+}
+
+/* Textos de una sola línea: se reducen un poco si no caben */
+.summary h2,
+.gameover h1 {
+  white-space: nowrap;
+  font-size: clamp(1.15rem, 6.2vw, 2rem);
+}
+.sum-name,
+.rank-name,
+.trono-caption,
+.me-side.left {
+  white-space: nowrap;
+  font-size: clamp(0.85rem, 4vw, 1.15rem);
+}
+.sum-row {
+  grid-template-columns: 64px minmax(0, 1fr) auto minmax(0, 2.4fr);
+}
+@media (max-width: 700px) {
+  .sum-row {
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+  }
+}
+
+/* Ordenador — elección de reino: dos filas (3 + 2) que ocupan casi toda la pantalla */
+@media (min-width: 701px) {
+  /* Elección de reino: dos filas (3 + 2) que ocupan casi toda la pantalla */
+  .setup {
+    --tw: min(30vw, calc(((100vh - 300px) / 2 - 70px) * 88 / 63));
+    gap: 12px;
+  }
+  .tronos {
+    width: calc(3 * var(--tw) + 2 * 22px);
+    max-width: 100%;
+    gap: 14px 22px;
+  }
+  .trono {
+    width: var(--tw);
+  }
+}
+
+/* ------------------------------------------------------------------ Ordenador: batalla a la izquierda, reinos a la derecha */
+@media (min-width: 701px) {
+  .table {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    grid-template-areas:
+      'top top'
+      'field head'
+      'field mylug'
+      'field rivals'
+      'hand rivals';
+    column-gap: 18px;
+    row-gap: 10px;
+    height: 100vh;
+    --card-w: clamp(64px, min(8.5vw, 15vh), 150px);
+  }
+  .topbar {
+    grid-area: top;
+  }
+  .me-chip-row,
+  .chips,
+  .tabbar {
+    display: none !important;
+  }
+  .field {
+    grid-area: field;
+    min-height: 0;
+  }
+  .mine {
+    display: contents;
+  }
+  .mine-head {
+    grid-area: head;
+    justify-content: flex-start;
+    padding: 6px 8px;
+    gap: 12px;
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+  .mine-head .mine-face {
+    display: initial;
+  }
+  .mine-head .pname,
+  .mine-head .pname * {
+    color: #fff !important;
+  }
+  .hand {
+    grid-area: hand;
+    padding-bottom: 8px;
+  }
+  .my-lugares {
+    grid-area: mylug;
+    padding: 8px;
+    margin-top: -10px;
+    background: #0f0b0899;
+  }
+  .rivals {
+    grid-area: rivals;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    align-self: start;
+    max-height: 100%;
+  }
+  /* Lugares en filas de 4, sin huecos de reserva */
+  .my-lugares .lugares,
+  .rivals .lugares {
+    grid-template-columns: repeat(4, 1fr);
+    width: 100%;
+    gap: 6px;
+  }
+  .my-lugares .lugar.reserva,
+  .rivals .lugar.reserva {
+    display: none;
+  }
+  .mine .error {
+    grid-column: 1;
+  }
+}
+
+/* Botones de la portada del mismo tamaño: texto en una línea */
+.menu button.start {
+  white-space: nowrap;
+  font-size: clamp(0.95rem, 4.3vw, 1.25rem);
+}
+@media (min-width: 701px) {
+  .menu button.start {
+    width: 380px;
+  }
+}
+
+/* Portada en ordenador: la mitad derecha lleva el pergamino de fondo y los botones encima */
+@media (min-width: 701px) {
+  .home-content {
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: url('/ui/pergamino-portada.webp') center / contain no-repeat;
+  }
+}
+@media (min-width: 701px) {
+  .home-content .menu button.start {
+    width: min(340px, 22vw);
+    font-size: clamp(0.9rem, 1.15vw, 1.2rem);
+  }
+}
+
+/* Portada en ordenador: mesa de madera de fondo y botones de lacre (como en Héroes), uno encima del otro.
+   En el móvil se mantiene la versión anterior (fondo de la portada y placas de metal). */
+.solo-pc {
+  display: none !important;
+}
+@media (min-width: 701px) {
+  .solo-movil {
+    display: none !important;
+  }
+  .solo-pc {
+    display: inline-grid !important;
+  }
+  .home-bg {
+    display: none;
+  }
+  .menu {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 14px;
+  }
+}
+button.seal {
+  display: inline-grid;
+  place-items: center;
+  width: 150px;
+  height: 142px;
+  padding: 14px 22px;
+  border: none;
+  box-shadow: none;
+  background: url('/ui/lacre.webp') center / contain no-repeat;
+  color: #f7e6c4;
+  font-family: 'IM Fell English', serif;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow: 0 1px 2px #000a;
+  filter: drop-shadow(0 4px 6px #000a);
+  transition: transform 0.12s, filter 0.12s;
+}
+button.seal.green {
+  background-image: url('/ui/lacre-verde.webp');
+}
+button.seal:hover:not(:disabled) {
+  transform: scale(1.06) rotate(-2deg);
+  filter: brightness(1.1) drop-shadow(0 4px 6px #000a);
+}
+@media (min-width: 701px) {
+  button.seal {
+    width: min(170px, 12vw);
+    height: min(160px, 11.3vw);
+    font-size: clamp(1rem, 1.3vw, 1.35rem);
+  }
+}
+
+/* Portada en ordenador: mesa bastante más oscura y lacres más pequeños */
+@media (min-width: 701px) {
+  .home {
+    background: radial-gradient(ellipse at 50% 45%, #000000a0 0%, #000000e0 85%);
+  }
+  .home-content .menu button.seal {
+    width: min(118px, 8.6vw);
+    height: min(112px, 8.2vw);
+    padding: 10px 16px;
+    font-size: clamp(0.8rem, 1vw, 1rem);
+  }
+}
+
+/* Portada en ordenador (definitiva): mesa de madera oscura, el título y las placas de metal */
+@media (min-width: 701px) {
+  .home {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center;
+    justify-content: center;
+    gap: 7vh;
+  }
+  .home-content {
+    background: none !important;
+    align-self: center !important;
+    justify-self: center !important;
+  }
+  .titulo-pc {
+    display: block !important;
+    width: min(760px, 62vw);
+    height: auto;
+    filter: drop-shadow(0 6px 18px #000);
+  }
+  .solo-pc.titulo-pc {
+    display: block !important;
+  }
+  span.solo-pc {
+    display: inline !important;
+  }
+  .home-content .menu button.start {
+    width: 340px;
+    font-size: 1.25rem;
+  }
+}
+
+/* Ordenador: más aire sobre los regentes y colores algo más apagados en las cartas */
+@media (min-width: 701px) {
+  .setup .tronos {
+    margin-top: 4vh;
+  }
+  .trono-img img,
+  .tropa img,
+  .lugar img,
+  .seat-face,
+  .mine-face,
+  .sum-face,
+  .sum-cards img,
+  .notice img,
+  .gameover-crown img {
+    filter: saturate(0.82) brightness(0.9);
+  }
+}
+
+/* Ordenador: todas las cartas de la mesa más grandes */
+@media (min-width: 701px) {
+  .table {
+    grid-template-columns: minmax(0, 1.45fr) minmax(400px, 1fr);
+    --card-w: clamp(80px, min(11vw, 21vh), 190px);
+  }
+  .my-lugares .lugares,
+  .rivals .lugares {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .seat-face,
+  .mine-head .mine-face {
+    height: auto;
+    width: 120px;
+  }
+  .seat .pname,
+  .mine-head .pname {
+    font-size: 1.2rem;
+  }
+}
+
+/* El paisaje de fondo de la batalla se ve entero, sin recortes */
+.field {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: #0b0806;
+}
+@media (min-width: 701px) {
+  .field {
+    align-self: start;
+    aspect-ratio: 1400 / 1000;
+    max-height: 100%;
+    width: 100%;
+  }
+}
+@media (max-width: 700px) {
+  .field {
+    flex: none;
+    aspect-ratio: 1400 / 1000;
+    min-height: 0;
+    padding: 6px 4px;
+  }
+  .field .battle {
+    min-height: 0;
+  }
+}
+
+/* Tu estrategia: texto y gemas más grandes */
+.bid-panel .panel-title {
+  font-size: clamp(1.4rem, 5.5vw, 2rem);
+}
+.bid-panel .gem {
+  width: clamp(56px, 13vw, 76px);
+  height: clamp(56px, 13vw, 76px);
+  font-size: clamp(1.5rem, 5.5vw, 2rem);
+}
+.bid-panel .bids {
+  gap: clamp(8px, 2vw, 14px);
+}
+
+/* Móvil, apartado Reinos: tu franja con el color de tu reino en transparencia (nunca color puro) */
+@media (max-width: 700px) {
+  .tab-reinos .mine-head {
+    padding: 6px 8px;
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+  .tab-reinos .mine-head .pname,
+  .tab-reinos .mine-head .pname * {
+    color: #fff !important;
+  }
+}
+
+/* Ordenador: todos los reinos caben en la columna derecha sin desplazarse */
+@media (min-width: 701px) {
+  .table {
+    /* alto disponible para cada reino según cuántos hay */
+    --reino-h: calc((100vh - 96px) / var(--np) - 16px);
+    --lugar-w: min(30%, calc((var(--reino-h) - 66px) * 88 / 63));
+  }
+  .rivals {
+    overflow: hidden;
+  }
+  .my-lugares .lugares,
+  .rivals .lugares {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .mine-head {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  .my-lugares {
+    padding: 6px 8px !important;
+  }
+  .my-lugares .lugar,
+  .rivals .lugar {
+    flex: 0 1 var(--lugar-w);
+    min-width: 0;
+  }
+  .seat {
+    gap: 4px;
+    padding: 4px 8px 6px;
+  }
+  .seat-face,
+  .mine-head .mine-face {
+    width: min(120px, calc((var(--reino-h) - 58px) * 0.9));
+  }
+}
+
+/* Fondo de la batalla: la ilustración del reino fundida en el papiro (imagen entera, sin negro) */
+.field {
+  background-size: 100% 100%;
+  background-color: transparent;
+  aspect-ratio: 1400 / 1000;
+}
+.field-shade {
+  display: none;
+}
+
+/* Cada regente con el fondo de su color, con transparencia */
+.seat {
+  background: color-mix(in srgb, var(--rc) 42%, transparent);
+}
+.seat.turn {
+  background: color-mix(in srgb, var(--rc) 58%, transparent);
+}
+@media (max-width: 700px) {
+  .chip {
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+  .chip.turn {
+    background: color-mix(in srgb, var(--rc) 58%, transparent);
+  }
+}
+
+/* Textos sobre el papiro claro: tinta oscura, sin sombreado claro */
+.field .status,
+.field .bid-panel .panel-title,
+.field .played .who {
+  color: #2b1a0b;
+  text-shadow: none;
+  font-weight: 700;
+}
+.field .status.mine {
+  color: #5a1d0c;
+}
+.field .played .who {
+  white-space: nowrap;
+  font-size: clamp(0.8rem, 3vw, 1.08rem);
+}
+/* cualquier nombre de reino escrito sobre el papiro va en su tinta oscura */
+.field .rn {
+  color: var(--tinta) !important;
+}
+/* trazo más grueso para la tinta sobre el papiro */
+.field .status,
+.field .status.mine,
+.field .bid-panel .panel-title,
+.field .played .who {
+  color: #24160a;
+  -webkit-text-stroke: 0.6px currentColor;
+  paint-order: stroke fill;
+}
+
+/* Tu reino: el color translúcido ocupa toda tu franja (regente y territorios), como los rivales */
+@media (min-width: 701px) {
+  .my-lugares {
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+}
+@media (max-width: 700px) {
+  .tab-reinos .mine {
+    gap: 0;
+    padding-top: 0;
+    background: color-mix(in srgb, var(--rc) 42%, transparent);
+  }
+  .tab-reinos .mine-head {
+    background: none;
+  }
+  .tab-reinos .my-lugares {
+    padding: 6px 8px 8px;
+  }
+}
+
+/* Resumen de la guerra: cada reino en su franja de color translúcido */
+.sum-row {
+  background: color-mix(in srgb, var(--rc) 42%, transparent);
+}
+.sum-row .sum-name,
+.sum-row .sum-name .rn {
+  color: #fff !important;
+}
+
+/* Resumen de cada guerra: cabecera del reino y sus siete lugares, con las novedades marcadas */
+.sum-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+.sum-head {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.sum-head .sum-face {
+  width: 64px;
+}
+.sum-score .num {
+  color: #fff;
+  font-size: 1.05rem;
+  margin-right: 6px;
+}
+.sum-row .lugares {
+  gap: 4px;
+}
+.lugar.nuevo {
+  position: relative;
+  outline: 2px solid #f3d36b;
+  outline-offset: 1px;
+  box-shadow: 0 0 10px #f3d36bb0;
+}
+.lugar.nuevo::after {
+  content: '+';
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f3d36b;
+  color: #2a1a08;
+  font: 700 14px/16px Georgia, serif;
+  text-align: center;
+}
+.lugar.arrasada,
+.lugar.perdido {
+  position: relative;
+  outline: 2px solid #d9534f;
+  outline-offset: 1px;
+}
+.lugar.perdido img {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.6;
+}
+.lugar.arrasada::after,
+.lugar.perdido::after {
+  content: '✕';
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d9534f;
+  color: #fff;
+  font: 700 11px/16px sans-serif;
+  text-align: center;
+}
+
+/* Fin de partida: el título cabe siempre (puede ocupar dos líneas) y cada reino en su franja */
+.gameover h1 {
+  white-space: normal;
+  font-size: clamp(1.3rem, 6vw, 2.2rem);
+  line-height: 1.15;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.rank-row {
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--rc) 42%, transparent);
+}
+.rank-row .rank-name,
+.rank-row .rank-name .rn {
+  color: #fff !important;
+}
+
+/* Bajo cada carta jugada, una franja del color del reino que la jugó (sin texto) */
+.played .franja {
+  display: block;
+  width: 100%;
+  height: clamp(8px, 1.4vw, 12px);
+  background: color-mix(in srgb, var(--rc) 85%, transparent);
+}
+
+/* Cabecera del resumen alineada a la izquierda, con regentes del mismo tamaño */
+.sum-head {
+  display: flex;
+  justify-content: flex-start;
+}
+.sum-head .sum-face {
+  width: 64px !important;
+  height: auto;
+  flex: none;
+}
+.sum-head .sum-name {
+  flex: 1;
+  text-align: left;
+}
+.sum-row {
+  align-items: stretch;
+}
+.sum-head {
+  width: 100%;
+}
+.sum-head .sum-face {
+  aspect-ratio: 88 / 63;
+  object-fit: cover;
+}
+
+/* Aviso de batalla: franjas de color bajo las cartas y título que siempre cabe en el marco */
+.notice .played .franja {
+  height: 10px;
+}
+.notice h2 {
+  font-size: clamp(1.05rem, 5vw, 2rem);
+  max-width: 100%;
+}
+
+/* Aviso con las cartas de la batalla: las cartas se calculan sobre el ancho del marco, nunca se salen */
+.notice:has(.notice-plays) {
+  --notice-w: min(820px, calc(100vw - 16px));
+  max-width: var(--notice-w);
+}
+.notice-plays {
+  --card-w: min(130px, calc((var(--notice-w, 520px) - 90px - (var(--np) - 1) * 8px) / var(--np)));
+  max-width: 100%;
+}
+
+/* ------------------------------------------------------------------ Ordenador: cada reino en una columna
+   (regente arriba y sus siete lugares en vertical), así caben los cinco sin cortes ni desplazamiento */
+@media (min-width: 701px) {
+  .table {
+    --kw: clamp(96px, calc((100vw - 780px) / var(--np)), 170px);
+    grid-template-columns: minmax(0, 1fr) var(--kw) calc(var(--kw) * (var(--np) - 1) + (var(--np) - 2) * 10px);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'top top top'
+      'field head rivals'
+      'field mylug rivals'
+      'hand mylug rivals';
+    column-gap: 10px;
+    row-gap: 0;
+  }
+  .field {
+    margin-right: 8px;
+    align-self: start;
+  }
+  .hand {
+    margin-right: 8px;
+  }
+  .rivals {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 10px !important;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+  .rivals .seat {
+    flex: 0 0 var(--kw);
+    width: var(--kw);
+    height: 100%;
+    min-height: 0;
+    padding: 6px !important;
+    gap: 6px !important;
+    display: flex;
+    flex-direction: column;
+  }
+  .seat-head,
+  .mine-head {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    text-align: center;
+    gap: 2px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mine-head {
+    padding: 6px 6px 4px !important;
+  }
+  .seat-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .seat-face,
+  .mine-head .mine-face {
+    width: 100% !important;
+    max-width: 120px;
+  }
+  .seat .pname,
+  .mine-head .pname {
+    font-size: clamp(0.72rem, 0.95vw, 1rem) !important;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+  .seat .meta {
+    display: none;
+  }
+  .my-lugares {
+    padding: 2px 6px 8px !important;
+    min-height: 0;
+    display: flex;
+  }
+  .rivals .seat .lugares,
+  .my-lugares .lugares {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: repeat(7, minmax(0, 1fr));
+    gap: 4px !important;
+    justify-items: center;
+  }
+  .rivals .lugar,
+  .my-lugares .lugar,
+  .rivals .lugar.reserva,
+  .my-lugares .lugar.reserva {
+    display: block !important;
+    flex: none !important;
+    width: auto !important;
+    height: 100% !important;
+    max-width: 100%;
+    aspect-ratio: 88 / 63;
+    min-height: 0;
+  }
+  .rivals .lugar img,
+  .my-lugares .lugar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+@media (min-width: 701px) {
+  .seat .pname,
+  .mine-head .pname {
+    font-size: clamp(0.62rem, calc(var(--kw) / 13), 1rem) !important;
+    max-width: 100%;
+    overflow: hidden;
+  }
+}
+
+/* Ordenador: cabecera de cada reino compacta (retrato apaisado, nombre, y ⚔ y ♜ en una sola línea).
+   El campo de batalla tiene ancho fijo; con menos reinos las columnas son más anchas y los lugares
+   pasan a dos columnas, así se ven más grandes. */
+@media (min-width: 701px) {
+  .table {
+    --kz: min(52vw, calc(100vw - 680px));
+    --kw: calc((var(--kz) - (var(--np) - 1) * 10px) / var(--np));
+    grid-template-columns: minmax(0, 1fr) var(--kw) calc(var(--kz) - var(--kw) - 10px);
+  }
+  .rivals .seat,
+  .mine-head,
+  .my-lugares {
+    container-type: inline-size;
+  }
+  .seat-head,
+  .mine-head {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'face face'
+      'name name'
+      'bid city';
+    align-items: center;
+    justify-items: center;
+    row-gap: 2px;
+    column-gap: 4px;
+  }
+  .seat-info {
+    display: contents !important;
+  }
+  .seat-face,
+  .mine-head .mine-face {
+    grid-area: face;
+    width: 100% !important;
+    max-width: 150px !important;
+    aspect-ratio: 88 / 46;
+    object-fit: cover;
+    object-position: center 25%;
+  }
+  .seat-head .pname,
+  .mine-head .pname {
+    grid-area: name;
+  }
+  .seat-head .bidline,
+  .mine-head .bidline {
+    grid-area: bid;
+    justify-self: end;
+    font-size: 0.85rem;
+  }
+  .seat-head .cities,
+  .mine-head .cities {
+    grid-area: city;
+    justify-self: start;
+    font-size: 0.85rem;
+  }
+  .seat-head .cities b,
+  .mine-head .cities b {
+    font-size: 1rem !important;
+  }
+}
+/* columna ancha: los siete lugares en dos columnas (4 filas), más grandes */
+@container (min-width: 99999px) {
+  .lugares {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 701px) {
+  /* el retrato crece con la columna (menos reinos, más grande) sin quitar sitio a los lugares */
+  .seat-face,
+  .mine-head .mine-face {
+    max-width: none !important;
+    max-height: 17vh;
+  }
+  .seat .pname,
+  .mine-head .pname {
+    font-size: clamp(0.72rem, calc(var(--kw) / 12), 1.1rem) !important;
+  }
+  .seat-head .bidline,
+  .mine-head .bidline,
+  .seat-head .cities,
+  .mine-head .cities,
+  .seat-head .cities b,
+  .mine-head .cities b {
+    font-size: clamp(0.72rem, calc(var(--kw) / 12), 1.05rem) !important;
+  }
+}
+
+/* Con 4 reinos o menos: cabecera en horizontal (retrato a la izquierda, datos a la derecha),
+   así sobra altura y los lugares se ven más grandes */
+@media (min-width: 701px) {
+  .table:not([data-np='5']) .seat-head,
+  .table:not([data-np='5']) .mine-head {
+    grid-template-columns: 46% 1fr !important;
+    grid-template-areas:
+      'face name'
+      'face bid'
+      'face city' !important;
+    justify-items: start !important;
+    text-align: left;
+    column-gap: 8px !important;
+  }
+  .table:not([data-np='5']) .seat-face,
+  .table:not([data-np='5']) .mine-head .mine-face {
+    max-height: none;
+    aspect-ratio: 88 / 63;
+  }
+  .table:not([data-np='5']) .seat-head .bidline,
+  .table:not([data-np='5']) .mine-head .bidline,
+  .table:not([data-np='5']) .seat-head .cities,
+  .table:not([data-np='5']) .mine-head .cities {
+    justify-self: start !important;
+  }
+  .table:not([data-np='5']) .seat .pname,
+  .table:not([data-np='5']) .mine-head .pname {
+    white-space: normal;
+  }
+}
+@media (min-width: 701px) {
+  .table:not([data-np='5']) .seat-head,
+  .table:not([data-np='5']) .mine-head {
+    grid-template-columns: 46% auto 1fr !important;
+    grid-template-areas:
+      'face name name'
+      'face bid city' !important;
+    align-content: center;
+    overflow: visible !important;
+  }
+  .table:not([data-np='5']) .seat-head .cities,
+  .table:not([data-np='5']) .mine-head .cities {
+    margin-left: 6px;
+  }
+  .table:not([data-np='5']) .seat .pname,
+  .table:not([data-np='5']) .mine-head .pname {
+    align-self: end;
+  }
+  .table:not([data-np='5']) .seat-head .bidline,
+  .table:not([data-np='5']) .mine-head .bidline,
+  .table:not([data-np='5']) .seat-head .cities,
+  .table:not([data-np='5']) .mine-head .cities {
+    align-self: start;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 701px) {
+  .seat-face,
+  .mine-head .mine-face {
+    height: auto !important;
+  }
+  .mine-head {
+    padding: 6px !important;
+  }
+}
+
+/* Ordenador: en cada columna solo se ven los lugares que se tienen, tan grandes como quepan
+   (se hacen más pequeños a medida que se acercan a siete) */
+@media (min-width: 701px) {
+  .rivals .seat .lugares,
+  .my-lugares .lugares {
+    container-type: size;
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .rivals .lugar,
+  .my-lugares .lugar {
+    width: min(100cqw, calc((100cqh - (var(--nl) - 1) * 4px) / var(--nl) * 88 / 63)) !important;
+    height: auto !important;
+    max-width: none;
+    flex: none !important;
+  }
+  .rivals .lugar.reserva,
+  .my-lugares .lugar.reserva {
+    display: none !important;
+  }
+}
+
+/* Preparación: los regentes, algo separados de la cabecera */
+.setup .tronos {
+  margin-top: 22px;
+}
+/* Ordenador, en juego: las columnas de reinos algo separadas de la barra superior */
+@media (min-width: 701px) {
+  .rivals .seat,
+  .mine-head {
+    padding-top: 14px !important;
+  }
+}
+
+/* Portada: idioma, las dos palabras bajo los botones; la elegida en dorado */
+.langs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  color: #a08a66;
+}
+.langs button {
+  background: none;
+  border: none;
+  padding: 6px 4px;
+  font: 1rem 'IM Fell English SC', Georgia, serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a08a66;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.langs button.on {
+  color: var(--gold, #d8b45a);
+  opacity: 1;
+  border-bottom: 1px solid currentColor;
+  cursor: default;
+}
+.home .langs button {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: none !important;
+  min-height: 0;
+}
+.home .langs button.on {
+  border-bottom: 1px solid currentColor !important;
+}
+
+/* Portada en ordenador: la ilustración del salón del trono a pantalla completa, oscurecida
+   por arriba y por abajo para que se lean el título y las placas */
+@media (min-width: 701px) {
+  .home {
+    background:
+      linear-gradient(180deg, #0a0705d9 0%, #0a070555 30%, #0a070522 55%, #0a0705cc 80%, #0a0705f2 100%),
+      url('/ui/portada-pc.webp') center 30% / cover no-repeat,
+      #0a0705 !important;
+    justify-content: space-between !important;
+    padding: 6vh 16px 7vh !important;
+  }
+  .home-bg {
+    display: none !important;
+  }
+}
+
+/* Portada en ordenador: las dos placas una al lado de la otra; el idioma debajo */
+@media (min-width: 701px) {
+  .home-content .menu {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 14px 24px !important;
+    width: min(760px, 92vw);
+  }
+  .home-content .menu > .link,
+  .home-content .menu > .langs {
+    flex-basis: 100%;
+  }
+}
+/* Esta ilustración ya es oscura: velo más ligero en el centro */
+@media (min-width: 701px) {
+  .home {
+    background:
+      linear-gradient(180deg, #0a0705b0 0%, #0a070533 28%, #0a070500 50%, #0a070599 78%, #0a0705e6 100%),
+      url('/ui/portada-pc.webp') center 35% / cover no-repeat,
+      #0a0705 !important;
+  }
+}
+
+/* Portada en el móvil: la misma ilustración a pantalla completa, título arriba y placas abajo */
+@media (max-width: 700px) {
+  .home {
+    background:
+      linear-gradient(180deg, #0a0705cc 0%, #0a070522 22%, #0a070500 45%, #0a0705aa 72%, #0a0705f2 100%),
+      url('/ui/portada-pc.webp') 50% 40% / cover no-repeat,
+      #0a0705 !important;
+    justify-content: space-between !important;
+    padding: 6vh 16px 6vh !important;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .home-bg,
+  .home .cover {
+    display: none !important;
+  }
+  .home .titulo-pc {
+    display: block !important;
+    width: 86vw;
+    height: auto;
+    filter: drop-shadow(0 4px 12px #000);
+  }
+}
+/* Móvil: la imagen algo más alta que la pantalla y anclada abajo, así el rey sube al centro */
+@media (max-width: 700px) {
+  .home {
+    background:
+      linear-gradient(180deg, #0a0705cc 0%, #0a070522 22%, #0a070500 45%, #0a0705aa 72%, #0a0705f2 100%),
+      url('/ui/portada-pc.webp') 51% 100% / auto 124% no-repeat,
+      #0a0705 !important;
+  }
+}

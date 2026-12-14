@@ -2,31 +2,38 @@
 
 **Dirección del portal: https://crossroads-inn.polupon.workers.dev**
 
-Portal con todos los juegos: cada tarjeta lleva a su juego publicado en Render.
-Es una página estática (sin servidor), en español e inglés: sale en el idioma
-del navegador y se cambia con el botón ES | EN.
+Portal con todos los juegos, publicado en Cloudflare (plan gratuito, sin límite de ancho de banda).
+Cada juego está en su carpeta de este repositorio y se juega en `/<carpeta>/` del portal.
+Es una página en español e inglés: sale en el idioma del navegador y se cambia con el botón ES | EN.
 
-| Juego | Dirección |
-|---|---|
-| BLACK CITY | `/black-city/` del portal (juego estático en la carpeta [`black-city/`](black-city/)) |
-| FANTASY ARMIES | `/fantasy-armies/` del portal (en línea: servicio `fantasy-armies` de Render, ver [`fantasy-armies/`](fantasy-armies/README.md)) |
-| IMPERIO | https://imperio-re8d.onrender.com |
-| BOSQUE ENCANTADO | https://bosque-encantado.onrender.com |
-| REGIUM | https://regium-bcii.onrender.com |
-| MANA | https://mana-qupu.onrender.com (inglés: `/en`) |
-| HÉROES | https://heroes-q423.onrender.com |
-| ESCUELA DE MAGIA | https://magic-school-wsiz.onrender.com |
-| PIRATAS | https://piratas-az7b.onrender.com |
+| Juego | Carpeta | Servidor |
+|---|---|---|
+| FANTASY ARMIES | [`fantasy-armies/`](fantasy-armies/README.md) | salas en línea en `cloudflare/worker.js` |
+| BLACK CITY | [`black-city/`](black-city/) | no (estático) |
+| BLIZZARD | [`blizzard/`](blizzard/) | no (estático) |
+| PIRATAS | [`piratas/`](piratas/README.md) | `piratas/src/server.js` (Socket.IO) |
+| MANA | [`mana/`](mana/README.md) (inglés: `/mana/en/`) | `mana/servidor/servidor.js` |
+| REGIUM | [`regium/`](regium/README.md) | `regium/src/server` (Socket.IO); la web es `regium/dist/client` |
+| BOSQUE ENCANTADO | [`bosque-encantado/`](bosque-encantado/README.md) | `bosque-encantado/servidor.js` |
+| IMPERIO | [`imperio/`](imperio/README.md) | `imperio/src/server` (Socket.IO); la web es `imperio/dist/client` |
+| HÉROES | [`heroes/`](heroes/README.md) | `heroes/src/server.js` (Socket.IO) |
+| ESCUELA DE MAGIA | [`escuela-de-magia/`](escuela-de-magia/README.md) | `escuela-de-magia/src/server.js` (Socket.IO) |
 
-BOSQUE ENCANTADO está en la carpeta [`bosque-encantado/`](bosque-encantado/README.md),
-con su propio servidor (servicio web de Render con «Root Directory» = `bosque-encantado`).
+## Cloudflare
 
-## Cloudflare (plan gratuito, sin límite de ancho de banda)
+Todo se publica como un Worker de Cloudflare: `wrangler.jsonc` en la raíz y `cloudflare/worker.js`.
+Cada push a `main` se publica solo (Cloudflare → Workers & Pages → crossroads-inn).
 
-El portal, BLACK CITY y FANTASY ARMIES (con sus partidas en línea) se publican también como un Worker
-de Cloudflare: `wrangler.jsonc` en la raíz y `cloudflare/worker.js` (enlace de salas con un Durable Object).
-Cloudflare → Workers & Pages → Crear → Importar un repositorio → este repositorio, rama `main`,
-comando de despliegue `npx wrangler deploy`. Cada push a `main` se publica solo.
+- Los archivos estáticos los sirve Cloudflare directamente. `.assetsignore` deja fuera el código de servidor.
+- Los servidores de los juegos corren **sin cambios**, cada uno en su Durable Object. Las piezas de
+  `cloudflare/compat/` imitan lo que usan de Node: Socket.IO (solo WebSocket), express, `http` (con
+  Server-Sent Events) y `fs` (lo que guardan va a la base de datos del Durable Object).
+- `cloudflare/preparar.js` se ejecuta en cada despliegue: listados de imágenes de HÉROES y ESCUELA DE
+  MAGIA y la página de MANA (`mana/sitio/`, a partir de `mana/jugar.html`).
+- REGIUM e IMPERIO: tras cambiar su cliente hay que volver a compilarlo
+  (`cd regium && npm ci && npx vite build`) y subir `dist/client`.
+- Los clientes usan rutas relativas (la página vive en `/<carpeta>/`) y Socket.IO con
+  `path: <carpeta>/socket.io` y `transports: ['websocket']`.
 
 ## Añadir o cambiar un juego
 
@@ -38,11 +45,9 @@ Las portadas (`img/*.webp`) ya llevan el marco de madera puesto.
 
 ## Publicar
 
-En Render: **New → Static Site** → este repositorio → rama `main`,
-*Publish Directory* `.` y sin comando de compilación (o **New → Blueprint**,
-que lee `render.yaml`). Cada cambio que se sube a `main` se publica solo.
+Cada push a `main` se publica solo en Cloudflare (ver arriba). `render.yaml` queda de la etapa en Render.
 
 ## Probar en tu ordenador
 
-Abre una terminal en esta carpeta y ejecuta `python3 -m http.server`;
-luego abre http://localhost:8000.
+Abre una terminal en esta carpeta y ejecuta `npx wrangler dev`: arranca el portal con todos los juegos y
+sus servidores tal como en Cloudflare, en http://localhost:8787.

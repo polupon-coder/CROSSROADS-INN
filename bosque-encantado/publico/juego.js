@@ -181,7 +181,7 @@ function idiomaInicial() {
     const g = localStorage.getItem('idioma');
     if (g in TEXTOS) return g;
   } catch {}
-  if (location.pathname.startsWith('/en')) return 'en';
+  if (/\/en\/?$/.test(location.pathname)) return 'en';
   return (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
@@ -215,7 +215,7 @@ async function api(ruta, cuerpo) {
   if (!r.ok) throw new Error(d.error || 'red');
   return d;
 }
-const accion = (tipo, datos = {}) => api('/api/accion', { sala: sala.codigo, token: sala.token, tipo, ...datos })
+const accion = (tipo, datos = {}) => api('api/accion', { sala: sala.codigo, token: sala.token, tipo, ...datos })
   .catch((e) => nota(t.errores[e.message] || e.message));
 
 function guardarSala(s) {
@@ -229,7 +229,7 @@ function guardarSala(s) {
 
 function escuchar() {
   if (fuente) fuente.close();
-  fuente = new EventSource(`/api/escuchar?sala=${encodeURIComponent(sala.codigo)}&token=${encodeURIComponent(sala.token)}`);
+  fuente = new EventSource(`api/escuchar?sala=${encodeURIComponent(sala.codigo)}&token=${encodeURIComponent(sala.token)}`);
   fuente.onmessage = (ev) => { v = JSON.parse(ev.data); pintar(); };
   fuente.onerror = () => {
     // Si el servidor contesta que la sala no existe (se reinició o caducó), el navegador
@@ -620,7 +620,7 @@ $('jugar-portada').addEventListener('click', () => {
 });
 $('crear').addEventListener('click', async () => {
   $('error-inicio').textContent = '';
-  try { guardarSala(await api('/api/crear', { nombre: recordarNombre() })); } catch (e) { $('error-inicio').textContent = t.errores[e.message] || e.message; }
+  try { guardarSala(await api('api/crear', { nombre: recordarNombre() })); } catch (e) { $('error-inicio').textContent = t.errores[e.message] || e.message; }
 });
 $('unirse').addEventListener('click', async () => {
   $('error-inicio').textContent = '';
@@ -628,7 +628,7 @@ $('unirse').addEventListener('click', async () => {
   let token = null;
   try { token = localStorage.getItem('sala:' + codigo); } catch {}
   if (token) return guardarSala({ codigo, token });
-  try { guardarSala(await api('/api/unirse', { codigo, nombre: recordarNombre() })); } catch (e) { $('error-inicio').textContent = t.errores[e.message] || e.message; }
+  try { guardarSala(await api('api/unirse', { codigo, nombre: recordarNombre() })); } catch (e) { $('error-inicio').textContent = t.errores[e.message] || e.message; }
 });
 $('copiar').addEventListener('click', () => {
   const u = `${location.origin}${location.pathname}?sala=${v.codigo}`;
