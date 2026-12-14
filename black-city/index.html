@@ -174,21 +174,22 @@ body.touch #combo{top:28%}
 body:not(.touch) #act{position:fixed;left:50%;bottom:150px;width:72px;height:72px;transform:translateX(-50%);pointer-events:auto;cursor:pointer}body:not(.touch) #act::after{content:'E';position:absolute;right:-8px;bottom:-8px;width:28px;height:28px;border-radius:50%;background:#16110b;color:#efe4cc;border:2px solid #e2caa0;font:700 16px/24px var(--font-body),Georgia,serif;text-align:center}
 
 /* the map button: a folded street plan, easy to read */
-#tbMap::before,#tbMap::after{display:none}#tbMap{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z' fill='none' stroke='%23eadcc2' stroke-width='1.8' stroke-linejoin='round'/><path d='M11 5v19M21 8v19' stroke='%23eadcc2' stroke-width='1.5'/><circle cx='16' cy='15' r='2.4' fill='%23e0b050'/></svg>") 50%/70% no-repeat rgba(20,15,10,.35)!important;opacity:.85}
+#tbMap::before,#tbMap::after{display:none}#tbMap{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 29s-9-9.6-9-16a9 9 0 0 1 18 0c0 6.4-9 16-9 16z' fill='%23e0b050' stroke='%23120c06' stroke-width='1.6' stroke-linejoin='round'/><circle cx='16' cy='13' r='3.6' fill='%23120c06'/></svg>") 50%/70% no-repeat rgba(20,15,10,.35)!important;opacity:.85}
 /* phones held sideways: two controls each side, the map in the middle at the bottom */
 @media (orientation:landscape){
-body.touch #touch{--ring:min(108px,27vh);--orb:var(--ring);--c1:calc(var(--ring)/2 + 26px + env(safe-area-inset-left,0px));--cr:calc(var(--ring)/2 + 26px + env(safe-area-inset-right,0px));--row:calc(var(--ring)/2 + 18px + env(safe-area-inset-bottom,0px));--up:calc(var(--row) + var(--ring)*0.8)}   /* both columns alike: same size, same spacing, mirrored */
+body.touch #touch{--ring:min(108px,27vh);--orb:var(--ring);--c1:calc(var(--ring)/2 + 26px + env(safe-area-inset-left,0px));--cr:calc(var(--ring)/2 + 26px + env(safe-area-inset-right,0px));--row:calc(var(--ring)/2 + 30px + env(safe-area-inset-bottom,0px));--up:calc(var(--row) + var(--ring)*0.8)}   /* both columns alike: same size, same spacing, mirrored */
 body.touch #zoneL{left:0;width:42vw;height:100%}
 body.touch #zoneR{left:auto;right:0;width:42vw;height:100%}
 body.touch #zoneL .ring{left:var(--c1)}
 body.touch #zoneR .ring{left:auto;right:calc(var(--cr) - var(--ring)/2);transform:translate(0,50%)}
-body.touch #strike{left:var(--c1);bottom:var(--up)}
-body.touch #moveOrb{left:auto;right:calc(var(--cr) - var(--orb)/2);bottom:var(--up);transform:translate(0,50%)}
-body.touch #act{left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%)}
-body.touch #tbMap{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:54px;height:54px}
+body.touch #strike{left:calc(var(--c1) + var(--ring) + 14px);bottom:var(--row)}
+body.touch #moveOrb{left:auto;right:calc(var(--cr) + var(--ring)/2 + 14px);bottom:var(--row);transform:translate(0,50%)}   /* all four action circles on one row */
+body.touch #act{left:50%;bottom:calc(var(--row) + var(--ring)/2 + 14px);transform:translateX(-50%)}
+body.touch #tbMap{left:50%;right:auto;bottom:var(--row);transform:translate(-50%,50%);width:var(--ring);height:var(--ring);opacity:.9}   /* the map in the middle of the same row, the same size */
 body.touch #tbPause{top:calc(10px + env(safe-area-inset-top,0px));bottom:auto;right:calc(14px + env(safe-area-inset-right,0px));width:40px;height:40px}
 body.touch #tbPause::before,body.touch #tbPause::after{top:14px}body.touch #tbPause::before{left:15px}body.touch #tbPause::after{right:15px}
-body.touch .bl{bottom:calc(10px + env(safe-area-inset-bottom,0px));left:calc(var(--c1) + var(--ring)/2 + 30px);transform:none;width:min(200px,24vw)}
+body.touch .bl{bottom:calc(4px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(220px,26vw)}   /* the life bar centred under the map */
+body.touch .bl .hp-label{display:none}
 body.touch #portrait{width:min(84px,22vh);top:calc(8px + env(safe-area-inset-top,0px));left:calc(130px + env(safe-area-inset-left,0px))}   /* the portrait card kept clear of the left-hand buttons */
 }
 /* turn the phone: shown over the game while a touch screen is held upright */
@@ -2716,18 +2717,14 @@ const APT = { name:'Tu apartamento', o:new V3(900, 0, 60), w:15.5, d:5.95, h:3.2
       C(0.07, 0.07, R.h - 1.6, steel, O.x + kx + 0.2, 1.55, O.z + 2.75, 10); C(0.1, 0.09, 0.14, steel, O.x + kx - 0.12, 0.93, O.z + 2.35); C(0.14, 0.12, 0.12, steel, O.x + kx - 0.12, 0.93, O.z + 2.65);
       B(0.66, 0.88, 1.5, wd, O.x + kx, 0, O.z + 1.25); B(0.7, 0.05, 1.54, top, O.x + kx, 0.88, O.z + 1.25); B(0.45, 0.04, 0.55, M(0x9aa0a0, 0.25, 0.6), O.x + kx, 0.9, O.z + 0.9); C(0.012, 0.012, 0.3, steel, O.x + kx + 0.24, 0.93, O.z + 0.9, 6);
       for(let k = 0; k < 3; k++) B(0.02, 0.62, 0.42, M(0x3a2a1c, 0.6), O.x + kx - 0.34, 0.12, O.z + 0.75 + k*0.5);   /* cupboard doors */
-      ICEBOX.push({ room:APT, x:O.x + R.w/2 - 1.1, z:O.z - 0.55, bx:O.x + R.w/2 - 0.8, top:1.95 });
+      ICEBOX.push({ room:APT, x:O.x + R.w/2 - 1.1, z:O.z - 0.55, bx:O.x + R.w/2 - 0.8, top:1.9 });
       B(0.34, 0.7, 1.5, wd, O.x + R.w/2 - 0.17, 1.55, O.z + 1.25); for(let k = 0; k < 3; k++) B(0.02, 0.6, 0.44, M(0x3a2a1c, 0.6), O.x + R.w/2 - 0.35, 1.6, O.z + 0.75 + k*0.5);
       B(0.34, 0.7, R.d/2 - 2.0, wd, O.x + R.w/2 - 0.17, 1.55, O.z + 2.0 + (R.d/2 - 2.0)/2); B(0.02, 0.6, R.d/2 - 2.1, M(0x3a2a1c, 0.6), O.x + R.w/2 - 0.35, 1.6, O.z + 2.0 + (R.d/2 - 2.0)/2);   /* the wall cupboards run on to the wall, the flue passing up through them */
       for(let k = 0; k < 4; k++) C(0.11, 0.1, 0.012, en, O.x + kx, 0.93 + k*0.014, O.z + 1.55); B(0.3, 0.05, 0.2, M(0x2a2420, 0.7), O.x + kx, 0.93, O.z + 1.25); C(0.05, 0.05, 0.16, M(0x6a5a40, 0.5), O.x + kx + 0.05, 0.93, O.z + 1.85);
       addBox(O.x + R.w/2 - 0.72, O.x + R.w/2, O.z + 0.5, O.z + 2.85, 0, 0.92, 'prop');
-      { const ox = O.x + R.w/2 - 0.4, oz = O.z - 0.55, oak = M(0x6a5034, 0.6), br = M(0x9a7a3a, 0.4, 0.7);   /* the oak ice box beside the counter: two panelled doors, brass latches and hinges */
-        B(0.72, 1.5, 0.84, oak, ox, 0.06, oz); for(const [x, z] of [[-0.3, -0.36], [-0.3, 0.36], [0.3, -0.36], [0.3, 0.36]]) B(0.06, 0.06, 0.06, M(0x2a1c12, 0.6), ox + x, 0, oz + z);
-        B(0.74, 0.05, 0.86, M(0x3a2a1c, 0.55), ox, 1.56, oz);
-        for(const [y, h] of [[0.12, 0.62], [0.82, 0.68]]){ B(0.02, h, 0.74, M(0x5a4228, 0.55), ox - 0.37, y, oz); B(0.02, h - 0.14, 0.6, M(0x4e3a24, 0.6), ox - 0.385, y + 0.07, oz);
-          B(0.04, 0.1, 0.03, br, ox - 0.4, y + h/2 - 0.05, oz + 0.3); for(const hy of [y + 0.1, y + h - 0.16]) B(0.03, 0.08, 0.03, br, ox - 0.39, hy, oz - 0.36); } }
+      fridge30(O.x + R.w/2 - 0.4, O.z - 0.55, -1);   /* a white enamel refrigerator with its round cooling unit on top, not a cupboard */
       addBox(O.x + R.w/2 - 0.78, O.x + R.w/2, O.z - 0.99, O.z - 0.11, 0, 1.6, 'prop');
-      { const kraft = new THREE.MeshStandardMaterial({ map:TX('kb/w48_kraft_c.jpg', 1, 1), color:0x8a7a62, roughness:0.95 }); B(0.46, 0.28, 0.36, kraft, O.x + R.w/2 - 0.36, 1.61, O.z - 0.75, 0.1); B(0.38, 0.22, 0.3, kraft, O.x + R.w/2 - 0.38, 1.89, O.z - 0.72, -0.15); bookStack(O.x + R.w/2 - 0.42, 1.61, O.z - 0.3, 5, 77); }   /* boxes and books on top of the ice box */ }   /* the oak ice box */
+ }   /* the oak ice box */
     { const ir = new THREE.MeshStandardMaterial({ color:0x3a332c, roughness:0.55, metalness:0.45 }), brassV = new THREE.MeshStandardMaterial({ color:0x7a6034, roughness:0.4, metalness:0.7 }), zc = O.z + R.d/2 - 0.13, x0 = O.x - 5.6;   /* a cast-iron column radiator: rounded twin columns, headers, feet, a valve and its pipe */
       const RG = new THREE.Group(); RG.userData.keep = true; scene.add(RG); const add = (g, m, x, y, z, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.castShadow = true; o.receiveShadow = true; RG.add(o); return o; };
       const col = new THREE.CapsuleGeometry(0.024, 0.5, 4, 10), knob = new THREE.SphereGeometry(0.03, 10, 8);
@@ -2888,9 +2885,8 @@ const OFFICE = { name:'Tu oficina', o:new V3(900, 0, 100), w:9.5, d:7.6, h:3.3, 
   for(const [x, z, n, sd2] of [[-0.15, -1.5, 14, 88], [1.25, -1.15, 9, 89], [-3.1, 2.0, 18, 90], [-2.0, 2.6, 11, 91], [3.0, -2.5, 6, 92]]) paperStack(O.x + x, x < -2 || x > 2.9 || (x > -2.1 && x < -1.9) ? 0 : 0.82, O.z + z, n, sd2);   /* files on the desk and dumped on the floor */
   for(let k = 0; k < 2; k++) bookStack(O.x - 3.1, 1.35, O.z - 2.4 + k*0.65, 3 + k*2, 93 + k);   /* on top of the filing cabinets */
   { const oak = new THREE.MeshStandardMaterial({ color:0x6a5034, roughness:0.6 }), br = new THREE.MeshStandardMaterial({ color:0x9a7a3a, roughness:0.4, metalness:0.7 }), x = O.x - R.w/2 + 0.42, z = O.z + 2.4;   /* the office ice box, by the door */
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.8), oak); b.position.set(x, 0.76, z); b.castShadow = true; scene.add(b);
-    for(const y of [0.45, 1.15]){ const d = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.55, 0.66), new THREE.MeshStandardMaterial({ color:0x5a4228, roughness:0.55 })); d.position.set(x + 0.36, y, z); scene.add(d); const h = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.1, 0.03), br); h.position.set(x + 0.39, y + 0.2, z + 0.28); scene.add(h); }
-    addBox(x - 0.36, x + 0.36, z - 0.41, z + 0.41, 0, 1.5, 'prop'); ICEBOX.push({ room:OFFICE, x:x + 0.7, z, bx:x, top:1.55 }); }
+    fridge30(x, z, 1);
+    addBox(x - 0.36, x + 0.36, z - 0.41, z + 0.41, 0, 1.5, 'prop'); ICEBOX.push({ room:OFFICE, x:x + 0.7, z, bx:x, top:1.9 }); }
   OFFICE.doors.push(Object.assign(sd, inn)); ROOMS.push(OFFICE);
 }
 
@@ -3578,18 +3574,41 @@ function openChest(){ const c = nearChest(); if(!c) return; c.opened = true; CHE
   if(c.coins){ COINS += c.coins; $('coinN').textContent = COINS; coinGoalCheck(); sndOnce('coin', 0.5); coinPop(new V3(c.x, 0.2, c.z), c.coins); sfx.pickup && sfx.pickup(); } else if(!got){ toast(c.kind === 'crate' ? 'La caja está vacía' : 'El baúl está vacío', 1400); sndOnce('ahman', 0.4); } }
 /* a little heap of coins lying on a surface (a short stack and a few loose ones, all flat on the top), and a small coin icon turning above it */
 var COIN_ICON;
-function coinIconMat(){ if(COIN_ICON) return COIN_ICON; const t = canvasTex(64, 64, g => { const r = g.createRadialGradient(26, 24, 4, 32, 32, 28); r.addColorStop(0, '#fff0a8'); r.addColorStop(0.6, '#e0a832'); r.addColorStop(1, '#8a5a12'); g.fillStyle = r; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill(); g.lineWidth = 4; g.strokeStyle = '#1a1206'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#7a4a0a'; g.beginPath(); g.arc(32, 32, 19, 0, 7); g.stroke(); g.fillStyle = '#5a3a08'; g.font = 'bold 26px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¢', 32, 34); });
+function coinIconMat(){ if(COIN_ICON) return COIN_ICON; if(typeof questMarkTex === 'function') return COIN_ICON = new THREE.SpriteMaterial({ map:questMarkTex('¢', '#f3b360'), depthTest:false, transparent:true });   /* the same coin sign as over the money in the street */ const t = canvasTex(64, 64, g => { const r = g.createRadialGradient(26, 24, 4, 32, 32, 28); r.addColorStop(0, '#fff0a8'); r.addColorStop(0.6, '#e0a832'); r.addColorStop(1, '#8a5a12'); g.fillStyle = r; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.fill(); g.lineWidth = 4; g.strokeStyle = '#1a1206'; g.stroke(); g.lineWidth = 2; g.strokeStyle = '#7a4a0a'; g.beginPath(); g.arc(32, 32, 19, 0, 7); g.stroke(); g.fillStyle = '#5a3a08'; g.font = 'bold 26px Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¢', 32, 34); });
   return COIN_ICON = new THREE.SpriteMaterial({ map:t, transparent:true, depthWrite:false, fog:false }); }
 function coinSpot(list, x, y, z, n, key, es, en){ const G = new THREE.Group(), cm = new THREE.MeshStandardMaterial({ color:0xb08a3a, roughness:0.35, metalness:0.85 }), st = Math.ceil(n/2);
   for(let k = 0; k < n; k++){ const c = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 14), cm), s = k < st; c.position.set(x + (s ? 0 : Math.cos(k*2.3)*0.06), y + 0.002 + (s ? k*0.0042 : 0), z + (s ? 0 : Math.sin(k*2.3)*0.045)); if(!s) c.rotation.y = k; c.castShadow = true; G.add(c); }
-  const ic = new THREE.Sprite(coinIconMat()); ic.scale.set(0.11, 0.11, 1); ic.position.set(x, y + 0.32, z); ic.renderOrder = 5; G.add(ic); scene.add(G);
+  const ic = new THREE.Sprite(coinIconMat()); ic.scale.set(0.4, 0.4, 1); ic.position.set(x, y + 0.5, z); ic.renderOrder = 5; G.add(ic); scene.add(G);
   const c = { x, y, z, lid:new THREE.Object3D(), kind:'coins', key, opened:false, coins:n, t:1, mesh:G, icon:ic, es, en, y0:y }; list.push(c); return c; }
+/* a 1930s refrigerator: white enamel cabinet on short legs, rounded corners, a chrome lever handle and hinges, and the round ribbed cooling unit on top; the door faces +x (dir 1) or -x (dir -1) */
+function fridge30(x, z, dir){ const G = new THREE.Group(); G.position.set(x, 0, z); if(dir < 0) G.rotation.y = Math.PI; scene.add(G);
+  const enamel = new THREE.MeshStandardMaterial({ color:0xd8d2c2, roughness:0.32, metalness:0.05 }), chrome = new THREE.MeshStandardMaterial({ color:0xb8b8b0, roughness:0.2, metalness:0.9 }), dark = new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.6, metalness:0.3 });
+  const add = (geo, m, px, py, pz, rx = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.rotation.set(rx, 0, rz); o.castShadow = o.receiveShadow = true; G.add(o); return o; };
+  const W = 0.66, D = 0.72, H = 1.3, y0 = 0.16, r = 0.06;
+  add(new THREE.BoxGeometry(W - 2*r, H, D), enamel, 0, y0 + H/2, 0); add(new THREE.BoxGeometry(W, H, D - 2*r), enamel, 0, y0 + H/2, 0);
+  for(const sx of [-1, 1]) for(const sz of [-1, 1]) add(new THREE.CylinderGeometry(r, r, H, 12), enamel, sx*(W/2 - r), y0 + H/2, sz*(D/2 - r));   /* rounded upright corners */
+  add(new THREE.BoxGeometry(W - 0.02, 0.03, D - 0.02), enamel, 0, y0 + H + 0.012, 0);
+  for(const sx of [-1, 1]) for(const sz of [-1, 1]) add(new THREE.CylinderGeometry(0.025, 0.02, y0, 8), dark, sx*(W/2 - 0.08), y0/2, sz*(D/2 - 0.08));   /* the legs */
+  add(new THREE.BoxGeometry(0.006, H - 0.12, D - 0.14), dark, W/2 + 0.002, y0 + H/2, 0);   /* the door seam */
+  add(new THREE.BoxGeometry(0.012, H - 0.16, D - 0.18), enamel, W/2 + 0.008, y0 + H/2, 0);   /* the door panel, standing proud */
+  add(new THREE.BoxGeometry(0.05, 0.26, 0.035), chrome, W/2 + 0.04, y0 + H*0.62, D/2 - 0.13); add(new THREE.BoxGeometry(0.04, 0.04, 0.06), chrome, W/2 + 0.03, y0 + H*0.62 + 0.13, D/2 - 0.13);   /* the lever handle */
+  for(const hy of [y0 + 0.18, y0 + H - 0.18]) add(new THREE.BoxGeometry(0.03, 0.1, 0.03), chrome, W/2 + 0.02, hy, -D/2 + 0.08);   /* hinges */
+  add(new THREE.BoxGeometry(0.004, 0.05, 0.16), chrome, W/2 + 0.016, y0 + H - 0.1, 0);   /* the maker's badge */
+  add(new THREE.BoxGeometry(0.01, 0.12, D - 0.2), dark, W/2 + 0.004, y0 + 0.08, 0);   /* the kick plate */
+  add(new THREE.CylinderGeometry(0.13, 0.17, 0.1, 20), enamel, 0, y0 + H + 0.08, 0);   /* the cooling unit on top: a ribbed drum on a collar */
+  const drum = add(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 28), enamel, 0, y0 + H + 0.24, 0);
+  for(let k = 0; k < 5; k++) add(new THREE.TorusGeometry(0.205, 0.008, 6, 28), dark, 0, y0 + H + 0.15 + k*0.045, 0, Math.PI/2);
+  add(new THREE.SphereGeometry(0.2, 20, 8, 0, Math.PI*2, 0, Math.PI/2), enamel, 0, y0 + H + 0.35, 0).scale.y = 0.35;
+  return G; }
+function heartMark(){ return heartMark.m || (heartMark.m = new THREE.SpriteMaterial({ map:canvasTex(64, 64, g => { g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(32, 32, 26, 0, 6.28); g.fill(); g.strokeStyle = '#e8484a'; g.lineWidth = 4; g.stroke();
+    g.fillStyle = '#fff'; g.fillRect(25, 13, 14, 38); g.fillRect(13, 25, 38, 14); g.fillStyle = '#e02a2c'; g.fillRect(27, 15, 10, 34); g.fillRect(15, 27, 34, 10); }), depthTest:false, transparent:true })); }
 function fridgeSign(B){ if(B.sign) return B.sign; const t = canvasTex(256, 128, g => { g.fillStyle = '#efe4c4'; g.beginPath(); g.roundRect ? g.roundRect(6, 6, 244, 92, 18) : g.rect(6, 6, 244, 92); g.fill(); g.lineWidth = 6; g.strokeStyle = '#120c06'; g.stroke(); g.beginPath(); g.moveTo(40, 96); g.lineTo(56, 124); g.lineTo(76, 96); g.fillStyle = '#efe4c4'; g.fill(); g.stroke(); g.fillStyle = '#efe4c4'; g.fillRect(44, 90, 28, 9);
-    g.fillStyle = '#b8141a'; g.beginPath(); g.moveTo(52, 82); g.bezierCurveTo(16, 56, 24, 22, 52, 38); g.bezierCurveTo(80, 22, 88, 56, 52, 82); g.fill(); g.lineWidth = 4; g.strokeStyle = '#120c06'; g.stroke(); g.fillStyle = '#fff'; g.fillRect(48, 42, 8, 24); g.fillRect(40, 50, 24, 8);
+    g.fillStyle = '#120c06'; g.fillRect(38, 18, 28, 72); g.fillRect(16, 40, 72, 28); g.fillStyle = '#d81e22'; g.fillRect(42, 22, 20, 64); g.fillRect(20, 44, 64, 20);   /* a red cross: healing */
     g.fillStyle = '#120c06'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = 'bold 30px Georgia,serif'; g.fillText(LANG === 'en' ? 'Food' : 'Comida', 98, 36); g.font = 'bold 24px Georgia,serif'; g.fillText(LANG === 'en' ? 'heals you' : '= +vida', 98, 72); });
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:t, transparent:true, depthWrite:false, fog:false })); sp.scale.set(0.62, 0.31, 1); sp.renderOrder = 6; scene.add(sp); return B.sign = sp; }
-function updateChests(dt){ for(const B of ICEBOX){ const on = INDOOR && B.room === INDOOR && player.hp < 100; if(!on){ if(B.sign) B.sign.visible = false; continue; } const sp = fridgeSign(B); sp.visible = true; sp.position.set(B.bx ?? B.x, (B.top || 1.6) + 0.45 + Math.sin(performance.now()/420)*0.04, B.z); }   /* over the ice box, while hurt: a comic speech bubble with a heart, food mends you */
-  const R = INDOOR && INDOOR.chests; if(!R) return; const tt = performance.now()/1000; for(const c of R) if(c.icon && !c.opened){ c.icon.position.y = c.y0 + 0.3 + Math.sin(tt*2.4 + c.x)*0.035; c.icon.material.rotation = 0; c.icon.scale.x = 0.11*Math.abs(Math.cos(tt*1.8 + c.z)) + 0.012; }
+  const sp = new THREE.Group(), bub = new THREE.Sprite(new THREE.SpriteMaterial({ map:t, transparent:true, depthWrite:false, fog:false })); bub.scale.set(0.8, 0.4, 1); bub.renderOrder = 6; sp.add(bub);
+  const ht = new THREE.Sprite(heartMark()); ht.scale.set(0.6, 0.6, 1); ht.position.y = 0.6; ht.renderOrder = 7; sp.add(ht); sp.userData.ht = ht; scene.add(sp); return B.sign = sp; }   /* a big red heart over the ice box, the way coins are marked in the street, and the bubble saying food heals */
+function updateChests(dt){ for(const B of ICEBOX){ const on = INDOOR && B.room === INDOOR && player.hp < 100; if(!on){ if(B.sign) B.sign.visible = false; continue; } const sp = fridgeSign(B); sp.visible = true; sp.position.set(B.bx ?? B.x, (B.top || 1.6) + 0.35 + Math.sin(performance.now()/420)*0.04, B.z); const pu = 0.6*(1 + 0.12*Math.max(0, Math.sin(performance.now()/180))); sp.userData.ht.scale.set(pu, pu, 1); }   /* the heart beats */   /* over the ice box, while hurt: a comic speech bubble with a heart, food mends you */
+  const R = INDOOR && INDOOR.chests; if(!R) return; const tt = performance.now()/1000; for(const c of R) if(c.icon && !c.opened){ c.icon.position.y = c.y0 + 0.5 + Math.sin(tt*2.4 + c.x)*0.04; }
   for(const c of R) if(c.opened && c.t < 1){ c.t = Math.min(1, c.t + dt*2.5); c.lid.rotation.x = -1.9*(1 - Math.pow(1 - c.t, 3)); } }
 // walk in: build the room, swap to shirt sleeves, fill it with people; walk out: put the coat back on and throw it all away
 function intEnter(entry){
