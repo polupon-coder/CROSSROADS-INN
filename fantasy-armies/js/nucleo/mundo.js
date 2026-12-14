@@ -5,6 +5,7 @@ import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
 import { pasoDragon } from '../dragon.js';
 import { distEstructura as distEst } from '../fortaleza.js';
+const ALC_ADARVE = 1.6; // alcance de los arqueros de la muralla (por la altura), para llegar a la artillería que asedia
 
 export const PASO = 1 / 20; // segundos por paso de simulación
 const VISION = 34, VISION_BOSQUE = 17;
@@ -157,6 +158,7 @@ export class Mundo {
   // ---------------- órdenes ----------------
   ordenar(f, orden, encolar = false) {
     if (!f.viva) return;
+    if (f.fija && orden.tipo === 'atacar') { if (orden.objetivo && orden.objetivo.viva && orden.objetivo.equipo !== f.equipo) { f.orden = { tipo: 'atacar', objetivo: orden.objetivo }; for (const m of f.miembros) m.reobj = 0; } return; } // desde el adarve: solo elegir a quién tirar
     if (f.fija && orden.tipo !== 'postura') return; // arqueros de la muralla: no se mueven de su adarve
     if (orden.tipo === 'formacion') { f.forma = orden.forma; if (orden.forma === 'linea') f.cols = f.s.cols; return; }
     if (orden.tipo === 'postura') { f.postura = orden.postura; return; }
@@ -440,12 +442,13 @@ export class Mundo {
     const f = m.f, s = f.s;
     m.y = f.yFija; m.rapidez = 0;
     if (m.objetivo && !m.objetivo.vivo) m.objetivo = null;
+    if (f.orden && f.orden.tipo === 'atacar' && !f.orden.objetivo.viva) f.orden = null;
     if ((m.reobj -= dt) <= 0 || !m.objetivo) { m.reobj = 0.6 + this.rand() * 0.5; m.objetivo = this.elegirObjetivo(m); }
     const obj = m.objetivo;
     if (obj) {
       const d = Math.sqrt(dist2(m, obj));
       m.ang = lerpAng(m.ang, ang(obj.x - m.x, obj.z - m.z), Math.min(1, dt * 8));
-      if (d <= s.alc * 1.2 && m.cd <= 0) { this.disparar(m, obj); m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
+      if (d <= s.alc * ALC_ADARVE && m.cd <= 0) { this.disparar(m, obj); m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
     } else m.ang = lerpAng(m.ang, f.dir, Math.min(1, dt * 4));
   }
 
@@ -492,9 +495,15 @@ export class Mundo {
   elegirObjetivo(m) {
     const f = m.f, s = f.s, o = f.orden;
     const pref = o && o.tipo === 'atacar' ? o.objetivo : null;
-    const r = s.tipo === 'cac' ? 14 : s.alc * 1.1;
+    const r = s.tipo === 'cac' ? 14 : s.alc * (f.fija ? ALC_ADARVE : 1.1); // desde el adarve se tira más lejos
     let mejor = null, md = Infinity;
-    this.rejilla.cerca(m.x, m.z, Math.min(r, 30), e => {
+    // a distancia y con orden expresa del jugador: si el objetivo mandado está a tiro, se le dispara a él
+    if (pref && pref.viva && s.tipo !== 'cac' && !o.auto && this.esVisible(f.equipo, pref)) {
+      const alc = s.alc * (f.fija ? ALC_ADARVE : this.alturaVentaja(f, pref) ? 1.2 : 1);
+      for (const e of pref.miembros) if (e.vivo) { const d = dist2(m, e); if (d <= alc * alc && (!s.minAlc || d >= s.minAlc * s.minAlc) && d < md) { md = d; mejor = e; } }
+      if (mejor) return mejor;
+    }
+    this.rejilla.cerca(m.x, m.z, Math.min(r, 38), e => {
       if (e.f.equipo === f.equipo || !e.vivo) return;
       if (!this.esVisible(f.equipo, e.f)) return;
       if (e.f.fija && s.tipo === 'cac') return;
@@ -505,7 +514,7 @@ export class Mundo {
       d *= 0.85 + this.rand() * 0.3;
       if (d < md) { md = d; mejor = e; }
     });
-    if (!mejor && s.tipo !== 'cac' && r > 30) {
+    if (!mejor && s.tipo !== 'cac' && r > 38) {
       // largo alcance: buscar en formaciones enemigas cercanas
       const cand = (pref && pref.viva ? [pref] : f.enemigosCerca);
       for (const g of cand) {
