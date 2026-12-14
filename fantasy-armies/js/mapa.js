@@ -143,9 +143,19 @@ export class Mapa {
     // Los puentes vuelven a abrir el paso aunque haya objetos encima.
     for (let k = 0; k < gw * gh; k++) if (pu[k]) b[k] = 0;
     rellenarFosos(this, b, pu); // los escombros de un tramo derribado rellenan el foso
+    const abierto = this.fortaleza ? b.slice() : null;
     bloquearFortaleza(this, b); // murallas, torres y puertas en pie (después de los puentes: el foso se cruza, la puerta no)
+    if (abierto) bloquearFortaleza(this, abierto, true); // la guarnición sí pasa por sus puertas: se le abren
     this.bloqueo = b; this.esPuente = pu; this._reg = null;
+    this.bloqueoCerrado = b; this.bloqueoAbierto = abierto; this._regC = null; this._regA = null; this.vistaAbierta = false;
     return b;
+  }
+  // El paso tal como lo ve un ejército: con las puertas abiertas (la guarnición) o cerradas (los demás).
+  vista(abierta) {
+    if (!this.bloqueoAbierto) return;
+    abierta = !!abierta; if (abierta === this.vistaAbierta) return;
+    if (this.vistaAbierta) this._regA = this._reg; else this._regC = this._reg;
+    this.vistaAbierta = abierta; this.bloqueo = abierta ? this.bloqueoAbierto : this.bloqueoCerrado; this._reg = abierta ? this._regA : this._regC;
   }
   recorrerRect(p, fn) {
     const c = Math.cos(p.r), s = Math.sin(p.r);

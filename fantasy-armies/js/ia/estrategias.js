@@ -210,7 +210,7 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
     const Z = M.zonas.despliegue[0], foco = enem.length ? ia.centroide(enem) : { x: Z.x + Z.w / 2, z: Z.z + Z.h / 2 };
     // tramo de muralla más cercano al enemigo: allí se ponen los tiradores
     const cerca = F.muros.filter(e => expuestos.has(e) && !e.roto).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z))[0] || principal;
-    const tiradores = tropas.filter(f => f.esDistancia), choque = tropas.filter(f => !f.esDistancia);
+    const tiradores = tropas.filter(f => f.esDistancia); let choque = tropas.filter(f => !f.esDistancia);
     const dirA = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
     // 1) enemigos dentro: todo el cuerpo a cuerpo a por ellos; los tiradores disparan desde donde estén
     if (dentro.length) {
@@ -218,7 +218,11 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
       for (const f of tiradores) { const g = ia.mejorObjetivo(f, dentro); if (g && ia.dist(g.centro, f.centro) < f.s.alc) ia.atacar(f, g); else this.aSuPuesto(f, cerca, haciaDentro, foco, dirA); }
       return;
     }
-    // 2) tapar las aberturas (la más amenazada primero) con el cuerpo a cuerpo; si no hay, esperar tras la puerta principal
+    // 2) salida: si hay artillería o tiradores poco escoltados cerca de una puerta, la caballería y parte del
+    //    cuerpo a cuerpo salen a por ellos y vuelven a entrar cuando caen o cuando la cosa se pone fea
+    const salen = this.salida(choque, enem, F, M, m);
+    // 3) tapar las aberturas (la más amenazada primero) con el cuerpo a cuerpo; si no hay, esperar tras la puerta principal
+    choque = choque.filter(f => !salen.has(f));
     const objetivos = abiertas.length ? abiertas.sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z)) : [principal];
     choque.forEach((f, k) => {
       const e = objetivos[k % Math.min(objetivos.length, Math.max(1, Math.ceil(choque.length / 2)))];
@@ -229,7 +233,49 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
       const g = enem.find(x => m.alcanzable(f, x) && ia.dist(x.centro, q) < 14);
       if (g) ia.atacar(f, g); else ia.mover(f, q.x, q.z, dir);
     });
-    for (const f of tiradores) this.aSuPuesto(f, cerca, haciaDentro, foco, dirA);
+    // arqueros: a los tramos libres del adarve más cercanos al enemigo, subiendo por sus escaleras
+    const libres = fs.tramosAdarve().filter(e => fs.libre(e) && !tiradores.some(f => f.vaAdarve === e)).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z));
+    for (const f of tiradores) {
+      if (f.vaAdarve) continue;
+      if (f.cat === 'arqueros' && libres.length && fs.puedeSubir(f)) { m.ordenar(f, { tipo: 'adarve', est: libres.shift() }); continue; }
+      this.aSuPuesto(f, cerca, haciaDentro, foco, dirA);
+    }
+  }
+  salida(choque, enem, F, M, m) {
+    const ia = this.ia, S = this.sal;
+    // puertas sanas que dan al campo del atacante
+    if (!this.puertasCampo) {
+      const Z = M.zonas.despliegue[0], b = M.puntoLibre(Z.x + Z.w / 2, Z.z + Z.h / 2), rb = M.regionDe(b.x, b.z);
+      this.puertasCampo = F.puertas.filter(p => { const { nx, nz } = normalFuera(F, p); for (const d of [8, 12, 16]) { const x = p.x + nx * d, z = p.z + nz * d; if (M.transitable(x, z) && M.regionDe(x, z) === rb) return true; } return false; });
+    }
+    const puertas = this.puertasCampo.filter(p => !p.roto);
+    const cuerpo = g => !g.esDistancia && !g.fija;
+    if (S) {
+      const o = S.objetivo, gl = S.fs.filter(f => f.viva && f.fraccion > 0.45);
+      const lejos = !puertas.some(p => ia.dist(p, o.centro) < 60);
+      if (!o.viva || lejos || !gl.length || m.t - S.t0 > 50) { this.sal = null; this.calma = m.t + 20; return new Set(); }
+      for (const f of gl) ia.atacar(f, o);
+      S.fs = gl; return new Set(gl);
+    }
+    if (!puertas.length || m.t < (this.calma || 0) || choque.length < 2) return new Set();
+    // presa: artillería o tiradores fuera, cerca de una puerta, con poca escolta cuerpo a cuerpo
+    let mejor = null, md = Infinity;
+    for (const g of enem) {
+      if (g.fija || !g.esDistancia || g.equipo === 2 || this.modo.sistemas.fortaleza.dentro(g.centro.x, g.centro.z)) continue;
+      const p = puertas.find(p => ia.dist(p, g.centro) < 45); if (!p) continue;
+      const escolta = enem.filter(h => cuerpo(h) && h.equipo !== 2 && ia.dist(h.centro, g.centro) < 14).length;
+      if (escolta > 1) continue;
+      const d = ia.dist(p, g.centro) * (g.cat === 'artilleria' ? 0.6 : 1);
+      if (d < md) { md = d; mejor = g; }
+    }
+    if (!mejor) return new Set();
+    const cab = choque.filter(f => f.cat === 'caballeria'), resto = choque.filter(f => f.cat !== 'caballeria' && f.fraccion > 0.6).sort((a, b) => ia.dist(a.centro, mejor.centro) - ia.dist(b.centro, mejor.centro));
+    const fs = [...cab, ...resto.slice(0, Math.max(cab.length ? 0 : 1, Math.floor(choque.length / 2) - cab.length))].filter(f => f.fraccion > 0.45);
+    if (!fs.length) return new Set();
+    this.sal = { objetivo: mejor, fs, t0: m.t };
+    for (const f of fs) ia.atacar(f, mejor);
+    m.emit('salida', { equipo: fs[0].equipo, objetivo: mejor });
+    return new Set(fs);
   }
   // tiradores: tras el tramo de muralla más amenazado, repartidos a lo largo, disparando por encima
   aSuPuesto(f, tramo, haciaDentro, foco, dirA) {

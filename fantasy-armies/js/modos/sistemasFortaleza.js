@@ -13,6 +13,7 @@ export class FortalezaSystem {
   constructor(mundo, nivel) {
     this.mundo = mundo; this.F = mundo.mapa.fortaleza; this.nivel = nivel;
     this.defensor = 1; this.atacante = 0;
+    mundo.defensor = this.defensor; mundo.adarve = this; // la guarnición cruza sus propias puertas
     for (const e of this.F.estructuras) {
       e.hpMax = Math.round((e.tipo === 'puerta' && e.principal ? VIDA.principal : VIDA[e.tipo]) * nivel.vida * (e.avanzada ? 0.4 : 1));
       e.hp = e.hpMax; e.roto = false; e.cd = Math.random() * CADENCIA_TORRE; e.tocada = -99;
@@ -34,6 +35,63 @@ export class FortalezaSystem {
       return false;
     });
     return this._exp;
+  }
+  // tramos con escalera de subida por dentro (los expuestos, sin pegarse a las puertas)
+  tramosAdarve() {
+    if (this._tram) return this._tram;
+    const F = this.F, M = this.mundo.mapa;
+    const lejosPuerta = e => F.puertas.every(p => Math.hypot(p.x - e.x, p.z - e.z) > e.largo / 2 + p.ancho / 2 + 2);
+    const exp = new Set(this.expuestos()), P = M.puntoLibre(F.plaza.x, F.plaza.z), rp = M.regionDe(P.x, P.z);
+    this._tram = [];
+    for (const e of F.muros.filter(e => lejosPuerta(e) && e.largo >= 8).sort((a, b) => exp.has(b) - exp.has(a))) {
+      // escalera pegada a la cara interior, centrada en el tramo; se sube desde el extremo +u
+      const vx = e.x2 - e.x1, vz = e.z2 - e.z1, l = Math.hypot(vx, vz) || 1, ux = vx / l, uz = vz / l, { nx, nz } = normalFuera(F, e);
+      const run = Math.min(e.largo - 2, F.alto * 1.25), off = F.grosor / 2 + 1.1;
+      // el hueco libre a lo largo de la cara interior (sin casas encima) más centrado, y su pie en la ciudad
+      const libreEn = (t, o) => { const x = e.x + ux * t - nx * o, z = e.z + uz * t - nz * o; return M.transitable(x, z) && M.regionDe(x, z) === rp; };
+      let mejor = null;
+      for (let tc = 0; tc <= (e.largo - run) / 2 + 0.01 && !mejor; tc += 0.5) for (const sg of [1, -1]) for (const t0 of tc ? [tc, -tc] : [0]) {
+        if (mejor) break;
+        const tp = t0 + sg * (run / 2 + 1.6), op = [off, off + 1, off + 2, off + 3].find(o => libreEn(tp, o) && libreEn(tp, o + 1.2));
+        let ok = op !== undefined;
+        for (let k = 0; ok && k <= 4; k++) { const t = t0 - run / 2 + run * k / 4; ok = [off - 0.5, off, off + 0.8, off + 1.6].some(o => libreEn(t, o)); }
+        if (ok) mejor = { tc: t0, sg, tp, op };
+      }
+      if (!mejor) continue;
+      e.escalera = { run, ux, uz, nx, nz, off, tc: mejor.tc, sg: mejor.sg };
+      e.pie = { x: e.x + ux * mejor.tp - nx * mejor.op, z: e.z + uz * mejor.tp - nz * mejor.op };
+      e.expuesto = exp.has(e); this._tram.push(e);
+    }
+    return this._tram;
+  }
+  ocupante(e) { return this.mundo.formaciones.find(f => f.viva && f.fija && f.puestoMuro === e.id) || null; }
+  libre(e) { return !e.roto && !!e.escalera && !this.ocupante(e); }
+  puedeSubir(f) { return !!f && f.viva && f.equipo === this.defensor && f.esDistancia && f.cat !== 'artilleria' && !f.esGeneral && !f.prefijada; }
+  // sube una formación de tiradores al adarve del tramo e (mirando hacia fuera)
+  subir(f, e) {
+    const m = this.mundo, F = this.F;
+    if (!this.libre(e)) return false;
+    const dir = angFuera(F, e);
+    f.antes = { cols: f.cols, forma: f.forma, postura: f.postura };
+    f.fija = true; f.puestoMuro = e.id; f.vaAdarve = null; f.orden = null; f.cola = []; f.colocada = true;
+    f.postura = 'mantener'; f.forma = 'linea';
+    const n = f.nVivos; f.cols = (n - 1) * f.sep() > e.largo - 2 ? Math.ceil(n / 2) : n;
+    f.yFija = m.mapa.altura(e.x, e.z) + F.alto - 0.35;
+    f.colocar(e.x, e.z, dir);
+    for (const s of f.miembros) { s.y = f.yFija; s.objetivo = null; s.reobj = 0; }
+    m.emit('adarve', { f, e, sube: true });
+    return true;
+  }
+  // baja al pie de la escalera de su tramo
+  bajar(f) {
+    const m = this.mundo, e = this.F.estructuras.find(q => q.id === f.puestoMuro);
+    const p = e && e.pie ? e.pie : m.mapa.puntoLibre(f.centro.x, f.centro.z), dir = e ? angFuera(this.F, e) + Math.PI : f.dir;
+    const a = f.antes || {};
+    f.fija = false; f.puestoMuro = null; f.yFija = null; f.antes = null;
+    f.cols = a.cols || f.s.cols; f.forma = a.forma || 'linea'; f.postura = a.postura || 'agresiva';
+    f.colocar(p.x, p.z, dir);
+    for (const s of f.miembros) if (s.vivo) { const q = m.mapa.puntoLibre(s.x, s.z); s.x = q.x; s.z = q.z; s.y = m.mapa.alturaPaso(s.x, s.z); s.objetivo = null; }
+    m.emit('adarve', { f, e, sube: false });
   }
   guarnecer(raza, n) {
     const m = this.mundo, F = this.F, M = m.mapa, Z = M.zonas.despliegue[0], ax = Z.x + Z.w / 2, az = Z.z + Z.h / 2;
@@ -64,7 +122,7 @@ export class FortalezaSystem {
     e.hp = 0; e.roto = true;
     m.mapa.calcularBloqueo(); // se abre el paso (y los escombros rellenan el foso)
     // los arqueros de ese tramo caen con él
-    for (const f of this.adarves || []) if (f.puestoMuro === e.id) for (const s of f.miembros) if (s.vivo) m.aplicarDanio(s, s.hp + 1, null);
+    for (const f of m.formaciones) if (f.fija && f.puestoMuro === e.id) for (const s of f.miembros) if (s.vivo) m.aplicarDanio(s, s.hp + 1, null);
     // quien estaba encima o pegado a la piedra queda donde se pueda pisar
     for (const f of m.formaciones) for (const s of f.miembros) if (s.vivo && !f.fija && !m.mapa.transitable(s.x, s.z)) { const p = m.mapa.puntoLibre(s.x, s.z); s.x = p.x; s.z = p.z; }
     // las órdenes de marcha se recalculan con el nuevo paso
@@ -85,6 +143,14 @@ export class FortalezaSystem {
 
   alPaso(dt) {
     const m = this.mundo, F = this.F;
+    // tiradores camino de una escalera: al llegar al pie, suben
+    for (const f of m.formaciones) {
+      const e = f.vaAdarve; if (!e) continue;
+      if (!f.viva || f.fija || !this.libre(e)) { f.vaAdarve = null; continue; }
+      const d = Math.hypot(f.centro.x - e.pie.x, f.centro.z - e.pie.z);
+      if (d < 5.5 || (!f.orden && d < 10)) this.subir(f, e);
+      else if (!f.orden || f.orden.adarve !== e) f.vaAdarve = null;
+    }
     // ---- sitiadores golpeando y batiendo la piedra ----
     for (const f of m.formaciones) {
       if (f.equipo !== this.atacante || !f.viva) continue;

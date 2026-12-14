@@ -66,7 +66,7 @@ function dentroDeMuro(e, x, z, g) {
   return s >= -0.3 && s <= L + 0.3 && n <= g;
 }
 // Marca como bloqueadas las celdas que ocupan las estructuras en pie (y siempre el torreón).
-export function bloquearFortaleza(mapa, b) {
+export function bloquearFortaleza(mapa, b, puertasAbiertas = false) {
   const F = mapa.fortaleza; if (!F) return;
   const { gw, gh } = mapa;
   const marcar = (x0, z0, x1, z1, dentro) => {
@@ -76,7 +76,7 @@ export function bloquearFortaleza(mapa, b) {
   };
   const M = 0.35; // margen: el soldado no roza la piedra
   for (const e of F.estructuras) {
-    if (e.roto) continue;
+    if (e.roto || (puertasAbiertas && e.tipo === 'puerta')) continue;
     const R = e.tipo === 'torre' ? e.r + 1 : e.tipo === 'puerta' ? e.ancho / 2 + F.grosor : e.largo / 2 + F.grosor;
     marcar(e.x - R, e.z - R, e.x + R, e.z + R, e.tipo === 'muro' ? (x, z) => dentroDeMuro(e, x, z, F.grosor / 2 + M + 0.2) : (x, z) => distEstructura(e, x, z, F) <= M);
   }

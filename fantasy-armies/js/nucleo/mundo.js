@@ -97,6 +97,8 @@ export class Formacion {
 
 function mods1() { return { atk: 1, def: 1, vel: 1, prec: 0, atkDist: 1, atkMec: 1, cadMec: 1, carga: 1, regen: 0, regenPct: 0, antiCarga: false }; }
 
+function angFueraMundo(A, e) { const { nx, nz } = e.escalera; return Math.atan2(nx, nz); }
+
 // --------- mundo ---------
 export class Mundo {
   constructor(mapa, opciones = {}) {
@@ -116,6 +118,9 @@ export class Mundo {
     this.casas = (mapa.objetos || []).filter(o => { const d = OBJETO[o.t]; return d && (d.grupo === 'Edificios' || ES_CASA.test(o.t)) && !/ruina/.test(o.t); })
       .map(o => ({ x: o.x, z: o.z, r: ((OBJETO[o.t].bloqueo || 3) * 0.6 + 0.5) * (o.s || 1), roto: false }));
   }
+  // La guarnición de una fortaleza (this.defensor) pasa por sus puertas; los demás las encuentran cerradas.
+  vistaDe(f) { if (this.mapa.bloqueoAbierto) this.mapa.vista(!!f && f.equipo === this.defensor); }
+  conVista(f, fn) { const M = this.mapa; if (!M.bloqueoAbierto) return fn(); const antes = M.vistaAbierta; this.vistaDe(f); try { return fn(); } finally { M.vista(antes); } }
   on(ev, fn) { (this.oyentes[ev] ||= []).push(fn); }
   emit(ev, d) { const l = this.oyentes[ev]; if (l) for (const fn of l) fn(d); }
 
@@ -157,8 +162,14 @@ export class Mundo {
   }
 
   // ---------------- órdenes ----------------
-  ordenar(f, orden, encolar = false) {
+  ordenar(f, orden, encolar = false) { return this.conVista(f, () => this._ordenar(f, orden, encolar)); }
+  _ordenar(f, orden, encolar) {
     if (!f.viva) return;
+    // tiradores propios en el adarve: una orden de marcha (u otra escalera) los baja primero por su escalera
+    if (f.fija && !f.prefijada && this.adarve && (orden.tipo === 'mover' || orden.tipo === 'adarve')) {
+      if (orden.tipo === 'adarve' && orden.est.id === f.puestoMuro) return;
+      this.adarve.bajar(f);
+    }
     if (f.fija && orden.tipo === 'atacar') { if (orden.objetivo && orden.objetivo.viva && orden.objetivo.equipo !== f.equipo) { f.orden = { tipo: 'atacar', objetivo: orden.objetivo }; for (const m of f.miembros) m.reobj = 0; } return; } // desde el adarve: solo elegir a quién tirar
     if (f.fija && orden.tipo !== 'postura') return; // arqueros de la muralla: no se mueven de su adarve
     if (orden.tipo === 'formacion') { f.forma = orden.forma; if (orden.forma === 'linea') f.cols = f.s.cols; return; }
@@ -168,7 +179,8 @@ export class Mundo {
     f.cola = [];
     this.iniciarOrden(f, orden);
   }
-  iniciarOrden(f, orden) {
+  iniciarOrden(f, orden) { return this.conVista(f, () => this._iniciarOrden(f, orden)); }
+  _iniciarOrden(f, orden) {
     f.auto = false;
     if (orden.tipo === 'detener') { f.orden = null; f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; return; }
     if (orden.tipo === 'mover') {
@@ -177,9 +189,18 @@ export class Mundo {
       f.orden = { tipo: 'mover', x: destino.x, z: destino.z, dir: orden.dir, ruta: buscarRuta(this.mapa, f.pos.x, f.pos.z, destino.x, destino.z) };
       return;
     }
+    if (orden.tipo === 'adarve') { // ir al pie de la escalera del tramo y subir
+      const A = this.adarve, e = orden.est;
+      if (!A || !A.puedeSubir(f) || !A.libre(e)) return;
+      this._iniciarOrden(f, { tipo: 'mover', x: e.pie.x, z: e.pie.z, dir: angFueraMundo(A, e) + Math.PI });
+      if (f.orden) f.orden.adarve = e;
+      f.vaAdarve = e;
+      if (Math.hypot(f.centro.x - e.pie.x, f.centro.z - e.pie.z) < 5.5) A.subir(f, e);
+      return;
+    }
     if (orden.tipo === 'atacar') {
       if (!orden.objetivo || !orden.objetivo.viva || orden.objetivo.equipo === f.equipo) return;
-      if (!this.alcanzable(f, orden.objetivo)) return; // a los arqueros de la muralla solo se les dispara
+      if (!this.alcanzable(f, orden.objetivo, true)) return; // a los arqueros de la muralla solo se les dispara
       f.orden = { tipo: 'atacar', objetivo: orden.objetivo, ruta: null, tRuta: -99 };
       return;
     }
@@ -191,11 +212,12 @@ export class Mundo {
   }
   // ¿Puede la formación llegar a pelear con g? El cuerpo a cuerpo no alcanza lo que está sobre la muralla
   // ni lo que queda en otra zona sin paso (al otro lado del foso o de una puerta cerrada).
-  alcanzable(f, g) {
+  alcanzable(f, g, mandado = false) {
     if (f.esDistancia) return true;
     if (g.fija) return false;
-    const M = this.mapa, a = M.regionDe(f.centro.x, f.centro.z), b = M.regionDe(g.centro.x, g.centro.z);
-    return a < 0 || b < 0 || a === b;
+    // la guarnición no sale sola a por quien está fuera (solo si se le manda); fuera, sí puede volver a entrar
+    const A = this.adarve, sola = !mandado && A && f.equipo === this.defensor && A.dentro(f.centro.x, f.centro.z) && !A.dentro(g.centro.x, g.centro.z);
+    return this.conVista(sola ? null : f, () => { const M = this.mapa, a = M.regionDe(f.centro.x, f.centro.z), b = M.regionDe(g.centro.x, g.centro.z); return a < 0 || b < 0 || a === b; });
   }
   siguienteOrden(f) { f.orden = null; if (f.cola.length) this.iniciarOrden(f, f.cola.shift()); }
 
@@ -214,12 +236,13 @@ export class Mundo {
     }
     if ((this.tVision -= dt) <= 0) { this.tVision = 0.4; this.calcularVision(); }
     if ((this.tCerca -= dt) <= 0) { this.tCerca = 0.3; this.calcularCercanias(); }
-    for (const f of this.formaciones) if (f.viva) this.pensarFormacion(f, dt);
-    for (const f of this.formaciones) if (f.viva) this.moverFormacion(f, dt);
-    for (const f of this.formaciones) if (f.viva) for (const m of f.miembros) if (m.vivo) this.actuarSoldado(m, dt);
+    for (const f of this.formaciones) if (f.viva) { this.vistaDe(f); this.pensarFormacion(f, dt); }
+    for (const f of this.formaciones) if (f.viva) { this.vistaDe(f); this.moverFormacion(f, dt); }
+    for (const f of this.formaciones) if (f.viva) { this.vistaDe(f); for (const m of f.miembros) if (m.vivo) this.actuarSoldado(m, dt); }
     // vida perdida en terreno dañino: se avisa una vez por segundo por formación
     if (this.mapa.danino && this.pasos % Math.round(1 / dt) === 0) for (const f of this.formaciones) if (f.danoTerreno > 0) { const v = f.danoTerreno; f.danoTerreno = 0; if (f.viva) this.emit('danoTerreno', { f, v, x: f.centro.x, z: f.centro.z }); }
     this.resolverChoques();
+    this.vistaDe(null); // el resto (sistemas, interfaz) ve las puertas cerradas
     this.moverProyectiles(dt);
     // muertos que desaparecen
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
@@ -251,6 +274,7 @@ export class Mundo {
   calcularCercanias() {
     for (const f of this.formaciones) {
       if (!f.viva) continue;
+      this.vistaDe(f);
       const r = (f.esDistancia ? f.s.alc + 8 : 16) + f.anchura() / 2;
       f.enemigosCerca = this.formaciones.filter(g => g.viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g.anchura() / 2) ** 2 && this.esVisible(f.equipo, g) && (!this.mapa.fortaleza || this.alcanzable(f, g)))
         .sort((a, b) => dist2(a.centro, f.centro) - dist2(b.centro, f.centro));
@@ -480,6 +504,7 @@ export class Mundo {
     for (let it = 0; it < 3; it++) for (const f of this.formaciones) for (const m of f.miembros) {
       if (!m.vivo) continue;
       const R = f.s.radio;
+      this.vistaDe(f);
       this.rejilla.cerca(m.x, m.z, R + 1.7, o => {
         if (o === m || !o.vivo || o.id < m.id) return;
         const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz), min = R + o.f.s.radio;
@@ -489,7 +514,9 @@ export class Mundo {
         const pa = sol * mb / (ma + mb), pb = sol * ma / (ma + mb);
         const ax = m.x + ux * pa, az = m.z + uz * pa, bx = o.x - ux * pb, bz = o.z - uz * pb;
         if (this.mapa.transitable(ax, az)) { m.x = ax; m.z = az; }
+        if (o.f.equipo !== f.equipo) this.vistaDe(o.f);
         if (this.mapa.transitable(bx, bz)) { o.x = bx; o.z = bz; }
+        if (o.f.equipo !== f.equipo) this.vistaDe(f);
       });
     }
   }

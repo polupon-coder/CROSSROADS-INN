@@ -38,7 +38,7 @@ export class AsaltoFortaleza extends GameMode {
   configurarVictoria(vcs) {
     const fs = this.sistemas.fortaleza, m = this.mundo, d = this.defiendes;
     vcs.agregarCondicion('toma', () => fs.toma >= TIEMPO_TOMA ? { ganador: 0, motivo: d ? 'El enemigo ha tomado la fortaleza.' : '¡Has tomado la fortaleza!' } : null);
-    vcs.agregarCondicion('guarnicion', () => !m.formaciones.some(f => f.equipo === 1 && f.viva && !f.fija) ? { ganador: 0, motivo: d ? 'Tu guarnición ha caído.' : '¡La guarnición ha caído!' } : null);
+    vcs.agregarCondicion('guarnicion', () => !m.formaciones.some(f => f.equipo === 1 && f.viva && !f.prefijada) ? { ganador: 0, motivo: d ? 'Tu guarnición ha caído.' : '¡La guarnición ha caído!' } : null);
     vcs.agregarCondicion('asaltantes', () => !m.formaciones.some(f => f.equipo === 0 && f.viva) ? { ganador: 1, motivo: d ? '¡El asalto se ha estrellado contra tus murallas!' : 'Tu ejército ha caído ante las murallas.' } : null);
     vcs.agregarDesempate('resiste', () => ({ ganador: 1, motivo: d ? '¡Tiempo agotado: tu fortaleza ha resistido el asedio!' : 'Tiempo agotado: la fortaleza ha resistido el asedio.' }));
   }

@@ -150,15 +150,38 @@ function arco(c, A, H, G, E, principal) {
     c.caja(A + 1.8, 1.0, G + 0.2, 0, hp + A * 0.3 + 0.6, 0, E.piedra, { tor: 0.05 });
   }
 }
-// Hojas de la puerta (lo que se derriba)
-function hojas(c, A, G, E) {
-  const hp = 4.6;
-  for (const s of [-1, 1]) {
-    const x0 = s * A / 4;
-    for (let u = -A / 4 + 0.22; u < A / 4; u += 0.44) c.caja(0.42, hp + (E.empalizada ? 0 : 0.6) - Math.abs(u + x0) * 0.1, 0.32, x0 + u, (hp + 0.4) / 2, 0, tono(MAD_C, 0.8 + c.r() * 0.35), { varia: 0.1 });
-    for (const y of [1.0, 2.6, 4.0]) c.caja(A / 2 - 0.1, 0.16, 0.1, x0, y, 0.2, HIERRO);
+// Hoja s (-1 izquierda, 1 derecha) de la puerta, con el gozne en x = 0 (lo que se abre y se derriba)
+function hojas(c, A, G, E, s) {
+  const hp = 4.6, x0 = -s * A / 4;
+  for (let u = -A / 4 + 0.22; u < A / 4; u += 0.44) c.caja(0.42, hp + (E.empalizada ? 0 : 0.6) - Math.abs(u + x0 + s * A / 2) * 0.1, 0.32, x0 + u, (hp + 0.4) / 2, 0, tono(MAD_C, 0.8 + c.r() * 0.35), { varia: 0.1 });
+  for (const y of [1.0, 2.6, 4.0]) c.caja(A / 2 - 0.1, 0.16, 0.1, x0, y, 0.2, HIERRO);
+  if (E.empalizada) c.caja(A / 2, 0.3, 0.2, x0, 2.3 + s * 0.25, 0.25, MAD, { rz: 0.5 });
+}
+
+// Escalera de subida al adarve, pegada a la cara interior (-z local); sube desde x = sx·run/2 hasta -sx·run/2
+function escalera(c, run, H, G, sx, E, cx = 0) {
+  const n = Math.max(6, Math.round(H / 0.55)), paso = run / n, z = -G / 2 - 0.85, ancho = 1.7;
+  for (let k = 0; k < n; k++) {
+    const h = (k + 1) * (H - 0.3) / n, x = cx + sx * (run / 2 - (k + 0.5) * paso);
+    if (E.empalizada) { // de madera: zancas y peldaños
+      c.caja(paso + 0.04, 0.16, ancho, x, h - 0.08, z, tono(MAD_C, 0.85 + c.r() * 0.3), { varia: 0.08 });
+    } else c.caja(paso + 0.04, h + 1, ancho, x, (h - 1) / 2, z, k % 2 ? E.piedra : tono(E.piedra, 0.92), { varia: 0.06 });
   }
-  if (E.empalizada) c.caja(A, 0.3, 0.2, 0, 2.3, 0.25, MAD, { rz: 0.5 });
+  if (E.empalizada) for (const dz of [-ancho / 2, ancho / 2]) {
+    const L = Math.hypot(run, H), a = Math.atan2(H - 0.3, run);
+    c.caja(L, 0.3, 0.22, cx, (H - 0.3) / 2 - 0.1, z + dz, E.madera || MAD, { rz: -sx * a });
+  }
+  // rellano arriba, contra el muro
+  c.caja(1.6, 0.3, ancho, cx - sx * (run / 2 + 0.8), H - 0.45, z, E.piedraO || E.piedra);
+  c.caja(0.3, 1.0, 0.3, cx - sx * (run / 2 + 1.5), H + 0.1, z - ancho / 2 + 0.15, E.empalizada ? MAD : E.piedraO);
+}
+// Marca dorada (pirámide invertida y aro) que flota sobre un tramo libre del adarve
+function marcaAdarve() {
+  const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffd75a, transparent: true, opacity: 0.92, depthTest: false });
+  const p = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.6, 4), m); p.rotation.x = Math.PI; g.add(p);
+  const p2 = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.0, 4), m); p2.rotation.x = Math.PI; p2.position.y = 1.4; g.add(p2);
+  g.renderOrder = 20; g.traverse(o => { o.renderOrder = 20; });
+  return g;
 }
 
 // Torreón: cuerpo macizo W × D y alto H, torres de esquina embebidas, torre del homenaje encima y portada al sur (+z)
@@ -404,16 +427,41 @@ export class VistaFortaleza {
       this.piezas.set(e, { g, mesh, ...extra, base: g.position.y, roto: false, t: 0, temblor: 0 });
     };
     for (const e of F.muros) { const c = new Casa(sem++); pano(c, e.largo + 0.3, F.alto, F.grosor, E); poner(e, malla(c)); }
+    // escaleras de subida al adarve (cara interior) y, encima, la marca de «tramo libre» para los tiradores
+    this.marcas = new Map();
+    const A = mundo.adarve;
+    if (A) for (const e of A.tramosAdarve()) {
+      const es = e.escalera, su = Math.sign(es.nz * es.ux - es.nx * es.uz) || 1, c = new Casa(sem++);
+      escalera(c, es.run, F.alto, F.grosor, su * es.sg, E, su * es.tc);
+      const st = malla(c); this.piezas.get(e).g.add(st);
+      const mk = marcaAdarve(); mk.position.set(e.x - es.nx * 0.2, suelo(e.x, e.z) + F.alto + 3.2, e.z - es.nz * 0.2); mk.visible = false;
+      this.grupo.add(mk); this.marcas.set(e, mk);
+    }
+    this.tMarca = 0;
     for (const t of F.torres) { const c = new Casa(sem++); torre(c, t.r, t.avanzada ? 8.5 : F.alto + 3.5, E); if (t.avanzada) zocalo(c, t.r, E); poner(t, malla(c), { giro: 0 }); }
     for (const p of F.puertas) {
       const c = new Casa(sem++); arco(c, p.ancho, F.alto, F.grosor, E, p.principal);
-      const h = new Casa(sem++); hojas(h, p.ancho, F.grosor, E);
-      const fija = malla(c), hj = malla(h);
-      poner(p, hj); this.piezas.get(p).g.add(fija); this.piezas.get(p).arco = fija;
+      const hj = new THREE.Group(), goznes = [];
+      for (const s of [-1, 1]) { const h = new Casa(sem++); hojas(h, p.ancho, F.grosor, E, s); const gz = new THREE.Group(); gz.position.x = s * p.ancho / 2; gz.add(malla(h)); hj.add(gz); goznes.push([gz, s]); }
+      const fija = malla(c);
+      poner(p, hj, { goznes, abre: 0 }); this.piezas.get(p).g.add(fija); this.piezas.get(p).arco = fija;
     }
     { const H = F.homenaje, c = new Casa(sem++); torreon(c, H.w, H.d, 13, E); const g = new THREE.Group(); g.position.set(H.x, suelo(H.x, H.z), H.z); g.add(malla(c)); this.grupo.add(g); }
     this.sem = sem;
     this.caidas = [];
+  }
+  // marcas doradas sobre los tramos libres (con tiradores propios seleccionados)
+  marcasAdarve(visible, dt) {
+    this.tMarca += dt;
+    const A = this.mundo.adarve;
+    for (const [e, mk] of this.marcas) {
+      mk.visible = !!visible && A.libre(e);
+      if (!mk.visible) continue;
+      mk.userData.y0 ??= mk.position.y;
+      mk.position.y = mk.userData.y0 + Math.sin(this.tMarca * 4) * 0.45;
+      mk.rotation.y = this.tMarca * 1.6;
+      const k = 1 + Math.sin(this.tMarca * 4) * 0.08; mk.scale.set(k, k, k);
+    }
   }
   // golpe en una puerta o muro: tiembla un instante
   golpe(e) { const p = this.piezas.get(e); if (p && !p.roto) p.temblor = 0.22; }
@@ -433,9 +481,22 @@ export class VistaFortaleza {
     this.E.humoOscuro(x, y, z, e.tipo === 'torre' ? 5 : 4, 0x6f665a, 14, 2.4);
     this.E.chispas(x, y + 3, z, 0xd8cbb0, 16, 7, 0.5, 0.8);
   }
+  // ¿hay alguien de la guarnición junto a la puerta? (entonces se abre hacia dentro)
+  hayGuarnicion(e) {
+    const r2 = (e.ancho / 2 + 4) ** 2;
+    for (const f of this.mundo.formaciones) {
+      if (f.equipo !== 1 || f.fija || !f.viva || (f.centro.x - e.x) ** 2 + (f.centro.z - e.z) ** 2 > (f.anchura() / 2 + e.ancho + 8) ** 2) continue;
+      for (const s of f.miembros) if (s.vivo && (s.x - e.x) ** 2 + (s.z - e.z) ** 2 < r2) return true;
+    }
+    return false;
+  }
   actualizar(dt) {
     for (const [e, p] of this.piezas) {
       if (e.roto && !p.roto) this.derribar(e);
+      if (p.goznes && !p.roto) {
+        const obj = this.hayGuarnicion(e) ? 1 : 0;
+        if (obj !== p.abre) { p.abre = obj > p.abre ? Math.min(1, p.abre + dt * 1.6) : Math.max(0, p.abre - dt * 0.9); const k = p.abre * p.abre * (3 - 2 * p.abre); for (const [gz, s] of p.goznes) gz.rotation.y = -s * k * 1.45; }
+      }
       if (p.temblor > 0) { p.temblor = Math.max(0, p.temblor - dt); const k = p.temblor * 0.5; p.mesh.position.set((Math.random() - 0.5) * k, 0, (Math.random() - 0.5) * k); if (!p.temblor) p.mesh.position.set(0, 0, 0); }
       if (!p.roto || p.t > 1.6) continue;
       p.t += dt;

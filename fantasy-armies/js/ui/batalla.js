@@ -202,7 +202,7 @@ export class Batalla {
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
-    if (this.vistaFortaleza) this.vistaFortaleza.actualizar(dt);
+    if (this.vistaFortaleza) { this.vistaFortaleza.actualizar(dt); const A = this.mundo.adarve; this.vistaFortaleza.marcasAdarve(A && this.equipo === A.defensor && [...this.seleccion].some(f => f.equipo === this.equipo && A.puedeSubir(f)), dt); }
     if (this.partida.fase === 'despliegue') this.actualizarGuiaColocar();
     this.actualizarFlotantes(dt);
     this.actualizarEtiquetas();
@@ -847,7 +847,7 @@ export class Batalla {
       if (e.button === 0) {
         izq = { x: e.offsetX, y: e.offsetY, caja: false };
         // en el despliegue, arrastrar una unidad propia la recoloca
-        if (this.partida.fase === 'despliegue') { const f = this.formacionEn(e.offsetX, e.offsetY, true); if (f) { this.arrastreDespl = f; this.seleccion = new Set([f]); this.firmaSel = null; izq = null; } }
+        if (this.partida.fase === 'despliegue') { const f = this.formacionEn(e.offsetX, e.offsetY, true); if (f && !f.prefijada) { if (f.fija && this.mundo.adarve) this.mundo.adarve.bajar(f); this.arrastreDespl = f; this.seleccion = new Set([f]); this.firmaSel = null; izq = null; } }
       }
       if (e.button === 2) der = { x: e.offsetX, y: e.offsetY, arrastre: false, p0: this.escena.rayoTerreno(e.offsetX, e.offsetY) };
     });
@@ -876,7 +876,7 @@ export class Batalla {
         if (izq.caja) this.seleccionCaja(izq, { x: e.offsetX, y: e.offsetY }, e.shiftKey);
         else if (e.target === L && this.gemaSel != null) this.lanzarGema(e.offsetX, e.offsetY);
         else if (e.target === L && this.espSel) this.lanzarEspecial(e.offsetX, e.offsetY);
-        else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) { const p = this.escena.rayoTerreno(e.offsetX, e.offsetY); if (p) this.ordenarDestinos(this.destinosGrupo(p), false); }
+        else if (e.target === L && this.partida.fase === 'despliegue' && this.seleccion.size && !this.formacionEn(e.offsetX, e.offsetY, true)) this.clicOrden(e.offsetX, e.offsetY, false);
         else if (e.target === L && this.modoOrden && this.seleccion.size) this.ejecutarModoOrden(e.offsetX, e.offsetY, e.shiftKey);
         else if (e.target === L && this.partida.fase === 'batalla' && !e.shiftKey && [...this.seleccion].some(f => f.viva && f.equipo === this.equipo) && !this.formacionEn(e.offsetX, e.offsetY, true)) {
           // con tropas seleccionadas: clic en el mapa = mover, clic en un enemigo = atacar
@@ -1002,13 +1002,50 @@ export class Batalla {
       return;
     }
     const p = this.escena.rayoTerreno(px, py); if (!p) return;
-    const est = this.partida.fase === 'batalla' && this.estructuraEn(px, py, p);
+    if (this.subirAdarve(sel, px, py, p, encolar)) return;
+    const A = this.mundo.adarve, defiende = A && this.equipo === A.defensor; // la guarnición no asedia sus propios muros
+    const est = this.partida.fase === 'batalla' && !defiende && this.estructuraEn(px, py, p);
     if (est) {
       for (const f of sel) this.ordenar(f, { tipo: 'asedio', est }, encolar);
       sonido('clic'); this.firmaSel = null; this.tLineas = 0;
       return;
     }
     this.ordenarDestinos(this.destinosGrupo(p), encolar);
+  }
+  // Defendiendo: clic en un tramo con escalera (o en su escalera) con tiradores seleccionados = subirlos al adarve.
+  // El primero va al tramo pulsado; los demás, a los tramos libres más cercanos.
+  tramoAdarveEn(px, py, p) {
+    const A = this.mundo.adarve; if (!A) return null;
+    const tr = A.tramosAdarve().filter(e => !e.roto);
+    const est = this.estructuraEn(px, py, p);
+    if (est && tr.includes(est)) return est;
+    let mejor = null, md = 3.5; // la escalera, por dentro
+    for (const e of tr) { const es = e.escalera, cx = e.x + es.ux * es.tc - es.nx * (this.mapa.fortaleza.grosor / 2 + 0.9), cz = e.z + es.uz * es.tc - es.nz * (this.mapa.fortaleza.grosor / 2 + 0.9); const t = (p.x - cx) * es.ux + (p.z - cz) * es.uz, d = Math.hypot(p.x - cx - es.ux * t, p.z - cz - es.uz * t); if (Math.abs(t) < es.run / 2 + 2 && d < md) { md = d; mejor = e; } }
+    return mejor;
+  }
+  subirAdarve(sel, px, py, p, encolar) {
+    const A = this.mundo.adarve; if (!A || this.equipo !== A.defensor) return false;
+    const tir = sel.filter(f => A.puedeSubir(f)); if (!tir.length) return false;
+    const e0 = this.tramoAdarveEn(px, py, p); if (!e0) return false;
+    const libres = A.tramosAdarve().filter(e => e === e0 || A.libre(e) || (tir.some(f => f.puestoMuro === e.id)));
+    if (!libres.includes(e0) || (!A.libre(e0) && !tir.some(f => f.puestoMuro === e0.id))) return false;
+    const usados = new Set();
+    for (const f of tir) {
+      const e = f.puestoMuro === e0.id ? e0 : [e0, ...libres.filter(q => q !== e0).sort((a, b) => Math.hypot(a.x - e0.x, a.z - e0.z) - Math.hypot(b.x - e0.x, b.z - e0.z))].find(q => !usados.has(q) && (A.libre(q) || f.puestoMuro === q.id));
+      if (!e) break;
+      usados.add(e);
+      if (f.puestoMuro === e.id) continue;
+      if (this.partida.fase === 'despliegue') {
+        if (this.porTurnos && this.turnoDespl !== this.equipo && !(this.turnoDespl === -1 && f.colocada !== false)) break;
+        const nueva = f.colocada === false;
+        if (f.fija) A.bajar(f);
+        A.subir(f, e);
+        if (nueva) { f.colocada = true; this.pilaColoc[f.equipo].push(f); this.finTurnoDespl(); }
+      }
+      else this.ordenar(f, { tipo: 'adarve', est: e }, encolar);
+    }
+    sonido('clic'); this.firmaSel = null; this.tLineas = 0;
+    return true;
   }
   // muralla, torre o puerta en pie bajo el cursor (se prueba también a media altura: el rayo choca con el suelo detrás)
   estructuraEn(px, py, p) {
@@ -1092,6 +1129,8 @@ export class Batalla {
         if (nueva) destinos = [nueva];
       }
       for (const d of destinos) {
+        if (d.f.prefijada) continue; // los arqueros de la muralla no se mueven
+        if (d.f.fija && this.mundo.adarve) this.mundo.adarve.bajar(d.f);
         if (d.cols) d.f.cols = d.cols;
         const p = this.sitioLibre(d.f, d.x, d.z, d.dir, destinos.map(q => q.f));
         if (!p) continue;
