@@ -127,6 +127,8 @@ main {
 .pronto .jugar { filter: grayscale(.7) brightness(.8); color: var(--texto-suave); }
 
 .idiomas { position: absolute; top: 14px; right: 16px; z-index: 1; display: flex; border: 1px solid var(--borde); border-radius: 6px; overflow: hidden; background: rgba(20,14,9,.7); }
+.instalar { position: absolute; top: 14px; left: 16px; z-index: 1; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--borde); border-radius: 6px; background: rgba(20,14,9,.7); color: var(--oro); cursor: pointer; }
+.instalar:hover { color: #24190c; background: var(--oro); }
 .idiomas button { font: inherit; font-size: 15px; letter-spacing: .05em; padding: 4px 12px; border: 0; background: transparent; color: var(--texto-suave); cursor: pointer; }
 .idiomas button[aria-pressed="true"] { background: var(--oro); color: #24190c; font-weight: 700; }
 @media (max-width: 600px) { header { padding-top: 52px; } }
