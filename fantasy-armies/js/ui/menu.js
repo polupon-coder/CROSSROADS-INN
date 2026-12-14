@@ -199,7 +199,7 @@ export class Menu {
     const selector = (titulo, opciones, clave) => h('div', { class: 'opcion' }, h('label', {}, titulo),
       h('div', { class: 'segmentos segmentos-iguales' }, ...opciones.map(([v, t]) => h('button', { class: this.cfg[clave] === v ? 'activo' : '',
         onclick: e => { this.cfg[clave] = v; if (clave === 'presupuesto') this.cfg.ejercito = null; this.guardar(); [...e.currentTarget.parentNode.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); } }, t))));
-    const mapas = h('div', { class: 'segmentos mapas-escenario' }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
+    const mapas = h('div', { class: 'segmentos mapas-escenario' + (this.mapas.length === 1 ? ' solo' : '') }, ...this.mapas.map(m => h('button', { class: this.cfg.mapa === m.id ? 'activo' : '',
       onclick: e => { this.cfg.mapa = m.id; this.guardar(); [...mapas.children].forEach(c => c.classList.remove('activo')); e.currentTarget.classList.add('activo'); pintarVista(); } }, m.nombre)));
     this.pantalla(this.cabecera(2, 'Escenario y opciones', () => this.elegirEjercitos(), () => this.componer()),
       h('div', { class: 'centrado opciones-juego' },
