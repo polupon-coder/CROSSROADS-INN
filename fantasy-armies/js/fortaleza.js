@@ -10,6 +10,8 @@ export function prepararFortaleza(d) {
   const F = { raza: d.raza, alto: d.alto || ALTO_MURO, grosor: d.grosor || GROSOR_MURO, plaza: d.plaza, homenaje: d.homenaje, interior: d.interior, foso: d.foso || 'agua' };
   F.muros = (d.muros || []).map((m, k) => ({ tipo: 'muro', id: 'm' + k, ...m, largo: Math.hypot(m.x2 - m.x1, m.z2 - m.z1), x: (m.x1 + m.x2) / 2, z: (m.z1 + m.z2) / 2 }));
   F.torres = (d.torres || []).map((t, k) => ({ tipo: 'torre', id: 't' + k, r: 3.2, ...t }));
+  // torres avanzadas: sueltas en el campo, junto a los diamantes de los extremos (más débiles que las de la muralla)
+  for (const [k, t] of (d.avanzadas || []).entries()) F.torres.push({ tipo: 'torre', id: 'a' + k, r: 2.4, avanzada: true, ...t });
   F.puertas = (d.puertas || []).map((p, k) => ({ tipo: 'puerta', id: 'p' + k, ancho: 6, ...p, a: p.a ?? (p.eje === 'z' ? Math.PI / 2 : 0) }));
   // recinto: polígono (o el rectángulo interior de los mapas antiguos) y su centro
   const I = d.interior;
@@ -25,7 +27,8 @@ export function fortalezaAJSON(F) {
   const r1 = v => Math.round(v * 10) / 10;
   return { raza: F.raza, alto: F.alto, grosor: F.grosor, plaza: F.plaza, homenaje: F.homenaje, interior: F.interior, foso: F.foso, poly: F.poly, centro: F.centro,
     muros: F.muros.map(m => ({ x1: r1(m.x1), z1: r1(m.z1), x2: r1(m.x2), z2: r1(m.z2) })),
-    torres: F.torres.map(t => ({ x: r1(t.x), z: r1(t.z), r: t.r })),
+    torres: F.torres.filter(t => !t.avanzada).map(t => ({ x: r1(t.x), z: r1(t.z), r: t.r })),
+    avanzadas: F.torres.filter(t => t.avanzada).map(t => ({ x: r1(t.x), z: r1(t.z), r: t.r })),
     puertas: F.puertas.map(p => ({ x: r1(p.x), z: r1(p.z), ancho: p.ancho, a: Math.round(p.a * 1000) / 1000, principal: !!p.principal })) };
 }
 

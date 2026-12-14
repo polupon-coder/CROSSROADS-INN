@@ -5,7 +5,7 @@ import { distEstructura, dentroRecinto, angFuera, normalFuera } from '../fortale
 const VIDA = { muro: 2600, torre: 3200, puerta: 1500, principal: 2100 };
 // cuánto daño hace cada cosa a la piedra (multiplica el ataque normal)
 const CONTRA_PIEDRA = { bala: 6, magia: 2.2 };
-const ALCANCE_TORRE = 28, CADENCIA_TORRE = 1.7;
+const ALCANCE_TORRE = 28, CADENCIA_TORRE = 1.7, ALCANCE_AVANZADA = 22;
 export const TIEMPO_TOMA = 25; // segundos en la plaza sin defensores para tomar la fortaleza
 
 export class FortalezaSystem {
@@ -14,7 +14,7 @@ export class FortalezaSystem {
     this.mundo = mundo; this.F = mundo.mapa.fortaleza; this.nivel = nivel;
     this.defensor = 1; this.atacante = 0;
     for (const e of this.F.estructuras) {
-      e.hpMax = Math.round((e.tipo === 'puerta' && e.principal ? VIDA.principal : VIDA[e.tipo]) * nivel.vida);
+      e.hpMax = Math.round((e.tipo === 'puerta' && e.principal ? VIDA.principal : VIDA[e.tipo]) * nivel.vida * (e.avanzada ? 0.4 : 1));
       e.hp = e.hpMax; e.roto = false; e.cd = Math.random() * CADENCIA_TORRE; e.tocada = -99;
     }
     this.toma = 0; this.disputa = false;
@@ -109,13 +109,14 @@ export class FortalezaSystem {
     for (const t of F.torres) {
       if (t.roto) continue;
       t.cd -= dt; if (t.cd > 0) continue;
-      let blanco = null, md = ALCANCE_TORRE * ALCANCE_TORRE;
-      m.rejilla.cerca(t.x, t.z, ALCANCE_TORRE, s => {
+      const alc = t.avanzada ? ALCANCE_AVANZADA : ALCANCE_TORRE;
+      let blanco = null, md = alc * alc;
+      m.rejilla.cerca(t.x, t.z, alc, s => {
         if (!s.vivo || s.f.equipo !== this.atacante) return;
         const d = (s.x - t.x) ** 2 + (s.z - t.z) ** 2; if (d < md) { md = d; blanco = s; }
       });
       if (!blanco) { t.cd = 0.4; continue; }
-      t.cd = CADENCIA_TORRE * (0.85 + m.rand() * 0.3);
+      t.cd = CADENCIA_TORRE * (t.avanzada ? 1.5 : 1) * (0.85 + m.rand() * 0.3);
       this.dispararTorre(t, blanco);
     }
     // ---- conquista de la plaza ----
@@ -166,11 +167,11 @@ export class FortalezaSystem {
     m.emit('disparo', { m: s, tipo: st.tipo === 'canon' ? 'bala' : 'magia' });
   }
   dispararTorre(t, obj) {
-    const m = this.mundo, y0 = m.mapa.altura(t.x, t.z) + this.F.alto + 3.5;
+    const m = this.mundo, y0 = m.mapa.altura(t.x, t.z) + (t.avanzada ? 9 : this.F.alto + 3.5);
     const d = Math.hypot(obj.x - t.x, obj.z - t.z), acierta = m.rand() < 0.7 - 0.25 * d / ALCANCE_TORRE;
     const err = acierta ? 0 : 1.5 + m.rand() * 2.5, a = m.rand() * Math.PI * 2;
     m.proyectiles.push({ tipo: 'flecha', de: null, obj: acierta ? obj : null, x0: t.x, z0: t.z, y0, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1,
-      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: 15 * this.nivel.torre, equipo: this.defensor, raza: this.F.raza, torre: true });
+      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: 15 * this.nivel.torre * (t.avanzada ? 0.6 : 1), equipo: this.defensor, raza: this.F.raza, torre: true });
     m.emit('disparoTorre', { t });
   }
 

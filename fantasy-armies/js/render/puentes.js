@@ -9,7 +9,12 @@ export function puentesPropios(M) {
   let semilla = 11; const rnd = () => (semilla = (semilla * 16807) % 2147483647) / 2147483647;
   for (const p of M.puentes) {
     const est = ESTILOS[p.estilo] ? p.estilo : 'humanos';
-    ESTILOS[est](kit(M, p, pos, col, rnd));
+    const K = kit(M, p, pos, col, rnd);
+    ESTILOS[est](K);
+    if (M.tono === 'nieve') for (let lx = -K.L / 2 + 0.8; lx < K.L / 2 - 0.5; lx += 0.9 + rnd() * 0.6) for (const sd of [-1, 1]) { // ventisqueros junto a los pretiles
+      const lz = sd * (K.W / 2 - 0.55 - rnd() * 0.3), y0 = K.y(lx) + 0.02, r = 0.45 + rnd() * 0.35;
+      K.poste(lx, lz, y0, y0 + 0.14 + rnd() * 0.12, r, r * 0.45, [0.92, 0.94, 0.99], 6);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -31,7 +36,18 @@ function kit(M, p, pos, col, rnd) {
   const gmin = Math.min(...suelo) - 0.8;
   const y = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return cotas[i] * (1 - t) + cotas[i + 1] * t; };
   const sueloEn = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return suelo[i] * (1 - t) + suelo[i + 1] * t - 0.6; };
-  const tri = (a, b, d, rgb, v = 0.9 + rnd() * 0.2) => { for (const q of [a, b, d]) { const w = mundo(q[0], q[1], q[2]); pos.push(w[0], w[1], w[2]); col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); } };
+  // en los mapas nevados, la nieve se posa en las caras que miran arriba (menos en la rodada del centro del tablero)
+  const nieve = M.tono === 'nieve', NIEVE = [0.9, 0.93, 0.98];
+  const tri = (a, b, d, rgb, v = 0.9 + rnd() * 0.2) => {
+    if (nieve) {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = cruz(u, w), l = Math.hypot(...n) || 1;
+      const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3, cz = (a[2] + b[2] + d[2]) / 3;
+      const rodada = Math.abs(cz) < W * 0.12 && cy < y(cx) + 0.12;
+      if (Math.abs(n[1]) / l > 0.72 && !rodada) { const k = 0.8 + rnd() * 0.15; rgb = [rgb[0] + (NIEVE[0] - rgb[0]) * k, rgb[1] + (NIEVE[1] - rgb[1]) * k, rgb[2] + (NIEVE[2] - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; }
+      else if (Math.abs(n[1]) / l > 0.72 && rnd() < 0.6) { rgb = [rgb[0] * 0.45 + 0.46, rgb[1] * 0.45 + 0.48, rgb[2] * 0.45 + 0.52]; } // rodada con algo de nieve pisada
+    }
+    for (const q of [a, b, d]) { const w = mundo(q[0], q[1], q[2]); pos.push(w[0], w[1], w[2]); col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }
+  };
   const quad = (a, b, d, e, rgb) => { const v = 0.9 + rnd() * 0.2; tri(a, b, d, rgb, v); tri(a, d, e, rgb, v); };
   // prisma de 8 esquinas: b = 4 de abajo, t = 4 de arriba (en el mismo orden)
   const caja8 = (b, t, rgb) => {

@@ -115,6 +115,9 @@ function torre(c, R, H, E, alta = 1) {
   }
   if (E.musgo) for (let k = 0; k < 8; k++) { const a = r() * TAU, yy = r() * H; c.bola(0.4 + r() * 0.5, Math.cos(a) * Rn, yy, Math.sin(a) * Rn, hoja(E, 0.8 + r() * 0.4, E.musgo), { sy: 0.5 }); }
 }
+function zocalo(c, R, E) { // base de rocas de una torre avanzada, para asentarla en el campo
+  for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + c.r() * 0.3; c.caja(1.1 + c.r() * 0.8, 0.7 + c.r() * 0.5, 0.9 + c.r() * 0.6, Math.sin(a) * (R + 0.9), 0.15, Math.cos(a) * (R + 0.9), tono(E.piedraO, 0.85 + c.r() * 0.3), { ry: a, rx: c.r() * 0.4, tor: 0.15 }); }
+}
 function bandera(c, x, y, z, E) {
   c.caja(0.1, 2.2, 0.1, x, y + 1.1, z, MAD);
   c.caja(1.3, 0.8, 0.05, x + 0.68, y + 1.75, z, E.bandera, { varia: 0.08 });
@@ -152,39 +155,149 @@ function hojas(c, A, G, E) {
   if (E.empalizada) c.caja(A, 0.3, 0.2, 0, 2.3, 0.25, MAD, { rz: 0.5 });
 }
 
-// Torreón: cuerpo W × D y alto H, torrecillas en las esquinas y puerta al sur (+z)
+// Torreón: cuerpo macizo W × D y alto H, torres de esquina embebidas, torre del homenaje encima y portada al sur (+z)
+const LUZ_V = [1, 0.78, 0.38];
+function remateRaza(c, x, y, z, R, E, alto = 1, n = E.torreN, conBandera = true) {
+  const g = n === 4 ? PI / 4 : 0;
+  switch (E.forma) {
+    case 'cono': c.prisma(n, 0.05, R + 0.5, 4.6 * alto, x, y + 2.3 * alto, z, E.techo, { ry: g, tor: 0.06, varia: 0.18 }); if (conBandera) bandera(c, x, y + 4.5 * alto, z, E); break;
+    case 'aguja': c.prisma(n, 0.03, R + 0.35, 7.5 * alto, x, y + 3.75 * alto, z, E.techo, { ry: g, tor: 0.04, varia: 0.14 }); c.aro(R * 0.7, 0.12, x, y + 1.6 * alto, z, E.remate, { rx: PI / 2, n: 12 }); c.bola(0.32, x, y + 7.6 * alto, z, E.remate); if (conBandera) bandera(c, x, y + 7.4 * alto, z, E); break;
+    case 'plano': c.prisma(n, R - 0.2, R - 0.2, 0.25, x, y + 0.1, z, E.techo, { ry: g }); c.prisma(6, 0.7, 0.5, 1, x, y + 0.6, z, E.remate, { tor: 0.05 }); c.bola(0.55, x, y + 1.3, z, [1, 0.55, 0.15], { sy: 0.8 }); if (conBandera) bandera(c, x + R * 0.55, y + 0.1, z + R * 0.55, E); break;
+    case 'cupula': c.bola(R + 0.25, x, y + 0.2, z, E.techo, { det: 1, sy: 0.8 }); c.prisma(6, 0.1, 0.3, 1.8 * alto, x, y + R * 0.8 + 1, z, E.remate); c.bola(0.28, x, y + R * 0.8 + 2, z, E.remate); if (conBandera) bandera(c, x, y + R * 0.8 + 1.7, z, E); break;
+  }
+}
+// Almenado sobre un rectángulo (W × D) a la altura y, con su ménsula de matacanes
+function almenado(c, W, D, y, E) {
+  c.caja(W + 1.0, 0.55, D + 1.0, 0, y + 0.27, 0, E.piedraO, { tor: 0.03 });
+  for (let u = -W / 2 + 0.2; u <= W / 2; u += 1.2) for (const s of [-1, 1]) c.caja(0.3, 0.5, 0.35, u, y - 0.2, s * (D / 2 + 0.3), E.piedraO, { varia: 0.08 }); // ménsulas
+  for (let u = -D / 2 + 0.2; u <= D / 2; u += 1.2) for (const s of [-1, 1]) c.caja(0.35, 0.5, 0.3, s * (W / 2 + 0.3), y - 0.2, u, E.piedraO, { varia: 0.08 });
+  c.caja(W + 1.2, 0.3, D + 1.2, 0, y + 0.7, 0, E.piedra, { tor: 0.02 });
+  for (let u = -W / 2; u <= W / 2 + 0.01; u += 1.5) for (const s of [-1, 1]) c.caja(0.85, 1.0, 0.45, u, y + 1.35, s * (D / 2 + 0.38), E.piedra, { tor: 0.03 });
+  for (let u = -D / 2 + 1.5; u < D / 2 - 0.2; u += 1.5) for (const s of [-1, 1]) c.caja(0.45, 1.0, 0.85, s * (W / 2 + 0.38), y + 1.35, u, E.piedra, { tor: 0.03 });
+}
+function ventanal(c, x, y, z, ry, E, w = 0.8, h = 1.7) { // ventana en arco con su luz y el marco
+  const cs = Math.cos(ry), sn = Math.sin(ry), P = (u, v) => [x + u * cs + v * sn, -u * sn + v * cs + z];
+  let q = P(0, 0.06); c.caja(w + 0.4, h + 0.35, 0.16, q[0], y, q[1], E.piedraO, { ry, varia: 0.05 });
+  q = P(0, 0.12); c.caja(w, h, 0.12, q[0], y - 0.1, q[1], LUZ_V, { ry, varia: 0.1 });
+  c.prisma(8, w / 2, w / 2, 0.14, q[0], y + h / 2 - 0.1, q[1], LUZ_V, { rx: PI / 2, ry, varia: 0.1 });
+  q = P(0, 0.2); c.caja(0.1, h, 0.08, q[0], y - 0.1, q[1], HIERRO, { ry });
+}
 function torreon(c, W, D, H, E) {
   const r = c.r;
   if (E.empalizada && E.forma === 'copa') return torreonSilvano(c, W, D, H, E);
-  if (E.empalizada) {
-    c.caja(W, 2.2, D, 0, 1.1, 0, E.piedraO, { tor: 0.12, varia: 0.25 });
-    c.caja(W - 1, H - 4, D - 1, 0, 2.2 + (H - 4) / 2, 0, tono(E.madera, 0.75), { varia: 0.15 });
-    for (let u = -W / 2 + 0.4; u < W / 2; u += 0.65) for (const s of [-1, 1]) c.prisma(6, 0.3, 0.3, H - 3.5, u, 2.2 + (H - 3.5) / 2, s * (D / 2 - 0.2), tono(E.madera, 0.85 + r() * 0.3), { ry: r() * 3 });
-    for (let u = -D / 2 + 0.4; u < D / 2; u += 0.65) for (const s of [-1, 1]) c.prisma(6, 0.3, 0.3, H - 3.5, s * (W / 2 - 0.2), 2.2 + (H - 3.5) / 2, u, tono(E.madera, 0.85 + r() * 0.3), { ry: r() * 3 });
-    // tejado a dos aguas de pieles / tablas
-    for (const s of [-1, 1]) c.caja(W + 1.2, 0.3, D / 2 + 1.4, 0, H - 1.3 + 1.6, s * (D / 4 + 0.2), E.techo, { rx: s * 0.62, tor: 0.08, varia: 0.25 });
-    c.caja(2.6, 3.4, 0.4, 0, 3.9, D / 2 + 0.1, HUECO, { varia: 0 });
-    for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) torreEsquina(c, x, z, H + 2, E);
-    bandera(c, 0, H + 2.6, 0, E);
-    return;
+  if (E.empalizada) return torreonEmpalizada(c, W, D, H, E);
+  const piedra2 = tono(E.piedra, 0.9);
+  // zócalo en talud de dos escalones
+  c.caja(W + 2.2, 1.0, D + 2.2, 0, 0.5, 0, E.piedraO, { tor: 0.04, varia: 0.15 });
+  c.caja(W + 1.2, 1.0, D + 1.2, 0, 1.4, 0, tono(E.piedraO, 1.08), { tor: 0.03, varia: 0.12 });
+  // cuerpo macizo con impostas y sillares de esquina
+  const y0 = 1.9, hc = H - y0;
+  c.caja(W, hc, D, 0, y0 + hc / 2, 0, E.piedra, { tor: 0.02, varia: 0.08 });
+  for (const f of [0.38, 0.72]) c.caja(W + 0.35, 0.3, D + 0.35, 0, y0 + hc * f, 0, E.piedraO, { tor: 0.02 });
+  for (let k = 0; k < 26; k++) { const cara = k % 4, u = (r() - 0.5) * (cara < 2 ? W - 2 : D - 2), y = y0 + 0.5 + r() * (hc - 1); const [x, z, ry] = cara === 0 ? [u, D / 2, 0] : cara === 1 ? [u, -D / 2, 0] : cara === 2 ? [W / 2, u, PI / 2] : [-W / 2, u, PI / 2]; c.caja(0.9 + r() * 0.8, 0.45, 0.16, x, y, z, k % 3 ? piedra2 : E.piedraO, { ry, varia: 0.1 }); } // sillares sueltos
+  // contrafuertes en las caras largas
+  for (const s of [-1, 1]) for (const u of [-W / 4, W / 4]) { c.caja(1.1, hc - 1.5, 0.9, u, y0 + (hc - 1.5) / 2, s * (D / 2 + 0.4), E.piedraO, { tor: 0.03 }); c.caja(1.1, 1.2, 0.9, u, y0 + hc - 1.2, s * (D / 2 + 0.2), E.piedraO, { rx: s * 0.6 }); }
+  // ventanales iluminados en dos pisos
+  for (const s of [-1, 1]) for (const u of [-W * 0.38, 0, W * 0.38]) for (const [f, hh] of [[0.55, 1.6], [0.86, 1.2]]) { if (s > 0 && u === 0 && f < 0.6) continue; ventanal(c, u, y0 + hc * f, s * D / 2, s > 0 ? 0 : PI, E, 0.75, hh); }
+  for (const s of [-1, 1]) for (const u of [-D * 0.2, D * 0.2]) ventanal(c, s * W / 2, y0 + hc * 0.6, u, s * PI / 2, E, 0.7, 1.4);
+  almenado(c, W, D, H, E);
+  // portada: arco con dovelas, puerta, escalinata, braseros y estandartes
+  const zf = D / 2;
+  c.caja(5.2, 6.4, 1.0, 0, y0 + 3.2, zf + 0.4, E.piedraO, { tor: 0.03 });
+  c.caja(3.0, 3.8, 0.3, 0, y0 + 1.9, zf + 0.95, tono(MAD_C, 0.85));
+  c.prisma(10, 1.5, 1.5, 0.3, 0, y0 + 3.8, zf + 0.95, tono(MAD_C, 0.85), { rx: PI / 2 });
+  for (let k = 0; k <= 8; k++) { const a = PI - k / 8 * PI; c.caja(0.6, 0.55, 1.1, Math.cos(a) * 1.85, y0 + 3.8 + Math.sin(a) * 1.85, zf + 0.5, k % 2 ? E.piedra : piedra2, { rz: a - PI / 2 }); }
+  c.caja(1.0, 1.0, 0.2, 0, y0 + 5.9, zf + 0.98, E.bandera, { varia: 0.05 }); c.bola(0.3, 0, y0 + 5.9, zf + 1.1, E.remate || [0.82, 0.66, 0.3]);
+  for (const y of [y0 + 0.9, y0 + 2.2, y0 + 3.4]) c.caja(2.8, 0.14, 0.1, 0, y, zf + 1.12, HIERRO);
+  for (let k = 0; k < 4; k++) c.caja(6.4 - k * 0.6, 0.48, 1.4, 0, 0.24 + k * 0.48, zf + 1.1 + (3 - k) * 0.9 + 0.3, E.piedraO, { tor: 0.03 });
+  for (const s of [-1, 1]) {
+    c.prisma(6, 0.45, 0.3, 1.6, s * 3.4, 0.8, zf + 3.6, E.piedraO); c.prisma(6, 0.6, 0.35, 0.5, s * 3.4, 1.8, zf + 3.6, HIERRO); c.bola(0.45, s * 3.4, 2.3, zf + 3.6, [1, 0.6, 0.2], { sy: 1.4 }); // braseros
+    c.caja(1.4, 5.2, 0.1, s * 3.6, y0 + hc * 0.55, zf + 0.95, E.bandera, { varia: 0.06 }); c.caja(1.6, 0.18, 0.18, s * 3.6, y0 + hc * 0.55 + 2.65, zf + 0.98, E.remate || MAD); // estandartes
+    c.prisma(3, 0.8, 0.8, 0.1, s * 3.6, y0 + hc * 0.55 - 2.6, zf + 0.95, E.bandera, { rx: PI / 2, rz: PI / 2 });
+    c.bola(0.35, s * 3.6, y0 + hc * 0.55 + 0.9, zf + 1.02, E.remate || HUESO, { sz: 0.4 });
   }
-  const filas = Math.round(H / 1.1), hh = H / filas;
-  for (let f = 0; f < filas; f++) c.caja(W - (f ? 0 : -0.6), hh - 0.05, D - (f ? 0 : -0.6), 0, hh * (f + 0.5), 0, f % 2 ? E.piedra : tono(E.piedra, 0.93), { tor: 0.1, varia: 0.12 });
-  for (const s of [-1, 1]) for (let f = 2; f < filas - 1; f += 3) for (let u = -W / 2 + 2.5; u < W / 2 - 1.5; u += 4) c.caja(0.6, 1.2, 0.2, u, hh * (f + 0.5), s * (D / 2 + 0.05), HUECO, { varia: 0 });
-  c.caja(W + 0.8, 0.5, D + 0.8, 0, H + 0.2, 0, E.piedraO, { tor: 0.05 });
-  for (let u = -W / 2; u <= W / 2; u += 1.7) for (const s of [-1, 1]) c.caja(0.95, 1.05, 0.5, u, H + 0.95, s * (D / 2 + 0.3), E.piedra, { tor: 0.05 });
-  for (let u = -D / 2 + 1.7; u < D / 2; u += 1.7) for (const s of [-1, 1]) c.caja(0.5, 1.05, 0.95, s * (W / 2 + 0.3), H + 0.95, u, E.piedra, { tor: 0.05 });
-  // puerta del torreón y escalinata
-  c.caja(2.8, 3.8, 0.3, 0, 1.9 + 0.5, D / 2 + 0.05, tono(MAD_C, 0.9));
-  for (let k = 0; k < 3; k++) c.caja(4.4 - k * 0.5, 0.25, 1.2 - k * 0.3, 0, 0.12 + k * 0.25, D / 2 + 0.9 - k * 0.3, E.piedraO, { tor: 0.04 });
-  for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) torreEsquina(c, x, z, H + 3, E);
-  // tejado central según la raza
-  const y = H + 0.45;
-  if (E.forma === 'cono' || E.forma === 'aguja') { c.prisma(4, 0.05, Math.min(W, D) * 0.62, E.forma === 'aguja' ? 8 : 5, 0, y + (E.forma === 'aguja' ? 4 : 2.5), 0, E.techo, { ry: PI / 4, tor: 0.08, varia: 0.2 }); bandera(c, 0, y + (E.forma === 'aguja' ? 8 : 5), 0, E); }
-  else if (E.forma === 'cupula') { c.bola(Math.min(W, D) * 0.4, 0, y, 0, E.techo, { det: 1, sy: 0.8 }); bandera(c, 0, y + Math.min(W, D) * 0.32, 0, E); }
-  else if (E.forma === 'copa') { for (let k = 0; k < 7; k++) c.bola(2 + r(), (r() - 0.5) * W * 0.6, y + 1.5 + r(), (r() - 0.5) * D * 0.6, hoja(E, 0.85 + r() * 0.3)); }
-  else bandera(c, 0, y, 0, E);
-  if (E.musgo) for (let k = 0; k < 12; k++) c.bola(0.5 + r() * 0.6, (r() - 0.5) * W, r() * H, (r() < 0.5 ? -1 : 1) * D / 2, hoja(E, 0.8 + r() * 0.4, E.musgo), { sy: 0.5 });
+  // torres de esquina embebidas en el cuerpo, más altas que el adarve
+  const Rt = Math.min(2.6, Math.min(W, D) * 0.2), Ht = H + 4.2, n = E.torreN === 4 ? 4 : 10, g = n === 4 ? PI / 4 : 0, Rn = n === 4 ? Rt * 1.2 : Rt;
+  for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
+    c.prisma(n, Rn + 0.5, Rn + 1.1, 2.4, x, 1.2, z, E.piedraO, { ry: g, tor: 0.04 });
+    c.prisma(n, Rn, Rn + 0.15, Ht, x, Ht / 2, z, E.piedra, { ry: g, tor: 0.02, varia: 0.1 });
+    for (const f of [0.38, 0.72]) c.prisma(n, Rn + 0.18, Rn + 0.18, 0.3, x, y0 + hc * f, z, E.piedraO, { ry: g });
+    c.prisma(n, Rn + 0.6, Rn + 0.1, 0.8, x, Ht + 0.3, z, E.piedraO, { ry: g, tor: 0.03 });
+    const nm = Math.max(6, Math.round(Rn * 2.6));
+    for (let k = 0; k < nm; k++) { const a = k / nm * TAU; c.caja(0.75, 0.9, 0.4, x + Math.sin(a) * (Rn + 0.35), Ht + 1.15, z + Math.cos(a) * (Rn + 0.35), E.piedra, { ry: a }); }
+    const ax = Math.atan2(x, z); ventanal(c, x + Math.sin(ax) * Rn, Ht - 2.2, z + Math.cos(ax) * Rn, ax, E, 0.5, 1.1);
+    remateRaza(c, x, Ht + 0.7, z, Rn, E, 0.7, n, false);
+    if (E.forma === 'plano') bandera(c, x, Ht + 0.7, z, E);
+  }
+  // torre del homenaje: segundo cuerpo encima con su remate y el gran estandarte
+  const w2 = W * 0.46, d2 = D * 0.5, h2 = 6.5, yb = H + 0.4;
+  c.caja(w2, h2, d2, 0, yb + h2 / 2, -D * 0.08, E.piedra, { tor: 0.02, varia: 0.08 });
+  c.caja(w2 + 0.3, 0.3, d2 + 0.3, 0, yb + h2 * 0.5, -D * 0.08, E.piedraO);
+  for (const s of [-1, 1]) { ventanal(c, s * w2 * 0.25, yb + h2 * 0.6, -D * 0.08 + d2 / 2, 0, E, 0.7, 1.5); ventanal(c, s * w2 / 2, yb + h2 * 0.6, -D * 0.08, s * PI / 2, E, 0.6, 1.3); }
+  c.caja(w2 + 0.8, 0.5, d2 + 0.8, 0, yb + h2 + 0.25, -D * 0.08, E.piedraO);
+  for (let u = -w2 / 2; u <= w2 / 2 + 0.01; u += 1.4) for (const s of [-1, 1]) c.caja(0.8, 0.9, 0.4, u, yb + h2 + 0.95, -D * 0.08 + s * (d2 / 2 + 0.25), E.piedra);
+  for (let u = -d2 / 2 + 1.4; u < d2 / 2 - 0.2; u += 1.4) for (const s of [-1, 1]) c.caja(0.4, 0.9, 0.8, s * (w2 / 2 + 0.25), yb + h2 + 0.95, -D * 0.08 + u, E.piedra);
+  const yt = yb + h2 + 0.5;
+  if (E.forma === 'cono' || E.forma === 'aguja') { const alto = E.forma === 'aguja' ? 10 : 6.5; c.prisma(4, 0.05, Math.min(w2, d2) * 0.75, alto, 0, yt + alto / 2, -D * 0.08, E.techo, { ry: PI / 4, tor: 0.05, varia: 0.18 }); if (E.remate) c.bola(0.4, 0, yt + alto + 0.1, -D * 0.08, E.remate); bandera(c, 0, yt + alto - 0.2, -D * 0.08, E); c.caja(2.4, 1.3, 0.06, 1.25, yt + alto + 1.5, -D * 0.08, E.bandera, { varia: 0.08 }); }
+  else if (E.forma === 'cupula') { const R = Math.min(w2, d2) * 0.5; c.prisma(10, R, R, 1.2, 0, yt + 0.6, -D * 0.08, E.piedra); c.bola(R + 0.1, 0, yt + 1.2, -D * 0.08, E.techo, { det: 1, sy: 0.85 }); c.prisma(6, 0.1, 0.35, 2.6, 0, yt + R * 0.85 + 2.4, -D * 0.08, E.remate); c.aro(0.6, 0.1, 0, yt + R * 0.85 + 2.2, -D * 0.08, E.remate, { n: 8 }); bandera(c, 0, yt + R * 0.85 + 2.6, -D * 0.08, E); }
+  else { c.prisma(8, 1.6, 2.0, 1.4, 0, yt + 0.7, -D * 0.08, E.remate); c.bola(1.3, 0, yt + 1.9, -D * 0.08, [1, 0.5, 0.12], { sy: 0.9 }); c.bola(0.7, 0, yt + 2.7, -D * 0.08, [1, 0.8, 0.35]); for (const s of [-1, 1]) bandera(c, s * (w2 / 2 - 0.4), yt, -D * 0.08 + d2 / 2 - 0.4, E); } // forja-faro enana
+}
+// Torreón de empalizada (orcos y bestiales): base de piedra, casa larga de troncos, adarve, torres de troncos en las esquinas y atalaya
+function anilloTroncos(c, x, z, R, H, E, n = 12) {
+  c.prisma(10, R - 0.25, R - 0.25, H, x, H / 2, z, tono(E.madera, 0.55), { varia: 0.1 });
+  for (let k = 0; k < n; k++) { const a = k / n * TAU, h = H + (c.r() - 0.5) * 0.6; c.prisma(6, 0.33, 0.36, h, x + Math.cos(a) * R, h / 2, z + Math.sin(a) * R, tono(E.madera, 0.8 + c.r() * 0.35), { ry: c.r() * 3, tor: 0.04 }); c.prisma(5, 0.02, 0.33, 0.7, x + Math.cos(a) * R, h + 0.35, z + Math.sin(a) * R, tono(E.madera, 1.1)); }
+}
+function torreonEmpalizada(c, W, D, H, E) {
+  const r = c.r, orco = E.forma === 'puas', MADO = tono(E.madera, 0.75);
+  c.caja(W + 2.4, 2.2, D + 2.4, 0, 1.1, 0, E.piedraO, { tor: 0.1, varia: 0.22 });
+  for (let k = 0; k < 28; k++) { const a = k / 28 * TAU; c.caja(1 + r(), 0.8 + r() * 0.6, 0.9 + r() * 0.6, Math.cos(a) * (W / 2 + 1.3), 0.4, Math.sin(a) * (D / 2 + 1.3), tono(E.piedraO, 0.85 + r() * 0.3), { ry: r() * 3, tor: 0.15 }); }
+  const y0 = 2.2, hc = H - 4;
+  c.caja(W - 0.6, hc, D - 0.6, 0, y0 + hc / 2, 0, tono(E.madera, 0.6), { varia: 0.12 });
+  for (let u = -W / 2 + 0.35; u < W / 2; u += 0.62) for (const s of [-1, 1]) { const h = hc + 0.6 + r() * 0.5; c.prisma(6, 0.31, 0.31, h, u, y0 + h / 2, s * (D / 2 - 0.3), tono(E.madera, 0.82 + r() * 0.3), { ry: r() * 3 }); }
+  for (let u = -D / 2 + 0.35; u < D / 2; u += 0.62) for (const s of [-1, 1]) { const h = hc + 0.6 + r() * 0.5; c.prisma(6, 0.31, 0.31, h, s * (W / 2 - 0.3), y0 + h / 2, u, tono(E.madera, 0.82 + r() * 0.3), { ry: r() * 3 }); }
+  for (const f of [0.3, 0.75]) { for (const s of [-1, 1]) { c.caja(W + 0.2, 0.28, 0.28, 0, y0 + hc * f, s * (D / 2 + 0.05), MADO); c.caja(0.28, 0.28, D + 0.2, s * (W / 2 + 0.05), y0 + hc * f, 0, MADO); } } // ataduras
+  // adarve volado con barandilla de estacas
+  const ya = y0 + hc;
+  c.caja(W + 2.2, 0.35, D + 2.2, 0, ya + 0.2, 0, MAD_C, { varia: 0.15 });
+  for (let u = -W / 2 - 1; u <= W / 2 + 1; u += 1.6) for (const s of [-1, 1]) c.caja(0.22, 1.1, 0.22, u, ya - 0.5, s * (D / 2 + 0.8), MAD, { rx: s * 0.6 }); // jabalcones
+  for (let u = -W / 2 - 1; u <= W / 2 + 1; u += 0.7) for (const s of [-1, 1]) c.prisma(5, 0.02, 0.16, 1.4, u, ya + 1.0, s * (D / 2 + 1.0), tono(E.madera, 0.9 + r() * 0.3));
+  for (let u = -D / 2 - 0.3; u <= D / 2 + 0.3; u += 0.7) for (const s of [-1, 1]) c.prisma(5, 0.02, 0.16, 1.4, s * (W / 2 + 1.0), ya + 1.0, u, tono(E.madera, 0.9 + r() * 0.3));
+  // gran tejado a dos aguas
+  const yr = ya + 0.4, hr = 4.2;
+  for (const s of [-1, 1]) c.caja(W + 0.6, 0.35, Math.hypot(D / 2, hr) + 0.5, 0, yr + hr / 2, s * D / 4, E.techo, { rx: s * Math.atan2(hr, D / 2), tor: 0.06, varia: 0.22 });
+  for (const s of [-1, 1]) c.tri([s * (W / 2 - 0.1), yr, -D / 2], [s * (W / 2 - 0.1), yr, D / 2], [s * (W / 2 - 0.1), yr + hr, 0], tono(E.madera, 0.7)), c.tri([s * (W / 2 - 0.1), yr, D / 2], [s * (W / 2 - 0.1), yr, -D / 2], [s * (W / 2 - 0.1), yr + hr, 0], tono(E.madera, 0.7));
+  c.prisma(6, 0.3, 0.3, W + 1.4, 0, yr + hr + 0.1, 0, MAD, { rz: PI / 2 });
+  for (const s of [-1, 1]) { c.prisma(5, 0.25, 0.25, 2.6, s * (W / 2 + 0.6), yr + hr + 0.6, 0.6, MAD, { rx: 0.5 }); c.prisma(5, 0.25, 0.25, 2.6, s * (W / 2 + 0.6), yr + hr + 0.6, -0.6, MAD, { rx: -0.5 }); } // cumbreras cruzadas
+  // portada: hueco con dintel, colmillos o cuernos y antorchas
+  const zf = D / 2;
+  c.caja(3.0, 4.0, 0.4, 0, y0 + 2, zf + 0.05, HUECO, { varia: 0 });
+  for (const s of [-1, 1]) c.prisma(6, 0.45, 0.45, 5.4, s * 1.9, y0 + 2.3, zf + 0.3, MAD, { tor: 0.04 });
+  c.caja(5.0, 0.8, 0.8, 0, y0 + 4.6, zf + 0.35, MAD, { tor: 0.05 });
+  for (let k = 0; k < 5; k++) c.prisma(5, 0.02, 0.2, 0.9, -1.2 + k * 0.6, y0 + 3.9, zf + 0.5, HUESO, { rx: PI }); // colmillos
+  for (const s of [-1, 1]) { c.prisma(5, 0.02, 0.18, 2.4, s * 2.6, y0 + 5.4, zf + 0.5, HUESO, { rz: -s * 0.9, rx: -0.3 }); c.caja(0.12, 1.2, 0.12, s * 2.8, y0 + 2.6, zf + 0.6, MAD); c.bola(0.32, s * 2.8, y0 + 3.4, zf + 0.6, [1, 0.55, 0.15], { sy: 1.5 }); }
+  c.bola(0.65, 0, y0 + 5.4, zf + 0.6, HUESO, { sy: 0.9 }); c.caja(0.5, 0.18, 0.1, 0, y0 + 5.35, zf + 1.2, HUECO);
+  for (let k = 0; k < 3; k++) c.caja(5.6 - k * 0.8, 0.5, 1.2, 0, 2.45 + k * 0.5 - 1.5 + 1.5, zf + 1.6 - k * 0.6 + 0.6, MAD_C, { tor: 0.05 });
+  // pieles y estandartes colgados
+  for (const s of [-1, 1]) for (const u of [W * 0.32]) { c.caja(1.6, 3.4, 0.08, s * u, y0 + hc * 0.55, zf + 0.15, s > 0 ? E.bandera : tono(E.techo, 1.3), { varia: 0.1 }); c.caja(1.9, 0.18, 0.18, s * u, y0 + hc * 0.55 + 1.75, zf + 0.2, MAD); }
+  // torres de troncos en las esquinas, unidas al adarve
+  const Rt = 2.0, Ht = H + 3.2;
+  for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
+    anilloTroncos(c, x, z, Rt, Ht, E, 13);
+    c.prisma(10, Rt + 0.9, Rt + 0.9, 0.3, x, Ht + 0.2, z, MAD_C);
+    for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; c.prisma(5, 0.02, 0.15, 1.3, x + Math.cos(a) * (Rt + 0.7), Ht + 0.95, z + Math.sin(a) * (Rt + 0.7), tono(E.madera, 1.05)); }
+    if (orco) { for (let k = 0; k < 4; k++) c.caja(0.2, 2.2, 0.2, x + Math.cos(k * PI / 2) * Rt * 0.7, Ht + 1.4, z + Math.sin(k * PI / 2) * Rt * 0.7, MAD); c.prisma(8, 0.05, Rt + 1.3, 2.4, x, Ht + 3.6, z, E.techo, { ry: 0.3, tor: 0.08, varia: 0.2 }); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; c.prisma(5, 0.02, 0.12, 1.5, x + Math.cos(a) * (Rt + 1), Ht + 2.7, z + Math.sin(a) * (Rt + 1), HUESO, { rz: Math.cos(a) * 1.0, rx: -Math.sin(a) * 1.0 }); } }
+    else { c.prisma(8, 0.1, Rt + 1.2, 3.4, x, Ht + 2.2, z, E.techo, { ry: 0.3, tor: 0.1, varia: 0.25 }); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; c.prisma(5, 0.08, 0.1, 2, x + Math.cos(a) * 0.35, Ht + 4, z + Math.sin(a) * 0.35, MAD, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 }); } }
+    bandera(c, x, Ht + (orco ? 4.6 : 4.8), z, E);
+  }
+  // atalaya central sobre la cumbrera
+  const yb = yr + hr - 1, ha = 6;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) c.prisma(6, 0.3, 0.38, ha, sx * 1.6, yb + ha / 2, sz * 1.6, MAD, { rz: -sx * 0.06, rx: sz * 0.06 });
+  for (const yy of [yb + 2, yb + 4]) for (const s of [-1, 1]) { c.caja(3.4, 0.2, 0.2, 0, yy, s * 1.6, MADO, { rz: 0.5 * s }); c.caja(0.2, 0.2, 3.4, s * 1.6, yy, 0, MADO, { rx: 0.5 * s }); }
+  c.caja(4.6, 0.35, 4.6, 0, yb + ha, 0, MAD_C);
+  for (let u = -2.1; u <= 2.1; u += 0.6) for (const s of [-1, 1]) { c.prisma(5, 0.02, 0.15, 1.3, u, yb + ha + 0.8, s * 2.2, tono(E.madera, 1.05)); c.prisma(5, 0.02, 0.15, 1.3, s * 2.2, yb + ha + 0.8, u, tono(E.madera, 1.05)); }
+  if (orco) { c.prisma(4, 0.05, 3.4, 3, 0, yb + ha + 2.6, 0, E.techo, { ry: PI / 4, tor: 0.08, varia: 0.2 }); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + PI / 4; c.prisma(5, 0.02, 0.16, 2.2, Math.cos(a) * 2.6, yb + ha + 2.2, Math.sin(a) * 2.6, HUESO, { rz: Math.cos(a) * 1.1, rx: -Math.sin(a) * 1.1 }); } c.bola(0.6, 0, yb + ha + 4.4, 0, HUESO); }
+  else { c.prisma(6, 0.1, 3.2, 4.2, 0, yb + ha + 2.6, 0, E.techo, { tor: 0.1, varia: 0.25 }); for (const s of [-1, 1]) c.prisma(5, 0.03, 0.25, 2.6, s * 0.7, yb + ha + 5.2, 0, HUESO, { rz: -s * 0.7 }); }
+  c.caja(0.14, 4.4, 0.14, 0, yb + ha + 4.6 + 1.2, 0, MAD); c.caja(2.8, 1.6, 0.06, 1.45, yb + ha + 6.6 + 1.2, 0, E.bandera, { varia: 0.08 });
 }
 // Hojas largas en corona (se cierran hacia arriba en punta, como los tejados de las moradas silvanas)
 function coronaHojas(c, E, x, y, z, R, alto, n) {
@@ -285,7 +398,7 @@ export class VistaFortaleza {
       this.piezas.set(e, { g, mesh, ...extra, base: g.position.y, roto: false, t: 0, temblor: 0 });
     };
     for (const e of F.muros) { const c = new Casa(sem++); pano(c, e.largo + 0.3, F.alto, F.grosor, E); poner(e, malla(c)); }
-    for (const t of F.torres) { const c = new Casa(sem++); torre(c, t.r, F.alto + 3.5, E); poner(t, malla(c), { giro: 0 }); }
+    for (const t of F.torres) { const c = new Casa(sem++); torre(c, t.r, t.avanzada ? 8.5 : F.alto + 3.5, E); if (t.avanzada) zocalo(c, t.r, E); poner(t, malla(c), { giro: 0 }); }
     for (const p of F.puertas) {
       const c = new Casa(sem++); arco(c, p.ancho, F.alto, F.grosor, E, p.principal);
       const h = new Casa(sem++); hojas(h, p.ancho, F.grosor, E);
