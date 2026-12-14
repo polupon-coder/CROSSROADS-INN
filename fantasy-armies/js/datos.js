@@ -261,7 +261,7 @@ export const OBJETOS = [
   { id: 'totem_bestial', nombre: 'Tótem bestial', grupo: 'Bestiales', alto: 8, bloqueo: 0.9 },
   { id: 'hoguera_bestial', nombre: 'Hoguera', grupo: 'Bestiales', alto: 2.4, bloqueo: 1.8 },
   { id: 'hogar_silvano', nombre: 'Árbol hogar', grupo: 'Silvanos', alto: 19.2, bloqueo: 3.84 },
-  { id: 'casa_seta', nombre: 'Casa seta', grupo: 'Silvanos', alto: 8.88, bloqueo: 3.84 },
+  { id: 'casa_seta', nombre: 'Cabaña de troncos', grupo: 'Silvanos', alto: 7.4, bloqueo: 3.84 },
   { id: 'circulo_silvano', nombre: 'Círculo de piedras', grupo: 'Silvanos', ancho: 25, bloqueo: 0 },
   { id: 'seco_01', nombre: 'Árbol seco', grupo: 'Árboles', alto: 8.5, bloqueo: 0.7 },
   { id: 'seco_02', nombre: 'Árbol seco retorcido', grupo: 'Árboles', alto: 6, bloqueo: 0.6 },

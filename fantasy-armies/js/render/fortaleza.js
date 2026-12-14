@@ -14,7 +14,7 @@ const ESTILO = {
   orcos:     { piedra: [0.22, 0.19, 0.18], piedraO: [0.15, 0.13, 0.12], madera: [0.24, 0.16, 0.11], techo: [0.4, 0.11, 0.07], forma: 'puas', bandera: [0.7, 0.14, 0.1], empalizada: true, torreN: 8 },
   gnomos:    { piedra: [0.62, 0.36, 0.24], piedraO: [0.48, 0.27, 0.18], techo: [0.3, 0.55, 0.48], forma: 'cupula', bandera: [0.1, 0.6, 0.55], remate: [0.82, 0.66, 0.3], torreN: 4 },
   bestiales: { piedra: [0.52, 0.44, 0.33], piedraO: [0.4, 0.33, 0.24], madera: [0.42, 0.3, 0.18], techo: [0.45, 0.33, 0.2], forma: 'tienda', bandera: [0.85, 0.45, 0.12], empalizada: true, torreN: 8 },
-  silvanos:  { piedra: [0.44, 0.47, 0.38], piedraO: [0.31, 0.35, 0.27], musgo: [0.32, 0.46, 0.2], techo: [0.3, 0.48, 0.22], forma: 'copa', bandera: [0.45, 0.6, 0.2], torreN: 9 },
+  silvanos:  { piedra: [0.44, 0.47, 0.38], piedraO: [0.31, 0.33, 0.24], madera: [0.4, 0.28, 0.17], musgo: [0.32, 0.46, 0.2], techo: [0.3, 0.48, 0.22], forma: 'copa', bandera: [0.45, 0.6, 0.2], empalizada: true, arboles: true, torreN: 9 },
 };
 const tono = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
@@ -33,7 +33,11 @@ function pano(c, L, H, G, E) {
     c.caja(L, 0.25, G - 0.6, 0, H - 2.2, -0.3, MAD_C, { varia: 0.2 }); // adarve de tablas
     for (let u = -L / 2 + 1; u < L / 2; u += 2.4) c.caja(0.25, H - 3.7, 0.25, u, 1.6 + (H - 3.7) / 2, -G / 2 + 0.4, MAD);
     if (E.forma === 'puas') for (let u = -L / 2 + 0.8; u < L / 2; u += 1.6) c.prisma(5, 0.02, 0.16, 2.2, u, 1.2, G / 2 + 1.1, tono(E.madera, 1.2), { rx: 0.9, ry: r() }); // estacas hacia fuera
-    else for (let u = -L / 2 + 2; u < L / 2; u += 4.5) c.caja(1.1, 1.4, 0.06, u, H - 2.6, G / 2 + 0.3, tono(E.techo, 0.9 + r() * 0.2), { rz: (r() - 0.5) * 0.2, varia: 0.2 }); // pieles colgadas
+    else if (E.musgo) { // enredaderas y musgo sobre los troncos
+      for (let u = -L / 2 + 0.6; u < L / 2; u += 1.3) c.caja(0.5, 1.2 + r() * 2.4, 0.12, u, H - 2.2 - r() * 1.2, G / 2 + 0.12, tono(E.musgo, 0.75 + r() * 0.4), { rz: (r() - 0.5) * 0.3, varia: 0.2 });
+      for (let k = 0; k < L / 2; k++) c.bola(0.45 + r() * 0.4, -L / 2 + r() * L, 1.5 + r() * 0.3, G / 2 + 0.2, tono(E.musgo, 0.8 + r() * 0.4), { sy: 0.5 });
+    } else for (let u = -L / 2 + 2; u < L / 2; u += 4.5) c.caja(1.1, 1.4, 0.06, u, H - 2.6, G / 2 + 0.3, tono(E.techo, 0.9 + r() * 0.2), { rz: (r() - 0.5) * 0.2, varia: 0.2 }); // pieles colgadas
+    if (E.arboles) for (let u = -L / 2 + 2 + r() * 1.5; u < L / 2 - 1.5; u += 5 + r() * 2) arbolVivo(c, u, -G / 2 - 0.3, H + 2.5 + r() * 2.5, E); // árboles vivos tejidos en la empalizada
     return;
   }
   c.caja(L, H - 1.1, G - 0.5, 0, (H - 1.1) / 2, 0, E.piedraO, { varia: 0.05 }); // núcleo
@@ -54,6 +58,16 @@ function pano(c, L, H, G, E) {
   if (E.musgo) for (let k = 0; k < L / 2.5; k++) c.bola(0.5 + r() * 0.5, -L / 2 + r() * L, H - 0.7 + r() * 0.3, (r() - 0.5) * G, tono(E.musgo, 0.8 + r() * 0.4), { sy: 0.45 });
 }
 
+// Árbol vivo: tronco retorcido que sube junto a la empalizada y copa de poliedros por encima del adarve
+function arbolVivo(c, x, z, h, E) {
+  const r = c.r;
+  for (let k = 0; k < 4; k++) c.prisma(7, 0.62 - k * 0.1, 0.72 - k * 0.1, h / 4, x + Math.sin(k * 1.3) * 0.15, h / 8 + k * h / 4, z, tono(E.madera, 0.7 + (k % 2) * 0.15), { ry: k * 0.5, tor: 0.15, varia: 0.15 });
+  for (const l of [-1, 1]) c.prisma(5, 0.15, 0.35, 2.4, x + l * 1.1, h - 1.6, z, tono(E.madera, 0.8), { rz: -l * 0.8, tor: 0.1 });
+  const n = 4 + Math.floor(r() * 3);
+  for (let k = 0; k < n; k++) { const a = k / n * TAU + r(); c.bola(1.5 + r() * 0.9, x + Math.cos(a) * 1.6, h + 0.6 + r() * 1.4, z + Math.sin(a) * 1.4, tono(E.techo, 0.8 + r() * 0.35), { det: 0 }); }
+  c.bola(2.1, x, h + 2.1, z, tono(E.techo, 0.95), { det: 1, sy: 0.85 });
+}
+
 // Torre de radio R y alto H (base en 0).
 function torre(c, R, H, E, alta = 1) {
   const r = c.r, n = E.torreN, giro = n === 4 ? PI / 4 : 0, Rn = n === 4 ? R * 1.25 : R;
@@ -65,6 +79,13 @@ function torre(c, R, H, E, alta = 1) {
     c.prisma(8, R + 0.8, R + 0.8, 0.3, 0, H + 0.4, 0, MAD_C, { varia: 0.15 });
     for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.caja(0.28, 1.1, 0.28, Math.cos(a) * (R + 0.6), H + 1.1, Math.sin(a) * (R + 0.6), MAD); }
     if (E.forma === 'puas') { c.prisma(8, 0.05, R + 1.3, 2.6, 0, H + 2.9, 0, E.techo, { ry: 0.2, tor: 0.1 }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; c.prisma(5, 0.02, 0.14, 1.8, Math.cos(a) * (R + 0.9), H + 2.1, Math.sin(a) * (R + 0.9), HUESO, { rz: Math.cos(a) * 0.9, rx: -Math.sin(a) * 0.9 }); } }
+    else if (E.forma === 'copa') { // el árbol de la torre: tronco central y copa por encima del puesto
+      c.prisma(7, 0.7, 0.9, 4.5, 0, H + 2.2, 0, tono(E.madera, 0.75), { tor: 0.12 });
+      for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; c.bola(1.6 + r() * 0.7, Math.cos(a) * (R * 0.75), H + 4.4 + r() * 1.2, Math.sin(a) * (R * 0.75), tono(E.techo, 0.82 + r() * 0.3), { det: 0 }); }
+      c.bola(R * 0.95, 0, H + 6, 0, E.techo, { det: 1, sy: 0.8 });
+      bandera(c, R * 0.9, H + 0.6, 0, E);
+      return;
+    }
     else { c.prisma(8, 0.15, R + 1.2, 3.2, 0, H + 3.2, 0, E.techo, { ry: 0.3, tor: 0.12, varia: 0.25 }); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.4; c.prisma(5, 0.08, 0.1, 2.2, Math.cos(a) * 0.4, H + 5, Math.sin(a) * 0.4, MAD, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 }); } }
     bandera(c, 0, H + (E.forma === 'puas' ? 4.2 : 5.6), 0, E);
     return;
@@ -100,7 +121,7 @@ function arco(c, A, H, G, E, principal) {
     for (const s of [-1, 1]) for (let k = 0; k < 2; k++) c.prisma(6, 0.42, 0.42, H + 1.2, s * (A / 2 + 0.4 + k * 0.7), (H + 1.2) / 2, G / 2 - 0.3 - k * 0.5, tono(E.madera, 0.8 + r() * 0.3), { tor: 0.05 });
     c.caja(A + 2.4, 0.9, 0.9, 0, hp + 0.6, G / 2 - 0.3, tono(E.madera, 0.75), { tor: 0.06 });
     if (principal) { c.caja(A + 2.4, 0.3, G + 0.6, 0, H - 2.2, 0, MAD_C); for (let u = -A / 2; u <= A / 2; u += 0.62) c.prisma(6, 0.3, 0.3, H - hp - 1, u, hp + 1 + (H - hp - 1) / 2, G / 2 - 0.25, tono(E.madera, 0.85 + r() * 0.3)); }
-    for (let k = -1; k <= 1; k += 2) c.bola(0.35, k * (A / 2 + 0.8), H + 0.8, G / 2, HUESO, { sy: 1.2 }); // calaveras / cuernos
+    for (let k = -1; k <= 1; k += 2) E.musgo ? c.bola(0.7, k * (A / 2 + 0.8), H + 0.9, G / 2, E.techo, { det: 0 }) : c.bola(0.35, k * (A / 2 + 0.8), H + 0.8, G / 2, HUESO, { sy: 1.2 }); // calaveras / cuernos (hojas en los silvanos)
     return;
   }
   for (const s of [-1, 1]) c.caja(0.9, hp, G + 0.2, s * (A / 2 + 0.45), hp / 2, 0, E.piedraO, { tor: 0.05 });
