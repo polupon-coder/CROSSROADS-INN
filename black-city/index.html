@@ -6559,7 +6559,7 @@ function updateBubbles(dt){
   }
 }
 /* ----- one contextual action: car, crate or climb (icon on mobile, keys on desktop) ----- */
-let actAvail = null; const hintSeen = {};
+let actAvail;   /* (undefined at first, so the first check always lays the action button out) */ const hintSeen = {};
 /* ----- loot: a thug laid out on the ground can be searched for coins (weak 1, heavy 2, strong 3, +1 if he carried a weapon) ----- */
 const COIN_GOAL = 500; function coinGoalCheck(){ if(COINS >= COIN_GOAL && !coinGoalCheck.done){ coinGoalCheck.done = true; toast('¡Objetivo cumplido! Has reunido ' + COIN_GOAL + ' monedas. La ciudad empieza a temerte.', 4200); sndOnce('coins', 0.7); const el = document.getElementById('coinBox'); if(el) el.style.borderColor = '#f2d04a'; } }   /* the goal: 500 coins, counted top right */
 let COINS = 0; const COIN_VALUE = { raton:1, jefe:1, gordo:2, capo:2, cuadrado:3, jefe1:3 };
@@ -7642,7 +7642,7 @@ function updateCamera(dt){
           if(q.isMesh && q.geometry){ if(!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); const bs = q.geometry.boundingSphere;   /* small pale sheets (papers, letters, notes) never glare indoors */
             if(bs && bs.radius < 0.45) for(const m of [].concat(q.material)) if(m.color && !m.userData.dim && !m.emissiveMap && (m.roughness ?? 0) >= 0.6 && m.color.r + m.color.g + m.color.b > 2.1){ m.userData.dim = 1; m.color.multiplyScalar(0.62); } }
           for(const m of [].concat(q.material)) if(m.color && !m.userData.gloss && !m.transparent && (m.metalness ?? 0) < 0.5 && (m.roughness ?? 1) < 0.5 && m.color.r + m.color.g + m.color.b > 1.8){ m.userData.gloss = 1; m.roughness = 0.78; m.color.multiplyScalar(0.72); }   /* china and enamel: no glare indoors */
-          if(q.isMesh && !q.userData.clipBig){ if(q.userData.clipSmall === undefined){ const bx = new THREE.Box3().setFromObject(q), sz = new V3(); bx.getSize(sz); q.userData.clipSmall = Math.max(sz.x, sz.z) < 2.4 && sz.y < 2.6 && !(sz.y > 1.8 && Math.max(sz.x, sz.z) < 0.25); }   /* (tall thin posts, cords and rods are cut away too: they striped the view) */ if(q.userData.clipSmall) return; }   /* furniture is never cut away, only the walls, beams and big pieces */
+          if(q.isMesh && !q.userData.clipBig){ if(q.userData.clipSmall === undefined){ const bx = new THREE.Box3().setFromObject(q), sz = new V3(); bx.getSize(sz); q.userData.clipSmall = Math.max(sz.x, sz.z) < 2.4 && sz.y < 2.6 && !(sz.y > 1.8 && Math.max(sz.x, sz.z) < 0.25) && !(Math.min(sz.x, sz.z) < 0.1 && bx.min.y > 0.5); }   /* (tall thin posts, cords and rods are cut away too, and so is everything hung flat on a wall: pictures, frames, boards, blinds) */   /* (tall thin posts, cords and rods are cut away too: they striped the view) */ if(q.userData.clipSmall) return; }   /* furniture is never cut away, only the walls, beams and big pieces */
           for(const m of [].concat(q.material)) if(m.clippingPlanes !== CP){ m.clippingPlanes = CP; m.clipIntersection = true; m.needsUpdate = true; } });
         set(CUT.g); const x0 = CUT.o.x - CUT.w/2 - 2, x1 = CUT.o.x + CUT.w/2 + 2, z0 = CUT.o.z - CUT.d/2 - 2, z1 = CUT.o.z + CUT.d/2 + 2;   /* and whatever was added to the room after it was grouped */
         for(const o of scene.children) if(o !== CUT.g && o !== hero.g && !o.isLight && !o.userData.noClip && o.position.x > x0 && o.position.x < x1 && o.position.z > z0 && o.position.z < z1 && !(o.userData.rig || o.userData.ped)) set(o); }
