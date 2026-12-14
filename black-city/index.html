@@ -204,7 +204,7 @@ body.touch #portrait{width:min(84px,22vh);top:calc(8px + env(safe-area-inset-top
 @media (orientation:portrait){body.touch.playing #rotHint{display:grid}}
 
 /* on a computer: the special sphere centred under the stamina bar, bigger buttons further in from the edges */
-body:not(.touch) #chargeOrb{display:block;margin:8px auto 6px;width:48px;height:48px}
+body:not(.touch) #chargeOrb{display:none}   /* no circle over the life bar on a computer */
 body:not(.touch) .bl{width:min(320px,40vw);text-align:center}
 body:not(.touch) #quitX{width:64px!important;height:64px!important;font-size:30px!important;line-height:60px!important;top:28px!important;left:36px!important}
 body:not(.touch) #tbPause,body:not(.touch) #tbMap{position:fixed;width:64px;height:64px;bottom:28px;opacity:.85;cursor:pointer;pointer-events:auto}
@@ -3128,7 +3128,7 @@ function intSetup(){
       g.font = 'bold 34px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = '#e2b85a'; g.strokeStyle = '#16110c'; g.lineWidth = 8; const t = kind === 'apt' ? 'CASA' : 'OFICINA'; g.strokeText(t, 128, 280); g.fillText(t, 128, 280); });
     for(const E of INT.entries){ if(E.type !== 'apt' && E.type !== 'office') continue;
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:mk(E.type), alphaTest:0.5, fog:false, depthWrite:true })); sp.scale.set(0.95, 0.95*300/256, 1);
-      sp.position.set(E.p.x - Math.sin(E.facing)*0.6, E.p.y + 3.55, E.p.z - Math.cos(E.facing)*0.6); sp.renderOrder = 3; scene.add(sp); } }
+      sp.position.set(E.p.x - Math.sin(E.facing)*0.6, E.p.y + 3.55, E.p.z - Math.cos(E.facing)*0.6); sp.renderOrder = 3; scene.add(sp); (INT.signs = INT.signs || []).push([sp, E]); } }
 }
 // palettes for walls, trims and floors; every shop draws its own from its seed
 const INT_WALL = ['#7a6650', '#5e6a5c', '#86735a', '#5a6070', '#80604f', '#948268', '#6e5a4a', '#4e5e56', '#8a7a5a'];
@@ -9613,8 +9613,13 @@ function updatePortrait(){ const P = player.pos; let best = null, bd = 3.6;
 const DOORMK = { list:null, mat:null };
 function updateDoorMarks(){ if(!INT.entries || !INT.entries.length) return;   /* every door you can go in by: a yellow door sign over it */
   if(!DOORMK.list){ DOORMK.mat = new THREE.SpriteMaterial({ map:canvasTex(64, 64, (g) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(32, 32, 27, 0, 6.28); g.fill(); g.strokeStyle = '#f2d04a'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#f2d04a'; g.fillRect(22, 14, 20, 36); g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(26, 18, 12, 32); g.fillStyle = '#f2d04a'; g.beginPath(); g.arc(35, 34, 2.5, 0, 6.28); g.fill(); }), depthTest:false, transparent:true });
-    DOORMK.list = INT.entries.map(E => { const sp = new THREE.Sprite(DOORMK.mat); sp.scale.set(0.55, 0.55, 1); sp.position.set(E.p.x, groundHeight(E.p.x, E.p.z, 0.5) + 2.75, E.p.z); sp.renderOrder = 5; sp.visible = false; scene.add(sp); return [sp, E]; }); }
-  const P = player.pos; for(const [sp, E] of DOORMK.list){ sp.visible = !INDOOR && Math.hypot(E.p.x - P.x, E.p.z - P.z) < 6 && !questDoorLocked(E);   /* only once you are at the door */ } }
+    const kindMat = k => new THREE.SpriteMaterial({ map:canvasTex(64, 64, (g) => { g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(32, 32, 27, 0, 6.28); g.fill(); g.strokeStyle = '#f2d04a'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#f2d04a';
+      if(k === 'apt'){ g.beginPath(); g.moveTo(32, 13); g.lineTo(50, 30); g.lineTo(45, 30); g.lineTo(45, 49); g.lineTo(19, 49); g.lineTo(19, 30); g.lineTo(14, 30); g.closePath(); g.fill(); g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(28, 36, 8, 13); }
+      else { g.fillRect(14, 24, 36, 24); g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(17, 34, 30, 3); g.strokeStyle = '#f2d04a'; g.lineWidth = 4; g.strokeRect(26, 16, 12, 9); } }), depthTest:false, transparent:true });   /* your flat and your office: a house or a briefcase in place of the door */
+    DOORMK.home = kindMat('apt'); DOORMK.office = kindMat('office');
+    DOORMK.list = INT.entries.map(E => { const sp = new THREE.Sprite(E.type === 'apt' ? DOORMK.home : E.type === 'office' ? DOORMK.office : DOORMK.mat); sp.scale.set(0.55, 0.55, 1); sp.position.set(E.p.x, groundHeight(E.p.x, E.p.z, 0.5) + 2.75, E.p.z); sp.renderOrder = 5; sp.visible = false; scene.add(sp); return [sp, E]; }); }
+  const P = player.pos; for(const [sp, E] of DOORMK.list){ sp.visible = !INDOOR && Math.hypot(E.p.x - P.x, E.p.z - P.z) < 6 && !questDoorLocked(E);   /* only once you are at the door */ }
+  for(const [sg, E] of INT.signs || []) sg.visible = !(Math.hypot(E.p.x - P.x, E.p.z - P.z) < 6);   /* the big CASA / OFICINA sign steps aside while the round icon shows: never both at once */ }
 function updateStation(dt){ if(!CIVIL.ready || !COP.ready) return; let ST = window.__station;   /* the police station on the main street: its lettered fascia and blue lamps, patrolmen at the door, the desk sergeant */
   if(!ST){ const fx = 9.04, zc = -224, grp = new THREE.Group(); scene.add(grp);
     const sign = canvasTex(512, 96, (g) => { g.fillStyle = '#1a1612'; g.fillRect(0, 0, 512, 96); g.strokeStyle = '#b89a5a'; g.lineWidth = 4; g.strokeRect(6, 6, 500, 84); g.fillStyle = '#d8c49a'; g.font = '700 46px Georgia, serif'; g.textAlign = 'center'; g.fillText('COMISARÍA', 256, 52); g.font = 'italic 20px Georgia, serif'; g.fillText('POLICÍA DE BLACK CITY · DISTRITO 3', 256, 80); });
