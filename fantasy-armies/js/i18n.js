@@ -55,7 +55,7 @@ const EN = {
   'Tu ejército ha caído ante las murallas.': 'Your army has fallen before the walls.', 'Tiempo agotado: la fortaleza ha resistido el asedio.': 'Time is up: the fortress has withstood the siege.',
   '¡Puerta derribada!': 'Gate broken!', '¡Torre derribada!': 'Tower destroyed!', '¡Brecha en la muralla!': 'The wall is breached!',
   'Tus tropas rodean la bandera': 'Your troops surround the flag', 'El enemigo rodea tu bandera': 'The enemy surrounds your flag', '¡Has capturado la bandera!': 'You have captured the flag!', 'El enemigo ha capturado tu bandera.': 'The enemy has captured your flag.', 'Fortaleza a asaltar': 'Fortress to storm', 'Fortaleza': 'Fortress',
-  'plaza': 'square', 'bandera': 'flag', 'Subir': 'Climb', 'asalto': 'assault', 'puerta': 'gate',
+  'plaza': 'square', 'bandera': 'flag', 'Subir': 'Climb', '¡Aceite hirviendo!': 'Boiling oil!', 'asalto': 'assault', 'puerta': 'gate',
   'Mata al general enemigo y protege al tuyo.': 'Kill the enemy general and protect yours.',
   // razas
   'Humanos': 'Humans', 'Elfos': 'Elves', 'Enanos': 'Dwarves', 'Orcos': 'Orcs', 'Gnomos': 'Gnomes', 'Bestiales': 'Beastfolk', 'Silvanos': 'Sylvans',

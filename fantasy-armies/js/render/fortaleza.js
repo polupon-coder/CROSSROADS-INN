@@ -431,9 +431,8 @@ export class VistaFortaleza {
     this.marcas = new Map();
     const A = mundo.adarve;
     if (A) for (const e of A.tramosAdarve()) {
-      const es = e.escalera, su = Math.sign(es.nz * es.ux - es.nx * es.uz) || 1, c = new Casa(sem++);
-      escalera(c, es.run, F.alto, F.grosor, su * es.sg, E, su * es.tc);
-      const st = malla(c); this.piezas.get(e).g.add(st);
+      const es = e.escalera, su = Math.sign(es.nz * es.ux - es.nx * es.uz) || 1;
+      if (!es.sinEscalera) { const c = new Casa(sem++); escalera(c, es.run, F.alto, F.grosor, su * es.sg, E, su * es.tc); this.piezas.get(e).g.add(malla(c)); }
       const mk = marcaAdarve(); mk.position.set(e.x - es.nx * 0.2, suelo(e.x, e.z) + F.alto + 3.2, e.z - es.nz * 0.2); mk.visible = false;
       this.grupo.add(mk); this.marcas.set(e, mk);
     }

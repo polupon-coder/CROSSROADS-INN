@@ -812,6 +812,13 @@ export class Batalla {
       if (Math.random() < 0.35) { this.escena.chispas(s.x + Math.sin(s.ang) * 1.2, s.y + 1.2, s.z + Math.cos(s.ang) * 1.2, e.tipo === 'puerta' ? 0xb08a5a : 0xcfc4ae, 3, 3, 0.3, 0.4); sonido('golpe', vol(s.x, s.z) * 0.6); }
     });
     m.on('disparoTorre', ({ t }) => { if (Math.random() < 0.5) sonido('flecha', vol(t.x, t.z) * 0.6); });
+    m.on('aceite', ({ x, z, r }) => {
+      const E = this.escena, y = this.mapa.alturaPaso(x, z);
+      for (let k = 0; k < 9; k++) setTimeout(() => { const a = Math.random() * 6.28, d = Math.random() * r * 0.8; E.chispas(x + Math.cos(a) * d, y + 5, z + Math.sin(a) * d, k % 2 ? 0xffb030 : 0x6a3a10, 14, 4, 0.6, 0.9); E.explosion(x + Math.cos(a) * d, z + Math.sin(a) * d, 'bala', 1.6, new THREE.Color(0xff8a20), true); }, k * 70);
+      sonido('explosion', 1); sonido('grito', 1);
+      const def = this.mundo.adarve && this.equipo === this.mundo.adarve.defensor;
+      if (!def) this.aviso(tr('¡Aceite hirviendo!'), 'malo', 'ico_fortaleza');
+    });
     m.on('plaza', () => { const def = this.mundo.adarve && this.equipo === this.mundo.adarve.defensor; this.aviso(tr(def ? 'El enemigo rodea tu bandera' : 'Tus tropas rodean la bandera'), def ? 'malo' : 'bueno', 'ico_fortaleza'); sonido('cuerno'); });
   }
 
@@ -1529,9 +1536,16 @@ export class Batalla {
       this.botonesAdarve = new Map(A && this.equipo === A.defensor ? A.tramosAdarve().map(e => {
         const b = h('button', { class: 'btn-adarve', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
           onclick: ev => { ev.stopPropagation(); const tir = [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)); if (tir.length && this.subirATramo(tir, e, false)) { sonido('orden'); this.firmaSel = null; } } },
-          h('span', { class: 'flecha-adarve' }, '▲'), tr('Subir'));
+          '▲');
         b.style.display = 'none'; this.capaEtiquetas.append(b); return [e, b];
       }) : []);
+      // defendiendo: aceite hirviendo desde lo alto de la puerta principal (una sola vez)
+      if (A && this.equipo === A.defensor) {
+        this.btnAceite = h('button', { class: 'btn-aceite', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
+          onclick: ev => { ev.stopPropagation(); if (this.partida.fase === 'batalla' && A.aceite(this.equipo)) this.firmaSel = null; } });
+        this.btnAceite.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2c1 4 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1-3 0-6 0-8z" fill="currentColor"/></svg>';
+        this.btnAceite.style.display = 'none'; this.capaEtiquetas.append(this.btnAceite);
+      }
       this.construirBandera(P, y - 0.18);
     }
   }
@@ -1587,6 +1601,12 @@ export class Batalla {
       this.rellenoPlaza.material.opacity = 0.08 + 0.4 * k;
       this.ondearBandera(k, t);
       const A = m.adarve, tir = A && this.botonesAdarve.size ? [...this.seleccion].filter(f => f.viva && f.equipo === this.equipo && A.puedeSubir(f)) : [];
+      if (this.btnAceite) {
+        const ok = this.partida.fase === 'batalla' && A.puedeAceite(this.equipo), p = A.principal();
+        const q = ok && this.escena.proyectar(p.x + p.escalera.nx * 1.2, m.mapa.altura(p.x, p.z) + F.alto + 2.6, p.z + p.escalera.nz * 1.2);
+        if (!q || !q.visible) this.btnAceite.style.display = 'none';
+        else { this.btnAceite.style.display = ''; this.btnAceite.style.transform = `translate(${q.x | 0}px, ${q.y | 0}px)`; this.btnAceite.classList.toggle('lleno', A.enZonaAceite() > 0); }
+      }
       for (const [e, b] of this.botonesAdarve) {
         const suyo = tir.some(f => f.puestoMuro === e.id), ver = tir.length && !e.roto && !suyo && A.libre(e);
         const q = ver && this.escena.proyectar(e.x - e.escalera.nx * 1.5, m.mapa.altura(e.x, e.z) + F.alto + 2.2, e.z - e.escalera.nz * 1.5);

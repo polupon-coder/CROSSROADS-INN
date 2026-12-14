@@ -199,6 +199,8 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
   constructor(ia, modo) { super(ia); this.modo = modo; this.sinGemas = true; }
   pensar() {
     const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F;
+    // aceite hirviendo sobre el montón que golpea la puerta principal
+    if (fs.puedeAceite(ia.equipo) && fs.enZonaAceite() >= 9) fs.aceite(ia.equipo);
     const tropas = ia.tropas.filter(f => !f.fija);
     if (!tropas.length) return;
     const enem = ia.enemigas, dentro = enem.filter(g => !g.fija && fs.dentro(g.centro.x, g.centro.z));

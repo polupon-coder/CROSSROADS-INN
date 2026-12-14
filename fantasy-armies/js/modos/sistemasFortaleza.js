@@ -2,10 +2,10 @@
 // golpes y bombardeos de los sitiadores; derrumbes; y la conquista de la plaza del torreón.
 import { distEstructura, dentroRecinto, angFuera, normalFuera } from '../fortaleza.js';
 
-const VIDA = { muro: 2600, torre: 3200, puerta: 1500, principal: 2100 };
+const VIDA = { muro: 2600, torre: 3200, puerta: 4000, principal: 6000 };
 // cuánto daño hace cada cosa a la piedra (multiplica el ataque normal)
-const CONTRA_PIEDRA = { bala: 6, magia: 2.2 };
-const ALCANCE_TORRE = 28, CADENCIA_TORRE = 1.7, ALCANCE_AVANZADA = 22;
+const CONTRA_PIEDRA = { bala: 4, magia: 2.2 };
+const ALCANCE_TORRE = 30, CADENCIA_TORRE = 1.25, ALCANCE_AVANZADA = 22, DANIO_TORRE = 32;
 export const TIEMPO_TOMA = 3; // segundos junto a la bandera, sin defensores, para capturarla
 
 export class FortalezaSystem {
@@ -62,7 +62,37 @@ export class FortalezaSystem {
       e.pie = { x: e.x + ux * mejor.tp - nx * mejor.op, z: e.z + uz * mejor.tp - nz * mejor.op };
       e.expuesto = exp.has(e); this._tram.push(e);
     }
+    // encima de la puerta principal también se puede subir (por el cuerpo de guardia, sin escalera a la vista)
+    const pr = this.principal();
+    if (pr) {
+      const { nx, nz } = normalFuera(F, pr), ux = Math.cos(pr.a), uz = Math.sin(pr.a);
+      pr.largo = pr.ancho + 3;
+      pr.escalera = { run: 0, ux, uz, nx, nz, off: F.grosor / 2 + 1.1, tc: 0, sg: 1, sinEscalera: true };
+      pr.pie = M.puntoLibre(pr.x - nx * (F.grosor / 2 + 3.5), pr.z - nz * (F.grosor / 2 + 3.5));
+      pr.expuesto = true; this._tram.push(pr);
+    }
     return this._tram;
+  }
+  principal() { return this.F.puertas.find(p => p.principal) || this.F.puertas[0] || null; }
+  // ---- aceite hirviendo: una sola vez, desde lo alto de la puerta principal sobre quien la asedia ----
+  zonaAceite() { const p = this.principal(), { nx, nz } = normalFuera(this.F, p); return { x: p.x + nx * 4.5, z: p.z + nz * 4.5, r: 7, p }; }
+  puedeAceite(eq) { const p = this.principal(); return !this.aceiteUsado && !!p && !p.roto && eq === this.defensor; }
+  enZonaAceite() {
+    const Z = this.zonaAceite(); let n = 0;
+    this.mundo.rejilla.cerca(Z.x, Z.z, Z.r, s => { if (s.vivo && s.f.equipo === this.atacante && !s.f.fija && Math.hypot(s.x - Z.x, s.z - Z.z) <= Z.r) n++; });
+    return n;
+  }
+  aceite(eq = this.defensor) {
+    if (!this.puedeAceite(eq)) return false;
+    this.aceiteUsado = true;
+    const m = this.mundo, Z = this.zonaAceite();
+    m.rejilla.cerca(Z.x, Z.z, Z.r, s => {
+      if (!s.vivo || s.f.equipo !== this.atacante || s.f.fija) return;
+      const d = Math.hypot(s.x - Z.x, s.z - Z.z); if (d > Z.r) return;
+      m.aplicarDanio(s, s.f.s.hp * (1.4 - 0.75 * d / Z.r), null); // abrasa a quien está debajo
+    });
+    m.emit('aceite', Z);
+    return true;
   }
   ocupante(e) { return this.mundo.formaciones.find(f => f.viva && f.fija && !f.asalto && f.puestoMuro === e.id) || null; }
   tramoDe(f) { return f.puestoMuro != null ? this.F.estructuras.find(q => q.id === f.puestoMuro) || null : null; }
@@ -131,7 +161,7 @@ export class FortalezaSystem {
     f.antes = { cols: f.cols, forma: f.forma, postura: f.postura };
     f.fija = true; f.puestoMuro = e.id; f.vaAdarve = null; f.orden = null; f.cola = []; f.colocada = true;
     f.postura = 'mantener'; f.forma = 'linea';
-    const n = f.nVivos; f.cols = (n - 1) * f.sep() > e.largo - 2 ? Math.ceil(n / 2) : n;
+    const n = f.nVivos; f.cols = (n - 1) * f.sep() > e.largo - 2 ? Math.ceil(n / Math.max(2, Math.ceil((n - 1) * f.sep() / Math.max(1, e.largo - 2)))) : n;
     f.yFija = m.mapa.altura(e.x, e.z) + F.alto - 0.35;
     f.colocar(e.x, e.z, dir);
     for (const s of f.miembros) { s.y = f.yFija; s.objetivo = null; s.reobj = 0; }
@@ -290,8 +320,8 @@ export class FortalezaSystem {
   golpear(s, e) {
     const m = this.mundo, f = s.f, st = f.s;
     let atk = st.atk * f.mods.atk * (st.mecanica ? f.mods.atkMec : 1) * (st.golpes || 1);
-    if (f.cat === 'colosos') atk *= e.tipo === 'puerta' ? 2 : 1.4;
-    else if (e.tipo !== 'puerta') atk *= 0.35; // la piedra aguanta mucho más que la madera
+    if (f.cat === 'colosos') atk *= e.tipo === 'puerta' ? 1 : 1.4;
+    else atk *= e.tipo === 'puerta' ? 0.5 : 0.35; // a hachazos cuesta: la madera aguanta, la piedra mucho más
     if (f.cat === 'caballeria') atk *= 0.5; // los caballos no derriban puertas
     if (m.fuerza) atk *= m.fuerza[f.equipo] ?? 1;
     s.ang = Math.atan2(e.x - s.x, e.z - s.z);
@@ -325,10 +355,10 @@ export class FortalezaSystem {
   }
   dispararTorre(t, obj) {
     const m = this.mundo, y0 = m.mapa.altura(t.x, t.z) + (t.avanzada ? 9 : this.F.alto + 3.5);
-    const d = Math.hypot(obj.x - t.x, obj.z - t.z), acierta = m.rand() < 0.7 - 0.25 * d / ALCANCE_TORRE;
+    const d = Math.hypot(obj.x - t.x, obj.z - t.z), acierta = m.rand() < 0.82 - 0.2 * d / ALCANCE_TORRE;
     const err = acierta ? 0 : 1.5 + m.rand() * 2.5, a = m.rand() * Math.PI * 2;
     m.proyectiles.push({ tipo: 'flecha', de: null, obj: acierta ? obj : null, x0: t.x, z0: t.z, y0, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1,
-      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: 15 * this.nivel.torre * (t.avanzada ? 0.6 : 1), equipo: this.defensor, raza: this.F.raza, torre: true });
+      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: DANIO_TORRE * this.nivel.torre * (t.avanzada ? 0.6 : 1), equipo: this.defensor, raza: this.F.raza, torre: true });
     m.emit('disparoTorre', { t });
   }
 
