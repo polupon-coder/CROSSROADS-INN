@@ -267,7 +267,7 @@ const DUNAS = { desde: -558, hasta: -756 };                   // campo de dunas 
 const RUEDAS_Z = { desde: -305, hasta: -321.8 };   // (las ruedas que te echan a las grietas)
 const ARCOS = { desde: -322, hasta: -456 }, ANILLO_Z = -1565, HEX_FIN = -1323, HIELO = { desde: -1329, hasta: -1403 },   /* (los pilares movedizos, un tercio más largos) */ PUZLE_Z = -786, PUERTA_Z = -376, PUERTA_ARCANA_Z = -446;   // puerta de rocas que hay que apartar
 const CUEVA_Z = HIELO.hasta - 100;   // (la cueva de hielo, tras pasar bajo el gran iceberg)
-const PLAT_MONT = [{ x: 0, z: -2512, r: 6, runa: "espiral" }, { x: 0, z: -2630, r: 13, runa: "onda" }, { x: 0, z: -3305, r: 14, runa: "aspa" }];   /* (las dos plataformas nuevas: la segunda, grande) */
+const PLAT_MONT = [{ x: 0, z: -2346, r: 7, runa: "espiral" }, { x: 0, z: -2641, r: 12, runa: "onda" }, { x: 0, z: -3305, r: 14, runa: "aspa" }];   /* (las dos plataformas nuevas: la segunda, grande) */
 const CUEVA_A = { desde: -2946, tunel: -2975, puente1: [-2988, -3012], borde1: [-3030, -3080], rocas: [-3100, -3146.5], puente2: [-3168, -3194], borde2: [-3212, -3262], caverna: -3275, fin: -3330 };   /* (la cueva de ámbar, tras la puerta del claro) */
 const enZ = (z, [a, b]) => z < a && z > b, anchoCueva = z => z > CUEVA_A.tunel ? 3.5 : z < CUEVA_A.caverna ? 3.5 + 18.5 * suave(CUEVA_A.caverna, CUEVA_A.caverna - 12, z) : 8;
 const simaCueva = z => enZ(z, CUEVA_A.puente1) || enZ(z, CUEVA_A.rocas) || enZ(z, CUEVA_A.puente2);
@@ -275,9 +275,17 @@ const FIN_Z = -3465;   /* (al fondo del valle de la hora azul, tras la cueva) */
 const VALLE_AZUL = { desde: -3342, fin: -3490 };   /* (ahora, en la puerta de la cueva del claro, tras los acantilados) */
 // Tras el cementerio de huesos: zona de rocas, montañas y grandes acantilados (escaleras y pasos por el borde del precipicio).
 const _ojoL = new THREE.Vector3(), _miraL = new THREE.Vector3(), decorMontes = [], nieblasMont = [];
-const MONT = { rocas: -2010, mont: -2110, acant: -2235, esc1: [-2104, -2123], esc2: [-2123, -2142], borde1: [-2295, -2340], borde2: [-2425, -2470], borde3: [-2674, -2726], platA: -2512, esferas: [-2535, -2600], platB: -2630, rodantes: [-2748, -2792], golem: [-2802, -2872], claro: [-2885, -2948] };
-const CAM_LATERAL = [[MONT.borde1[0], MONT.borde1[1], 1], [MONT.borde2[0], MONT.borde2[1], -1], [MONT.borde3[0], MONT.borde3[1], 1]];   /* (tramo, y lado del vacío) */
-const anchoMont = z => z < MONT.claro[0] + 6 ? 8 + 18 * suave(MONT.claro[0] + 6, MONT.claro[0] - 6, z) : (z < MONT.golem[0] + 6 && z > MONT.golem[1] - 6) ? 8 + 10 * suave(MONT.golem[0] + 6, MONT.golem[0] - 4, z) * suave(MONT.golem[1] - 6, MONT.golem[1] + 4, z) : (z < MONT.platB + 24 && z > MONT.platB - 24) ? 8 + 10 * suave(MONT.platB + 24, MONT.platB + 14, z) * suave(MONT.platB - 24, MONT.platB - 14, z) : 8;   /* (la anchura entre las paredes: más ancho en la plataforma grande, la arena del gólem y el claro) */
+const MONT = { rocas: -2010, mont: -2110, acant: -2150, esc1: [-2104, -2123], esc2: [-2123, -2142], borde1: [1, 1], borde2: [1, 1], borde3: [1, 1], platA: -2346, esferas: [1, 1], platB: -2641, rodantes: [1, 1], golem: [-2664, -2792], claro: [-2885, -2948] };   /* (la zona tras el cementerio, rehecha: desfiladero de islas, planeo, lluvia, arena de gólems) */
+// La zona nueva: tramos sobre el vacío (islas de roca unidas por puentes y pasarelas, o separadas para cruzarlas planeando) y la arena de los gólems.
+const ZN = { puentes: [-2158, -2322], planeo: [-2366, -2474], lluvia: [-2480, -2628], golems: [-2664, -2792], techo: [-2522, -2562], bajada: [-2572, -2588], subida: [-2602, -2618] };
+const ISLAS_ZN = [{ x: -6, z: -2172, r: 5.5, h: 0 }, { x: 7, z: -2196, r: 6, h: 0 }, { x: -3, z: -2222, r: 5, h: 5 }, { x: 8, z: -2250, r: 6.5, h: 5 }, { x: -7, z: -2276, r: 5.5, h: 0 }, { x: 2, z: -2302, r: 6, h: 0 },
+  { x: 0, z: -2378, r: 6, h: 0, planeo: true }, { x: -5, z: -2401, r: 5.5, h: 0, planeo: true }, { x: 3, z: -2426, r: 5.5, h: 0, planeo: true }, { x: -2, z: -2452, r: 5.5, h: 0, planeo: true },
+  { x: -7, z: -2690, r: 7, h: 0, arena: true }, { x: 8, z: -2722, r: 7.5, h: 0, arena: true }, { x: -4, z: -2758, r: 7, h: 0, arena: true }];
+const abismoZN = z => enZ(z, ZN.puentes) || enZ(z, ZN.planeo) || enZ(z, ZN.golems);
+const lluviaK = () => window.BLIZZARD_EDITOR ? 0 : suave(ZN.lluvia[0] + 4, ZN.lluvia[0] - 8, pos.z) * (1 - suave(ZN.lluvia[1] + 8, ZN.lluvia[1] - 4, pos.z));
+const golemsPozos = [], zonaN = { mp: [] }; let avisoPozos = false;
+const CAM_LATERAL = [[-2203, -2213, 1], [-2257, -2268, -1], [-2408, -2420, 1]];   /* (tramo, y lado del vacío) */
+const anchoMont = z => enZ(z, [-2150, -2330]) ? 24 : enZ(z, [-2330, -2362]) ? 12 : enZ(z, [-2362, -2478]) ? 24 : enZ(z, [-2478, -2626]) ? 7 : enZ(z, [-2626, -2658]) ? 15 : enZ(z, [-2658, -2798]) ? 26 : z < MONT.claro[0] + 6 ? 8 + 18 * suave(MONT.claro[0] + 6, MONT.claro[0] - 6, z) : 8;   /* (la anchura entre las paredes, por tramos) */
 const altoMont = z => 10 * suave(MONT.esc1[0], MONT.esc1[1], z) + 10 * suave(MONT.esc2[0], MONT.esc2[1], z);   /* (al fondo de la zona de dunas y ruinas) */   // (el final, al fondo de las dunas tras la cueva)
 // Tras el desfiladero final: otras dunas, sembradas de nieve que se hunde (solo un paso serpenteante es
 // firme); luego, un campo de columnas de basalto nevadas; al final, el anillo.
@@ -520,6 +528,9 @@ function alturaTerreno(x, z) {
     const ac = suave(MONT.acant + 5, MONT.acant - 8, z), b1 = (z < MONT.borde1[0] && z > MONT.borde1[1]) || (z < MONT.borde3[0] && z > MONT.borde3[1]), b2 = z < MONT.borde2[0] && z > MONT.borde2[1], W = anchoMont(z);
     if (ac > 0) { const wl = b1 ? 1.6 : W, wr = b2 ? 1.6 : W; n += ac * 38 * Math.max(dx < 0 && !b2 ? suave(wl, wl + 3, -dx) : 0, dx > 0 && !b1 ? suave(wr, wr + 3, dx) : 0);   /* (paredes de acantilado) */
       if ((b1 && dx > 2.3) || (b2 && dx < -2.3)) n = -60; if (z < MONT.claro[1] && (d > 3.5 || z > CUEVA_A.desde)) n += 45 * suave(MONT.claro[1], MONT.claro[1] - 4, z); }   /* (con la puerta abierta a la cueva) */   /* (al fondo del claro, la pared de la cueva) */   /* (el paso por el borde: al otro lado, el precipicio) */
+    if (z < -2142 && z > CUEVA_A.desde) n -= 8 * (suave(ZN.bajada[0], ZN.bajada[1], z) - suave(ZN.subida[0], ZN.subida[1], z)) * (1 - suave(W, W + 2, d));   /* (en la lluvia, se baja por una escalera a una garganta y se vuelve a subir) */
+    if (abismoZN(z)) { let t = -60; for (const I of ISLAS_ZN) { const dI = Math.hypot(x - I.x, z - I.z); if (dI < I.r + 2) t = Math.max(t, lerp(-60, E + I.h + 0.4 * Math.sin(x * 0.7 + z * 0.5) * suave(I.r - 1, I.r - 3, dI), suave(I.r + 1.2, I.r - 0.4, dI))); }
+      n = Math.max(t, lerp(-60, E + 38, suave(W, W + 3, d))); }   /* (sobre el vacío: solo las islas de roca, y las paredes a los lados) */
     if (z < CUEVA_A.desde) { const W = anchoCueva(z); n = 20 + 30 * suave(W, W + 2, d);   /* (la cueva: suelo a la altura de los acantilados; paredes a los lados) */
       if (simaCueva(z) && d < W + 1) n = -60; if (enZ(z, CUEVA_A.borde1) && dx > 0.6) n = -60; if (enZ(z, CUEVA_A.borde2) && dx < -0.6) n = -60;
       if (z < CUEVA_A.fin) n = 20 + (z > VALLE_AZUL.desde ? 30 * suave(4, 6, d) : 34 * suave(28, 33, d) + 0.8 * Math.sin(x * 0.12 + z * 0.08) * suave(3, 10, d)) + 40 * suave(VALLE_AZUL.fin, VALLE_AZUL.fin - 4, z); }   /* (al fondo, un túnel y el valle de la hora azul) */
@@ -2231,7 +2242,7 @@ function chispasListas(k) { const [n, t] = cuentaTramo(k); if (n >= t) return tr
 // La chispa a tiro (para recogerla con la magia): la más cercana, a unos pasos.
 function chispaCerca() { if (!chispas || !tieneBaston) return null; let m = null, dm = 3.6;
   for (const C of chispas) { if (C.abs >= 0 || C.oculta || Math.abs(C.z - pos.z) > 5) continue; const d = Math.hypot(pos.x - C.p.x, pos.z - C.p.z); if (d < dm && Math.abs(pos.y + 1 - C.p.y) < 2.5) { dm = d; m = C; } } return m; }
-function absorberChispa(C) { luzChispa = 1.6; musica.arpegio(cuentaTramo(C.tramo)[0]); C.abs = 0; rumbo = Math.atan2(C.p.x - pos.x, C.p.z - pos.z); vel.set(0, 0, 0); estado = "empujando"; gesto = 0.6; musica.viento(0.18, 1.5); }   // (estira el brazo hacia ella)
+function absorberChispa(C) { if (C.tramo >= 6) { capaE.max = Math.min(9, capaE.max + 0.34); capaE.e = Math.min(capaE.max, capaE.e + 1); }   /* (en la zona nueva, cada chispa completa la capa) */ luzChispa = 1.6; musica.arpegio(cuentaTramo(C.tramo)[0]); C.abs = 0; rumbo = Math.atan2(C.p.x - pos.x, C.p.z - pos.z); vel.set(0, 0, 0); estado = "empujando"; gesto = 0.6; musica.viento(0.18, 1.5); }   // (estira el brazo hacia ella)
 const barraChispas = (() => { const d = document.createElement("div"); d.id = "barraChispas"; d.setAttribute("aria-hidden", "true"); d.appendChild(document.createElement("i")); document.body.appendChild(d); return d; })();
 let avisoRecoger = false;
 function moverChispas(dt) {
@@ -2280,7 +2291,7 @@ function moverZonas(dt) {
     const dx = pos.x - G.col.x, dz = pos.z - G.col.z, d = Math.hypot(dx, dz);
     if (!rescate && d < G.col.r + 0.45 && pos.y < G.col.techo && G.golpeT <= 0) { const nx = dx / (d || 1), nz = dz / (d || 1); pos.x = G.col.x + nx * (G.col.r + 0.5); pos.z = G.col.z + nz * (G.col.r + 0.5); vel.x = nx * 8; vel.z = nz * 8; vel.y = Math.max(vel.y, 3.5); enSuelo = false; G.golpeT = 0.6; musica.rocas(0.45); }   // (el empujón)
   }
-  moverPaseantes(dt); moverEsferas(dt); moverMurosYAspas(dt); moverGolemP7(dt); moverGolemsIsla(dt); moverGolemPuerta(dt); moverGolemsPozos(dt); moverMontes(dt); moverRodantesCem(dt); barreraSima4Paso(); moverCuevaA(dt);
+  moverPaseantes(dt); moverEsferas(dt); moverMurosYAspas(dt); moverGolemP7(dt); moverGolemsIsla(dt); moverGolemPuerta(dt); moverGolemsPozos(dt); moverMontes(dt); moverZonaNueva(dt); moverRodantesCem(dt); barreraSima4Paso(); moverCuevaA(dt);
   for (const W of rodantesEd) {   // ruedas del editor: van y vienen rodando de un lado al otro del paso
     const k = 0.5 - 0.5 * Math.cos(relojMov * 0.55 + W.fase), x = lerp(W.x0, 2 * W.cx - W.x0, k), d = x - W.x; W.x = x;
     W.g.position.x = x; W.g.rotation.z -= d / Math.max(0.5, W.R); W.col.x = x;
@@ -3794,7 +3805,9 @@ const capaTela = (() => {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide, vertexColors: true });   // como la capucha (el amarillo va en el color de cada vértice: así caben manchas de nieve)
   const amaC = new THREE.Color(AMARILLO), nieveCapa = new THREE.Color(TONO_NIEVE).multiplyScalar(0.93);
   // Por dentro, algo más oscura.
-  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;"); };
+  mat.onBeforeCompile = sh => { sh.uniforms.uMuescas = capaE.u; sh.vertexShader = "varying vec2 vUvCapa;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvCapa = uv;"); sh.fragmentShader = "uniform vec3 uMuescas; varying vec2 vUvCapa;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+ if (uMuescas.x > 0.5) { float N = floor(uMuescas.x + 0.001), u = vUvCapa.x * N, k = floor(u), f = fract(u) - 0.5, v = abs(vUvCapa.y - 0.62) * 9.0; float rombo = 1.0 - smoothstep(0.26, 0.34, abs(f) * 1.6 + v);   /* (las muescas: rombos en una fila de la capa) */
+   float llena = clamp(uMuescas.y - k, 0.0, 1.0); vec3 cM = mix(vec3(0.35, 0.32, 0.28), vec3(1.0, 0.86, 0.5) * (1.6 + 0.4 * sin(uMuescas.z * 3.0 + k)), llena); diffuseColor.rgb = mix(diffuseColor.rgb, cM * 0.5, rombo * 0.85); totalEmissiveRadiance += cM * rombo * llena * 0.9; }`); };   /* (por dentro, algo más oscura; y las muescas de la capa) */
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false;   // sin sombra sobre el cuerpo
   scene.add(malla);
   const hIzq = hueso("LeftArm"), hDer = hueso("RightArm"), hCuello = hueso("Neck"), hEspalda = hueso("Spine2");
@@ -4339,7 +4352,7 @@ function animarPaso(dt) {
     for (const [z0, z1, lado] of [[MONT.borde1[0], MONT.borde1[1], -1], [MONT.borde2[0], MONT.borde2[1], 1]]) for (let z = z0 - 4; z > z1; z -= 9) { const x = caminoX(z) + lado * 5.5, y = altoMont(z) - 2;   /* (la pared del paso por el borde: paños de acantilado) */
       nevarPieza(encajar(gAcantilado, x, y, z, 10, 40, 6, lado * Math.PI / 2)); } }
   // Decorado de la zona de montañas: paredes de acantilado, rocas nevadas al pie, columnatas, ruinas, arcos sobre el camino y estatuas.
-  { const rD = generador(5151), dec = decorMontes, y0 = z => alturaTerreno(caminoX(z), z), n0 = scene.children.length;
+  { const rD = generador(5151), dec = decorMontes, y0 = z => abismoZN(z) ? 20 : alturaTerreno(caminoX(z), z), n0 = scene.children.length;
     const matRoca = (() => { let m0 = null; gRocas.scene.traverse(o => { if (!m0 && o.isMesh) m0 = o.material; }); const m = m0.clone(); m.onBeforeCompile = sh => nieveFinaBase(sh); m.customProgramCacheKey = () => "rocaMontN"; return m; })();
     const cajaP = P => P._caja || (P._caja = (() => { const bx = new THREE.Box3(), v = new THREE.Vector3(), pa = P.geo.attributes.position, ix = P.geo.index.array; for (let i = 0; i < ix.length; i++) bx.expandByPoint(v.fromBufferAttribute(pa, ix[i])); return bx; })());   /* (la caja de la pieza, solo con sus vértices: el kit los comparte todos) */
     const roca = (x, z, a, y) => { const pz = kitRocas[1 + Math.floor(rD() * 5)], bx = cajaP(pz), t = bx.getSize(new THREE.Vector3()), m = new THREE.Mesh(pz.geo, matRoca), s2 = a / Math.max(0.01, t.y); m.scale.setScalar(s2); m.position.set(x - (bx.min.x + bx.max.x) / 2 * s2, (y ?? alturaTerreno(x, z)) - a * 0.18 - bx.min.y * s2, z - (bx.min.z + bx.max.z) / 2 * s2); { const ry = rD() * 6.28, cx0 = (bx.min.x + bx.max.x) / 2 * s2, cz0 = (bx.min.z + bx.max.z) / 2 * s2; m.rotation.y = ry; m.position.x = x - (cx0 * Math.cos(ry) + cz0 * Math.sin(ry)); m.position.z = z - (-cx0 * Math.sin(ry) + cz0 * Math.cos(ry)); } m.castShadow = m.receiveShadow = true; scene.add(m); dec.push(m); return m; };
@@ -4349,14 +4362,14 @@ function animarPaso(dt) {
     // Paredes: los grandes acantilados modelados (en dos capas, altísimos) y delante, apretadas, las pilastras de piedra rectangular de las columnas.
     const ladoW = (z, lado) => ((lado < 0 && (enZ(z, MONT.borde1) || enZ(z, MONT.borde3))) || (lado > 0 && enZ(z, MONT.borde2))) ? 1.6 : anchoMont(z);
     for (const [paso, lejos, a0, a1, an] of [[9, 5.5, 45, 75, 15], [13, 16, 70, 110, 20]]) for (let z = MONT.mont + 10; z > MONT.claro[1] + 3; z -= paso * (0.8 + rD() * 0.4)) for (const lado of [-1, 1]) { if (abierto(z, lado)) continue;
-      pieza(gAcantilado, caminoX(z) + lado * (ladoW(z, lado) + lejos + rD() * 3), y0(z) - 10, z, an + rD() * 5, a0 + rD() * (a1 - a0), 9 + rD() * 4, lado * Math.PI / 2 + (rD() - 0.5) * 0.5); }
+      pieza(gAcantilado, caminoX(z) + lado * (ladoW(z, lado) + lejos + rD() * 3), abismoZN(z) ? -55 : y0(z) - 10, z, an + rD() * 5, a0 + rD() * (a1 - a0) + (abismoZN(z) ? 45 : 0), 9 + rD() * 4, lado * Math.PI / 2 + (rD() - 0.5) * 0.5); }
     for (let z = MONT.mont + 8; z > MONT.claro[1] + 3; z -= 3.2 + rD() * 2.4) for (const lado of [-1, 1]) { if (abierto(z, lado)) continue; const w = 2.2 + rD() * 1.6, h = 12 + rD() * 30, x = caminoX(z) + lado * (ladoW(z, lado) + 0.9 + w / 2 + rD() * 1.6), y = y0(z);
-      pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], new THREE.Vector3(x, y - 1, z), new THREE.Vector3(x + (rD() - 0.5) * 0.8, y + h, z + (rD() - 0.5) * 0.8), w, rD() * 6); colisiones.push({ x, z, r: w * 0.55, techo: y + h }); }
+      pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], new THREE.Vector3(x, abismoZN(z) ? -50 : y - 1, z), new THREE.Vector3(x + (rD() - 0.5) * 0.8, y + h, z + (rD() - 0.5) * 0.8), w, rD() * 6); colisiones.push({ x, z, r: w * 0.55, techo: y + h }); }   /* (sobre el vacío, suben desde el fondo) */
     // grandes pilastras caídas que cruzan la zona de pared a pared, por encima del camino
     for (let z = MONT.mont - 15; z > MONT.claro[1] + 10; z -= 38 + rD() * 20) { const W = anchoMont(z), cx = caminoX(z), y = y0(z) + 11 + rD() * 9, dz = (rD() - 0.5) * 8;
       pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], new THREE.Vector3(cx - W - 10, y + rD() * 3, z - dz), new THREE.Vector3(cx + W + 10, y + rD() * 3, z + dz), 3 + rD() * 1.5, rD() * 6); }
     // rocas grandes y pequeñas con nieve al pie de las paredes
-    for (let z = MONT.rocas - 4; z > MONT.claro[1] + 3; z -= 3.2 + rD() * 3) for (const lado of [-1, 1]) { if (abierto(z, lado) || enBorde(z) || rD() < 0.3) continue; const W = anchoMont(z), cx = caminoX(z);
+    for (let z = MONT.rocas - 4; z > MONT.claro[1] + 3; z -= 3.2 + rD() * 3) for (const lado of [-1, 1]) { if (abierto(z, lado) || enBorde(z) || abismoZN(z) || rD() < 0.3) continue; const W = anchoMont(z), cx = caminoX(z);
       roca(cx + lado * (W + 0.6 + rD() * 2), z, 1.2 + rD() * 2.6, y0(z)); if (rD() < 0.35) roca(cx + lado * (W + 2.5 + rD() * 2), z + 1.2, 2.8 + rD() * 3, y0(z)); }
     // columnatas (en pie, rotas y alguna caída) junto a las plataformas y en el claro
     for (const [za, zb] of [[MONT.platA + 22, MONT.platA - 16], [MONT.platB + 30, MONT.platB - 28], [MONT.claro[0] + 2, MONT.claro[1] + 8]]) for (let z = za; z > zb; z -= 5.5) for (const lado of [-1, 1]) { if (abierto(z, lado)) continue;
@@ -4364,18 +4377,45 @@ function animarPaso(dt) {
       if (r > 0.92) { pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], new THREE.Vector3(x, y + 0.5, z), new THREE.Vector3(x + lado * 7, y + 0.5, z - 2), 1.3, rD()); continue; }   /* (una caída, tumbada hacia fuera) */
       pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], new THREE.Vector3(x, y - 0.6, z), new THREE.Vector3(x, y + h, z), 1.4, rD() * 6); colisiones.push({ x, z, r: 0.85, techo: y + h }); if (r < 0.2) roca(x + lado * 0.8, z + 0.6, 0.9, y); }
     // ruinas medio enterradas en los ensanches
-    [[MONT.platB + 16, 1, gRuinaAlta, 13, 16, 10], [MONT.platB - 16, -1, gRuinaAntigua, 15, 10, 12], [MONT.golem[0] - 10, -1, gRuinaPiedra, 12, 11, 10], [MONT.golem[1] + 12, 1, gPortalRuina, 13, 13, 4], [MONT.claro[0] - 16, -1, gRuinaAlta, 12, 18, 10], [MONT.claro[0] - 30, 1, gArcoRoca, 14, 12, 6], [MONT.mont + 30, 1, gRuinaAntigua, 14, 9, 11], [MONT.mont + 50, -1, gRuinaPiedra, 11, 10, 10]].forEach(([z, lado, G, ax, ay, az]) => {
+    [[MONT.platB + 16, 1, gRuinaAlta, 13, 16, 10], [MONT.platB - 16, -1, gRuinaAntigua, 15, 10, 12], [-2600, -1, gRuinaPiedra, 9, 11, 8], [-2860, 1, gPortalRuina, 13, 13, 4], [MONT.claro[0] - 16, -1, gRuinaAlta, 12, 18, 10], [MONT.claro[0] - 30, 1, gArcoRoca, 14, 12, 6], [MONT.mont + 30, 1, gRuinaAntigua, 14, 9, 11], [MONT.mont + 50, -1, gRuinaPiedra, 11, 10, 10]].forEach(([z, lado, G, ax, ay, az]) => {
       const W = anchoMont(z); pieza(G, caminoX(z) + lado * (W + az * 0.5 + 1.5), y0(z) - ay * 0.18, z, ax, ay, az, lado * Math.PI / 2 + (rD() - 0.5) * 0.4); });
     // arcos de piedra sobre el camino
-    for (const z of [MONT.mont - 26, MONT.platA + 16, MONT.rodantes[0] + 14, MONT.claro[0] + 4]) { const W = anchoMont(z), cx = caminoX(z), t = new THREE.Box3().setFromObject(gArcoRuina.scene).getSize(new THREE.Vector3()), g90 = t.z > t.x;
+    for (const z of [MONT.mont - 26, MONT.platA + 16, -2486, MONT.claro[0] + 4]) { const W = anchoMont(z), cx = caminoX(z), t = new THREE.Box3().setFromObject(gArcoRuina.scene).getSize(new THREE.Vector3()), g90 = t.z > t.x;
       pieza(gArcoRuina, cx, y0(z) - 0.6, z, g90 ? 3.5 : 2 * W + 5, 14, g90 ? 2 * W + 5 : 3.5, g90 ? Math.PI / 2 : 0); for (const l of [-1, 1]) colisiones.push({ x: cx + l * (W + 1.6), z, r: 1.6, techo: 99 }); }
     // escaleras pegadas a la pared de los acantilados, que suben en diagonal por la roca
-    for (const [z0, lado, n] of [[MONT.mont - 40, -1, 5], [MONT.esc2[1] - 12, 1, 6], [MONT.platB - 34, -1, 5], [MONT.golem[0] + 2, 1, 4], [MONT.claro[0] - 8, -1, 5]]) { if (abierto(z0, lado)) continue;
+    for (const [z0, lado, n] of [[MONT.mont - 40, -1, 5], [-2500, 1, 5], [-2610, -1, 4], [-2810, 1, 4], [MONT.claro[0] - 8, -1, 5]]) { if (abierto(z0, lado)) continue;
       for (let k = 0; k < n; k++) { const z = z0 - k * 3.4, W = anchoMont(z), x = caminoX(z) + lado * (W + 1.4), y = y0(z0) + k * 2.9; const g = pieza(gEscaleraPiedra, x, y - 0.4, z, 3.6, 3.3, 1.8, Math.PI / 2); } }
     // estatuas (cuando estén los modelos añadidos): guardianes a la entrada de las plataformas y de la cueva
     extrasListos.then(() => { const E1 = gExtras.estatua_piedra, D = gExtras.esqueleto_dragon; if (E1) for (const z of [MONT.platA + 9, MONT.platB + 16, MONT.claro[1] + 6]) for (const l of [-1, 1]) { const W = Math.min(anchoMont(z), 9), x = caminoX(z) + l * (W + 0.5), g = encajar(E1, x, y0(z) - 0.3, z, 3, 7.5, 3, l > 0 ? -Math.PI / 2 : Math.PI / 2); nevarPiezaG(g); dec.push(g); colisiones.push({ x, z, r: 1.2, techo: y0(z) + 7 }); setTimeout(() => espolvoreoMapa(g), 0); }
       const ER = gExtras.escalera_ruina; if (ER) for (const [z, l, a] of [[MONT.platB - 4, 1, 34], [MONT.claro[0] - 22, -1, 30], [MONT.mont - 70, 1, 28]]) { const W = anchoMont(z), g = encajar(ER, caminoX(z) + l * (W + a * 0.5 + 2), y0(z) - 1.5, z, a, a * 0.36, a * 0.92, -0.4636 + (l > 0 ? -Math.PI / 2 : Math.PI / 2)); nevarPiezaG(g); g.traverse(q => { if (q.isMesh) q.castShadow = false; }); dec.push(g); setTimeout(() => espolvoreoMapa(g), 0); }   /* (las escaleras amplias que se elevan, a los lados, como ruinas enormes) */
-      if (D) { const z = MONT.golem[0] - 30, g = encajar(D, caminoX(z) + 16, y0(z) - 2.5, z, 18, 9, 26, 0.6); nevarPiezaG(g); dec.push(g); setTimeout(() => espolvoreoMapa(g), 0); } }).catch(() => {});
+      if (D) { const z = -2840, g = encajar(D, caminoX(z) + 16, y0(z) - 2.5, z, 18, 9, 26, 0.6); nevarPiezaG(g); dec.push(g); setTimeout(() => espolvoreoMapa(g), 0); } }).catch(() => {});
+    // ── La zona nueva: puentes, pasarelas y escaleras entre las islas de roca; el techo de la cueva de la lluvia y las escaleras de su garganta; la arena de los gólems ──
+    { const E0 = 20, cx = z => caminoX(z), V = (x, y, z) => new THREE.Vector3(x, y, z);
+      const tramo = (A, B, ancho, hueco = 0, apoyo = true) => { const L = A.distanceTo(B), partes = hueco > 0 ? [[0, 0.5 - hueco / (2 * L)], [0.5 + hueco / (2 * L), 1]] : [[0, 1]];
+        for (const [t0, t1] of partes) { const a = A.clone().lerp(B, t0), b = A.clone().lerp(B, t1); a.y -= ancho / 2; b.y -= ancho / 2; pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], a, b, ancho, rD() * 0.2);
+          for (let t = t0; t <= t1 + 1e-6; t += 0.6 / L) { const q = A.clone().lerp(B, Math.min(t, t1)); colisiones.push({ x: q.x, z: q.z, r: ancho * 0.5, techo: q.y + 0.05, plataforma: true, fija: true }); } }
+        if (apoyo && L > 12 && !hueco) { const m = A.clone().lerp(B, 0.5); pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], V(m.x, -50, m.z), V(m.x, m.y - ancho, m.z), 1.8, rD() * 6); } };   /* (un pilar que sube del fondo y la sostiene) */
+      const filo = (I, J, Q) => { const d = V(J.x - I.x, 0, J.z - I.z).normalize(); return V(I.x + d.x * (I.r - 0.7), E0 + I.h, I.z + d.z * (I.r - 0.7)); };
+      const suelo = z => ({ x: cx(z), z, r: 0, h: 0 }), I = ISLAS_ZN;
+      // el desfiladero de las islas: un puente, uno roto (se salta), una subida, una pasarela pegada a la pared, una bajada y dos más
+      const P = [suelo(ZN.puentes[0] + 0.6), I[0], I[1], I[2], I[3], I[4], I[5], suelo(ZN.puentes[1] - 0.6)];
+      for (let k = 0; k < P.length - 1; k++) { const A = filo(P[k], P[k + 1]), B = filo(P[k + 1], P[k]);
+        if (k === 3) { const M = V(cx((A.z + B.z) / 2) + 19, E0 + 5, (A.z + B.z) / 2); tramo(A, M, 2, 0, false); tramo(M, B, 2, 0, false); pilarTallado(kitPilares[4], V(M.x + 1.5, -50, M.z), V(M.x + 1.5, M.y - 1, M.z), 2.4, 0.3); }   /* (la pasarela, pegada a la pared del desfiladero) */
+        else tramo(A, B, k === 1 ? 2.4 : 2.8, k === 1 ? 2.2 : 0); }
+      { const J = I[3]; pieza(gArcoRoca, J.x, E0 + J.h - 1.2, J.z, 13, 12, 7, 0.4); }   /* (sobre una de las islas, un arco de roca: se pasa por debajo, como una cueva) */
+      for (const J of I) if (!J.arena) for (let k = 0; k < 3; k++) { const a = rD() * 6.28; roca(J.x + Math.cos(a) * (J.r - 1), J.z + Math.sin(a) * (J.r - 1), 1 + rD() * 1.6, E0 + J.h); }
+      // la lluvia: un largo techo de roca (cueva abierta a los lados) y la escalera que baja a la garganta y vuelve a subir
+      { const [z0, z1] = ZN.techo, W = 7, c = cx((z0 + z1) / 2), t = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 10, 7, z0 - z1), matHexPozo()); t.position.set(c, E0 + 14.5, (z0 + z1) / 2); t.castShadow = true; scene.add(t); dec.push(t);
+        for (let z = z0 - 2; z > z1; z -= 7) for (const l of [-1, 1]) pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], V(c + l * (W + 0.6), E0 - 1, z), V(c + l * (W + 0.6), E0 + 11.5, z), 2.2, rD() * 6);
+        for (let z = z0 - 4; z > z1 + 2; z -= 5) roca(c + (rD() - 0.5) * 8, z, 1.2 + rD() * 1.5, E0 + 11.5 + rD()); }   /* (piedras colgando del techo) */
+      for (const [[za, zb], sube] of [[ZN.bajada, false], [ZN.subida, true]]) for (let k = 0; k < 2; k++) { const L = (za - zb) / 2, zA = za - L * k, z = zA - L / 2, yA = alturaTerreno(cx(zA), zA), yB = alturaTerreno(cx(zA - L), zA - L);
+        nevarPiezaG(encajar(gEscaleraPiedra, cx(z), Math.min(yA, yB) - 0.7, z, L * 1.18, Math.abs(yA - yB) + 1.4, 8.5, sube ? Math.PI / 2 : -Math.PI / 2)); }
+      // la arena de los gólems: islas fijas y, entre ellas, plataformas que van y vienen
+      const Q = [suelo(ZN.golems[0] + 0.6), I[10], I[11], I[12], suelo(ZN.golems[1] - 0.6)];
+      for (let k = 0; k < Q.length - 1; k++) { const A = filo(Q[k], Q[k + 1]), B = filo(Q[k + 1], Q[k]), d = B.clone().sub(A).setY(0).normalize(), a = A.clone().addScaledVector(d, 2.6), b = B.clone().addScaledVector(d, -2.6);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.4, 5.2), matHexPozo()); m.castShadow = m.receiveShadow = true; scene.add(m); const col = { x: a.x, z: a.z, r: 2.7, techo: E0 + 0.05, plataforma: true, fija: true }; colisiones.push(col);
+        m.position.set(a.x, E0 - 0.65, a.z); zonaN.mp.push({ m, col, a, b, fase: k * 1.7, vel: 0.42 + k * 0.04, x: a.x, z: a.z }); }
+      golemsPozos.push({ x0: I[10].x, z0: I[10].z, ry: Math.PI }, { x0: I[11].x, z0: I[11].z, ry: Math.PI }, { x0: I[12].x, z0: I[12].z, ry: Math.PI }, { x0: 0, z0: 0, ry: Math.PI, mp: 2 }); }
     for (let i = n0; i < scene.children.length; i++) { const o = scene.children[i]; if (!dec.includes(o)) dec.push(o); } for (const o of dec) o.traverse(q => { if (q.isMesh) q.castShadow = false; });   /* (todo lo de la zona, sin sombra propia y sin dibujar de lejos: el juego iba lento) */
     // bancos de niebla bajos, entre las paredes
     { const c = document.createElement("canvas"); c.width = c.height = 64; const x2 = c.getContext("2d"), gr = x2.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,0.75)"); gr.addColorStop(0.6, "rgba(255,255,255,0.25)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64); const tx = new THREE.CanvasTexture(c);
@@ -5083,7 +5123,9 @@ let seguro = pos.clone(), seguroReloj = 0;
 let rescate = null, arrodillado = 0, reloj = 0, avisoGrieta = false, avisoRellano = false, finMostrado = false;
 let avisoCamara = 0, avisoRocas = false, avisoSalto = false, avisoAgacharse = false, avisoAlza = false, avisoMixta = false, avisoPuente = false;
 const _espMono = new THREE.Vector3();
-let planea = false, planeando = false, avisoPlanea = false;   /* (planear: se aprende en el santuario de las cumbres) */
+let planea = false, planeando = false, avisoPlanea = false;
+// Las muescas de la capa (en la zona nueva): se llenan con las chispas y se gastan con el salto mágico y al planear; en el suelo se recargan despacio.
+const capaE = { max: 3, e: 3, u: { value: new THREE.Vector3(0, 0, 0) } }; const enZonaCapa = () => !window.BLIZZARD_EDITOR && pos.z < -2142;   /* (planear: se aprende en el santuario de las cumbres) */
 let giraAspas = false, puenteHecho = false, abrePuertas = false, aprende = "", giraBloques = false, avisoPuzle = false, hundimiento = 0, hundePaso = 0, barre = false, onda = false, cargaOnda = 0, ondaSoltar = false, ondaT = -1, avisoCilindros = false, avisoCol4 = false;
 const _espArena = new THREE.Vector3(), _puntaEsp = new THREE.Vector3(), salidaEsp = { obj: null, pos: null, t: 1 };
 let muevePiedras = false, avisoPenascos = false, gesto = 0, llevando = null, espiralTam = null;
@@ -5452,10 +5494,11 @@ function actualizar(dt) {
         musica.viento(0.4, 0.8);
       }
     }
-    if (pulsada("KeyE", "KeyJ") && !enSuelo && tieneBaston && !impulsoUsado) {
+    if (pulsada("KeyE", "KeyJ") && !enSuelo && tieneBaston && !impulsoUsado && (!enZonaCapa() || capaE.e >= 1)) { if (enZonaCapa()) capaE.e -= 1;   /* (en la zona nueva, el salto mágico gasta una muesca) */
       vel.y = Math.max(vel.y, 0) * 0.5 + V_IMPULSO; impulsoUsado = true; efectoEspiral = 0.8; estelaT = 0.7; musica.viento(0.3, 1.25); musica.impulso();
     }
-    planeando = planea && !enSuelo && impulsoUsado && vel.y < 0.6 && !rescate && (tecla("KeyE") || tecla("KeyJ"));   /* (planear: tras el salto mágico, manteniendo el botón, el bastón en alto y se baja despacio) */
+    planeando = planea && !enSuelo && impulsoUsado && vel.y < 0.6 && !rescate && (tecla("KeyE") || tecla("KeyJ")) && (!enZonaCapa() || capaE.e > 0.02); if (planeando && enZonaCapa()) capaE.e = Math.max(0, capaE.e - dt * 0.55);   /* (planear gasta capa) */
+    if (enZonaCapa() && enSuelo && !planeando) capaE.e = Math.min(capaE.max, capaE.e + dt * 0.3); capaE.u.value.set(enZonaCapa() ? capaE.max : 0, capaE.e, reloj);   /* (planear: tras el salto mágico, manteniendo el botón, el bastón en alto y se baja despacio) */
     if (planeando) { vel.y = Math.max(vel.y, -1.4); const hs = Math.hypot(vel.x, vel.z), fx = Math.sin(rumbo), fz = Math.cos(rumbo); if (hs < 6) { vel.x += fx * (6 - hs) * Math.min(1, dt * 3); vel.z += fz * (6 - hs) * Math.min(1, dt * 3); } }
 
     const xAntes = pos.x, zAntes = pos.z;
@@ -5860,7 +5903,7 @@ function actualizar(dt) {
     const kc = suave(-1498, -1510, pos.z) * suave(PLATAFORMA7.z + 30, PLATAFORMA7.z + 45, pos.z); if (kc > 0) { sol.intensity = lerp(sol.intensity, 0.12, kc); luzCielo.intensity = lerp(luzCielo.intensity, 0.62, kc); }   /* (bajo el techo de la sala, sin sol directo: sus sombras duras se veían como manchas negras) */   /* (menos exposición en el paso y la cueva: la nieve no se quema) */
     const kq = suave(PLATAFORMA7.z + 45, PLATAFORMA7.z + 25, pos.z); if (kq > 0) { luzCielo.groundColor.lerp(SUELO_PLAT7, kq); luzCielo.intensity = lerp(luzCielo.intensity, 0.72, kq); }  { const ks = suave(SALIDA_CUEVA_Z, SALIDA_CUEVA_Z - 25, pos.z); if (ks > 0) { sol.intensity = lerp(sol.intensity, 0.5, ks); sol.color.lerp(SOL_FUERA, ks); luzCielo.intensity = lerp(luzCielo.intensity, 0.63, ks); luzCielo.color.lerp(CIELO_FUERA, ks); luzCielo.groundColor.lerp(SUELO_FUERA, ks); scene.fog.color.lerp(BRUMA_FUERA, ks); } }   /* (al salir de la cueva, sol) */ } }   /* (en la plataforma, la nieve devuelve luz: las columnas, de cara, no se ven negras) */   /* (en el paso y hasta la cueva, el sol vuelve: más fuerte y algo cálido, con sus sombras) */
 
-  { const hz = suave(HIELO.desde + 25, HIELO.desde - 5, pos.z), ks = suave(SALIDA_CUEVA_Z + 22, SALIDA_CUEVA_Z - 8, pos.z);   /* (antes de salir: la nieve de fuera ya se ve blanca) */ renderer.toneMappingExposure = window.BLIZZARD_EDITOR ? 1 : lerp(lerp(1, 0.84, hz), 0.93, ks) * (1 - 0.86 * oscCueva()) * (1 - 0.45 * horaAzul()); if (oscCueva() > 0) scene.fog.color.lerp(_oscuroCueva, oscCueva() * 0.92); if (horaAzul() > 0) scene.fog.color.lerp(_horaAzul, horaAzul() * 0.85);   /* (al salir de la cueva, la hora azul) */   /* (en la cueva de ámbar, poco a poco a oscuras) */ BLANCO_SUELO.value = window.BLIZZARD_EDITOR ? 0 : hz * (1 - ks); }   /* (en la zona de hielo, menos exposición: la nieve y el hielo no se queman) */
+  { const hz = suave(HIELO.desde + 25, HIELO.desde - 5, pos.z), ks = suave(SALIDA_CUEVA_Z + 22, SALIDA_CUEVA_Z - 8, pos.z);   /* (antes de salir: la nieve de fuera ya se ve blanca) */ renderer.toneMappingExposure = window.BLIZZARD_EDITOR ? 1 : lerp(lerp(1, 0.84, hz), 0.93, ks) * (1 - 0.86 * oscCueva()) * (1 - 0.62 * horaAzul()); if (oscCueva() > 0) scene.fog.color.lerp(_oscuroCueva, oscCueva() * 0.92); if (horaAzul() > 0) scene.fog.color.lerp(_horaAzul, horaAzul() * 0.85); { const kL = lluviaK(); if (kL > 0) { scene.fog.color.lerp(_grisLluvia, 0.6 * kL); renderer.toneMappingExposure *= 1 - 0.2 * kL; scene.fog.far = lerp(scene.fog.far, 30, kL); } }   /* (en la lluvia: gris, más oscuro y cerrado) */   /* (al salir de la cueva, la hora azul) */   /* (en la cueva de ámbar, poco a poco a oscuras) */ BLANCO_SUELO.value = window.BLIZZARD_EDITOR ? 0 : hz * (1 - ks); }   /* (en la zona de hielo, menos exposición: la nieve y el hielo no se queman) */
   // Fuera de las dunas el sol casi no tiene fuerza (0,02): su sombra no se aprecia y no se recalcula.
   { const vivas = (alba > 0 && enCanon2 < 0.95) || (renderer.shadowMap.enabled && pos.z < HIELO.desde + 25); renderer.shadowMap.autoUpdate = false; if (vivas && (window.BLIZZARD_EDITOR || (++cuadroSombra & 1))) renderer.shadowMap.needsUpdate = true; }   /* (las sombras se rehacen un fotograma sí y otro no: casi todo es quieto, y era la mitad del dibujo) */   /* (en el hielo también: si no, quedaba la sombra congelada de las dunas, a manchas) */
   // Sin sombras (por rendimiento) salvo en las dunas: se encienden al llegar (en móvil y en ordenador).
@@ -5939,6 +5982,7 @@ function animar(dt, v, agachado) {
 
 }
 
+const lluvia = { g: null, k: 0 };
 const nevada = (() => {   // la nevada de fuera de las cuevas: copos que caen
   const n = 2200, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i += 3) { a[i] = (Math.random() - 0.5) * 44; a[i + 1] = -4 + Math.random() * 22; a[i + 2] = (Math.random() - 0.5) * 44; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3));
@@ -5971,7 +6015,11 @@ function efectos(dt, adelante) {
   copos.position.set(camara.position.x, alturaTerreno(pos.x, pos.z), camara.position.z);
   if (!window.BLIZZARD_EDITOR && decorMontes.length) { if (((efectos._c = (efectos._c || 0) + 1) & 7) === 0) for (const o of decorMontes) o.visible = Math.abs(o.position.z - pos.z) < (scene.fog && scene.fog.far < 120 ? scene.fog.far + 40 : 170);   /* (lo lejano, sin dibujar) */
     if (pos.z < MONT.rocas + 40) for (const sp of nieblasMont) { if (Math.abs(sp.position.z - pos.z) > 90) { sp.visible = false; continue; } sp.visible = true; sp.position.x = sp.userData.x0 + Math.sin(reloj * 0.12 + sp.userData.f) * 3.5; sp.material.opacity = sp.userData.op * suave(90, 45, Math.abs(sp.position.z - pos.z)); } }
-  { const kN = window.BLIZZARD_EDITOR ? 0 : suave(SALIDA_CUEVA_Z + 6, SALIDA_CUEVA_Z - 14, pos.z) * (1 - oscCueva()) * (1 - suave(CUEVA_A.desde + 2, CUEVA_A.desde - 10, pos.z) * (1 - suave(VALLE_AZUL.desde + 6, VALLE_AZUL.desde - 8, pos.z)));   /* (al salir de la cueva, nieva: copos que caen despacio) */
+  { const kL = lluviaK() * (1 - suave(ZN.techo[0] + 2, ZN.techo[0] - 3, pos.z) * (1 - suave(ZN.techo[1] + 3, ZN.techo[1] - 2, pos.z)));   /* (la lluvia: rayas que caen deprisa; bajo el techo de roca, no) */
+    if (kL > 0.01 && !lluvia.g) { const n = 1600, a = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 40, y = Math.random() * 24 - 4, z = (Math.random() - 0.5) * 40; a.set([x, y, z, x + 0.12, y + 0.85, z], i * 6); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); lluvia.g = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xcdd6e2, transparent: true, opacity: 0, depthWrite: false })); lluvia.g.frustumCulled = false; scene.add(lluvia.g); }
+    if (lluvia.g) { lluvia.g.visible = kL > 0.01; if (lluvia.g.visible) { lluvia.g.material.opacity = 0.55 * kL; const a = lluvia.g.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 6) { const k = 0.85 + (i % 5) * 0.06; a[i + 1] -= 21 * k * dt; a[i + 4] -= 21 * k * dt; a[i] -= 1.6 * dt; a[i + 3] -= 1.6 * dt; if (a[i + 1] < -4) { a[i + 1] += 24; a[i + 4] += 24; } if (a[i] < -20) { a[i] += 40; a[i + 3] += 40; } }
+      lluvia.g.geometry.attributes.position.needsUpdate = true; lluvia.g.position.set(camara.position.x, camara.position.y - 6, camara.position.z); } } lluvia.k = kL; }
+  { const kN = window.BLIZZARD_EDITOR ? 0 : (1 - (lluvia.k || 0)) * suave(SALIDA_CUEVA_Z + 6, SALIDA_CUEVA_Z - 14, pos.z) * (1 - oscCueva()) * (1 - suave(CUEVA_A.desde + 2, CUEVA_A.desde - 10, pos.z) * (1 - suave(VALLE_AZUL.desde + 6, VALLE_AZUL.desde - 8, pos.z)));   /* (al salir de la cueva, nieva: copos que caen despacio) */
     nevada.visible = kN > 0.01; if (nevada.visible) { nevada.material.opacity = 0.9 * kN; const a = nevada.geometry.attributes.position.array, vx = -0.5 - rachaViento * 1.5;
       for (let i = 0; i < a.length; i += 3) { const k = 0.7 + (i % 11) / 18; a[i + 1] -= 1.25 * k * dt; a[i] += (vx + Math.sin(reloj * 0.9 + i) * 0.35) * k * dt; a[i + 2] += Math.cos(reloj * 0.7 + i * 1.3) * 0.25 * dt;
         if (a[i + 1] < -4) a[i + 1] += 22; if (a[i] < -22) a[i] += 44; else if (a[i] > 22) a[i] -= 44; if (a[i + 2] < -22) a[i + 2] += 44; else if (a[i + 2] > 22) a[i + 2] -= 44; }
@@ -6561,7 +6609,7 @@ function ondaAGolemPuerta() { const G = golemPuerta; if (!G.g || G.dormido || G.
   const f = 10 - d * 0.4; G.vx += dx / (d || 1) * f; G.vz += dz / (d || 1) * f; G.golpeT = 1.4; musica.golpe(0.4); }   /* (cuesta: de cerca, casi una grieta de un golpe; de lejos, hace falta más de uno) */
 // Los gólems de la zona de pozos (los puso el editor como siluetas): quietos hasta que llega Blizzard; entonces van a por él
 // y lo empujan. Con la onda se les echa a los pozos. Andando, nunca se meten solos en uno.
-const golemsPozos = [{ x0: -5, z0: -2828, ry: Math.PI }]; let avisoPozos = false;   /* (y uno en la arena tras los acantilados) */
+/* (los gólems de los pozos y de la arena: declarados arriba, con la zona nueva) */   /* (y uno en la arena tras los acantilados) */
 function ondaAGolemsPozos() { for (const G of golemsPozos) { if (!G.g || G.dormido || G.cae || G.fin) continue; const dx = G.x - pos.x, dz = G.z - pos.z, d = Math.hypot(dx, dz); if (d > 12) continue;
   const f = 10 - d * 0.4; G.vx += dx / (d || 1) * f; G.vz += dz / (d || 1) * f; G.golpeT = 1.4; musica.golpe(0.4); } }
 // Tras los acantilados: esferas que bajan rodando hacia Blizzard, salientes de la pared que empujan al vacío, esferas que cruzan.
@@ -6574,7 +6622,7 @@ function barreraSima4Paso() {
   if (!barreraSima4Puesta) { barreraSima4Puesta = true; if (puzle.col4.t >= 0) return; const z = SIMA4.desde + 0.45, cx = caminoX(z); for (let x = cx - 16; x <= cx + 16; x += 1.1) { const c = { x, z, r: 0.75, techo: 99 }; barreraSima4.push(c); colisiones.push(c); } }
   if (barreraSima4.length && puzle.col4.t >= 1.2) { for (const c of barreraSima4) { const k = colisiones.indexOf(c); if (k >= 0) colisiones.splice(k, 1); } barreraSima4.length = 0; } }
 // La cueva de ámbar: cada vez más oscura; las rocas de las paredes se encienden en ámbar y el bastón da luz.
-const _oscuroCueva = new THREE.Color(0x0b0d12), _horaAzul = new THREE.Color(0x2c4378), oscCueva = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.desde - 8, CUEVA_A.desde - 150, pos.z) * (1 - suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 6, pos.z)), horaAzul = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 8, pos.z);
+const _grisLluvia = new THREE.Color(0x5f6874), _oscuroCueva = new THREE.Color(0x0b0d12), _horaAzul = new THREE.Color(0x0c1430), oscCueva = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.desde - 8, CUEVA_A.desde - 150, pos.z) * (1 - suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 6, pos.z)), horaAzul = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 8, pos.z);
 const cuevaA = { listo: false, t: 0, tablas: [], rocas: [], ambar: [], luces: [], luzB: null, mat: null };
 function crearCuevaA() { cuevaA.listo = true; const E = 20, n0 = scene.children.length, rC = generador(6262);
   const techo = new THREE.Mesh(new THREE.BoxGeometry(70, 4, CUEVA_A.desde - CUEVA_A.fin + 10), new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 1 })); techo.position.set(0, E + 19, (CUEVA_A.desde + CUEVA_A.fin) / 2 - 2); scene.add(techo);   /* (el techo: no entra la luz) */
@@ -6632,7 +6680,17 @@ float brillo = (0.45 + 0.55 * vnA(vLA*0.3+1.7)) * (0.55 + 0.45 * smoothstep(0.05
   // Toda la piedra de la cueva y del valle (lo que no es nieve): ámbar helado, que con la runa da una luz amarillenta suave.
   for (let i = n0; i < scene.children.length; i++) scene.children[i].traverse(q => { if (!q.isMesh || !q.material || Array.isArray(q.material) || q.material.isMeshBasicMaterial || q.material.transparent || q.material === cuevaA.mat) return; q.material = cuevaA.mat; });
   { const S = PLAT_MONT[2]; if (S.obj) S.obj.traverse(q => { if (q.isMesh) q.material = cuevaA.mat; }); } }   /* (la luz del bastón) */
-function moverCuevaA(dt) {
+// Al salir de la cueva profunda, de noche: estrellas y luna.
+const nocheV = { listo: false };
+function moverNoche() {
+  const k = horaAzul(); if (!nocheV.listo) { if (k <= 0) return; nocheV.listo = true;
+    const n = 1400, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const u = Math.random() * Math.PI * 2, v = Math.acos(1 - Math.random() * 0.95); a.set([Math.sin(v) * Math.cos(u) * 420, Math.cos(v) * 420, Math.sin(v) * Math.sin(u) * 420], i * 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); nocheV.est = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.6, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false })); nocheV.est.frustumCulled = false; scene.add(nocheV.est);
+    const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,252,240,1)"); gr.addColorStop(0.22, "rgba(250,248,235,1)"); gr.addColorStop(0.3, "rgba(200,215,255,0.35)"); gr.addColorStop(1, "rgba(150,170,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    nocheV.luna = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, fog: false })); nocheV.luna.scale.set(70, 70, 1); scene.add(nocheV.luna); }
+  nocheV.est.material.opacity = 0.9 * k; nocheV.luna.material.opacity = k; nocheV.est.visible = nocheV.luna.visible = k > 0.01;
+  nocheV.est.position.copy(camara.position); nocheV.luna.position.set(camara.position.x + 120, camara.position.y + 230, camara.position.z - 330); }
+function moverCuevaA(dt) { moverNoche();
   if (window.BLIZZARD_EDITOR || pos.z > CUEVA_A.desde + 40) { if (cuevaA.luzB) cuevaA.luzB.intensity = 0; return; } if (cuevaA.listo && horaAzul() > 0.5 && !cuevaA.runa) { cuevaA.runa = true; cuevaA.k = 1; } if (!cuevaA.listo) crearCuevaA(); cuevaA.t += dt; const E = 20, o = oscCueva();
   { const S = PLAT_MONT[2]; if (!cuevaA.runa) { if (!rescate && Math.hypot(pos.x - S.x, pos.z - S.z) < 3.5 && pos.y > S.techo - 0.5) { if (!cuevaA.avisoR) { cuevaA.avisoR = true; rotular(tactil ? "La runa de la cueva.\nMantén ◇ sobre ella." : "La runa de la cueva.\nMantén E sobre ella.", 5); } cuevaA.carga = (teclas.has("KeyE") || teclas.has("KeyJ")) ? (cuevaA.carga || 0) + dt : 0; efectoEspiral = Math.max(efectoEspiral, cuevaA.carga * 0.6);
         if (cuevaA.carga > 1.4) { cuevaA.runa = true; cuevaA.k = 0; musica.impulso(); temblorCam = 0.6; rotular("La runa despierta: la piedra se enciende.", 5); } } else cuevaA.carga = 0; } }   /* (resolver la runa de la cueva: todo se enciende y la puerta se abre) */
@@ -6665,7 +6723,7 @@ function moverCuevaA(dt) {
 // En el cementerio de huesos: gólems hechos bola que cruzan rodando de lado a lado.
 const rodCem = { listo: false, t: 0, L: [] };
 function moverRodantesCem(dt) {
-  if (window.BLIZZARD_EDITOR || pos.z > -1790 || pos.z < -2010) return;
+  if (true || window.BLIZZARD_EDITOR || pos.z > -1790 || pos.z < -2010) return;
   if (!rodCem.listo) { rodCem.listo = true; [[-1872, 0, 14], [-1945, 2.2, 16], [-1995, 4.1, 12]].forEach(([z, fase, amp]) => { const R = 1.15, g = new THREE.Group(), giro = new THREE.Group(), d = encajar(gEsfera, 0, -R, 0, 2 * R, 2 * R, 2 * R, 0); scene.remove(d); giro.add(d);   /* (una bola de piedra agrietada: el gólem encogido, no un gólem entero dando vueltas) */ giro.position.y = R; g.add(giro); scene.add(g);
       g.traverse(o => { if (o.isMesh) { o.castShadow = true; const m = o.material = o.material.clone(); m.onBeforeCompile = sh => nieveFinaBase(sh); m.customProgramCacheKey = () => "nevarPieza"; } }); espolvoreoMapa(g); rodCem.L.push({ g, giro, R, z, fase, amp, x: caminoX(z) }); }); }   /* (el gólem, encogido en bola) */
   rodCem.t += dt;
@@ -6673,9 +6731,16 @@ function moverRodantesCem(dt) {
     if (Math.abs(Q.x - Q.hx0) > 1.2 && Math.abs(Q.z - pos.z) < 35) { Q.hx0 = Q.x; surcoEnNieve(Q.x, Q.z, 0.9, 0.22); } else if (Q.hx0 === undefined) Q.hx0 = Q.x;   /* (un surco cada metro y algo, y solo cerca: en cada fotograma hacía ir lento el cementerio) */   /* (deja su rastro en la nieve) */
     if (!rescate && Math.hypot(pos.x - Q.x, pos.z - Q.z) < Q.R + 0.5 && pos.y < y + 2 * Q.R + 0.3) empujarBlizzard(Math.sign(Q.x - xa || 1) * 12, (pos.z > Q.z ? 1 : -1) * 4, 5); }
 }
+function moverZonaNueva(dt) {   // las plataformas de la arena: van y vienen, y llevan encima a Blizzard y a los gólems
+  if (window.BLIZZARD_EDITOR || !zonaN.mp.length || pos.z > -2620 || pos.z < -2820) return; zonaN.t = (zonaN.t || 0) + dt;
+  zonaN.mp.forEach((M, iM) => { const s = 0.5 - 0.5 * Math.cos(zonaN.t * M.vel + M.fase), x = lerp(M.a.x, M.b.x, s), z = lerp(M.a.z, M.b.z, s), dx = x - M.x, dz = z - M.z;
+    if (!rescate && enSuelo && Math.abs(pos.y - M.col.techo) < 0.5 && Math.hypot(pos.x - M.x, pos.z - M.z) < M.col.r + 0.2) { pos.x += dx; pos.z += dz; }
+    for (const G of golemsPozos) if (G.g && !G.cae && !G.fin && (G.mp === iM || (Math.abs(G.y - M.col.techo) < 0.6 && Math.hypot(G.x - M.x, G.z - M.z) < M.col.r))) { G.x += dx; G.z += dz; G.x0 += dx; G.z0 += dz; }
+    M.x = x; M.z = z; M.col.x = x; M.col.z = z; M.m.position.set(x, M.col.techo - 0.7, z); }); }
 function moverMontes(dt) {
-  if (window.BLIZZARD_EDITOR || pos.z > -2500 || pos.z < -2900) return; const E = 20;
+  if (window.BLIZZARD_EDITOR || pos.z > -2300 || pos.z < -2400) return; const E = 20;
   { const S = PLAT_MONT[0]; if (!planea && Math.hypot(pos.x - S.x, pos.z - S.z) < S.r && pos.y > S.techo - 0.5) { planea = true; musica.impulso(); rotular(tactil ? "Aprendes a planear.\nTras el salto mágico, mantén ◇." : "Aprendes a planear.\nTras el salto mágico, mantén E.", 6); } }   /* (en el santuario de las cumbres se aprende a planear) */
+  return;   /* (los peligros de antes —esferas, salientes, rodantes— ya no están: la zona se ha rehecho) */
   if (!montes.listo) { montes.listo = true; for (let k = 0; k < 4; k++) montes.esf.push({ ...bolaMonte(1.3), activa: false });
     for (let z = MONT.borde3[0] - 4; z > MONT.borde3[1] + 3; z -= 6.5) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.2, 3.6), matHexPozo()); m.castShadow = m.receiveShadow = true; scene.add(m); montes.sal.push({ m, z, fase: montes.sal.length * 1.25, ext: 0 }); }
     for (let k = 0; k < 3; k++) { const b = bolaMonte(1.4); b.g.visible = true; montes.rod.push({ ...b, z: MONT.rodantes[0] - 8 - k * 14, fase: k * 2.1, x: 0 }); } }
@@ -6692,15 +6757,16 @@ function moverMontes(dt) {
   for (const R of montes.rod) { const cx = caminoX(R.z), xa = R.x; R.x = cx + Math.sin(montes.t * 0.9 + R.fase) * 6.5; const y = alturaTerreno(R.x, R.z); R.g.position.set(R.x, y, R.z); R.giro.rotation.z -= (R.x - xa) / R.R;
     if (!rescate && Math.hypot(pos.x - R.x, pos.z - R.z) < R.R + 0.5 && pos.y < y + 2 * R.R + 0.3) empujarBlizzard(Math.sign(R.x - xa || 1) * 12, (pos.z > R.z ? 1 : -1) * 4, 5); }
 }
+function sueloGolem(x, z, pies) { if (!abismoZN(z)) return alturaTerreno(x, z); let h = alturaTerreno(x, z); for (const c of colisiones) if (c.plataforma && c.techo <= pies + 0.6 && Math.abs(c.x - x) < c.r + 0.2 && Math.abs(c.z - z) < c.r + 0.2 && Math.hypot(c.x - x, c.z - z) < c.r + 0.2) h = Math.max(h, c.techo); return h; }   /* (en el vacío: la isla o la plataforma bajo sus pies) */
 function golemChoca(x, z, y) {   // (los gólems no se meten dentro de las piezas: ruinas, rocas, columnas)
   for (const c of colisiones) { if (c.soloSuelo || c.plataforma || c.rampa || !c.r || c.r > 15) continue; if (y !== undefined && c.techo < y + 1.2) continue; if (Math.abs(c.x - x) < c.r + 1.4 && Math.abs(c.z - z) < c.r + 1.4 && Math.hypot(c.x - x, c.z - z) < c.r + 1.3) return true; } return false; }
 function moverGolemsPozos(dt) {
-  const GA = gGolemGrande || gGolemAnim; if (!GA || window.BLIZZARD_EDITOR || !golemsPozos.length || pos.z > -1600 || (pos.z < -1830 && pos.z > -2760) || pos.z < -2900) return;
+  const GA = gGolemGrande || gGolemAnim; if (!GA || window.BLIZZARD_EDITOR || !golemsPozos.length || pos.z > -1600 || (pos.z < -1830 && pos.z > -2640) || pos.z < -2820) return;
   for (const G of golemsPozos) { if (G.fin) continue;
     if (!G.g) { const d = clonarConEsqueleto(GA.scene); d.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; const m = o.material = o.material.clone(); if (m.color) m.color.multiplyScalar(1.75); m.emissive = new THREE.Color(0x2a2b2e);   /* (claros, como los de la plataforma) */ } });
       const t = new THREE.Box3().setFromObject(d).getSize(new THREE.Vector3()); d.scale.setScalar(4.6 / t.y); G.g = new THREE.Group(); G.g.add(d); scene.add(G.g); G.d = d;
       G.mix = new THREE.AnimationMixer(d); G.andar = G.mix.clipAction(GA.animations.find(a => /Walk/i.test(a.name)) || GA.animations[0]); const idle = GA.animations.find(a => /Idle/i.test(a.name)); if (idle) { G.quieto = G.mix.clipAction(idle); G.quieto.play(); G.quieto.timeScale = 0; } G.mix.update(0);
-      G.x = G.x0; G.z = G.z0; G.y = alturaTerreno(G.x, G.z); G.vx = G.vz = 0; G.golpeT = 0; G.empT = 0; G.dormido = true; G.desp = -1; G.g.position.set(G.x, G.y, G.z); G.g.rotation.y = G.ry; crearOjos(G); }
+      if (G.mp !== undefined) { const M = zonaN.mp[G.mp]; G.x0 = M.x; G.z0 = M.z; } G.x = G.x0; G.z = G.z0; G.y = sueloGolem(G.x, G.z, 40); G.vx = G.vz = 0; G.golpeT = 0; G.empT = 0; G.dormido = true; G.desp = -1; G.g.position.set(G.x, G.y, G.z); G.g.rotation.y = G.ry; crearOjos(G); }
     const dx = pos.x - G.x, dz = pos.z - G.z, d = Math.hypot(dx, dz);
     if (G.cae) { G.caeT += dt; G.vy = (G.vy || 0) + dt * 14; G.y -= G.vy * dt; G.g.rotation.x += dt * 0.8; G.g.position.set(G.x, G.y, G.z); G.mix.update(dt * 0.3); moverOjos(G, Math.max(0, 1 - G.caeT)); if (G.caeT > 3.5) { G.fin = true; G.g.visible = false; } continue; }
     if (G.dormido) { if (G.desp < 0 && !rescate && d < 30) { G.desp = 0; musica.golpe(0.35); }   /* (despiertan en cuanto te ven) */
@@ -6717,11 +6783,11 @@ function moverGolemsPozos(dt) {
         if (A.t >= A.X.dura - 0.3) { A.X.accion.fadeOut(0.3); G.andar.reset().fadeIn(0.3).play(); G.atq = null; G.picaCada = 1.6 + Math.random() * 1.2; }
         G.g.rotation.y = lerpAngulo(G.g.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 3)); G.mix.update(dt); moverOjos(G, 1); continue; } }
     const casa = Math.hypot(G.x - G.x0, G.z - G.z0), cerca = !rescate && d < 16 && Math.hypot(pos.x - G.x0, pos.z - G.z0) < 22, hx = cerca ? dx : G.x0 - G.x, hz = cerca ? dz : G.z0 - G.z, hd = Math.hypot(hx, hz), v = G.golpeT <= 0 && (cerca ? d > 1.9 : casa > 0.6) ? 2.3 : 0;   /* (rápidos; lejos de su sitio, vuelve) */
-    if (v && hd > 0.01) { const nx = G.x + hx / hd * v * dt, nz = G.z + hz / hd * v * dt; if (!enPozoHex(nx, nz, -1.4) && !golemChoca(nx, nz, G.y)) { G.x = nx; G.z = nz; } }   /* (andando, nunca se mete solo en un pozo) */
+    if (v && hd > 0.01) { const nx = G.x + hx / hd * v * dt, nz = G.z + hz / hd * v * dt; if (!enPozoHex(nx, nz, -1.4) && !golemChoca(nx, nz, G.y) && !(abismoZN(nz) && sueloGolem(nx, nz, G.y + 1.5) < 10)) { G.x = nx; G.z = nz; }   /* (andando, no se tira solo al vacío) */ }   /* (andando, nunca se mete solo en un pozo) */
     G.x += G.vx * dt; G.z += G.vz * dt; const fr = Math.exp(-dt * 1.6); G.vx *= fr; G.vz *= fr;
     { const ux = G.x - (G.hx ?? G.x0), uz = G.z - (G.hz ?? G.z0), du = Math.hypot(ux, uz); if (du > 0.9) { G.pie = -(G.pie || 1); const px = -uz / du * 0.55 * G.pie, pz = ux / du * 0.55 * G.pie; surcoEnNieve(G.x + px, G.z + pz, 0.55, 0.28); G.hx = G.x; G.hz = G.z; } }   /* (sus pisadas: hunden la nieve acumulada, un pie y otro) */
-    if (enPozoHex(G.x, G.z, 0.5)) { G.cae = true; G.caeT = 0; G.vy = 0; musica.rocas(0.9); temblorCam = 0.7; continue; }
-    G.y = lerp(G.y, alturaTerreno(G.x, G.z), 1 - Math.exp(-dt * 8)); G.g.position.set(G.x, G.y, G.z);
+    if (enPozoHex(G.x, G.z, 0.5) || (abismoZN(G.z) && sueloGolem(G.x, G.z, G.y + 1.5) < 10)) { G.cae = true; G.caeT = 0; G.vy = 0; musica.rocas(0.9); temblorCam = 0.7; continue; }
+    G.y = lerp(G.y, sueloGolem(G.x, G.z, G.y + 1.5), 1 - Math.exp(-dt * 8)); G.g.position.set(G.x, G.y, G.z);
     G.g.rotation.y = lerpAngulo(G.g.rotation.y, Math.atan2(hx, hz), 1 - Math.exp(-dt * 4)); G.andar.timeScale = clamp(v / 1.6 + Math.hypot(G.vx, G.vz) * 0.1, 0.15, 1.2); G.mix.update(dt); moverOjos(G, 1);
     G.empT = !rescate && d < 2.4 && Math.abs(pos.y - G.y) < 3 && G.golpeT <= 0 ? G.empT + dt : 0;   /* (antes de empujar, medio segundo) */
     if (G.empT > 0.5) { G.empT = 0; const nx = dx / (d || 1), nz = dz / (d || 1); pos.x = G.x + nx * 2.35; pos.z = G.z + nz * 2.35; vel.x = nx * 11; vel.z = nz * 11; vel.y = Math.max(vel.y, 5); enSuelo = false; G.golpeT = 1.2; musica.rocas(0.5); } }
