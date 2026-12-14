@@ -594,7 +594,7 @@ road.position.z = (MAIN_Z0+MAIN_Z1)/2; road.rotation.x = -Math.PI/2; road.receiv
 const RIVER = { x0:192, x1:228, z0:112 };
 const underMat = new THREE.MeshStandardMaterial({ color:0x120e0a, roughness:1 });
 // the city is an island: these slabs are the land, open water lies all round them
-const LAND = [[-212, 268, -112, RIVER.z0], [84, 172, -127, -112], [-112, 112, -368, -112], [-152, RIVER.x0, RIVER.z0, 244], [RIVER.x1, 280, 100, 244]];
+const LAND = [[-212, 268, -112, RIVER.z0], [84, 172, -127, -112], [-112, 112, -368, -112], [-152, RIVER.x0, RIVER.z0, 244], [RIVER.x1, 280, 100, 244], [-212, -152, RIVER.z0, 188]];   /* (the corner below Old Town is land too: no quay railings across the dock road) */
 const inLand = (x, z) => LAND.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
 for(const [x0, x1, z0, z1] of LAND){
   const g = new THREE.PlaneGeometry(x1-x0, z1-z0), uv = g.attributes.uv, p = g.attributes.position; for(let i=0;i<uv.count;i++) uv.setXY(i, ((x0+x1)/2 + p.getX(i))/2.2, ((z0+z1)/2 - p.getY(i))/2.2);   // world-sized UVs
@@ -927,7 +927,8 @@ district('OT', 'Old Town', [-200, -21, -120, 120], () => {
   block({ D, x0:-94, x1:-21, z0:-39, z1:39, edges:{ n:'row', s:'row', w:'row' }, opts:base });
   block({ D, x0:-94, x1:-21, z0:51, z1:106, edges:{ n:'row', w:'row' }, opts:base });
   block({ D, x0:-186, x1:-106, z0:-106, z1:-51, edges:{ s:'row', e:'row', n:'row' }, opts:roofs, coreH:8.4 });
-  block({ D, x0:-186, x1:-106, z0:51, z1:106, edges:{ n:'row', e:'row' }, opts:roofs, coreH:8.4 });
+  block({ D, x0:-186, x1:-106, z0:51, z1:106, edges:{ n:'row', e:'row', s:'row' }, opts:roofs, coreH:8.4 });   /* fronts on the waterside lane too: no blind wall */
+  strip(-212, -110, 106, 112, 'OT');   /* the lane along the water between Old Town and the docks, paved for walking */
   // the square
   plazaBase(-186, -106, -18, 18, 'OT');   /* the square cut to half: new blocks close it north and south, fronts on the square and on the cross streets */
   block({ D, x0:-176, x1:-106, z0:18, z1:39, edges:{ n:'row', s:'row', e:'row' }, opts:{ ...roofs, depth:7 }, coreH:8.4 });
@@ -996,7 +997,7 @@ district('DT', 'Downtown', [-102, 102, -360, -130], () => {
     block({ D, x0:-112, x1:-90, z0:-282, z1:-268, edges:{ s:'row' }, opts:{ ...base, depth:12 } }); mass(-112, -90, -360, -282, 26, fillM);
     block({ D, x0:90, x1:112, z0:-282, z1:-268, edges:{ s:'row' }, opts:{ ...base, depth:12 } }); mass(90, 112, -360, -282, 26, fillM); 
     /* the last empty lots found in the city plan (no building drawn, no street, no pavement): built over */
-    for(const [x0, x1, z0, z1, h] of [[45.3, 86.7, -129.7, -68.3, 15], [-89.7, -33.3, -129.7, -106.3, 17], [-197.7, -153.3, 112.3, 171.7, 12], [24.3, 86.7, 69.3, 110.7, 12]]) mass(x0, x1, z0, z1, h, fillM); }
+    for(const [x0, x1, z0, z1, h] of [[45.3, 86.7, -129.7, -68.3, 15], [-89.7, -33.3, -129.7, -106.3, 17], [24.3, 86.7, 69.3, 110.7, 12]]) mass(x0, x1, z0, z1, h, fillM); }
   /* the old end buildings that closed the cross streets are gone: the streets run on to the shore roads */
   { // the Loop: an elevated line right over the cross street, the street dark and noisy underneath
     const LZ = -190, steel = new THREE.MeshStandardMaterial({ color:0x1d1a15, roughness:0.7, metalness:0.5 }), x0 = -450, x1 = 450;   /* on past the shore, over the water */
@@ -1212,18 +1213,20 @@ district('PT', 'El puerto', [-145, 265, 100, 340], () => {
   const D = 'PT', base = { tone:[0.06, 0.12, 0.34, 0.52], h:[10, 15], shops:SHOPS_PT, awning:0.2, facades:SOOT_FACADES };
   roadRect(-152, RIVER.x0, 176, 188); CITY.wet.push([-152, RIVER.x0, 176, 188]);
   roadRect(-106, -94, 112, 176, 0.007, COBBLE); roadRect(154, 166, 112, 176, 0.007, COBBLE); CITY.wet.push([-106, -94, 112, 176], [154, 166, 112, 176]);
-  for(const x of [-110, -94, 150, 166]) strip(x, x + 4, 112, 176, 'PT');
-  strip(-152, -130, 172, 176, 'PT'); flat(-152, -130, 188, 192, WALKS.PT, TILE.PT, 0.005);
+  for(const x of [-94, 150, 166]) strip(x, x + 4, 112, 176, 'PT');
+  flat(-152, -130, 188, 192, WALKS.PT, TILE.PT, 0.005);
   block({ D, x0:-90, x1:-6, z0:130, z1:176, edges:{ e:'row', s:'row', w:'row' }, opts:base });
   block({ D, x0:6, x1:90, z0:130, z1:176, edges:{ w:'row', s:'row' }, opts:base });
   block({ D, x0:-88, x1:-22, z0:113, z1:127, edges:{ n:'row', s:'row', e:'row', w:'row' }, opts:base });   /* the open ground north of the docks filled with two more blocks */
   block({ D, x0:26, x1:88, z0:113, z1:127, edges:{ n:'row', s:'row', e:'row', w:'row' }, opts:base });
   const sootMat = new THREE.MeshStandardMaterial({ color:0x5a4a3c, map:SOOT_FACADES[0].map, roughness:1 });
-  crossRow(176, 1, -130, -110, [], { ...base, faceX:0 }); crossRow(176, 1, 90, 150, [], { ...base, faceX:0 });
-  buildRow(-1, 112, 172, [], { ...base, faceX:-110, depth:10 }); mass(-130, -120, 150, 164, 12, sootMat);   // fronts on the Old Town street
+  crossRow(176, 1, 90, 150, [], { ...base, faceX:0 });
+  block({ D, x0:-152, x1:-106, z0:112, z1:176, edges:{ n:'row', e:'row', s:'row', w:'row' }, opts:base });   // one closed block between the lane, the Old Town street, the dock road and the quay: fronts all round, no blind walls
+  block({ D, x0:-212, x1:-158, z0:112, z1:176, edges:{ n:'row', e:'row', s:'row', w:'row' }, opts:base });   // and its twin out to the shore, a street between them
+  roadRect(-158, -152, 112, 176, 0.007, COBBLE); roadRect(-212, -152, 176, 188); CITY.wet.push([-158, -152, 112, 176], [-212, -152, 176, 188]);
   buildRow(-1, 112, 164, [], { ...base, faceX:150, depth:10 }); mass(90, 140, 112, 164, 12, sootMat);          // and on the Chinatown street
   buildRow(1, 112, 172, [], { ...base, faceX:170, depth:6 });
-  buildRow(-1, 150, 172, [], { ...base, faceX:-130, depth:15 }); buildRow(-1, 192, WATER_Z, [], { ...base, faceX:-130, depth:15 });   // the dock road runs through to the shore
+  buildRow(-1, 192, WATER_Z, [], { ...base, faceX:-130, depth:15 });   // the dock road runs through to the shore
   // apron
   flat(-130, RIVER.x0, 188, WATER_Z, WALKS.PT, TILE.PT, 0.005); CITY.wet.push([-130, RIVER.x0, 188, WATER_Z]);
   CITY.strips.push([-128, 168, 222, 240]);
@@ -3867,6 +3870,10 @@ const DECKS = new Map();
 function bakedDeck(g, A){ if(DECKS.has(g)) return DECKS.get(g); const m = new THREE.Mesh(g), ys = [], rc = new THREE.Raycaster(), dn = new V3(0, -1, 0);
   for(const [fx, fz] of [[0, 0], [0.22, 0.22], [-0.22, 0.22], [0.22, -0.22], [-0.22, -0.22], [0, 0.3], [0, -0.3]]){ rc.set(new V3(fx*A.size[0], A.size[1] + 5, fz*A.size[2]), dn); const h = rc.intersectObject(m, false).find(q => q.face && q.face.normal.y > 0.7); if(h) ys.push(h.point.y); }
   ys.sort((p, q) => p - q); let d = ys.length >= 3 ? ys[Math.floor(ys.length/2)] : A.size[1]; if(d < A.size[1] - 2.6 || d > A.size[1]) d = A.size[1]; DECKS.set(g, d); return d; }
+const PEDGE = new Map();   /* which of a model's four roof edges really carry a parapet (a chimney or a stair hut is no parapet): [-z, +z, -x, +x] */
+function bakedParaEdges(g, A, dk){ if(PEDGE.has(g)) return PEDGE.get(g); const m = new THREE.Mesh(g), rc = new THREE.Raycaster(), dn = new V3(0, -1, 0), hx = A.size[0]/2, hz = A.size[2]/2, ins = 0.12;
+  const edge = (pts) => { let n = 0; for(const [x, z] of pts){ rc.set(new V3(x, A.size[1] + 5, z), dn); const h = rc.intersectObject(m, false)[0]; if(h && h.point.y > dk + 0.45) n++; } return n >= 2; };
+  const T = [0.2, 0.5, 0.8].map(t => -1 + 2*t), r = [edge(T.map(t => [t*hx, -hz + ins])), edge(T.map(t => [t*hx, hz - ins])), edge(T.map(t => [-hx + ins, t*hz])), edge(T.map(t => [hx - ins, t*hz]))]; PEDGE.set(g, r); return r; }
 window.__tripoP = fetch('kb/tripo_bld.json').then(r => { window.__tTripoH = performance.now()|0; return r.json(); }).then(j => { window.__tTripo = performance.now()|0; return j; });   /* the city's buildings are fetched first of all, before the props and textures queue up */
 const FILLMESH = []; window.__fill = FILLMESH; const SIGN_SPOTS = [];   /* every hanging sign in the city, so no two crowd each other */ const CHAIN_SEGS = [];   /* the chains slung between the square's bollards: thugs hop over them */
 // kit geometry: textured props come ready; buildings come as welded shapes and get flat normals and projected tiling UVs here
@@ -5099,6 +5106,9 @@ async function dressBuildings(){
         // the counterweighted drop ladder from the first landing
         const lx = x + 1.25; for(const d of [-0.22, 0.22]) bar(lx + d, 4.3 - 1.4, zo - n*0.18, 0.04, 2.8, 0.04);
         for(let y = 1.7; y < 4.2; y += 0.3) bar(lx, y, zo - n*0.18, 0.44, 0.025, 0.025);
+        { let top = 0; const qz = wz - n*0.4; for(const bb of boxesNear(lx, lx, qz, qz)) if(bb.kind === 'bld' && lx >= bb.minX && lx <= bb.maxX && qz >= bb.minZ && qz <= bb.maxZ) top = Math.max(top, bb.top);   /* it really goes somewhere: you climb it to the roof */
+          if(top > 6){ const yT = 4.3 + (levels - 1)*3.3, lz = wz + n*0.16; for(const d of [-0.22, 0.22]) bar(lx + d, (yT + top + 1)/2, lz, 0.04, top + 1 - yT, 0.04); for(let y = yT + 0.3; y < top + 0.9; y += 0.3) bar(lx, y, lz, 0.44, 0.025, 0.025);   /* the last flight: a ladder from the top landing over the parapet */
+            CLIMBS.push({ x:lx, z:wz + n*0.12, nx:0, nz:n, top, type:'ladder' }); } }
       };
       for(const [x0, x1, zc, n] of [[ROAD + 6, ALLEY.end - 6, (ALLEY.z0 + ALLEY.z1)/2, -1], [ROAD + 10, ALLEY.end - 6, (ALLEY.z0 + ALLEY.z1)/2, 1]])
         for(let x = x0; x < x1; x += 22 + FE()*14){ const wz = wallAt(x, zc, n); if(wz === null) continue; build(x, wz, -n, 3); }
@@ -5247,7 +5257,11 @@ async function dressBuildings(){
     const DECK = DECKS, deckOf = bakedDeck;
     const FP = [], PARA = [], RAIL = []; for(const F of FILLMESH){ const key = Object.keys(BAKEGEO).find(k => BAKEGEO[k].g === F.im.geometry), A = key && BAKED[key]; if(!A || !A.size) continue; const dk = deckOf(F.im.geometry, A);
       F.list.forEach((it, i) => { const M = F.mats[i], xs = [], zs = []; let top = 0, ptop = 0; for(const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ const v = new V3(sx*A.size[0]/2, dk, sz*A.size[2]/2).applyMatrix4(M); xs.push(v.x); zs.push(v.z); top = Math.max(top, v.y); ptop = Math.max(ptop, new V3(sx*A.size[0]/2, A.size[1], sz*A.size[2]/2).applyMatrix4(M).y); }
-        FP.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), top]); if(ptop - top > 0.45) PARA.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), top, ptop]); else if(top > 3) RAIL.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), top]); }); }
+        const bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs); FP.push([bx0, bx1, bz0, bz1, top]);
+        const pe = ptop - top > 0.45 ? bakedParaEdges(F.im.geometry, A, dk) : [false, false, false, false], wm = { n:false, s:false, w:false, e:false };   /* each local edge's parapet, turned into the world's sides */
+        [[0, -A.size[2]/2], [0, A.size[2]/2], [-A.size[0]/2, 0], [A.size[0]/2, 0]].forEach(([lx, lz], k) => { if(!pe[k]) return; const v = new V3(lx, dk, lz).applyMatrix4(M), d = [['n', Math.abs(v.z - bz0)], ['s', Math.abs(v.z - bz1)], ['w', Math.abs(v.x - bx0)], ['e', Math.abs(v.x - bx1)]].sort((a, b) => a[1] - b[1]); wm[d[0][0]] = true; });
+        if(ptop - top > 0.45) PARA.push([bx0, bx1, bz0, bz1, top, ptop]);
+        if(top > 3 && !(wm.n && wm.s && wm.w && wm.e)) RAIL.push([bx0, bx1, bz0, bz1, top, wm]); }); }   /* every edge with no parapet of its own gets a brick one */
     window.__deck = DECK; window.__FP = FP;
     const covered = (x, z, t) => { let best = -1; for(const f of FP) if(x >= f[0] - 0.6 && x <= f[1] + 0.6 && z >= f[2] - 0.6 && z <= f[3] + 0.6 ) best = Math.max(best, f[4]); return best; };
     const BL = boxes.filter(b => b.kind === 'bld' && b.top > 3 && (b.maxX - b.minX) < 400 && (b.maxZ - b.minZ) < 400), ROOFX = []; let trimmed = 0;
@@ -5432,7 +5446,7 @@ async function dressBuildings(){
       seg(x0, x1, z0, z0 + t, true); seg(x0, x1, z1 - t, z1, true); seg(x0, x0 + t, z0, z1, false); seg(x1 - t, x1, z0, z1, false); }
     { /* roofs with no parapet get an iron railing round the open edges: posts, a top rail and a middle rail, solid to walk into */
       const RP = [], CP = [], m4r = new THREE.Matrix4(), qr = new THREE.Quaternion();
-      for(const [x0, x1, z0, z1, top] of RAIL){ const t = 0.24, H = 0.92;
+      for(const [x0, x1, z0, z1, top, wm = {}] of RAIL){ const t = 0.24, H = 0.92;
         const seg = (ax0, ax1, az0, az1, alongX) => { const L = alongX ? ax1 - ax0 : az1 - az0; for(let u = 0; u < L - 0.01; u += 2){ const u1 = Math.min(L, u + 2), sx0 = alongX ? ax0 + u : ax0, sx1 = alongX ? ax0 + u1 : ax1, sz0 = alongX ? az0 : az0 + u, sz1 = alongX ? az1 : az0 + u1, cx = (sx0 + sx1)/2, cz = (sz0 + sz1)/2;
             if(nearLad(cx, cz)) continue; const outz = alongX ? (cz < (z0 + z1)/2 ? cz - 1.1 : cz + 1.1) : cz, outx = alongX ? cx : (cx < (x0 + x1)/2 ? cx - 1.1 : cx + 1.1);
             if(covered(outx, outz, top) >= top - 0.3) continue;   /* the next roof carries on at the same height: no rail */
@@ -5441,7 +5455,7 @@ async function dressBuildings(){
             RP.push(m4r.clone().compose(new V3(cx, top + H/2, cz), qr.identity(), new V3(alongX ? len : th, H, alongX ? th : len)));
             CP.push(m4r.clone().compose(new V3(cx, top + H + 0.03, cz), qr.identity(), new V3(alongX ? len + 0.02 : th + 0.08, 0.06, alongX ? th + 0.08 : len + 0.02)));
             addBox(sx0, sx1, sz0, sz1, top, top + H + 0.06, 'bld'); } };
-        seg(x0, x1, z0, z0 + 0.24, true); seg(x0, x1, z1 - 0.24, z1, true); seg(x0, x0 + 0.24, z0 + 0.24, z1 - 0.24, false); seg(x1 - 0.24, x1, z0 + 0.24, z1 - 0.24, false); }
+        if(!wm.n) seg(x0, x1, z0, z0 + 0.24, true); if(!wm.s) seg(x0, x1, z1 - 0.24, z1, true); if(!wm.w) seg(x0, x0 + 0.24, z0 + 0.24, z1 - 0.24, false); if(!wm.e) seg(x1 - 0.24, x1, z0 + 0.24, z1 - 0.24, false); }
       if(RP.length){ const bt = new THREE.TextureLoader().load('kb/w37_brickB_c.jpg'); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; bt.repeat.set(1.2, 0.55);
         const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map:bt, color:0x8a7a68, roughness:0.95 }), RP.length); RP.forEach((mm, k) => im.setMatrixAt(k, mm)); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; scene.add(im);
         const ic = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color:0x7a7266, roughness:0.85 }), CP.length); CP.forEach((mm, k) => ic.setMatrixAt(k, mm)); ic.castShadow = true; ic.frustumCulled = false; scene.add(ic); }
