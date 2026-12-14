@@ -40,6 +40,17 @@ export function repartirGemas(mundo, semilla = 1) {
   };
   const orden = GEMAS.map(g => g.id).sort(() => rnd() - 0.5);
   const puntos = [];
+  if (M.fortaleza) { // asalto: todas en el campo entre tu despliegue y el foso, en parejas simétricas
+    const F = M.fortaleza, zf = Math.max(...F.muros.map(m => Math.max(m.z1, m.z2))) + 14, z0 = Z[0].z - 4, ze = cx;
+    const fila = t => zf + (z0 - zf) * t;
+    puntos.push(libreVisible(ze, fila(0.5)));
+    for (const [dx, t] of [[16, 0.25], [32, 0.7], [46, 0.35]]) {
+      const p = libreVisible(ze - dx, fila(t)); puntos.push(p, libreVisible(2 * ze - p.x, p.z));
+    }
+    mundo.gemas = puntos.map((p, k) => ({ i: k, id: orden[k], x: p.x, z: p.z, cogida: false }));
+    mundo.inventario = [[], []]; mundo.areas = [];
+    return;
+  }
   // diamante central: el punto libre cerca del centro con caminos más parecidos desde las dos bases
   let mejor = null, md = Infinity;
   for (let k = 0; k < 40; k++) {

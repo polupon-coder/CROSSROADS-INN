@@ -1,6 +1,7 @@
 // Datos de un escenario (sin dependencias de dibujo): alturas, suelos, objetos y zonas.
 // Lo usan el juego, la IA, el buscador de rutas y el editor de mapas.
 import { SUELOS, OBJETO } from './datos.js';
+import { prepararFortaleza, fortalezaAJSON, bloquearFortaleza, rellenarFosos } from './fortaleza.js';
 
 export const CELDA = 2; // metros por celda
 export const PENDIENTE_MAX = 2.2; // desnivel máximo (m) dentro de una celda para poder pasar
@@ -141,6 +142,8 @@ export class Mapa {
     }
     // Los puentes vuelven a abrir el paso aunque haya objetos encima.
     for (let k = 0; k < gw * gh; k++) if (pu[k]) b[k] = 0;
+    rellenarFosos(this, b, pu); // los escombros de un tramo derribado rellenan el foso
+    bloquearFortaleza(this, b); // murallas, torres y puertas en pie (después de los puentes: el foso se cruza, la puerta no)
     this.bloqueo = b; this.esPuente = pu; this._reg = null;
     return b;
   }
@@ -252,6 +255,7 @@ export class Mapa {
       ...(this.puentesPropios ? { puentesPropios: true } : {}),
       ...(this.daninoBorde ? { daninoBorde: this.daninoBorde } : {}),
       ...(this.agua ? { agua: this.agua } : {}),
+      ...(this.fortaleza ? { fortaleza: fortalezaAJSON(this.fortaleza) } : {}),
       ...(this.hora ? { hora: this.hora } : {}), ...(this.tiempo ? { tiempo: this.tiempo } : {}),
     };
   }
@@ -278,6 +282,7 @@ export class Mapa {
     m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla
     m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.daninoBorde = d.daninoBorde || null; // manchas dañinas solo a menos de estos metros del borde
+    m.fortaleza = d.fortaleza ? prepararFortaleza(d.fortaleza) : null; // mapas de asalto
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;

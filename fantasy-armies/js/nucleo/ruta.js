@@ -34,11 +34,18 @@ export function buscarRuta(mapa, x0, z0, x1, z1) {
       if (ng < g[n]) { g[n] = ng; de[n] = c; abiertos.push(n, ng + h(ni, nj) * 0.85); }
     }
   }
-  if (de[t] === -1 && t !== s) return [{ x: fin.x, z: fin.z }];
-  const celdas = []; for (let c = t; c !== -1 && c !== s; c = de[c]) celdas.push(c);
+  let meta = t;
+  if (de[t] === -1 && t !== s) {
+    // destino sin paso (al otro lado de una puerta cerrada, de un foso…): se va a la celda alcanzada más cercana a él
+    let mejor = -1, md = Infinity;
+    for (let c = 0; c < N; c++) if (cerrado[c]) { const d = (c % gw - ti) ** 2 + (((c / gw) | 0) - tj) ** 2; if (d < md) { md = d; mejor = c; } }
+    if (mejor < 0 || mejor === s) return [{ x: ini.x, z: ini.z }];
+    meta = mejor;
+  }
+  const celdas = []; for (let c = meta; c !== -1 && c !== s; c = de[c]) celdas.push(c);
   celdas.reverse();
   const pts = celdas.map(c => ({ x: (c % gw + 0.5) * CELDA, z: (((c / gw) | 0) + 0.5) * CELDA }));
-  pts[pts.length - 1] = { x: fin.x, z: fin.z };
+  if (meta === t) pts[pts.length - 1] = { x: fin.x, z: fin.z };
   // suavizado
   const out = []; let ax = x0, az = z0, k = 0;
   while (k < pts.length) {

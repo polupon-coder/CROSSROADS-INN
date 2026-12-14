@@ -4,6 +4,7 @@ import { stats, CATEGORIA, DEBILIDADES, OBJETO } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
 import { pasoDragon } from '../dragon.js';
+import { distEstructura as distEst } from '../fortaleza.js';
 
 export const PASO = 1 / 20; // segundos por paso de simulación
 const VISION = 34, VISION_BOSQUE = 17;
@@ -156,6 +157,7 @@ export class Mundo {
   // ---------------- órdenes ----------------
   ordenar(f, orden, encolar = false) {
     if (!f.viva) return;
+    if (f.fija && orden.tipo !== 'postura') return; // arqueros de la muralla: no se mueven de su adarve
     if (orden.tipo === 'formacion') { f.forma = orden.forma; if (orden.forma === 'linea') f.cols = f.s.cols; return; }
     if (orden.tipo === 'postura') { f.postura = orden.postura; return; }
     if (orden.tipo === 'habilidad') { this.emit('habilidad', { f }); return; }
@@ -174,9 +176,23 @@ export class Mundo {
     }
     if (orden.tipo === 'atacar') {
       if (!orden.objetivo || !orden.objetivo.viva || orden.objetivo.equipo === f.equipo) return;
+      if (!this.alcanzable(f, orden.objetivo)) return; // a los arqueros de la muralla solo se les dispara
       f.orden = { tipo: 'atacar', objetivo: orden.objetivo, ruta: null, tRuta: -99 };
       return;
     }
+    if (orden.tipo === 'asedio') { // golpear o batir una muralla, torre o puerta
+      if (!orden.est || orden.est.roto) return;
+      f.orden = { tipo: 'asedio', est: orden.est, ruta: null, tRuta: -99 };
+      return;
+    }
+  }
+  // ¿Puede la formación llegar a pelear con g? El cuerpo a cuerpo no alcanza lo que está sobre la muralla
+  // ni lo que queda en otra zona sin paso (al otro lado del foso o de una puerta cerrada).
+  alcanzable(f, g) {
+    if (f.esDistancia) return true;
+    if (g.fija) return false;
+    const M = this.mapa, a = M.regionDe(f.centro.x, f.centro.z), b = M.regionDe(g.centro.x, g.centro.z);
+    return a < 0 || b < 0 || a === b;
   }
   siguienteOrden(f) { f.orden = null; if (f.cola.length) this.iniciarOrden(f, f.cola.shift()); }
 
@@ -232,7 +248,7 @@ export class Mundo {
     for (const f of this.formaciones) {
       if (!f.viva) continue;
       const r = (f.esDistancia ? f.s.alc + 8 : 16) + f.anchura() / 2;
-      f.enemigosCerca = this.formaciones.filter(g => g.viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g.anchura() / 2) ** 2 && this.esVisible(f.equipo, g))
+      f.enemigosCerca = this.formaciones.filter(g => g.viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g.anchura() / 2) ** 2 && this.esVisible(f.equipo, g) && (!this.mapa.fortaleza || this.alcanzable(f, g)))
         .sort((a, b) => dist2(a.centro, f.centro) - dist2(b.centro, f.centro));
       f.enCombate = this.t - f.ultimoDanio < 3 || f.enemigosCerca.some(g => dist2(g.centro, f.centro) < (6 + f.anchura() / 2 + g.anchura() / 2) ** 2);
     }
@@ -240,6 +256,7 @@ export class Mundo {
 
   // decide la intención de la formación (comportamiento automático según postura)
   pensarFormacion(f, dt) {
+    if (f.fija) return;
     if (f.orden && f.orden.tipo === 'atacar' && !f.orden.objetivo.viva) { f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; this.siguienteOrden(f); }
     if (f.orden && f.orden.tipo === 'atacar' && !this.esVisible(f.equipo, f.orden.objetivo) && !f.orden.auto) {
       // se ha perdido de vista: seguir a su última posición conocida
@@ -257,12 +274,22 @@ export class Mundo {
   }
 
   moverFormacion(f, dt) {
+    if (f.fija) { f.movimiento = false; return; }
     const o = f.orden;
     let vel = f.s.vel * f.mods.vel * f.velMult * (f.lentoHasta > this.t ? 0.4 : 1);
     let destino = null;
     if (o && o.tipo === 'mover') {
       if (o.ruta && o.ruta.length) destino = o.ruta[0];
       else { if (o.dir != null) f.dirObjetivo = o.dir; f.puesto = { x: f.pos.x, z: f.pos.z, dir: f.dirObjetivo }; this.siguienteOrden(f); }
+    } else if (o && o.tipo === 'asedio') {
+      if (o.est.roto) { f.puesto = { x: f.centro.x, z: f.centro.z, dir: f.dir }; f.pos = { ...f.centro }; this.siguienteOrden(f); }
+      else {
+        const alc = this.alcanceAsedio(f), d = this.distEstructura(o.est, f.centro.x, f.centro.z);
+        if (d > alc) {
+          if (this.t - o.tRuta > 1.5) { const p = this.puntoAsedio(f, o.est); o.ruta = buscarRuta(this.mapa, f.pos.x, f.pos.z, p.x, p.z); o.tRuta = this.t; }
+          destino = o.ruta && o.ruta[0];
+        } else { f.pos = { ...f.centro }; f.dirObjetivo = ang(o.est.x - f.centro.x, o.est.z - f.centro.z); }
+      }
     } else if (o && o.tipo === 'atacar') {
       const obj = o.objetivo, oc = obj.centro;
       const d = Math.sqrt(dist2(oc, f.centro));
@@ -323,7 +350,8 @@ export class Mundo {
     m.reobj -= dt;
     if (m.objetivo && (!m.objetivo.vivo)) m.objetivo = null;
     const o = f.orden;
-    const combate = (o && o.tipo === 'atacar') || f.enemigosCerca.length > 0;
+    if (f.fija) return this.actuarFijo(m, dt);
+    const combate = ((o && o.tipo === 'atacar') || f.enemigosCerca.length > 0) && !(o && o.tipo === 'asedio' && s.tipo !== 'cac');
     if (combate && (m.reobj <= 0 || !m.objetivo)) {
       m.reobj = 0.6 + this.rand() * 0.5;
       m.objetivo = this.elegirObjetivo(m);
@@ -407,6 +435,32 @@ export class Mundo {
     m.px = m.x; m.pz = m.z;
   }
 
+  // Arquero sobre la muralla: no se mueve; dispara a lo que tenga a tiro
+  actuarFijo(m, dt) {
+    const f = m.f, s = f.s;
+    m.y = f.yFija; m.rapidez = 0;
+    if (m.objetivo && !m.objetivo.vivo) m.objetivo = null;
+    if ((m.reobj -= dt) <= 0 || !m.objetivo) { m.reobj = 0.6 + this.rand() * 0.5; m.objetivo = this.elegirObjetivo(m); }
+    const obj = m.objetivo;
+    if (obj) {
+      const d = Math.sqrt(dist2(m, obj));
+      m.ang = lerpAng(m.ang, ang(obj.x - m.x, obj.z - m.z), Math.min(1, dt * 8));
+      if (d <= s.alc * 1.2 && m.cd <= 0) { this.disparar(m, obj); m.cd = s.cad * (0.9 + this.rand() * 0.2); m.golpe = 1; }
+    } else m.ang = lerpAng(m.ang, f.dir, Math.min(1, dt * 4));
+  }
+
+  // ---- asedio: alcance y punto desde el que golpear o batir una estructura ----
+  distEstructura(e, x, z) { const F = this.mapa.fortaleza; return F ? distEst(e, x, z, F) : Infinity; }
+  alcanceAsedio(f) { return f.esDistancia ? f.s.alc * 0.85 : 2.2 + f.anchura() / 2; }
+  puntoAsedio(f, e) {
+    // punto de la estructura más cercano a la formación y, desde él, hacia fuera lo justo para golpear (o disparar)
+    const c = f.centro, d = this.distEstructura(e, c.x, c.z) || 1;
+    const lejos = f.esDistancia ? f.s.alc * 0.7 : 1.4;
+    const tx = e.x, tz = e.z, dx = c.x - tx, dz = c.z - tz, l = Math.hypot(dx, dz) || 1;
+    const k = Math.max(0, (l - d) + lejos) / l; // del centro de la estructura a su superficie, y un poco más
+    return this.mapa.puntoLibre(tx + dx * k, tz + dz * k);
+  }
+
   // Puestos de la formación siempre en terreno transitable (si no, el soldado se quedaba clavado contra la roca)
   slotsAccesibles(f) {
     const sl = f.slots();
@@ -443,6 +497,7 @@ export class Mundo {
     this.rejilla.cerca(m.x, m.z, Math.min(r, 30), e => {
       if (e.f.equipo === f.equipo || !e.vivo) return;
       if (!this.esVisible(f.equipo, e.f)) return;
+      if (e.f.fija && s.tipo === 'cac') return;
       let d = dist2(m, e);
       if (s.minAlc && d < s.minAlc * s.minAlc) return;
       if (pref && e.f !== pref) d *= s.tipo === 'cac' ? 2.2 : 4;
@@ -461,7 +516,7 @@ export class Mundo {
         if (mejor) break;
       }
     }
-    if (!mejor && pref && pref.viva && s.tipo === 'cac') {
+    if (!mejor && pref && pref.viva && s.tipo === 'cac' && !pref.fija) {
       for (const e of pref.miembros) if (e.vivo) { const d = dist2(m, e); if (d < md) { md = d; mejor = e; } }
     }
     return mejor;
@@ -600,7 +655,7 @@ export class Mundo {
           if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1; e.x += (e.x - p.x1) / l * 0.8; e.z += (e.z - p.z1) / l * 0.8; }
         });
         this.derribarCasas(p.x1, p.z1, p.area * 1.3);
-        this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza });
+        this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza, equipo: p.equipo, danio: p.danio });
       }
       if (p.tipo === 'flecha') this.emit('impacto', { x: p.x1, z: p.z1, acierto: !!p.obj });
     }
@@ -615,7 +670,7 @@ export class Mundo {
     if (atacante && atacante.f) { f.ultimoAtacante = atacante.f; atacante.f.ultimoDisparo = Math.max(atacante.f.ultimoDisparo || -99, this.t - 1.5); }
     this.emit('danio', { obj, d, atacante });
     // respuesta: si está quieto sin orden y le atacan, se defiende
-    if (!f.orden && atacante && atacante.f && atacante.f.viva && f.postura !== 'mantener' && !f.esGeneral) {
+    if (!f.orden && atacante && atacante.f && atacante.f.viva && f.postura !== 'mantener' && !f.esGeneral && !f.fija && this.alcanzable(f, atacante.f)) {
       if (!f.enemigosCerca.includes(atacante.f)) f.enemigosCerca.push(atacante.f);
       this.visibles[f.equipo].add(atacante.f.id);
     }

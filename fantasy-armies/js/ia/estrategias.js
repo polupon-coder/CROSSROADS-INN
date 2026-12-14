@@ -117,108 +117,6 @@ export class EstrategiaAniquilacion {
 
 // ================= CAPTURA DE BANDERA =================
 // Reparte el ejército en defensa, incursión, escolta, recuperación y ataque.
-export class EstrategiaBandera extends EstrategiaAniquilacion {
-  constructor(ia, modo) { super(ia); this.modo = modo; this.roles = new Map(); this.rutas = new Map(); }
-  asignarRoles() {
-    const tropas = this.ia.tropas;
-    for (const f of [...this.roles.keys()]) if (!f.viva) this.roles.delete(f);
-    const cuenta = r => [...this.roles.values()].filter(x => x === r).length;
-    for (const f of tropas) {
-      if (this.roles.has(f)) continue;
-      let r;
-      if (f.cat === 'caballeria') r = 'incursion';
-      else if (f.cat === 'artilleria' || f.cat === 'colosos' || f.cat === 'lanceros') r = 'defensa';
-      else if (f.cat === 'arqueros') r = cuenta('defensa') < 3 ? 'defensa' : 'ataque';
-      else if (f.cat === 'arcanistas') r = cuenta('escolta') < 1 ? 'escolta' : 'ataque';
-      else r = cuenta('incursion') < 1 ? 'incursion' : cuenta('escolta') < 1 ? 'escolta' : 'ataque';
-      this.roles.set(f, r);
-    }
-    // si no queda nadie para incursiones, se reasigna el más rápido
-    if (!cuenta('incursion')) {
-      const libres = tropas.filter(f => this.modo.sistemas.portadores.puedePortar(f)).sort((a, b) => b.s.vel - a.s.vel);
-      if (libres[0]) this.roles.set(libres[0], 'incursion');
-    }
-  }
-  pensar() {
-    const ia = this.ia, m = ia.mundo, e = ia.equipo;
-    this.asignarRoles();
-    const fs = this.modo.sistemas.banderas, bs = this.modo.sistemas.bases;
-    const mia = fs.bandera(e), suya = fs.bandera(ia.rival), base = bs.base(e), baseR = bs.base(ia.rival);
-    const enem = ia.enemigas;
-    const tropas = ia.tropas;
-    const dirEnemigo = Math.atan2(baseR.x - base.x, baseR.z - base.z);
-    const hechos = new Set();
-
-    // 1) Portador propio: volver a casa con escolta
-    if (suya.estado === 'portada' && suya.portador.f.equipo === e) {
-      const pf = suya.portador.f; hechos.add(pf);
-      ia.mover(pf, base.x, base.z);
-      for (const f of tropas) if (this.roles.get(f) === 'escolta' || (this.roles.get(f) === 'incursion' && f !== pf)) {
-        hechos.add(f);
-        const amenaza = enem.find(g => ia.dist(g.centro, pf.centro) < 20);
-        if (amenaza) ia.atacar(f, amenaza); else ia.mover(f, pf.centro.x + Math.sin(f.id) * 6, pf.centro.z + Math.cos(f.id) * 6);
-      }
-    }
-    // 2) Nuestra bandera robada o caída: recuperarla
-    if (mia.estado === 'portada') {
-      const ladron = mia.portador.f;
-      const cazadores = tropas.filter(f => !hechos.has(f) && (this.roles.get(f) !== 'defensa' || ia.dist(f.centro, ladron.centro) < 45))
-        .sort((a, b) => ia.dist(a.centro, ladron.centro) / a.s.vel - ia.dist(b.centro, ladron.centro) / b.s.vel).slice(0, 3);
-      for (const f of cazadores) { ia.atacar(f, ladron); hechos.add(f); }
-    } else if (mia.estado === 'caida') {
-      const f = tropas.filter(f => !hechos.has(f)).sort((a, b) => ia.dist(a.centro, mia) - ia.dist(b.centro, mia))[0];
-      if (f) { ia.mover(f, mia.x, mia.z); hechos.add(f); }
-    }
-    // 3) Incursión: ir a por la bandera enemiga por una ruta lateral
-    for (const f of tropas) {
-      if (hechos.has(f) || this.roles.get(f) !== 'incursion') continue;
-      hechos.add(f);
-      const obj = suya.estado === 'portada' ? null : suya;
-      if (!obj) continue;
-      const bloqueo = enem.find(g => ia.dist(g.centro, f.centro) < 10 + g.anchura() / 2);
-      if (bloqueo && f.enCombate) { ia.atacar(f, bloqueo); continue; }
-      if (!this.rutas.has(f)) {
-        const lado = (f.id % 2 ? 1 : -1), rx = Math.cos(dirEnemigo), rz = -Math.sin(dirEnemigo);
-        const mx = (base.x + baseR.x) / 2, mz = (base.z + baseR.z) / 2;
-        const p = m.mapa.puntoLibre(mx + rx * lado * m.mapa.ancho * 0.32, mz + rz * lado * m.mapa.ancho * 0.32);
-        this.rutas.set(f, { p, hecho: false });
-      }
-      const r = this.rutas.get(f);
-      if (!r.hecho && ia.dist(f.centro, r.p) < 12) r.hecho = true;
-      if (!r.hecho && ia.dist(f.centro, obj) > ia.dist(r.p, obj)) ia.mover(f, r.p.x, r.p.z);
-      else ia.mover(f, obj.x, obj.z);
-    }
-    // 4) Defensa alrededor de la bandera propia
-    const def = tropas.filter(f => !hechos.has(f) && this.roles.get(f) === 'defensa');
-    if (def.length) {
-      const frente = { x: mia.base.x + Math.sin(dirEnemigo) * 16, z: mia.base.z + Math.cos(dirEnemigo) * 16 };
-      const cercaBase = enem.filter(g => ia.dist(g.centro, mia.base) < 50);
-      this.linea(def, frente, dirEnemigo, cercaBase, { radio: 40 });
-      def.forEach(f => hechos.add(f));
-    }
-    // 5) Escolta sin portador: acompañar a la incursión
-    const inc = tropas.filter(f => this.roles.get(f) === 'incursion');
-    for (const f of tropas) {
-      if (hechos.has(f) || this.roles.get(f) !== 'escolta') continue;
-      hechos.add(f);
-      const guia = inc[0];
-      const amenaza = enem.find(g => ia.dist(g.centro, f.centro) < 25);
-      if (amenaza) ia.atacar(f, amenaza);
-      else if (guia) ia.mover(f, guia.centro.x, guia.centro.z);
-    }
-    // 6) Ataque: controlar el centro del mapa y frenar al enemigo
-    const resto = tropas.filter(f => !hechos.has(f));
-    if (resto.length) {
-      const medio = { x: (base.x + baseR.x) / 2, z: (base.z + baseR.z) / 2 };
-      const yo = ia.centroide(resto);
-      const destino = { x: yo.x + (medio.x - yo.x) * 0.8, z: yo.z + (medio.z - yo.z) * 0.8 };
-      this.linea(resto, enem.length ? { x: (destino.x + medio.x) / 2, z: (destino.z + medio.z) / 2 } : medio, dirEnemigo, enem, {});
-    }
-  }
-}
-
-// ================= ASESINATO DEL GENERAL =================
-// Protege al general propio con una guardia y busca ocasiones de matar al general rival.
 export class EstrategiaGeneral extends EstrategiaAniquilacion {
   constructor(ia, modo) { super(ia); this.modo = modo; }
   pensar() {
@@ -289,5 +187,58 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
       const p = m.mapa.puntoLibre(g.pos.x + Math.sin(dir) * 8 + Math.cos(dir) * lado, g.pos.z + Math.cos(dir) * 8 - Math.sin(dir) * lado);
       ia.mover(f, p.x, p.z, dir);
     });
+  }
+}
+
+// ================= ASALTO A LA FORTALEZA (la IA defiende) =================
+// Los tiradores se colocan tras la muralla por donde llega el enemigo; el cuerpo a cuerpo espera tras la
+// puerta y corre a tapar cualquier puerta derribada o brecha; quien entra en el recinto es atacado por todos.
+// La guarnición nunca sale a campo abierto.
+export class EstrategiaFortaleza extends EstrategiaAniquilacion {
+  constructor(ia, modo) { super(ia); this.modo = modo; this.sinGemas = true; }
+  pensar() {
+    const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F, I = F.interior;
+    const tropas = ia.tropas.filter(f => !f.fija);
+    if (!tropas.length) return;
+    const enem = ia.enemigas, dentro = enem.filter(g => fs.dentro(g.centro.x, g.centro.z));
+    const cx = I.x + I.w / 2, cz = I.z + I.h / 2;
+    const haciaDentro = (x, z, d) => { const dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz) || 1; return M.puntoLibre(x + dx / l * d, z + dz / l * d); };
+    // aberturas: puertas derribadas y brechas (las que dan al campo)
+    const abiertas = fs.aberturas().filter(e => !(e.tipo === 'muro' && e.z < cz && Math.abs(e.z2 - e.z1) < 1)); // el muro norte da al acantilado
+    const principal = F.puertas.find(p => p.principal) || F.puertas[0];
+    const foco = enem.length ? ia.centroide(enem) : { x: principal.x, z: principal.z + 20 };
+    // tramo de muralla más cercano al enemigo: allí se ponen los tiradores
+    const cerca = F.muros.filter(e => !(Math.abs(e.z2 - e.z1) < 1 && e.z < cz)).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z))[0] || principal;
+    const tiradores = tropas.filter(f => f.esDistancia), choque = tropas.filter(f => !f.esDistancia);
+    const dirA = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
+    // 1) enemigos dentro: todo el cuerpo a cuerpo a por ellos; los tiradores disparan desde donde estén
+    if (dentro.length) {
+      for (const f of choque) { const g = ia.mejorObjetivo(f, dentro); if (g) ia.atacar(f, g); }
+      for (const f of tiradores) { const g = ia.mejorObjetivo(f, dentro); if (g && ia.dist(g.centro, f.centro) < f.s.alc) ia.atacar(f, g); else this.aSuPuesto(f, cerca, haciaDentro, foco, dirA); }
+      return;
+    }
+    // 2) tapar las aberturas (la más amenazada primero) con el cuerpo a cuerpo; si no hay, esperar tras la puerta principal
+    const objetivos = abiertas.length ? abiertas.sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z)) : [principal];
+    choque.forEach((f, k) => {
+      const e = objetivos[k % Math.min(objetivos.length, Math.max(1, Math.ceil(choque.length / 2)))];
+      const p = haciaDentro(e.x, e.z, abiertas.length ? 4 + (k >> 1) * 3 : 9 + (k >> 1) * 4);
+      const lado = (k % 2 ? 1 : -1) * (f.anchura() / 2 + 3), dir = dirA(p, foco);
+      const q = M.puntoLibre(p.x + Math.cos(dir) * lado, p.z - Math.sin(dir) * lado);
+      // enemigos al alcance desde dentro (en la brecha): atacarlos
+      const g = enem.find(x => m.alcanzable(f, x) && ia.dist(x.centro, q) < 14);
+      if (g) ia.atacar(f, g); else ia.mover(f, q.x, q.z, dir);
+    });
+    for (const f of tiradores) this.aSuPuesto(f, cerca, haciaDentro, foco, dirA);
+  }
+  // tiradores: tras el tramo de muralla más amenazado, repartidos a lo largo, disparando por encima
+  aSuPuesto(f, tramo, haciaDentro, foco, dirA) {
+    const ia = this.ia, tir = ia.tropas.filter(g => g.esDistancia && !g.fija), k = tir.indexOf(f), n = tir.length;
+    const atras = f.cat === 'artilleria' ? 16 : f.cat === 'arcanistas' ? 9 : 6;
+    const base = haciaDentro(tramo.x, tramo.z, atras), horiz = tramo.x1 !== undefined ? Math.abs(tramo.z2 - tramo.z1) < Math.abs(tramo.x2 - tramo.x1) : true;
+    const off = (k - (n - 1) / 2) * 7;
+    const p = ia.mundo.mapa.puntoLibre(base.x + (horiz ? off : 0), base.z + (horiz ? 0 : off));
+    const g = ia.enemigas.filter(x => ia.dist(x.centro, f.centro) < f.s.alc).sort((a, b) => ia.dist(a.centro, f.centro) - ia.dist(b.centro, f.centro))[0];
+    if (g && ia.dist(p, f.centro) < 8) { ia.atacar(f, g); return; }
+    ia.mover(f, p.x, p.z, dirA(p, foco));
   }
 }

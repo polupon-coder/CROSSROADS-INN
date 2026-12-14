@@ -2,7 +2,7 @@
 // El anfitrión simula la batalla y envía instantáneas del estado ~10 veces por segundo;
 // el invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
 const FORMAS = ['linea', 'bloque', 'columna', 'dispersa'], POSTURAS = ['agresiva', 'defensiva', 'mantener'], ORDENES = ['mover', 'atacar'];
-const PROY = ['flecha', 'magia', 'bala', 'cura'], ESTADOS_B = ['base', 'portada', 'caida'];
+const PROY = ['flecha', 'magia', 'bala', 'cura'];
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
 function indices(mundo) {
@@ -43,7 +43,6 @@ export function grabarEventos(mundo, buffer) {
   mundo.on('formacionDestruida', d => buffer.push(['formacionDestruida', { fi: fi.get(d.f) }]));
   mundo.on('generalAtacado', d => buffer.push(['generalAtacado', { fi: fi.get(d.f) }]));
   mundo.on('habilidadActivada', d => buffer.push(['habilidadActivada', { fi: fi.get(d.f) }]));
-  mundo.on('bandera', d => buffer.push(['bandera', { tipo: d.tipo, be: d.bandera.equipo, equipo: d.equipo, motivo: d.motivo }]));
 }
 function reproducirEventos(mundo, eventos, modo) {
   const { sol } = indices(mundo), F = mundo.formaciones;
@@ -57,7 +56,6 @@ function reproducirEventos(mundo, eventos, modo) {
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });
     else if (tipo === 'golpe' && sol[d.si]) mundo.emit('golpe', { m: sol[d.si] });
     else if (['formacionDestruida', 'generalAtacado', 'habilidadActivada'].includes(tipo) && F[d.fi]) mundo.emit(tipo, { f: F[d.fi] });
-    else if (tipo === 'bandera' && modo.sistemas.banderas) mundo.emit('bandera', { tipo: d.tipo, bandera: modo.sistemas.banderas.bandera(d.be), equipo: d.equipo, motivo: d.motivo });
   }
 }
 
@@ -77,7 +75,6 @@ export function instantanea(partida, extra) {
   const est = { t: 'est', T: r2(m.t), fase: partida.fase, f, s, pr, vis, bj: m.bajas, fin: m.terminado || null, ...extra };
   if (m.gemas) { est.ge = m.gemas.map(g => g.cogida ? 1 : 0); est.inv = m.inventario; }
   if (m.recargaEsp) est.re = m.recargaEsp;
-  if (modo.sistemas.banderas) est.b = modo.sistemas.banderas.banderas.map(b => [ESTADOS_B.indexOf(b.estado), r1(b.x), r1(b.z), r1(b.tCaida), b.portador ? si.get(b.portador) : -1]);
   if (modo.sistemas.generales) est.g = modo.sistemas.generales.generales.map(g => g ? [r1(g.habilidad.listaEn), r1(g.habilidad.activaHasta)] : null);
   if (modo.sistemas.generales) est.gm = modo.sistemas.generales.muertes;
   return est;
@@ -109,9 +106,6 @@ export function aplicarInstantanea(partida, est) {
   if (est.ge && m.gemas) { est.ge.forEach((c, k) => { if (m.gemas[k]) m.gemas[k].cogida = !!c; }); m.inventario = est.inv; }
   m.proyectiles = est.pr.map(p => ({ tipo: PROY[p[0]], x0: p[1], z0: p[2], y0: p[3], x1: p[4], z1: p[5], y1: p[6], t: p[7], dur: p[8], arco: p[9], raza: p[10] }));
   m.visibles[1] = new Set(est.vis.map(i => m.formaciones[i] && m.formaciones[i].id));
-  if (est.b && modo.sistemas.banderas) est.b.forEach((d, e) => {
-    const b = modo.sistemas.banderas.bandera(e); b.estado = ESTADOS_B[d[0]]; b.x = d[1]; b.z = d[2]; b.tCaida = d[3]; b.portador = d[4] >= 0 ? sol[d[4]] : null;
-  });
   if (est.g && modo.sistemas.generales) est.g.forEach((d, e) => { const g = modo.sistemas.generales.general(e); if (g && d) { g.habilidad.listaEn = d[0]; g.habilidad.activaHasta = d[1]; } });
   if (est.gm && modo.sistemas.generales) modo.sistemas.generales.muertes = est.gm;
   if (partida.vcs) partida.vcs.restanteRemoto = est.dur ? Math.max(0, est.dur - est.T) : Infinity;

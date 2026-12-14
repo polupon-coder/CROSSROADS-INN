@@ -6,6 +6,7 @@ import { Mapa } from './mapa.js';
 import { MODOS } from './modos/registro.js';
 import { DIFICULTADES } from './datos.js';
 import { ejercitoRival } from './ia/ejercitoIA.js';
+import { NIVELES_ASALTO } from './modos/AsaltoFortaleza.js';
 import { subirMapasPropios } from './nube.js';
 setTimeout(subirMapasPropios, 1500);
 
@@ -35,7 +36,10 @@ async function iniciar(cfg) {
     let ejercitos, despliegues;
     if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
     else if (tipo === 'anfitrion' || tipo === 'invitado') ejercitos = cfg.ejercitos;
-    else { // rival de la IA: ejército y despliegue variados según raza, mapa y dificultad
+    else if (M.asalto) { // asalto: la guarnición depende de la dificultad; se despliega dentro de la fortaleza
+      const nivel = NIVELES_ASALTO[dif.id] || NIVELES_ASALTO.normal;
+      ejercitos = [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), nivel.defensa, true)];
+    } else { // rival de la IA: ejército y despliegue variados según raza, mapa y dificultad
       const r = ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza: cfg.razas[1], dificultad: dif.id, mapa, presupuesto: Math.round(cfg.presupuesto * dif.presupuesto), rival: cfg.ejercito });
       ejercitos = [cfg.ejercito, r.ejercito]; despliegues = [null, r.despliegue];
     }

@@ -817,3 +817,11 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .panel-sel { background: none !important; border: none !important; box-shadow: none !important; }
 .estrella-tropa { color: var(--oro, #e8b84a); text-shadow: 0 0 6px rgba(232, 184, 74, 0.6); }
 .fila-tropa:has(.estrella-tropa) { box-shadow: inset 0 0 0 1px rgba(232, 184, 74, 0.55); }
+/* asalto: vida de murallas, torres y puertas; toma de la plaza */
+.barra-piedra { position: absolute; left: 0; top: 0; width: 64px; height: 7px; margin: -4px 0 0 -32px; background: rgba(20,14,9,.85); border: 1px solid var(--borde, #5a4a37); border-radius: 2px; pointer-events: none; }
+.barra-piedra i { display: block; height: 100%; background: #cfc4ae; transition: width .15s; }
+.barra-piedra.puerta i { background: var(--oro, #d9b26a); }
+.barra-piedra.golpe { border-color: #fff3d0; }
+.etiqueta-plaza { position: absolute; left: 0; top: 0; width: 90px; height: 9px; margin: -5px 0 0 -45px; background: rgba(20,14,9,.85); border: 1px solid var(--oro, #d9b26a); border-radius: 2px; pointer-events: none; }
+.etiqueta-plaza i { display: block; height: 100%; background: var(--oro, #d9b26a); }
+.etiqueta-plaza.disputa i { background: #c0503a; }

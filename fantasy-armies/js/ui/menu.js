@@ -2,6 +2,7 @@
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, OBJETO, stats, modeloDe, REGLAS_TERRENO } from '../datos.js';
 import { MODOS } from '../modos/registro.js';
+import { PUNTOS_ASALTO } from '../modos/AsaltoFortaleza.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
 import { Mapa } from '../mapa.js';
@@ -33,6 +34,7 @@ export class Menu {
     if (this.cfg.tipo === 'local') this.cfg.tipo = 'ia'; // opción retirada: dos jugadores en el mismo dispositivo
     if (!PRESUPUESTOS.includes(this.cfg.presupuesto)) this.cfg.presupuesto = 100;
     if (!DURACIONES.some(d => d.s === this.cfg.duracion)) this.cfg.duracion = 600;
+    if (!MODOS.clase(this.cfg.modo)) this.cfg.modo = 'TOTAL_ANNIHILATION'; // modo retirado (captura de bandera)
     this.mapas = [];
   }
   guardar() { try { localStorage.setItem('fa_config', JSON.stringify(this.cfg)); } catch (e) {} }
@@ -140,13 +142,12 @@ export class Menu {
       h('tr', {}, h('td', {}, 'Categorías de unidades'), ...M.map(m => h('td', {}, m.categorias))),
       h('tr', {}, h('td', {}, 'Presupuesto base'), ...M.map(() => h('td', {}, '100'))),
       h('tr', {}, h('td', {}, 'General'), ...M.map(m => h('td', {}, m.usaGeneral ? 'Sí' : 'No'))),
-      h('tr', {}, h('td', {}, 'Bandera'), ...M.map(m => h('td', {}, m.usaBandera ? 'Sí' : 'No'))),
-      h('tr', {}, h('td', {}, 'Base estratégica'), ...M.map(m => h('td', {}, m.usaBase ? 'Sí' : 'No'))),
+      h('tr', {}, h('td', {}, 'Fortaleza'), ...M.map(m => h('td', {}, m.asalto ? 'Sí' : 'No'))),
       h('tr', {}, h('td', {}, 'Duración máxima'), ...M.map(() => h('td', {}, '10 min'))));
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, 'Modo de juego'),
-      ...MODOS.lista().map(M => h('div', { class: 'opcion-central' },
+      ...MODOS.lista().filter(M => !M.soloBots || this.cfg.tipo === 'ia').map(M => h('div', { class: 'opcion-central' },
         h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); this.elegirEjercitos(); } }, M.nombre)))));
   }
 
@@ -171,16 +172,19 @@ export class Menu {
     this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo(), () => this.elegirEscenario()), h('div', { class: 'centrado' },
       h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0), gen(this.cfg.razas[0]),
       t === 'anfitrion' ? null : [
-        h('h3', { class: 'subtitulo' }, t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
+        h('h3', { class: 'subtitulo' }, M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1), gen(this.cfg.razas[1])],
       h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente'))));
   }
 
   // ---------------- 4–7. escenario y opciones ----------------
   async elegirEscenario() {
     await this.cargarMapas();
+    const asalto = MODOS.clase(this.cfg.modo).asalto;
+    // en el asalto, el escenario es la fortaleza de la raza elegida; en el resto, los mapas de batalla
+    this.mapas = this.mapas.filter(m => asalto ? m.modo === 'ASALTO' && m.raza === this.cfg.razas[1] : !m.modo);
     if (!this.mapas.some(m => m.id === this.cfg.mapa)) this.cfg.mapa = this.mapas[0] && this.mapas[0].id;
     // cada raza tiene su territorio: se propone el de tu ejército (puedes elegir otro)
-    const deRaza = this.mapas.find(m => m.raza === this.cfg.razas[0]);
+    const deRaza = !asalto && this.mapas.find(m => m.raza === this.cfg.razas[0]);
     if (deRaza && this.cfg.razaMapa !== this.cfg.razas[0]) { this.cfg.mapa = deRaza.id; this.cfg.razaMapa = this.cfg.razas[0]; this.guardar(); }
     const vista = h('canvas', { class: 'vista-mapa', width: 720, height: 520 });
     const desc = h('p', { class: 'desc-mapa' });
@@ -201,7 +205,7 @@ export class Menu {
       h('div', { class: 'centrado opciones-juego' },
         h('div', { class: 'opcion' }, h('label', {}, 'Escenario'), mapas), h('div', { class: 'marco-mapa' }, vista),
         this.cfg.tipo === 'ia' ? selector('Dificultad del bot', DIFICULTADES.map(d => [d.id, d.nombre]), 'dificultad') : null,
-        selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
+        asalto ? null : selector('Presupuesto de tropas', PRESUPUESTOS.map(p => [p, p + ' puntos']), 'presupuesto'),
         selector('Duración máxima', DURACIONES.map(d => [d.s, d.t]), 'duracion'),
         h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.componer() }, 'Siguiente'))));
     pintarVista();
@@ -210,7 +214,7 @@ export class Menu {
   // ---------------- 8. composición ----------------
   componer(j = 0, opciones = {}) {
     const M = MODOS.clase(this.cfg.modo);
-    const raza = this.cfg.razas[j], pres = this.cfg.presupuesto;
+    const raza = this.cfg.razas[j], pres = M.asalto ? PUNTOS_ASALTO : this.cfg.presupuesto;
     const clave = j === 0 ? 'ejercito' : 'ejercito2';
     // al empezar a elegir, todo a 0
     if (!this.cfg[clave] || opciones.nuevo || !opciones.conservar) this.cfg[clave] = [];
@@ -263,7 +267,7 @@ export class Menu {
     const titulo = tipo === 'local' ? `Composición · Jugador ${j + 1}` : 'Composición del ejército';
     this.pantalla(this.cabecera(3, titulo, atras, () => sig()),
       h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, RAZA[raza].nombre + ' · ' + M.nombre), barra, txt),
-        h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Completar'),
+        h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(M.plantillaAtacante || M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Completar'),
         btnSig),
       general, lista);
     refrescar();
@@ -413,5 +417,21 @@ export function dibujarMapa(lienzo, m) {
     const P = (a, b) => { const px = Math.min(a * paso, m.ancho), pz = Math.min(b * paso, m.alto); return [px, alt(px, pz), pz]; };
     const A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1);
     if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
+  }
+  const F = m.fortaleza;
+  if (F) {
+    const piedra = '#cfc4ae', sombra = 'rgba(0,0,0,0.45)';
+    x.lineCap = 'butt';
+    for (const [col, dx] of [[sombra, 1.2], [piedra, 0]]) {
+      x.strokeStyle = col; x.lineWidth = F.grosor * esc;
+      for (const e of F.muros) { x.beginPath(); x.moveTo((e.x1 + dx) * esc, (e.z1 + dx) * esc); x.lineTo((e.x2 + dx) * esc, (e.z2 + dx) * esc); x.stroke(); }
+      x.fillStyle = col;
+      for (const t of F.torres) { x.beginPath(); x.arc((t.x + dx) * esc, (t.z + dx) * esc, t.r * esc, 0, Math.PI * 2); x.fill(); }
+      const H = F.homenaje; x.fillRect((H.x - H.w / 2 + dx) * esc, (H.z - H.d / 2 + dx) * esc, H.w * esc, H.d * esc);
+    }
+    x.fillStyle = '#6b4a2a';
+    for (const p of F.puertas) { const w = p.ancho * esc, g = F.grosor * esc * 1.1; p.eje === 'x' ? x.fillRect(p.x * esc - w / 2, p.z * esc - g / 2, w, g) : x.fillRect(p.x * esc - g / 2, p.z * esc - w / 2, g, w); }
+    x.strokeStyle = '#d9b26a'; x.lineWidth = 2 * k; x.setLineDash([5 * k, 4 * k]);
+    x.beginPath(); x.arc(F.plaza.x * esc, F.plaza.z * esc, F.plaza.r * esc, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
   }
 }

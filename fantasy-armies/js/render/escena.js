@@ -168,6 +168,10 @@ export class Escena {
     return { x: (tmpP.x + 1) / 2 * w, y: (1 - tmpP.y) / 2 * h, visible: tmpP.z < 1 && tmpP.z > -1 };
   }
   // Punto del terreno bajo el ratón.
+  rayo(px, py) { // rayo de la cámara por un punto de la pantalla
+    const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight;
+    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara); return r.ray;
+  }
   rayoTerreno(px, py) {
     const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara);

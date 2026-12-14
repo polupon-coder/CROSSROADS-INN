@@ -13,7 +13,9 @@ import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, march
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO } from '../datos.js';
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
-import { TIEMPO_RETORNO } from '../modos/sistemasBandera.js';
+import { VistaFortaleza } from '../render/fortaleza.js';
+import { distEstructura } from '../fortaleza.js';
+import { TIEMPO_TOMA } from '../modos/sistemasFortaleza.js';
 import { GEMA, GEMAS, usarGema, claseGema, motivoGemaInutil } from '../gemas.js';
 import { ESPECIAL, ESPECIALES, especialesDe, usarEspecial, motivoEspecialInutil } from '../especiales.js';
 import { codificarOrden, aplicarOrden, grabarEventos, instantanea, aplicarInstantanea, suavizar } from '../red/sincronia.js';
@@ -87,6 +89,7 @@ export class Batalla {
     this.clima = new Clima(this.escena, this.mundo.semilla); // hora del día y tiempo de esta batalla
     await this.escena.cargar();
     await this.escena.prepararTropas(this.mundo);
+    if (this.mapa.fortaleza) this.vistaFortaleza = new VistaFortaleza(this.escena, this.mundo);
     this.cam = new CamaraRTS(this.escena.camara, this.escena.lienzo, this.mapa);
     const zona = this.mapa.zonas.despliegue[this.equipo];
     // encuadre tipo diorama: casi todo el campo de batalla a la vista, algo desplazado hacia tu lado
@@ -199,6 +202,7 @@ export class Batalla {
     this.tLineas = (this.tLineas || 0) - dt;
     if (this.tLineas <= 0) { this.tLineas = 0.15; this.dibujarOrdenes(); }
     this.actualizarMarcasModo(dt);
+    if (this.vistaFortaleza) this.vistaFortaleza.actualizar(dt);
     if (this.partida.fase === 'despliegue') this.actualizarGuiaColocar();
     this.actualizarFlotantes(dt);
     this.actualizarEtiquetas();
@@ -375,11 +379,12 @@ export class Batalla {
       const lado = (r, txt, cls) => h('div', { class: 'lado ' + cls }, h('img', { src: ui(r.estandarte) }), h('span', {}, txt));
       if (est.valor) {
         mk.append(lado(r0, est.valor[A].toFixed(0), 'propio'), h('span', { class: 'vs' }, 'valor'), lado(r1, est.valor[B].toFixed(0), 'rival'));
-      } else if (est.banderas) {
-        const txt = b => b.estado === 'base' ? 'en base' : b.estado === 'portada' ? 'ROBADA' : `caída ${Math.ceil(TIEMPO_RETORNO - b.tCaida)}s`;
-        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.bandera) }), h('span', { class: est.banderas[A].estado !== 'base' ? 'alarma' : '' }, txt(est.banderas[A]))),
-          h('span', { class: 'vs' }, 'banderas'),
-          h('div', { class: 'lado rival' }, h('img', { src: ui(r1.bandera) }), h('span', { class: est.banderas[B].estado !== 'base' ? 'bien' : '' }, txt(est.banderas[B]))));
+      } else if (est.fortaleza) {
+        const F = est.fortaleza, pr = F.puertas.find(p => p.principal) || F.puertas[0];
+        const toma = Math.round(F.toma / F.total * 100);
+        mk.append(h('div', { class: 'lado propio' }, h('img', { src: ui(r0.estandarte) }), h('span', { class: toma ? 'bien' : '' }, `${tr('plaza')} ${toma}%`)),
+          h('span', { class: 'vs' }, tr('asalto')),
+          h('div', { class: 'lado rival' }, h('img', { src: ui(r1.estandarte) }), h('span', {}, `${tr('puerta')} ${pr.roto ? '†' : Math.ceil(pr.hp / pr.hpMax * 100) + '%'} · ${F.torres}/${F.nTorres}`)));
       } else if (est.generales) {
         const p = g => g && g.viva ? Math.round(g.fraccion * 100) + '%' : '†';
         const vis = est.generales[B] && m.esVisible(A, est.generales[B]);
@@ -577,7 +582,6 @@ export class Batalla {
       h('h3', {}, 'Despliegue inicial'),
       h('p', {}, 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona azul. Cambia formación y postura con los botones de abajo.'),
       M.usaGeneral ? h('p', { class: 'nota' }, '★ Protege a tu general: si muere, pierdes la partida.') : null,
-      M.usaBandera ? h('p', { class: 'nota' }, '⚑ Defiende tu bandera y lleva la enemiga hasta tu zona de entrega.') : null,
       this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2' : '¡A la batalla!'),
       this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que el rival termine su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
@@ -592,7 +596,7 @@ export class Batalla {
   iniciarTurnos() {
     this.porTurnos = this.tipo === 'ia' || this.tipo === 'local';
     if (!this.porTurnos) return;
-    for (const f of this.mundo.formaciones) if (!f.esGeneral) f.colocada = false; // el general ya está en su puesto
+    for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
     this.turnoDespl = 0;
     this.pilaColoc = [[], []];
     this.btnBatalla.disabled = true;
@@ -796,19 +800,17 @@ export class Batalla {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
     });
     m.on('habilidadActivada', ({ f }) => { this.aviso(`${f.equipo === this.equipo ? 'Tu general' : 'El general enemigo'} usa ${f.habilidad.nombre}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('especial'); });
-    m.on('bandera', ({ tipo, bandera, equipo, motivo }) => {
-      const mia = bandera.equipo === this.equipo;
-      const textos = {
-        robada: mia ? ['¡El enemigo ha robado tu bandera!', 'malo'] : ['¡Habéis robado la bandera enemiga! Llévala a tu base.', 'bueno'],
-        caida: mia ? ['Tu bandera ha caído al suelo. ¡Recupérala!', 'info'] : ['La bandera enemiga ha caído. Recógela antes de 20 s.', 'info'],
-        recuperada: mia ? ['Has recuperado tu bandera.', 'bueno'] : ['El enemigo ha recuperado su bandera.', 'malo'],
-        devuelta: [mia ? 'Tu bandera ha vuelto a la base.' : 'La bandera enemiga ha vuelto a su base.', 'info'],
-        capturada: [equipo === this.equipo ? '¡Bandera capturada!' : 'El enemigo ha capturado tu bandera.', equipo === this.equipo ? 'bueno' : 'malo'],
-      };
-      if (tipo === 'devuelta' && motivo === 'recuperada') return;
-      const [t, c] = textos[tipo] || ['', 'info'];
-      if (t) { this.aviso(t, c, 'bandera_captura'); sonido(c === 'malo' ? 'alerta' : 'bandera'); }
+    m.on('estructura', ({ e }) => {
+      const t = e.tipo === 'puerta' ? '¡Puerta derribada!' : e.tipo === 'torre' ? '¡Torre derribada!' : '¡Brecha en la muralla!';
+      this.aviso(t, 'bueno', 'ico_fortaleza'); sonido('explosion', vol(e.x, e.z)); sonido('caida', 1);
+      if (this.vistaFortaleza) this.vistaFortaleza.derribar(e);
     });
+    m.on('golpeEstructura', ({ s, e }) => {
+      if (this.vistaFortaleza) this.vistaFortaleza.golpe(e);
+      if (Math.random() < 0.35) { this.escena.chispas(s.x + Math.sin(s.ang) * 1.2, s.y + 1.2, s.z + Math.cos(s.ang) * 1.2, e.tipo === 'puerta' ? 0xb08a5a : 0xcfc4ae, 3, 3, 0.3, 0.4); sonido('golpe', vol(s.x, s.z) * 0.6); }
+    });
+    m.on('disparoTorre', ({ t }) => { if (Math.random() < 0.5) sonido('flecha', vol(t.x, t.z) * 0.6); });
+    m.on('plaza', () => { this.aviso('Tus tropas entran en la plaza del torreón', 'bueno', 'ico_fortaleza'); sonido('cuerno'); });
   }
 
   fin(r) {
@@ -998,7 +1000,24 @@ export class Batalla {
       return;
     }
     const p = this.escena.rayoTerreno(px, py); if (!p) return;
+    const est = this.partida.fase === 'batalla' && this.estructuraEn(px, py, p);
+    if (est) {
+      for (const f of sel) this.ordenar(f, { tipo: 'asedio', est }, encolar);
+      sonido('clic'); this.firmaSel = null; this.tLineas = 0;
+      return;
+    }
     this.ordenarDestinos(this.destinosGrupo(p), encolar);
+  }
+  // muralla, torre o puerta en pie bajo el cursor (se prueba también a media altura: el rayo choca con el suelo detrás)
+  estructuraEn(px, py, p) {
+    const F = this.mapa.fortaleza; if (!F) return null;
+    let mejor = null, md = 2.5;
+    const prueba = q => { for (const e of F.estructuras) { if (e.roto) continue; const d = distEstructura(e, q.x, q.z, F); if (d < md) { md = d; mejor = e; } } };
+    prueba(p);
+    // el rayo hasta el suelo pasa por encima de la muralla: se prueban puntos a lo largo del rayo a la altura de la piedra
+    const r = this.escena.rayo && this.escena.rayo(px, py);
+    if (r) for (let k = 0; k < 40 && !mejor; k++) { const t = k * 2.5, q = r.origin.clone().addScaledVector(r.direction, t); if (q.y < F.alto + 4 && q.y > 0) prueba({ x: q.x, z: q.z }); }
+    return mejor;
   }
 
   // Destinos para un grupo al hacer clic: en fila, mirando en la dirección del movimiento.
@@ -1142,6 +1161,10 @@ export class Batalla {
           g.add(this.escena.flechaSuelo(ptsC, esSel ? 0x8dff5a : 0x6fc94a, discontinua ? 1.1 : 1.6));
           g.add(this.escena.anilloSuelo(fin.x, fin.z, rA, esSel ? 0x8dff5a : 0x6fc94a));
           desde = fin;
+        } else if (ord.tipo === 'asedio' && !ord.est.roto) {
+          const ob = ord.est, dx = ob.x - desde.x, dz = ob.z - desde.z, L = Math.hypot(dx, dz) || 1, ro = Math.min(L - 1, distEstructura(ob, desde.x, desde.z, this.mapa.fortaleza) > 0 ? L - distEstructura(ob, desde.x, desde.z, this.mapa.fortaleza) + 1.5 : 3);
+          g.add(this.escena.flechaSuelo([desde, { x: ob.x - dx / L * ro, z: ob.z - dz / L * ro }], esSel ? 0xffa03a : 0xc9802f, discontinua ? 1.1 : 1.7));
+          desde = { x: ob.x - dx / L * ro, z: ob.z - dz / L * ro };
         } else if (ord.tipo === 'atacar' && ord.objetivo.viva) {
           const ob = ord.objetivo, ro = ob.anchura() / 2 + 2.2;
           const dx = ob.centro.x - desde.x, dz = ob.centro.z - desde.z, L = Math.hypot(dx, dz) || 1;
@@ -1201,8 +1224,6 @@ export class Batalla {
       const cnt = f.esGeneral ? '★' : f.nVivos;
       const ce = e.children[1]; if (ce.textContent != cnt) ce.textContent = cnt;
       e.children[2].firstChild.style.width = (f.fraccion * 100).toFixed(0) + '%';
-      const port = this.modoPortador && this.modoPortador(f);
-      e.classList.toggle('portador', !!port);
     }
     for (const [id, e] of this.etiquetas) if (!vistas.has(id)) { if (e.style.display !== 'none') e.style.display = 'none'; } else if (e.style.display === 'none') e.style.display = '';
   }
@@ -1447,45 +1468,37 @@ export class Batalla {
   construirMarcasModo() {
     const modo = this.partida.modo, E = this.escena, m = this.mundo;
     this.marcas = new THREE.Group(); E.escena.add(this.marcas);
-    if (modo.sistemas.bases) {
-      const bs = modo.sistemas.bases, fs = modo.sistemas.banderas;
-      this.spritesBandera = [];
-      for (const b of bs.bases) {
-        const col = this.colorDe(b.equipo) ? 0xff4a3d : 0x4aa3ff;
-        this.marcas.add(E.circuloSuelo(b.x, b.z, b.radioEntrega, col, 0.95));
-        this.marcas.add(E.circuloSuelo(b.x, b.z, b.radioEntrega - 0.6, col, 0.5));
-        const est = E.sprite(`ui/${RAZA[m.equipos[b.equipo].raza].estandarte}.webp`, 5, 3.4);
-        est.position.set(b.x + b.radioEntrega * 0.8, m.mapa.altura(b.x + b.radioEntrega * 0.8, b.z) - 0.2, b.z);
-        this.marcas.add(est);
-        const pedestal = E.sprite('ui/bandera_captura.webp', 2.2, 2.2);
-        pedestal.position.set(b.x, m.mapa.altura(b.x, b.z) - 0.1, b.z); this.marcas.add(pedestal);
-      }
-      for (const b of fs.banderas) {
-        const s = E.sprite(`ui/${RAZA[m.equipos[b.equipo].raza].bandera}.webp`, 3.2, 4.8);
-        this.marcas.add(s); this.spritesBandera.push(s);
-      }
-      this.modoPortador = f => fs.banderas.some(b => b.portador && b.portador.f === f);
-      // etiquetas de bandera
-      this.etiqBandera = fs.banderas.map(b => { const e = h('div', { class: 'etiqueta-bandera ' + (b.equipo === this.equipo ? 'propia' : 'enemiga') }); this.capaEtiquetas.append(e); return e; });
+    if (modo.sistemas.fortaleza) {
+      const F = this.mapa.fortaleza, P = F.plaza;
+      // plaza del torreón: aro dorado y un relleno que se enciende mientras la tomas
+      const y = m.mapa.alturaPaso(P.x, P.z) + 0.18;
+      const disco = (g, op) => { g.rotateX(-Math.PI / 2); const me = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: op, depthWrite: false, fog: false })); me.position.set(P.x, y, P.z); me.renderOrder = 4; this.marcas.add(me); return me; };
+      this.anilloPlaza = disco(new THREE.RingGeometry(P.r - 0.6, P.r, 64), 0.8);
+      this.rellenoPlaza = disco(new THREE.CircleGeometry(P.r - 0.6, 64), 0.1);
+      // barras de vida de murallas, torres y puertas (solo cuando se les hace daño)
+      this.barrasPiedra = new Map(F.estructuras.map(e => { const b = h('div', { class: 'barra-piedra' + (e.tipo === 'puerta' ? ' puerta' : '') }, h('i')); this.capaEtiquetas.append(b); return [e, b]; }));
+      this.etiqPlaza = h('div', { class: 'etiqueta-plaza' }, h('i')); this.capaEtiquetas.append(this.etiqPlaza);
     }
   }
   actualizarMarcasModo() {
     this.actualizarGemas();
     const modo = this.partida.modo, m = this.mundo;
-    if (modo.sistemas.banderas) {
-      const fs = modo.sistemas.banderas;
-      fs.banderas.forEach((b, k) => {
-        const s = this.spritesBandera[k];
-        let y = m.mapa.alturaPaso(b.x, b.z);
-        if (b.estado === 'portada') y += b.portador.f.cat === 'caballeria' ? 2.8 : 1.6;
-        s.position.set(b.x + (b.estado === 'portada' ? 0.3 : 0), y, b.z);
-        s.material.opacity = b.estado === 'caida' ? 0.6 + 0.4 * Math.abs(Math.sin(this.escena.reloj * 4)) : 1;
-        const e = this.etiqBandera[k];
-        const p = this.escena.proyectar(b.x, y + 4.2, b.z);
-        const mostrar = b.estado !== 'base' && p.visible;
-        e.style.display = mostrar ? '' : 'none';
-        if (mostrar) { e.style.transform = `translate(${p.x | 0}px, ${p.y | 0}px)`; e.textContent = b.estado === 'portada' ? '⚑ ¡robada!' : `⚑ ${Math.ceil(TIEMPO_RETORNO - b.tCaida)} s`; }
-      });
+    if (modo.sistemas.fortaleza) {
+      const fs = modo.sistemas.fortaleza, F = fs.F, t = this.escena.reloj;
+      for (const [e, b] of this.barrasPiedra) {
+        const ver = !e.roto && this.partida.fase === 'batalla' && (e.hp < e.hpMax || e.tipo === 'puerta') && m.t - e.tocada < 8 || (!e.roto && e.tipo === 'puerta' && e.principal && this.partida.fase === 'batalla');
+        const p = ver && this.escena.proyectar(e.x, m.mapa.altura(e.x, e.z) + F.alto + (e.tipo === 'torre' ? 6 : 2.5), e.z);
+        if (!p || !p.visible) { b.style.display = 'none'; continue; }
+        b.style.display = ''; b.style.transform = `translate(${p.x | 0}px, ${p.y | 0}px)`;
+        b.firstChild.style.width = (e.hp / e.hpMax * 100).toFixed(1) + '%';
+        b.classList.toggle('golpe', m.t - e.tocada < 0.25);
+      }
+      const P = F.plaza, k = fs.toma / TIEMPO_TOMA, pr = this.escena.proyectar(P.x, m.mapa.altura(P.x, P.z) + 3, P.z);
+      this.anilloPlaza.material.opacity = fs.toma > 0 ? 0.6 + 0.4 * Math.sin(t * 6) : 0.75;
+      this.rellenoPlaza.material.opacity = 0.08 + 0.4 * k;
+      const verP = fs.toma > 0 && pr.visible;
+      this.etiqPlaza.style.display = verP ? '' : 'none';
+      if (verP) { this.etiqPlaza.style.transform = `translate(${pr.x | 0}px, ${pr.y | 0}px)`; this.etiqPlaza.firstChild.style.width = (k * 100).toFixed(1) + '%'; this.etiqPlaza.classList.toggle('disputa', fs.disputa); }
     }
   }
 
@@ -1514,7 +1527,13 @@ export class Batalla {
       const z = M.zonas.despliegue[this.equipo]; x.strokeStyle = this.colorDe(this.equipo) ? '#ff4a3d' : '#4aa3ff'; x.lineWidth = 1.5; x.strokeRect(z.x * sx, z.z * sz, z.w * sx, z.h * sz);
     }
     const modo = this.partida.modo;
-    if (modo.sistemas.bases) for (const b of modo.sistemas.bases.bases) { x.strokeStyle = b.equipo === this.equipo ? '#4aa3ff' : '#ff4a3d'; x.lineWidth = 2; x.beginPath(); x.arc(b.x * sx, b.z * sz, b.radioEntrega * sx, 0, 7); x.stroke(); }
+    if (M.fortaleza) {
+      const F = M.fortaleza; x.lineWidth = Math.max(2, F.grosor * sx);
+      for (const e of F.muros) { if (e.roto) continue; x.strokeStyle = '#d8ccb0'; x.beginPath(); x.moveTo(e.x1 * sx, e.z1 * sz); x.lineTo(e.x2 * sx, e.z2 * sz); x.stroke(); }
+      for (const e of F.torres) { if (e.roto) continue; x.fillStyle = '#d8ccb0'; x.beginPath(); x.arc(e.x * sx, e.z * sz, e.r * sx, 0, 7); x.fill(); }
+      for (const e of F.puertas) { if (e.roto) continue; x.fillStyle = '#8a5a2a'; x.beginPath(); x.arc(e.x * sx, e.z * sz, 2.5, 0, 7); x.fill(); }
+      x.strokeStyle = '#ffd36a'; x.lineWidth = 1.5; x.beginPath(); x.arc(F.plaza.x * sx, F.plaza.z * sz, F.plaza.r * sx, 0, 7); x.stroke();
+    }
     for (const f of this.mundo.formaciones) {
       if (!f.viva || !this.mundo.esVisible(this.equipo, f)) continue;
       const propia = f.equipo === this.equipo;
@@ -1525,12 +1544,6 @@ export class Batalla {
         continue;
       }
       for (const m of f.miembros) if (m.vivo) x.fillRect(m.x * sx - 1, m.z * sz - 1, 2.2, 2.2);
-    }
-    if (modo.sistemas.banderas) for (const b of modo.sistemas.banderas.banderas) {
-      x.fillStyle = b.equipo === this.equipo ? '#9fd0ff' : '#ffb0a0'; x.strokeStyle = '#000';
-      const bx = b.x * sx, bz = b.z * sz;
-      x.beginPath(); x.moveTo(bx, bz); x.lineTo(bx, bz - 10); x.lineTo(bx + 7, bz - 7); x.lineTo(bx, bz - 4); x.fill(); x.stroke();
-      if (b.estado !== 'base') { x.strokeStyle = '#ffd75a'; x.beginPath(); x.arc(bx, bz - 5, 7 + Math.sin(performance.now() / 150) * 2, 0, 7); x.stroke(); }
     }
     // vista de la cámara
     const esq = [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].map(([a, b]) => this.escena.rayoTerreno(a, b));

@@ -25,7 +25,7 @@ export class IA {
 
   // Diamantes: ir a por los cercanos y usarlos con criterio
   pensarGemas() {
-    const m = this.mundo; if (!m.gemas) return;
+    const m = this.mundo; if (!m.gemas || this.estrategia.sinGemas) return;
     const libres = m.gemas.filter(g => !g.cogida);
     for (const g of libres) {
       const cerca = this.tropas.filter(f => !f.enCombate && f.cat !== 'artilleria').sort((a, b) => this.dist(a.centro, g) - this.dist(b.centro, g))[0];
@@ -56,7 +56,7 @@ export class IA {
 
   // ----- utilidades para las estrategias -----
   get propias() { return this.mundo.formaciones.filter(f => f.equipo === this.equipo && f.viva); }
-  get tropas() { return this.propias.filter(f => !f.esGeneral); }
+  get tropas() { return this.propias.filter(f => !f.esGeneral && !f.fija); }
   get enemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva && this.mundo.esVisible(this.equipo, f)); }
   get todasEnemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva); }
   get rival() { return 1 - this.equipo; }

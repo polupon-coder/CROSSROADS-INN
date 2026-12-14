@@ -230,5 +230,75 @@
   "descripcion": "Un enorme cráter domina el centro: su anillo de roca solo se cruza por cuatro brechas y en el fondo brilla un lago con un cristal arcano.",
   "ancho": 180,
   "alto": 128
+ },
+ {
+  "id": "fortaleza-humanos",
+  "raza": "humanos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-humanos.json",
+  "nombre": "Ciudadela del Reino",
+  "descripcion": "Fortaleza humana de piedra clara: foso de agua, tres puertas y el torreón del rey tras la plaza.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-elfos",
+  "raza": "elfos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-elfos.json",
+  "nombre": "Alcázar del Alba",
+  "descripcion": "Murallas blancas y torres de cubierta violeta rodeadas por un foso de agua clara.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-enanos",
+  "raza": "enanos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-enanos.json",
+  "nombre": "Bastión de Hierro",
+  "descripcion": "Fortaleza enana de granito entre la nieve: muros gruesos, foso helado y forjas tras la muralla.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-orcos",
+  "raza": "orcos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-orcos.json",
+  "nombre": "Fortín de Ceniza",
+  "descripcion": "Empalizada orca de troncos y púas sobre roca negra, con un foso de lava a su alrededor.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-gnomos",
+  "raza": "gnomos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-gnomos.json",
+  "nombre": "Ciudadela Engranaje",
+  "descripcion": "Murallas de ladrillo con cúpulas de cobre y torres de engranajes tras un foso de agua.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-bestiales",
+  "raza": "bestiales",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-bestiales.json",
+  "nombre": "Cubil de la Manada",
+  "descripcion": "Empalizada bestial de troncos y pieles en la sabana, con tótems sobre la muralla y foso de agua.",
+  "ancho": 130,
+  "alto": 140
+ },
+ {
+  "id": "fortaleza-silvanos",
+  "raza": "silvanos",
+  "modo": "ASALTO",
+  "archivo": "fortaleza-silvanos.json",
+  "nombre": "Santuario del Roble",
+  "descripcion": "Muralla de piedra musgosa y madera viva en lo hondo de la selva, rodeada de un foso de agua.",
+  "ancho": 130,
+  "alto": 140
  }
 ]
