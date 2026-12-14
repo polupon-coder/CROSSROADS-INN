@@ -14,7 +14,7 @@ function iniciar() {
 }
 
 // ---------- efectos grabados ----------
-const ARCHIVOS = ['nota-soplo', 'pasos', 'espadas', 'espadas2', 'tajo', 'arco', 'flecha-vuelo', 'magia-blanca', 'tambor-golpe', 'bola-fuego', 'corneta', 'corneta-grave', 'cuerno-guerra', 'victoria', 'campanillas', 'hechizo-luz', 'espada-magica', 'hielo', 'rayo', 'magia-oscura', 'derrumbe', 'tambores-impacto', 'desenvainar', 'grito-carga', 'grito', 'portal'];
+const ARCHIVOS = ['nota-soplo', 'pasos', 'espadas', 'espadas2', 'tajo', 'arco', 'flecha-vuelo', 'magia-blanca', 'tambor-golpe', 'bola-fuego', 'corneta', 'corneta-grave', 'cuerno-guerra', 'victoria', 'campanillas', 'hechizo-luz', 'espada-magica', 'hielo', 'rayo', 'magia-oscura', 'derrumbe', 'tambores-impacto', 'desenvainar', 'grito-carga', 'grito', 'portal', 'rodar', 'rafaga'];
 const buf = {};
 function cargarMuestras() {
   for (const n of ARCHIVOS) fetch(new URL(`../../assets/sonidos/${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
@@ -50,6 +50,14 @@ const MUESTRAS = {
   elegir: ['desenvainar', 0.32, 1.05, 0.05, 150],
   modo: ['magia-blanca', 0.3, 1.1, 0, 200],
   raza: ['grito', 0.3, 1, 0.08, 300],
+  // cada general responde con su propia voz al elegir su raza (el último campo: segundos que suena, con fundido)
+  raza_humanos: ['corneta', 0.4, 1, 0, 200, 1.6],
+  raza_elfos: ['hechizo-luz', 0.45, 1.1, 0, 200, 1.6],
+  raza_enanos: ['tambores-impacto', 0.5, 0.85, 0, 200, 1.4],
+  raza_orcos: ['grito-carga', 0.42, 0.8, 0, 200, 1.6],
+  raza_gnomos: ['rodar', 0.45, 1.25, 0, 200, 1.3],
+  raza_bestiales: ['grito', 0.45, 0.62, 0, 200],
+  raza_silvanos: ['rafaga', 0.45, 1, 0, 200, 1.8],
   avanzar: ['desenvainar', 0.28, 1.25, 0, 150],
   // cada tropa responde con su propio sonido al elegirla u ordenarle algo (grave las grandes, agudo las ligeras)
   t_general: ['cuerno-guerra', 0.3, 1.25, 0, 300],
@@ -70,8 +78,16 @@ function muestra(nombre, vol, tono = 1) {
   if (!limitar('m_' + nombre, d[4])) return true;
   const f = ctx.createBufferSource(), g = ctx.createGain();
   f.buffer = buf[archivo]; f.playbackRate.value = d[2] * tono * (1 + (Math.random() - 0.5) * d[3]); g.gain.value = d[1] * vol;
-  f.connect(g); g.connect(maestro); f.start(); return true;
+  f.connect(g); g.connect(maestro);
+  if (d[5]) { // muestra larga: suena un rato y se apaga; la anterior de la misma familia se corta
+    const t = ctx.currentTime, fam = nombre.split('_')[0];
+    if (sonando[fam]) { try { sonando[fam].stop(); } catch (e) {} }
+    g.gain.setValueAtTime(d[1] * vol, t + d[5] * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + d[5]);
+    f.start(t); f.stop(t + d[5] + 0.05); sonando[fam] = f;
+  } else f.start();
+  return true;
 }
+const sonando = {};
 
 // Bucles de fondo: viento durante la batalla y pasos cuando marchan tus tropas.
 const bucles = {}, nivel = { 'viento-niebla': 0, pasos: 0 };

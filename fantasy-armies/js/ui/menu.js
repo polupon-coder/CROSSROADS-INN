@@ -170,7 +170,7 @@ export class Menu {
         title: ocupada ? 'Ya la ha elegido el otro ejército' : null,
         onmouseenter: () => { img.src = ui('general_' + r.id); img.classList.add('general'); },
         onmouseleave: () => { if (!elegida) { img.src = ui(r.estandarte); img.classList.remove('general'); } },
-        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === (MODOS.clase(this.cfg.modo).asalto && this.cfg.tipo === 'ia' && this.cfg.bando === 'defender' ? 1 : 0)) this.cfg.ejercito = null; this.guardar(); sonido('raza'); this.elegirEjercitos(); } },
+        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === (MODOS.clase(this.cfg.modo).asalto && this.cfg.tipo === 'ia' && this.cfg.bando === 'defender' ? 1 : 0)) this.cfg.ejercito = null; this.guardar(); sonido('raza_' + r.id); this.elegirEjercitos(); } },
         img, h('b', {}, r.nombre));
       return b;
     }));
@@ -363,7 +363,7 @@ export class Menu {
       aviso ? h('p', { class: 'error' }, aviso) : null,
       h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
         onclick: () => {
-          this.cfg.razas[1] = r.id; sonido('raza');
+          this.cfg.razas[1] = r.id; sonido('raza_' + r.id);
           this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo', alTerminar: () => {
             this.red.enviar({ t: 'composicion', raza: r.id, ejercito: this.cfg.ejercito2 });
             this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.inicioJuego(); }), h('div', { class: 'caja-sala' }, h('p', { class: 'estado-sala' }, 'Esperando al anfitrión…')));
