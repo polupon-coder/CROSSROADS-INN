@@ -1,4 +1,5 @@
 // Estrategias de la IA, una por modo de juego. Todas usan las mismas utilidades de IA.js.
+import { normalFuera } from '../fortaleza.js';
 const DISTANCIA = ['arqueros', 'arcanistas', 'artilleria'];
 
 // ================= DESTRUCCIÓN TOTAL =================
@@ -241,5 +242,54 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
     const g = ia.enemigas.filter(x => ia.dist(x.centro, f.centro) < f.s.alc).sort((a, b) => ia.dist(a.centro, f.centro) - ia.dist(b.centro, f.centro))[0];
     if (g && ia.dist(p, f.centro) < 8) { ia.atacar(f, g); return; }
     ia.mover(f, p.x, p.z, dirA(p, foco));
+  }
+}
+
+// ================= ASALTO A LA FORTALEZA (la IA ataca; el jugador defiende) =================
+// Asedio y choque contra la puerta más a mano (la principal si se puede); los tiradores barren el adarve
+// y la caballería y los lanceros esperan fuera cubriendo a los de la puerta. Abierta una brecha útil,
+// todos entran a por la guarnición y a ocupar la plaza del torreón.
+export class EstrategiaAsaltante extends EstrategiaAniquilacion {
+  constructor(ia, modo) { super(ia); this.modo = modo; this.sinGemas = true; this.blanco = null; }
+  pensar() {
+    const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F;
+    const tropas = ia.tropas; if (!tropas.length) return;
+    const Z = M.zonas.despliegue[ia.equipo], base = M.puntoLibre(Z.x + Z.w / 2, Z.z + Z.h / 2), rb = M.regionDe(base.x, base.z);
+    const P = F.plaza, pp = M.puntoLibre(P.x, P.z);
+    const abierto = M.regionDe(pp.x, pp.z) === rb; // se puede llegar a la plaza a pie
+    const visibles = ia.enemigas, moviles = visibles.filter(g => !g.fija);
+    const cerca = (f, r) => moviles.filter(g => m.alcanzable(f, g) && ia.dist(g.centro, f.centro) < r);
+    const disparar = f => { const g = visibles.filter(x => m.alcanzable(f, x) && ia.dist(x.centro, f.centro) < f.s.alc * 1.05).sort((a, b) => ia.dist(a.centro, f.centro) - ia.dist(b.centro, f.centro))[0]; if (g) { ia.atacar(f, g); return true; } return false; };
+    if (abierto) { // dentro: a por la guarnición y a la plaza
+      tropas.forEach((f, k) => {
+        if (f.esDistancia && disparar(f)) return;
+        const g = ia.mejorObjetivo(f, cerca(f, f.esDistancia ? 10 : 28));
+        if (g) { ia.atacar(f, g); return; }
+        const a = k * 2.4, r = Math.min(P.r * 0.8, 2 + (k % 4) * 2), q = M.puntoLibre(P.x + Math.cos(a) * r, P.z + Math.sin(a) * r);
+        ia.mover(f, q.x, q.z);
+      });
+      return;
+    }
+    // cerrado: elegir la puerta (o el tramo) a derribar, por dónde se llega desde el campo
+    if (!this.blanco || this.blanco.roto) {
+      const accesible = e => { const { nx, nz } = normalFuera(F, e); for (const d of [8, 12, 16]) { const x = e.x + nx * d, z = e.z + nz * d; if (M.transitable(x, z) && M.regionDe(x, z) === rb) return true; } return false; };
+      const dB = e => Math.hypot(e.x - base.x, e.z - base.z) * (e.tipo === 'puerta' ? (e.principal ? 0.6 : 0.8) : 1.4);
+      this.blanco = F.estructuras.filter(e => !e.roto && e.tipo !== 'torre' && accesible(e)).sort((a, b) => dB(a) - dB(b))[0] || null;
+    }
+    const B = this.blanco; if (!B) return this.batalla(tropas);
+    const { nx, nz } = normalFuera(F, B), fuera = d => M.puntoLibre(B.x + nx * d, B.z + nz * d), dirB = Math.atan2(-nx, -nz);
+    tropas.forEach((f, k) => {
+      const g = ia.mejorObjetivo(f, cerca(f, 14)); // una salida de la guarnición: se le hace frente
+      if (g && !f.esDistancia) { ia.atacar(f, g); return; }
+      if (['artilleria', 'colosos', 'infanteria', 'arcanistas'].includes(f.cat)) {
+        if (f.cat === 'arcanistas' && disparar(f)) return;
+        if (!(f.orden && f.orden.tipo === 'asedio' && f.orden.est === B)) m.ordenar(f, { tipo: 'asedio', est: B });
+        return;
+      }
+      if (f.esDistancia) { if (disparar(f)) return; const q = fuera(20), l = (k % 2 ? 1 : -1) * (6 + (k >> 1) * 5); const p = M.puntoLibre(q.x + nz * l, q.z - nx * l); ia.mover(f, p.x, p.z, dirB); return; }
+      // lanceros y caballería: fuera, a los lados de la puerta, listos para entrar
+      const q = fuera(f.cat === 'caballeria' ? 26 : 16), l = (k % 2 ? 1 : -1) * (10 + (k >> 1) * 6), p = M.puntoLibre(q.x + nz * l, q.z - nx * l);
+      ia.mover(f, p.x, p.z, dirB);
+    });
   }
 }

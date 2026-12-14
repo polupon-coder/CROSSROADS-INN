@@ -597,7 +597,7 @@ export class Batalla {
     this.porTurnos = this.tipo === 'ia' || this.tipo === 'local';
     if (!this.porTurnos) return;
     for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
-    this.turnoDespl = 0;
+    this.turnoDespl = this.tipo === 'ia' ? this.equipo : 0;
     this.pilaColoc = [[], []];
     this.btnBatalla.disabled = true;
     // deshacer colocación (abajo a la derecha, simétrico al botón de girar)
@@ -620,7 +620,7 @@ export class Batalla {
     }
     if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
     const e = this.turnoDespl;
-    if (this.tipo === 'ia' && e === 1) { // turno del bot: coloca una tropa a la vista
+    if (this.tipo === 'ia' && e !== this.equipo) { // turno del bot: coloca una tropa a la vista
       this.textoTurno('El rival coloca una tropa…');
       setTimeout(() => this.colocaBot(), 650);
       return;
@@ -633,9 +633,9 @@ export class Batalla {
   textoTurno() {} // sin textos explicativos: la tropa a colocar ya sale seleccionada
   colocaBot() {
     if (!this.vivo || this.partida.fase !== 'despliegue') return;
-    const f = this.pendientes(1)[0]; if (!f) return this.finTurnoDespl();
-    const ant = this.equipo; this.equipo = 1;
-    const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(1));
+    const rv = this.rival, f = this.pendientes(rv)[0]; if (!f) return this.finTurnoDespl();
+    const ant = this.equipo; this.equipo = rv;
+    const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(rv));
     this.equipo = ant;
     if (q) f.colocar(q.x, q.z, f.dir);
     for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);

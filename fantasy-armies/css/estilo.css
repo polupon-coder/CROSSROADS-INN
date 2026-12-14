@@ -826,3 +826,4 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .etiqueta-plaza { position: absolute; left: 0; top: 0; width: 90px; height: 9px; margin: -5px 0 0 -45px; background: rgba(20,14,9,.85); border: 1px solid var(--oro, #d9b26a); border-radius: 2px; pointer-events: none; }
 .etiqueta-plaza i { display: block; height: 100%; background: var(--oro, #d9b26a); }
 .etiqueta-plaza.disputa i { background: #c0503a; }
+.bando-asalto { width: min(360px, 90vw); margin: 0 auto 6px; }

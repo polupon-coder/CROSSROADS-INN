@@ -6,7 +6,7 @@ import { Mapa } from './mapa.js';
 import { MODOS } from './modos/registro.js';
 import { DIFICULTADES } from './datos.js';
 import { ejercitoRival } from './ia/ejercitoIA.js';
-import { NIVELES_ASALTO } from './modos/AsaltoFortaleza.js';
+import { NIVELES_ASALTO, PUNTOS_ASALTO } from './modos/AsaltoFortaleza.js';
 import { subirMapasPropios } from './nube.js';
 setTimeout(subirMapasPropios, 1500);
 
@@ -34,18 +34,20 @@ async function iniciar(cfg) {
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];
     const tipo = cfg.tipo || 'ia';
     let ejercitos, despliegues;
+    const defiende = M.asalto && tipo === 'ia' && cfg.bando === 'defender';
     if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
     else if (tipo === 'anfitrion' || tipo === 'invitado') ejercitos = cfg.ejercitos;
     else if (M.asalto) { // asalto: la guarnición depende de la dificultad; se despliega dentro de la fortaleza
       const nivel = NIVELES_ASALTO[dif.id] || NIVELES_ASALTO.normal;
-      ejercitos = [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), nivel.defensa, true)];
+      ejercitos = defiende ? [componerEjercito(M.plantillaAtacante, Math.round(PUNTOS_ASALTO * dif.presupuesto), true), cfg.ejercito] // defiendes: el bot asalta
+        : [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), nivel.defensa, true)];
     } else { // rival de la IA: ejército y despliegue variados según raza, mapa y dificultad
       const r = ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza: cfg.razas[1], dificultad: dif.id, mapa, presupuesto: Math.round(cfg.presupuesto * dif.presupuesto), rival: cfg.ejercito });
       ejercitos = [cfg.ejercito, r.ejercito]; despliegues = [null, r.despliegue];
     }
-    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla });
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla, equipoJugador: defiende ? 1 : 0 });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
-    batalla = new Batalla(raiz, partida, { red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
+    batalla = new Batalla(raiz, partida, { equipo: defiende ? 1 : undefined, red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
     window.__fa = { partida, batalla };
     await batalla.iniciar();
     for (const c of raiz.querySelectorAll(':scope > .cargando')) c.remove();

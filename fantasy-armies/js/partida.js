@@ -97,8 +97,9 @@ export class Partida {
     this.modo.configurarVictoria(this.vcs);
     this.mundo.sistemas.push(this.vcs);
     const tipo = this.config.tipo || 'ia';
-    if (tipo === 'ia') this.ia = new IA(this, 1, this.config.dificultad);
-    if (tipo === 'ia') this.mundo.fuerza = [1, this.ia.dif.fuerza ?? 1];
+    const eIA = this.config.equipoJugador === 1 ? 0 : 1; // el bot lleva el otro bando
+    if (tipo === 'ia') this.ia = new IA(this, eIA, this.config.dificultad);
+    if (tipo === 'ia') { this.mundo.fuerza = [1, 1]; this.mundo.fuerza[eIA] = this.ia.dif.fuerza ?? 1; }
     if (this.config.iaJugador) this.iaJugador = new IA(this, 0, this.config.dificultad);
   }
 

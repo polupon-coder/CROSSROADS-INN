@@ -1,7 +1,7 @@
 // 2. ASALTO A LA FORTALEZA — ASALTO
 import { GameMode } from './GameMode.js';
 import { FortalezaSystem, TIEMPO_TOMA } from './sistemasFortaleza.js';
-import { EstrategiaFortaleza } from '../ia/estrategias.js';
+import { EstrategiaFortaleza, EstrategiaAsaltante } from '../ia/estrategias.js';
 
 // Lo que cambia con la dificultad: puntos de la guarnición, vida de la piedra, daño de las torres y tramos con arqueros
 export const NIVELES_ASALTO = {
@@ -28,24 +28,25 @@ export class AsaltoFortaleza extends GameMode {
 
   preparar() {
     const m = this.mundo, dif = this.partida.config.dificultad || 'normal';
-    this.nivel = NIVELES_ASALTO[dif] || NIVELES_ASALTO.normal;
+    this.defiendes = this.partida.config.equipoJugador === 1; // el jugador guarnece la fortaleza y el bot la asalta
+    this.nivel = this.defiendes ? NIVELES_ASALTO.normal : NIVELES_ASALTO[dif] || NIVELES_ASALTO.normal;
     const fs = this.agregarSistema('fortaleza', new FortalezaSystem(m, this.nivel));
     fs.guarnecer(m.equipos[1].raza, this.nivel.adarves);
     // la guarnición espera dentro, a la defensiva (vuelve a su puesto si se aleja)
-    for (const f of m.formaciones) if (f.equipo === 1 && !f.fija) f.postura = 'defensiva';
+    if (!this.defiendes) for (const f of m.formaciones) if (f.equipo === 1 && !f.fija) f.postura = 'defensiva';
   }
   configurarVictoria(vcs) {
-    const fs = this.sistemas.fortaleza, m = this.mundo;
-    vcs.agregarCondicion('toma', () => fs.toma >= TIEMPO_TOMA ? { ganador: 0, motivo: '¡Has tomado la fortaleza!' } : null);
-    vcs.agregarCondicion('guarnicion', () => !m.formaciones.some(f => f.equipo === 1 && f.viva && !f.fija) ? { ganador: 0, motivo: '¡La guarnición ha caído!' } : null);
-    vcs.agregarCondicion('asaltantes', () => !m.formaciones.some(f => f.equipo === 0 && f.viva) ? { ganador: 1, motivo: 'Tu ejército ha caído ante las murallas.' } : null);
-    vcs.agregarDesempate('resiste', () => ({ ganador: 1, motivo: 'Tiempo agotado: la fortaleza ha resistido el asedio.' }));
+    const fs = this.sistemas.fortaleza, m = this.mundo, d = this.defiendes;
+    vcs.agregarCondicion('toma', () => fs.toma >= TIEMPO_TOMA ? { ganador: 0, motivo: d ? 'El enemigo ha tomado la fortaleza.' : '¡Has tomado la fortaleza!' } : null);
+    vcs.agregarCondicion('guarnicion', () => !m.formaciones.some(f => f.equipo === 1 && f.viva && !f.fija) ? { ganador: 0, motivo: d ? 'Tu guarnición ha caído.' : '¡La guarnición ha caído!' } : null);
+    vcs.agregarCondicion('asaltantes', () => !m.formaciones.some(f => f.equipo === 0 && f.viva) ? { ganador: 1, motivo: d ? '¡El asalto se ha estrellado contra tus murallas!' : 'Tu ejército ha caído ante las murallas.' } : null);
+    vcs.agregarDesempate('resiste', () => ({ ganador: 1, motivo: d ? '¡Tiempo agotado: tu fortaleza ha resistido el asedio!' : 'Tiempo agotado: la fortaleza ha resistido el asedio.' }));
   }
   estadoHUD() {
     const fs = this.sistemas.fortaleza;
     return { fortaleza: { toma: fs.toma, total: TIEMPO_TOMA, disputa: fs.disputa, puertas: fs.F.puertas, torres: fs.vivas('torre').length, nTorres: fs.F.torres.length } };
   }
-  crearEstrategiaIA(ia) { return new EstrategiaFortaleza(ia, this); }
+  crearEstrategiaIA(ia) { return ia.equipo === 1 ? new EstrategiaFortaleza(ia, this) : new EstrategiaAsaltante(ia, this); }
   // guarnición: mucho tiro y cuerpo a cuerpo firme para tapar brechas
   plantillaEjercito() { return { arqueros: 3, lanceros: 2, infanteria: 3, artilleria: 1, arcanistas: 1, caballeria: 0.5, colosos: 0.7 }; }
 }
