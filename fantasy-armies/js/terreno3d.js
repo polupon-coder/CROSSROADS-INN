@@ -283,7 +283,7 @@ bool variante = t >= 10; if (variante) t -= 10;
 vec3 cs;
 if (t == 0) cs = variante ? muestra(tx0, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx0, tp * 0.6); else if (t == 1) cs = (variante ? muestra(tx1, tp * 0.33) * vec3(1.06, 1.04, 0.92) : muestra(tx1, tp * 0.6)) * 0.9; else if (t == 2) cs = muestra(tx2, tp * 0.18);
 else if (t == 3) cs = muestra(tx3, tp * 0.085); else if (t == 4) cs = muestra(tx4, tp * 0.07) * vec3(1.12, 0.99, 0.8); else if (t == 5) cs = muestra(tx5, tp * 0.075) * vec3(1.1, 0.97, 0.78); // texturas grandes en caminos y roca
-else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6 + vec2(uViento * 0.045, uViento * 0.026)).rgb * vec3(0.9, 0.42, 0.2); // la lava fluye else cs = muestra(tx7, tp);
+else if (t == 6) cs = muestra(tx6, tp); else if (t == 8) cs = texture2D(tx8, tp * 1.6 + vec2(uViento * 0.045, uViento * 0.026)).rgb * vec3(0.9, 0.42, 0.2); /* la lava fluye */ else cs = muestra(tx7, tp);
 // acantilados: los triángulos muy inclinados son de roca (normal plana: borde nítido)
 vec3 nrm = normalize(cross(dFdx(vWPos), dFdy(vWPos)));
 float roca = (t == 7 || t == 8) ? 0.0 : step(abs(nrm.y), 0.72); // el lecho del agua y la lava nunca son roca (sin facetas claras en sus orillas)
