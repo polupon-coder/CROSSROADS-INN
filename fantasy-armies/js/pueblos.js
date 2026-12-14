@@ -379,12 +379,6 @@ def('casa_seta', 1209, (c, r) => {
   for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.2; c.prisma(5, 0.1, 0.2, 3.9, Math.sin(a) * 2.18, 1.95, Math.cos(a) * 2.18, CORTEZA, { ry: a, rx: -0.08, rz: 0.12, varia: 0.1 }); }
   c.aro(2.1, 0.16, 0, 3.55, 0, MADV_C, { rx: PI / 2, n: 12 });
   copaHojas(c, r, 0, 3.4, 0, 3.1, 2.6, 9, 0);
-  // estancia alta, desplazada y unida al tronco por una rama-columna
-  const ox = 1.3, oz = -0.8, oy = 5.4;
-  c.prisma(6, 0.35, 0.55, 2.6, ox * 0.6, 4.5, oz * 0.6, CORTEZA, { rz: -0.25, tor: 0.08 });
-  c.prisma(8, 1.15, 1.35, 1.9, ox, oy, oz, MADV, { varia: 0.1, tor: 0.08 });
-  c.aro(1.25, 0.12, ox, oy + 0.95, oz, MADV_C, { rx: PI / 2, n: 10 });
-  copaHojas(c, r, ox, oy + 0.8, oz, 2.0, 2.4, 7, 1);
   // puerta ojival
   c.caja(1.0, 1.9, 0.3, 0, 1.0, 2.25, [0.2, 0.14, 0.09]);
   c.caja(0.7, 0.7, 0.3, 0, 2.05, 2.25, [0.2, 0.14, 0.09], { rz: PI / 4 });
@@ -392,7 +386,6 @@ def('casa_seta', 1209, (c, r) => {
   c.bola(0.16, 0, 3.0, 2.4, ORO_S);
   // rendijas de luz
   for (const [a, y, h] of [[1.2, 1.9, 1.3], [-1.3, 2.1, 1.0], [2.6, 1.8, 1.2], [-2.5, 2.0, 1.1]]) c.caja(0.34, h, 0.2, Math.sin(a) * 2.2, y, Math.cos(a) * 2.2, LUZ, { ry: a, varia: 0 });
-  for (const a of [0.6, 2.4]) c.caja(0.2, 0.75, 0.16, ox + Math.sin(a) * 1.25, oy, oz + Math.cos(a) * 1.25, LUZ, { ry: a, varia: 0 });
   // enredadera en espiral
   for (let k = 0; k < 16; k++) { const a = k * 0.62 + 0.8, y = 0.5 + k * 0.2; c.bola(0.32, Math.sin(a) * 2.4, y, Math.cos(a) * 2.4, tono3(k % 3 ? HOJA_S : ORO_S, 0.9 + r() * 0.3), { sx: 0.5, sy: 1, sz: 0.25, ry: a, rz: 0.8 }); }
   // rama con farol

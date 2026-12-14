@@ -241,7 +241,7 @@ export class Terreno3D {
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
       sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6, ceniza: 7 }[this.mapa.tono] || 0 };
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
-      sh.uniforms.uMatices = { value: this.mapa.matices ? 1 : 0 };
+      sh.uniforms.uMatices = { value: this.mapa.matices ? 1 : 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
       sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -257,7 +257,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) 
 flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -305,6 +305,7 @@ if (t != 7 && t != 8) {
   else if (uTono == 2 && t <= 1) diffuseColor.rgb = vec3(lt) * vec3(1.25, 1.05, 0.78); // gnomos: tierra beige
   else if (uTono == 3 && t <= 1) diffuseColor.rgb *= vec3(0.72, 0.88, 0.66); // silvanos: verde profundo
   else if (uTono == 5 && t <= 1) diffuseColor.rgb *= vec3(0.28, 0.45, 0.27); // selva: verde oscuro
+  else if (uCaminoVerde > 0.5 && t >= 2 && t <= 4) diffuseColor.rgb = vec3(lt) * vec3(0.66, 0.98, 0.42); // caminos de hierba clara
   else if (uTono == 7) diffuseColor.rgb = vec3(lt) * vec3(0.4, 0.4, 0.45) * (t == 7 ? 1.6 : 0.4) + vec3(0.012, 0.011, 0.016); // ceniza: gris negro
   else if (uTono == 6 && t <= 1) { float on = 0.5 + 0.5 * sin(vWPos.x * 0.11 + sin(vWPos.z * 0.09) * 2.0) * cos(vWPos.z * 0.08 - vWPos.x * 0.05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * mix(vec3(1.8, 0.6, 0.2), vec3(1.75, 1.3, 0.3), on) * (t == 1 ? 0.85 : 1.0), 0.92); } // otoño: hojarasca anaranjada, rojiza y amarilla a manchas
   else if (uTono == 4) { vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt); diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(vec3(lt) * vec3(0.8, 0.84, 0.92), blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); } // nieve: llano blanco, roca y acantilados grises fríos
