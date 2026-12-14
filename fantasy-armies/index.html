@@ -16,7 +16,20 @@
 <div id="app"><div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div></div>
 <div class="girar"><div class="icono-girar"><svg width="84" height="84" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M29 46h6"/></svg></div><p>Gira el móvil</p></div>
 <noscript>FANTASY ARMIES necesita JavaScript.</noscript>
+<script>
+// si algo falla mientras se carga, se muestra el error en lugar de «Cargando…» (para poder arreglarlo)
+(function () {
+  function fallo(t) {
+    var c = document.querySelector('.cargando .parpadeo'); if (!c) return;
+    c.classList.remove('parpadeo'); c.style.cssText = 'font:13px/1.4 monospace;color:#f6e7c1;max-width:90vw;word-break:break-word;white-space:pre-wrap';
+    c.textContent = '⚠ ' + t;
+  }
+  window.__falloCarga = fallo;
+  window.addEventListener('error', function (e) { if (!(e instanceof ErrorEvent)) return; fallo((e.message || 'Error') + (e.filename ? '\n' + e.filename.split('/').slice(-2).join('/') + ':' + e.lineno + ':' + e.colno : '')); }, true);
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; fallo(r && (r.stack || r.message) ? String(r.message) + '\n' + String(r.stack || '').split('\n').slice(0, 3).join('\n') : String(r)); });
+})();
+</script>
 <script>for (const ev of ["gesturestart", "gesturechange"]) document.addEventListener(ev, e => e.preventDefault(), { passive: false });</script>
-<script type="module" src="js/juego.js"></script>
+<script type="module" src="js/juego.js" onerror="window.__falloCarga && window.__falloCarga('No se pudo cargar el juego (js/juego.js o uno de sus módulos).')"></script>
 </body>
 </html>
