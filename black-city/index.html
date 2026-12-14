@@ -6506,7 +6506,9 @@ makeStick($('zoneR'), camStick);
 }
 $('tbPause').addEventListener('click', () => pause());
 $('tbMap').addEventListener('click', () => toggleMap());
-$('mapCard').addEventListener('click', () => toggleMap(false));
+$('mapCard').addEventListener('click', e => { const cv = $('mapCv'), r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;   /* tapping a sign on the map shows its name; tapping anywhere else closes it */
+  if(x >= 0 && y >= 0 && x <= r.width && y <= r.height){ let best = null, bd = 18; for(const h of drawMap.hits || []){ const d = Math.hypot(h[0] - x, h[1] - y); if(d < bd){ bd = d; best = h; } } if(best){ drawMap.sel = best; drawMap(); return; } if(drawMap.sel){ drawMap.sel = null; drawMap(); return; } }
+  drawMap.sel = null; toggleMap(false); });
 $('act').addEventListener('pointerdown', e => { e.preventDefault(); doContext(); });
 /* ----- speech bubbles over the thugs ----- */
 const LINES = {
@@ -8604,12 +8606,13 @@ function drawMap(){
   if(!sewer){ const seen = []; for(const c of CLIMBS){ if(c.x < MAPB.x0 || c.x > MAPB.x1 || c.z < MAPB.z0 || c.z > MAPB.z1) continue; const [sx, sz] = S(c.x, c.z); if(!inMap(sx, sz) || seen.some(([a, b]) => Math.abs(a - sx) < 7 && Math.abs(b - sz) < 7)) continue; seen.push([sx, sz]);
       g.strokeStyle = '#4a3a22'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2, sz - 4); g.lineTo(sx - 2, sz + 4); g.moveTo(sx + 2, sz - 4); g.lineTo(sx + 2, sz + 4); for(const dy of [-2.5, 0, 2.5]){ g.moveTo(sx - 2, sz + dy); g.lineTo(sx + 2, sz + dy); } g.stroke(); } }   /* a way up to the roofs: a little ladder */
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  const lab = [['Little Italy', 40, -100], ['Old Town', -140, -118], ['Downtown', 0, -222], ['Chinatown', 200, -118], ['El puerto', 20, 160], ['El río', 210, 150], ['Las cloacas', 30, -350]];
+  const lab = [['Little Italy', -170, -250], ['Old Town', -224, -40], ['Downtown', 200, -250], ['Chinatown', 285, -60], ['El puerto', -60, 290], ['El río', 150, 290], ['Las cloacas', 30, -350]];   /* the district names set out in the water round the city, clear of the streets */
   for(const [t, x, z] of lab){ if(t === 'Las cloacas' && !sewer) continue; const [sx, sz] = S(x, z); g.font = 'italic 700 13px "Old Standard TT", Georgia, serif'; g.lineWidth = 3; g.strokeStyle = sewer ? 'rgba(20,16,12,.8)' : 'rgba(225,212,184,.9)'; g.strokeText(t.toUpperCase(), sx, sz); g.fillStyle = sewer ? 'rgba(230,215,180,.85)' : 'rgba(40,28,18,.9)'; g.fillText(t.toUpperCase(), sx, sz); }
   // places
   if(!sewer && INT.entries) { g.fillStyle = '#5a3a1e'; for(const E of INT.entries){ if(E.type === 'apt' || E.type === 'office') continue; const [sx, sz] = S(E.p.x, E.p.z); g.fillRect(sx - 2.5, sz - 2.5, 5, 5); } }   // doors that open
-  if(!sewer && typeof questMapMarks === 'function') for(const [x, z, lab0] of questMapMarks()){ const [sx, sz] = S(x, z), lab = /^! /.test(lab0) ? '?' : '!';   /* just the sign, no names: ? a job to take, ! where it goes on */ if(lab === '!'){ const ph = (performance.now()/450) % 2 < 1; g.strokeStyle = ph ? '#f2d04a' : 'rgba(242,208,74,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sz, ph ? 15 : 11, 0, Math.PI*2); g.stroke(); g.beginPath(); g.arc(sx, sz, ph ? 23 : 18, 0, Math.PI*2); g.lineWidth = 1.5; g.stroke(); } g.fillStyle = '#f2d04a'; g.beginPath(); g.arc(sx, sz, 6, 0, Math.PI*2); g.fill(); g.strokeStyle = '#16110b'; g.lineWidth = 2; g.stroke();
-    g.font = '700 11px "Old Standard TT", Georgia, serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(22,17,11,.9)'; g.strokeText(lab, sx, sz - 11); g.fillStyle = '#f2d04a'; g.fillText(lab, sx, sz - 11); }
+  const HITS = drawMap.hits = [];   /* what can be tapped for its name */
+  if(!sewer && typeof questMapMarks === 'function') for(const [x, z, lab0] of questMapMarks()){ const [sx, sz] = S(x, z), lab = /^! /.test(lab0) ? '?' : '!';   /* just the sign, the name only when tapped: ? a job to take, ! where it goes on */ if(lab === '!'){ const ph = (performance.now()/450) % 2 < 1; g.strokeStyle = ph ? '#f2d04a' : 'rgba(242,208,74,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(sx, sz, ph ? 13 : 10, 0, Math.PI*2); g.stroke(); }
+    g.font = '900 17px Georgia, serif'; g.lineWidth = 4; g.strokeStyle = '#16110b'; g.strokeText(lab, sx, sz); g.fillStyle = '#f2d04a'; g.fillText(lab, sx, sz); HITS.push([sx, sz, lab0.replace(/^! /, '')]); }
   if(!sewer && typeof compMapMarks === 'function') for(const [x, z, lab] of compMapMarks()){ const [sx, sz] = S(x, z); g.fillStyle = '#3a6a8a'; g.beginPath(); g.arc(sx, sz, 5.5, 0, Math.PI*2); g.fill(); g.strokeStyle = '#efe4cc'; g.lineWidth = 1.6; g.stroke();
     g.font = '700 11px "Old Standard TT", Georgia, serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(225,212,184,.95)'; g.strokeText(lab, sx, sz - 10); g.fillStyle = '#1c2a3a'; g.fillText(lab, sx, sz - 10); }   /* Lena, where she waits to be met */
   if(!sewer) for(const v of (window.__bikes || [])){ if(v.driver || !v.g) continue; const [sx, sz] = S(v.g.position.x, v.g.position.z); g.strokeStyle = '#2a1e10'; g.lineWidth = 1.6; for(const ox of [-3, 3]){ g.beginPath(); g.arc(sx + ox, sz, 2.6, 0, Math.PI*2); g.stroke(); } g.beginPath(); g.moveTo(sx - 3, sz); g.lineTo(sx, sz - 3); g.lineTo(sx + 3, sz); g.stroke(); }   /* the bicycles, a little two-wheel sign */
@@ -8620,9 +8623,10 @@ function drawMap(){
       else { g.beginPath(); g.rect(-8, -4, 16, 10); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-3, -4); g.lineTo(-3, -7); g.lineTo(3, -7); g.lineTo(3, -4); g.stroke(); g.beginPath(); g.moveTo(-8, 0); g.lineTo(8, 0); g.stroke(); }
       g.restore(); continue; }
     const [sx, sz] = S(p.x, p.z);
-    g.fillStyle = '#7a2a1a'; g.beginPath(); g.arc(sx, sz, 4, 0, Math.PI*2); g.fill(); g.strokeStyle = '#efe4cc'; g.lineWidth = 1.2; g.stroke();
-    g.font = '700 11px "Old Standard TT", Georgia, serif'; g.lineWidth = 3; g.strokeStyle = 'rgba(225,212,184,.95)'; g.strokeText(p.label, sx, sz - 10); g.fillStyle = '#1c140e'; g.fillText(p.label, sx, sz - 10);
+    g.fillStyle = '#7a2a1a'; g.beginPath(); g.arc(sx, sz, 4.5, 0, Math.PI*2); g.fill(); g.strokeStyle = '#efe4cc'; g.lineWidth = 1.2; g.stroke(); HITS.push([sx, sz, p0.label]);   /* no name: it shows when tapped */
   }
+  if(drawMap.sel){ const [sx, sz, t] = drawMap.sel; g.font = '700 13px "Old Standard TT", Georgia, serif'; const tw = g.measureText(t).width + 16, bx = Math.max(4, Math.min(CW - tw - 4, sx - tw/2)), by = Math.max(4, sz - 34);   /* the tapped place's name, on a little card */
+    g.fillStyle = '#1c140c'; g.fillRect(bx, by, tw, 22); g.strokeStyle = '#d9a441'; g.lineWidth = 1.2; g.strokeRect(bx + 2, by + 2, tw - 4, 18); g.fillStyle = '#efe0b8'; g.textAlign = 'center'; g.fillText(t, bx + tw/2, by + 12); }
   // the antagonists still standing
   if(false) for(const e of enemies){ if(!e.bossName || e.dead) continue; const [sx, sz] = S(e.pos.x, e.pos.z);   /* the antagonists are not marked on the map */
     g.fillStyle = '#c0301c'; g.beginPath(); g.arc(sx, sz, 6, 0, Math.PI*2); g.fill(); g.strokeStyle = '#0c0a08'; g.lineWidth = 1.6; g.stroke();
