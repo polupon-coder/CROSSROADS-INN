@@ -148,7 +148,15 @@ export class Menu {
       h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, 'Modo de juego'),
       ...MODOS.lista().filter(M => !M.soloBots || this.cfg.tipo === 'ia').map(M => h('div', { class: 'opcion-central' },
-        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); this.elegirEjercitos(); } }, M.nombre)))));
+        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); M.asalto && this.cfg.tipo === 'ia' ? this.elegirBando() : this.elegirEjercitos(); } }, M.nombre)))));
+  }
+
+  // ---------------- 1b. asalto contra el bot: atacar o defender la fortaleza ----------------
+  elegirBando() {
+    this.pantalla(h('div', { class: 'panel-central' },
+      h('button', { class: 'btn-atras flotante', onclick: () => this.elegirModo(), title: 'Volver' }, '‹'),
+      h('h2', { class: 'titulo-central' }, 'Asalto a la fortaleza'),
+      ...[['atacar', 'Atacar'], ['defender', 'Defender']].map(([v, t]) => h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.bando = v; this.cfg.ejercito = null; this.guardar(); sonido('elegir'); this.elegirEjercitos(); } }, t))));
   }
 
   // ---------------- 2/3. ejércitos ----------------
@@ -171,12 +179,10 @@ export class Menu {
     const t = this.cfg.tipo;
     // en el asalto contra el bot puedes asaltar la fortaleza o defenderla
     const conBando = M.asalto && t === 'ia', defiendes = conBando && this.cfg.bando === 'defender';
-    const bando = conBando ? h('div', { class: 'segmentos segmentos-iguales bando-asalto' }, ...[['atacar', 'Atacar'], ['defender', 'Defender']].map(([v, txt]) =>
-      h('button', { class: (this.cfg.bando || 'atacar') === v ? 'activo' : '', onclick: () => { this.cfg.bando = v; this.cfg.ejercito = null; this.guardar(); sonido('clic'); this.elegirEjercitos(); } }, txt))) : null;
     const filaAtacante = [h('h3', { class: 'subtitulo' }, defiendes ? 'Ejército atacante (bot)' : t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0)];
     const filaRival = t === 'anfitrion' ? null : [h('h3', { class: 'subtitulo' }, defiendes ? 'Tu fortaleza' : M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : 'Ejército rival (bot)'), fila(1)];
-    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => this.elegirModo(), () => this.elegirEscenario()), h('div', { class: 'centrado' },
-      bando, ...(defiendes ? [...filaRival, ...filaAtacante] : [...filaAtacante, ...(filaRival || [])]),
+    this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => conBando ? this.elegirBando() : this.elegirModo(), () => this.elegirEscenario()), h('div', { class: 'centrado' },
+      ...(defiendes ? [...filaRival, ...filaAtacante] : [...filaAtacante, ...(filaRival || [])]),
       h('div', { class: 'pie centro' }, h('button', { class: 'btn btn-principal', onclick: () => this.elegirEscenario() }, 'Siguiente'))));
   }
 
