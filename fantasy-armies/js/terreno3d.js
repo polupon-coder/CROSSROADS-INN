@@ -385,7 +385,7 @@ if (uCuadricula > 0.0) {
   }
 
   reconstruir() {
-    const M = this.mapa, sub = M.gw * M.gh > 6000 ? 2 : 4, paso = CELDA / sub; // triángulos de 0,5 m en los límites
+    const M = this.mapa, nCeldas = M.gw * M.gh, sub = nCeldas > 12000 ? 2 : nCeldas > 6500 ? 3 : 4, paso = CELDA / sub; // triángulos de 0,5 m en los límites (0,67 m en los mapas grandes)
     const nx = M.gw * sub, nz = M.gh * sub;
     // tipo en cada nodo: el más frecuente entre las celdas que lo tocan
     const tipoNodo = new Uint8Array((nx + 1) * (nz + 1)), cuenta = new Uint8Array(9);
@@ -443,6 +443,7 @@ if (uCuadricula > 0.0) {
           if (v > somb[j * nx + i]) somb[j * nx + i] = v;
         }
     }
+    const baseMatiz = M.fortaleza ? 0.6 : 0.16; // las fortalezas tienen campos llanos y abiertos: el facetado tiene que venir de aquí
     const luz = new Float32Array(ntri * 3), cen = new Float32Array(ntri * 6), dan = new Float32Array(ntri * 3);
     const mat = new Float32Array(ntri * 3);
     let k = 0;
@@ -455,7 +456,7 @@ if (uCuadricula > 0.0) {
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, bx = Math.floor(cx / 2.5), bz = Math.floor(cz / 2.5), hb = Math.sin(bx * 91.3 + bz * 47.9) * 43758.5453;
       const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((h - Math.floor(h)) * 2 - 1) * 0.3; // tono por bloques de ~2,5 m (como el exterior) y algo por triángulo
       const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
-      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(0.16, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
+      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(baseMatiz, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
       // manchas grandes más claras u oscuras por el campo (zonas intermedias) y sombra bajo árboles y objetos
       const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
       const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 - somb[cj * nx + ci] * 0.85));
