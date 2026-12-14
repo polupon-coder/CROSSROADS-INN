@@ -1,6 +1,6 @@
 // FortalezaSystem: vida de murallas, torres y puertas; torres que disparan; arqueros del adarve;
 // golpes y bombardeos de los sitiadores; derrumbes; y la conquista de la plaza del torreón.
-import { distEstructura, dentroRecinto } from '../fortaleza.js';
+import { distEstructura, dentroRecinto, angFuera, normalFuera } from '../fortaleza.js';
 
 const VIDA = { muro: 2600, torre: 3200, puerta: 1500, principal: 2100 };
 // cuánto daño hace cada cosa a la piedra (multiplica el ataque normal)
@@ -24,13 +24,25 @@ export class FortalezaSystem {
   vivas(tipo) { return this.F.estructuras.filter(e => !e.roto && (!tipo || e.tipo === tipo)); }
 
   // ---- arqueros sobre la muralla ----
-  guarnecer(raza, tramos) {
-    const m = this.mundo, F = this.F, I = F.interior, cx = I.x + I.w / 2, cz = I.z + I.h / 2;
+  // tramos que dan al campo del atacante (no a un acantilado ni al fondo del mapa)
+  expuestos() {
+    if (this._exp) return this._exp;
+    const M = this.mundo.mapa, Z = M.zonas.despliegue[0], b = M.puntoLibre(Z.x + Z.w / 2, Z.z + Z.h / 2), rb = M.regionDe(b.x, b.z);
+    this._exp = this.F.muros.filter(e => {
+      const { nx, nz } = normalFuera(this.F, e);
+      for (const d of [9, 13, 17]) { const x = e.x + nx * d, z = e.z + nz * d; if (M.transitable(x, z) && M.regionDe(x, z) === rb) return true; }
+      return false;
+    });
+    return this._exp;
+  }
+  guarnecer(raza, n) {
+    const m = this.mundo, F = this.F, M = m.mapa, Z = M.zonas.despliegue[0], ax = Z.x + Z.w / 2, az = Z.z + Z.h / 2;
     this.adarves = [];
-    for (const id of tramos) {
-      const e = F.porId[id]; if (!e) continue;
-      const horiz = Math.abs(e.z2 - e.z1) < Math.abs(e.x2 - e.x1);
-      const dir = horiz ? (e.z > cz ? 0 : Math.PI) : (e.x > cx ? Math.PI / 2 : -Math.PI / 2); // mirando hacia fuera
+    // los tramos más cercanos al campo del atacante, sin pegarse a las puertas
+    const lejosPuerta = e => F.puertas.every(p => Math.hypot(p.x - e.x, p.z - e.z) > e.largo / 2 + p.ancho / 2 + 2);
+    const tramos = this.expuestos().filter(lejosPuerta).sort((a, b) => Math.hypot(a.x - ax, a.z - az) - Math.hypot(b.x - ax, b.z - az)).slice(0, n);
+    for (const e of tramos) {
+      const dir = angFuera(F, e); // mirando hacia fuera
       const f = m.crearFormacion(this.defensor, raza, 'arqueros', e.x, e.z, dir);
       f.fija = true; f.prefijada = true; f.colocada = true; f.postura = 'mantener'; f.cols = f.s.n; f.forma = 'linea';
       f.yFija = m.mapa.altura(e.x, e.z) + F.alto - 0.35; f.puestoMuro = e.id;

@@ -242,6 +242,7 @@ export class Terreno3D {
       sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6, ceniza: 7 }[this.mapa.tono] || 0 };
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
       sh.uniforms.uMatices = { value: this.mapa.matices ? 1 : 0 };
+      sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -256,7 +257,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) 
 flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -318,7 +319,7 @@ if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0
     else if (t == 5) bv *= 0.78;
     bv *= 1.0 + vMatiz * 0.6;
   }
-  diffuseColor.rgb = bv * (0.6 + l * 0.8) * (0.9 + 0.2 * roca); } // rojizo como la roca orca // marrón negro de la roca orca
+  diffuseColor.rgb = bv * (0.6 + l * 0.8) * (0.9 + 0.2 * roca) * uLuzSuelo; } // rojizo como la roca orca // marrón negro de la roca orca
 if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.1, 0.016, 0.006), vec3(0.62, 0.2, 0.035), lv * lv); }
 // terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
 if (vDan > 0.1) {

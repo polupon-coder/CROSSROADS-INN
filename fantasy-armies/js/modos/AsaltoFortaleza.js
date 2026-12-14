@@ -5,9 +5,9 @@ import { EstrategiaFortaleza } from '../ia/estrategias.js';
 
 // Lo que cambia con la dificultad: puntos de la guarnición, vida de la piedra, daño de las torres y tramos con arqueros
 export const NIVELES_ASALTO = {
-  facil:   { defensa: 70,  vida: 0.8,  torre: 0.7, adarves: ['m1', 'm2'] },
-  normal:  { defensa: 100, vida: 1,    torre: 1,   adarves: ['m0', 'm1', 'm2', 'm3'] },
-  dificil: { defensa: 130, vida: 1.25, torre: 1.3, adarves: ['m0', 'm1', 'm2', 'm3', 'm5', 'm9'] },
+  facil:   { defensa: 70,  vida: 0.8,  torre: 0.7, adarves: 2 },
+  normal:  { defensa: 100, vida: 1,    torre: 1,   adarves: 4 },
+  dificil: { defensa: 130, vida: 1.25, torre: 1.3, adarves: 6 },
 };
 export const PUNTOS_ASALTO = 150;
 

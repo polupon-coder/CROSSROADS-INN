@@ -3,7 +3,7 @@
 // torreón. Al derribarse, cada pieza se hunde y deja escombros (los de la muralla rellenan el foso).
 import * as THREE from 'three';
 import { Casa } from '../casas.js';
-import { rellenoDe } from '../fortaleza.js';
+import { rellenoDe, angFuera } from '../fortaleza.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const MAD = [0.3, 0.18, 0.1], MAD_C = [0.44, 0.29, 0.16], HIERRO = [0.2, 0.2, 0.22], HUECO = [0.05, 0.045, 0.04], HUESO = [0.86, 0.8, 0.66];
@@ -195,11 +195,10 @@ export class VistaFortaleza {
     this.E = escena; this.mundo = mundo; this.F = mundo.mapa.fortaleza;
     const F = this.F, E = this.est = ESTILO[F.raza] || ESTILO.humanos, T = escena.terreno;
     this.grupo = new THREE.Group(); escena.escena.add(this.grupo);
-    const I = F.interior, cx = I.x + I.w / 2, cz = I.z + I.h / 2;
     const suelo = (x, z) => (T.alturaDibujo ? T.alturaDibujo(x, z, 0) : mundo.mapa.altura(x, z)) - 0.25;
     let sem = 900;
     // orientación: la cara exterior (+z local) mira hacia fuera del recinto
-    const fuera = e => { const horiz = e.tipo === 'muro' ? Math.abs(e.z2 - e.z1) < Math.abs(e.x2 - e.x1) : e.eje === 'x'; return horiz ? (e.z > cz ? 0 : PI) : (e.x > cx ? PI / 2 : -PI / 2); };
+    const fuera = e => angFuera(F, e);
     this.piezas = new Map();
     const poner = (e, mesh, extra = {}) => {
       const g = new THREE.Group(); g.position.set(e.x, suelo(e.x, e.z), e.z); g.rotation.y = extra.giro ?? fuera(e);

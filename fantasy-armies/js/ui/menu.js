@@ -430,7 +430,7 @@ export function dibujarMapa(lienzo, m) {
       const H = F.homenaje; x.fillRect((H.x - H.w / 2 + dx) * esc, (H.z - H.d / 2 + dx) * esc, H.w * esc, H.d * esc);
     }
     x.fillStyle = '#6b4a2a';
-    for (const p of F.puertas) { const w = p.ancho * esc, g = F.grosor * esc * 1.1; p.eje === 'x' ? x.fillRect(p.x * esc - w / 2, p.z * esc - g / 2, w, g) : x.fillRect(p.x * esc - g / 2, p.z * esc - w / 2, g, w); }
+    for (const p of F.puertas) { const w = p.ancho * esc, g = F.grosor * esc * 1.1; x.save(); x.translate(p.x * esc, p.z * esc); x.rotate(p.a); x.fillRect(-w / 2, -g / 2, w, g); x.restore(); }
     x.strokeStyle = '#d9b26a'; x.lineWidth = 2 * k; x.setLineDash([5 * k, 4 * k]);
     x.beginPath(); x.arc(F.plaza.x * esc, F.plaza.z * esc, F.plaza.r * esc, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
   }

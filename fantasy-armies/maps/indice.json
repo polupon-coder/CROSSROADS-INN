@@ -237,9 +237,9 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-humanos.json",
   "nombre": "Ciudadela del Reino",
-  "descripcion": "Fortaleza humana de piedra clara: foso de agua, tres puertas y el torreón del rey tras la plaza.",
+  "descripcion": "Ciudadela humana sobre una colina, con barbacana delantera, foso de agua y el torreón del rey en una terraza alta.",
   "ancho": 130,
-  "alto": 140
+  "alto": 146
  },
  {
   "id": "fortaleza-elfos",
@@ -247,8 +247,8 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-elfos.json",
   "nombre": "Alcázar del Alba",
-  "descripcion": "Murallas blancas y torres de cubierta violeta rodeadas por un foso de agua clara.",
-  "ancho": 130,
+  "descripcion": "Alcázar octogonal sobre una meseta de acantilados junto a un lago; dos rampas suben a sus puertas en diagonal.",
+  "ancho": 150,
   "alto": 140
  },
  {
@@ -257,9 +257,9 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-enanos.json",
   "nombre": "Bastión de Hierro",
-  "descripcion": "Fortaleza enana de granito entre la nieve: muros gruesos, foso helado y forjas tras la muralla.",
+  "descripcion": "Bastión enano excavado en la montaña: una garganta nevada lleva a su única gran puerta; dentro, terrazas de forjas.",
   "ancho": 130,
-  "alto": 140
+  "alto": 150
  },
  {
   "id": "fortaleza-orcos",
@@ -267,9 +267,9 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-orcos.json",
   "nombre": "Fortín de Ceniza",
-  "descripcion": "Empalizada orca de troncos y púas sobre roca negra, con un foso de lava a su alrededor.",
-  "ancho": 130,
-  "alto": 140
+  "descripcion": "Empalizada orca sobre un cerro volcánico; un río de lava cruza el campo y un foso de lava guarda su frente.",
+  "ancho": 150,
+  "alto": 150
  },
  {
   "id": "fortaleza-gnomos",
@@ -277,9 +277,9 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-gnomos.json",
   "nombre": "Ciudadela Engranaje",
-  "descripcion": "Murallas de ladrillo con cúpulas de cobre y torres de engranajes tras un foso de agua.",
-  "ancho": 130,
-  "alto": 140
+  "descripcion": "Fuerte gnomo en estrella con baluartes, foso de agua continuo y una plataforma de engranajes en el centro.",
+  "ancho": 140,
+  "alto": 150
  },
  {
   "id": "fortaleza-bestiales",
@@ -287,8 +287,8 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-bestiales.json",
   "nombre": "Cubil de la Manada",
-  "descripcion": "Empalizada bestial de troncos y pieles en la sabana, con tótems sobre la muralla y foso de agua.",
-  "ancho": 130,
+  "descripcion": "Empalizada redonda sobre un otero de la sabana, con foso seco, peñascos alrededor y tres puertas en abanico.",
+  "ancho": 150,
   "alto": 140
  },
  {
@@ -297,8 +297,8 @@
   "modo": "ASALTO",
   "archivo": "fortaleza-silvanos.json",
   "nombre": "Santuario del Roble",
-  "descripcion": "Muralla de piedra musgosa y madera viva en lo hondo de la selva, rodeada de un foso de agua.",
-  "ancho": 130,
-  "alto": 140
+  "descripcion": "Santuario silvano en una isla elevada de la selva: un río la rodea y se cruza por puentes; el roble sagrado corona el cerro.",
+  "ancho": 150,
+  "alto": 150
  }
 ]

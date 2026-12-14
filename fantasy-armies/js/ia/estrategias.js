@@ -197,18 +197,18 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
 export class EstrategiaFortaleza extends EstrategiaAniquilacion {
   constructor(ia, modo) { super(ia); this.modo = modo; this.sinGemas = true; }
   pensar() {
-    const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F, I = F.interior;
+    const ia = this.ia, m = ia.mundo, M = m.mapa, fs = this.modo.sistemas.fortaleza, F = fs.F;
     const tropas = ia.tropas.filter(f => !f.fija);
     if (!tropas.length) return;
     const enem = ia.enemigas, dentro = enem.filter(g => fs.dentro(g.centro.x, g.centro.z));
-    const cx = I.x + I.w / 2, cz = I.z + I.h / 2;
+    const cx = F.centro.x, cz = F.centro.z, expuestos = new Set(fs.expuestos());
     const haciaDentro = (x, z, d) => { const dx = cx - x, dz = cz - z, l = Math.hypot(dx, dz) || 1; return M.puntoLibre(x + dx / l * d, z + dz / l * d); };
     // aberturas: puertas derribadas y brechas (las que dan al campo)
-    const abiertas = fs.aberturas().filter(e => !(e.tipo === 'muro' && e.z < cz && Math.abs(e.z2 - e.z1) < 1)); // el muro norte da al acantilado
+    const abiertas = fs.aberturas().filter(e => e.tipo !== 'muro' || expuestos.has(e)); // las que dan a un acantilado no cuentan
     const principal = F.puertas.find(p => p.principal) || F.puertas[0];
-    const foco = enem.length ? ia.centroide(enem) : { x: principal.x, z: principal.z + 20 };
+    const Z = M.zonas.despliegue[0], foco = enem.length ? ia.centroide(enem) : { x: Z.x + Z.w / 2, z: Z.z + Z.h / 2 };
     // tramo de muralla más cercano al enemigo: allí se ponen los tiradores
-    const cerca = F.muros.filter(e => !(Math.abs(e.z2 - e.z1) < 1 && e.z < cz)).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z))[0] || principal;
+    const cerca = F.muros.filter(e => expuestos.has(e) && !e.roto).sort((a, b) => Math.hypot(a.x - foco.x, a.z - foco.z) - Math.hypot(b.x - foco.x, b.z - foco.z))[0] || principal;
     const tiradores = tropas.filter(f => f.esDistancia), choque = tropas.filter(f => !f.esDistancia);
     const dirA = (p, q) => Math.atan2(q.x - p.x, q.z - p.z);
     // 1) enemigos dentro: todo el cuerpo a cuerpo a por ellos; los tiradores disparan desde donde estén
@@ -234,9 +234,10 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
   aSuPuesto(f, tramo, haciaDentro, foco, dirA) {
     const ia = this.ia, tir = ia.tropas.filter(g => g.esDistancia && !g.fija), k = tir.indexOf(f), n = tir.length;
     const atras = f.cat === 'artilleria' ? 16 : f.cat === 'arcanistas' ? 9 : 6;
-    const base = haciaDentro(tramo.x, tramo.z, atras), horiz = tramo.x1 !== undefined ? Math.abs(tramo.z2 - tramo.z1) < Math.abs(tramo.x2 - tramo.x1) : true;
+    const base = haciaDentro(tramo.x, tramo.z, atras);
+    const vx = tramo.x1 !== undefined ? tramo.x2 - tramo.x1 : Math.cos(tramo.a || 0), vz = tramo.x1 !== undefined ? tramo.z2 - tramo.z1 : Math.sin(tramo.a || 0), l = Math.hypot(vx, vz) || 1;
     const off = (k - (n - 1) / 2) * 7;
-    const p = ia.mundo.mapa.puntoLibre(base.x + (horiz ? off : 0), base.z + (horiz ? 0 : off));
+    const p = ia.mundo.mapa.puntoLibre(base.x + vx / l * off, base.z + vz / l * off);
     const g = ia.enemigas.filter(x => ia.dist(x.centro, f.centro) < f.s.alc).sort((a, b) => ia.dist(a.centro, f.centro) - ia.dist(b.centro, f.centro))[0];
     if (g && ia.dist(p, f.centro) < 8) { ia.atacar(f, g); return; }
     ia.mover(f, p.x, p.z, dirA(p, foco));
