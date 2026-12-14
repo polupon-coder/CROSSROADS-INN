@@ -6,7 +6,7 @@ export function idioma() { return lang; }
 export function cambiarIdioma(l) { lang = l; try { localStorage.setItem('fa_idioma', l); } catch (e) {} document.documentElement.lang = l; }
 
 const EN = {
-  'Las tropas enemigas se ven en todo el mapa salvo cuando se esconden en el bosque.': 'Enemy troops are visible across the whole map unless they hide in a forest.',
+  'Las tropas enemigas se ven siempre en todo el mapa.': 'Enemy troops are always visible across the whole map.',
   'El terreno': 'Terrain',
   'Altura: desde arriba los arqueros, magos y cañones disparan un 20% más lejos y hacen hasta un 32% más de daño (+4% por metro). Disparar cuesta arriba resta un 12%. En cuerpo a cuerpo, quien golpea desde arriba hace +15%.': 'Height: from above, archers, mages and cannons shoot 20% farther and deal up to 32% more damage (+4% per metre). Shooting uphill deals 12% less. In melee, striking from above deals +15%.',
   'Bosque: las tropas dentro solo se ven de cerca o cuando disparan, ideal para emboscadas. Las flechas fallan un 35% más y los hechizos hacen un 20% menos. Los silvanos defienden un 20% mejor entre árboles.': 'Forest: troops inside are only seen up close or when they shoot, ideal for ambushes. Arrows miss 35% more and spells deal 20% less. Sylvans defend 20% better among trees.',

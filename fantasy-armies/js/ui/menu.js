@@ -98,7 +98,7 @@ export class Menu {
           h('li', {}, 'Los ataques por el flanco hacen +30% de daño, y por la retaguardia +60%.'),
           h('li', {}, 'La caballería que llega lanzada carga con mucha más fuerza, pero los lanceros de frente la frenan y la castigan.'),
           h('li', {}, 'La formación dispersa reduce el daño de la artillería y la magia de área.'),
-          h('li', {}, 'Las tropas enemigas se ven en todo el mapa salvo cuando se esconden en el bosque.')),
+          h('li', {}, 'Las tropas enemigas se ven siempre en todo el mapa.')),
         h('h3', {}, 'El terreno'),
         h('ul', {}, ...REGLAS_TERRENO.map(r => { const t = tr(r), i = t.indexOf(':'); return h('li', {}, h('b', {}, t.slice(0, i)), t.slice(i)); })),
         h('h3', {}, 'Diamantes'),

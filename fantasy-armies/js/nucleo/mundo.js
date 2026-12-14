@@ -124,11 +124,8 @@ export class Mundo {
   }
   delEquipo(e) { return this.formaciones.filter(f => f.equipo === e && f.viva); }
   enemigos(e) { return this.formaciones.filter(f => f.equipo !== e && f.viva); }
-  // sin niebla de guerra salvo en el bosque: allí las tropas solo se ven de cerca o al disparar
-  esVisible(equipo, f) {
-    if (f.equipo === equipo || this.visibles[equipo].has(f.id)) return true;
-    return this.mapa.tipoSuelo(f.centro.x, f.centro.z).clave !== 'bosque';
-  }
+  // sin niebla de guerra: el ejército enemigo se ve siempre, en todos los mapas (el bosque solo protege)
+  esVisible() { return true; }
   // ventaja de altura del tirador (metros por encima del blanco, acotados)
   desnivel(m, obj) { return Math.max(-6, Math.min(8, m.y - obj.y)); }
   // multiplicador de daño a distancia por la altura: +4% por metro a favor (máx. +32%), −12% disparando cuesta arriba

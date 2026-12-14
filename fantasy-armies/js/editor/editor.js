@@ -117,7 +117,7 @@ class Editor {
     if (this.herr === 'pintar') {
       p.append(h('h3', {}, 'Tipo de suelo'), h('div', { class: 'ed-suelos' }, ...SUELOS.map(s => h('button', { class: this.suelo === s.id ? 'activo' : '', onclick: e => { this.suelo = s.id; this.panelHerramienta(); } },
         h('img', { src: urlActivo(s.tex) }), s.nombre))),
-        h('p', { class: 'ed-ayuda' }, 'El agua profunda hunde el terreno y no se puede cruzar (salvo con puentes). El pantano / vado se cruza despacio. El bosque oculta a las tropas y las protege de flechas y hechizos; las casas cubren hasta que una explosión las derriba; en puentes y vados se defiende peor; desde lo alto se dispara más lejos y más fuerte; el camino acelera la marcha.'));
+        h('p', { class: 'ed-ayuda' }, 'El agua profunda hunde el terreno y no se puede cruzar (salvo con puentes). El pantano / vado se cruza despacio. El bosque protege a las tropas de flechas y hechizos; las casas cubren hasta que una explosión las derriba; en puentes y vados se defiende peor; desde lo alto se dispara más lejos y más fuerte; el camino acelera la marcha.'));
     } else if (this.herr === 'objeto') {
       const visibles = OBJETOS.filter(o => !o.oculto), grupos = [...new Set(visibles.map(o => o.grupo))];
       p.append(h('h3', {}, 'Objeto'),
