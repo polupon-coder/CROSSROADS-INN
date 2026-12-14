@@ -309,16 +309,16 @@ if (t != 7 && t != 8) {
   else if (uCaminoVerde > 0.5 && t >= 2 && t <= 4) diffuseColor.rgb = vec3(lt) * vec3(0.66, 0.98, 0.42); // caminos de hierba clara
   else if (uTono == 7) diffuseColor.rgb = vec3(lt) * vec3(0.4, 0.4, 0.45) * (t == 7 ? 1.6 : 0.4) + vec3(0.012, 0.011, 0.016); // ceniza: gris negro
   else if (uTono == 6 && t <= 1) { float on = 0.5 + 0.5 * sin(vWPos.x * 0.11 + sin(vWPos.z * 0.09) * 2.0) * cos(vWPos.z * 0.08 - vWPos.x * 0.05); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lt) * mix(vec3(1.8, 0.6, 0.2), vec3(1.75, 1.3, 0.3), on) * (t == 1 ? 0.85 : 1.0), 0.92); } // otoño: hojarasca anaranjada, rojiza y amarilla a manchas
-  else if (uTono == 4) { // nieve: llano blanco con ventisqueros azulados; acantilados en estratos con cornisas nevadas, carámbanos y vetas de hielo
+  else if (uTono == 4) { // nieve: llano blanco con ventisqueros azulados; acantilados de roca fría facetada con manchas de nieve
     float ond = sin(vWPos.x * 0.23 + sin(vWPos.z * 0.11) * 3.0 + vWPos.z * 0.09) * 0.5 + 0.5, mota = fract(sin(dot(floor(vWPos.xz * 1.3), vec2(12.9898, 78.233))) * 43758.5453);
     vec3 blanco = vec3(0.8, 0.85, 0.93) * (0.9 + 0.25 * lt) * mix(vec3(0.84, 0.89, 1.0), vec3(1.03, 1.03, 1.02), smoothstep(0.25, 0.75, ond * 0.7 + 0.3 * (0.5 + 0.5 * var1))) * (0.97 + 0.06 * mota);
     vec3 gris = vec3(lt) * vec3(0.8, 0.84, 0.92);
-    if (roca > 0.5) {
-      float y = vWPos.y + var1 * 0.8 + sin(pc.x * 0.35) * 0.35, est = fract(y * 0.42);
-      gris *= est < 0.5 ? 0.82 : 1.08; // estratos alternos
-      gris = mix(gris, vec3(0.62, 0.74, 0.86) * (0.8 + 0.3 * lt), step(0.86, sin(pc.x * 1.7 + sin(vWPos.y * 0.6) * 1.5)) * step(est, 0.5) * 0.55); // vetas de hielo
-      gris = mix(gris, blanco * 0.96, step(0.88, est)); // cornisas de nieve en cada estrato
-      gris = mix(gris, vec3(0.7, 0.8, 0.9), step(0.75, est) * step(est, 0.88) * step(0.6, fract(pc.x * 1.9)) * 0.7); // carámbanos bajo la cornisa
+    if (roca > 0.5) { // roca facetada: cada triángulo con su tono, vetas suaves y manchas de nieve sueltas en algunos salientes
+      float hf = fract(sin(dot(vCentro * 3.17, vec2(12.9898, 78.233))) * 43758.5453); // un valor por triángulo
+      float veta = 0.5 + 0.5 * sin(vWPos.y * 0.7 + var1 * 2.5 + pc.x * 0.08);
+      gris *= (0.82 + 0.3 * hf) * mix(0.9, 1.06, veta);
+      gris = mix(gris, vec3(0.58, 0.64, 0.74) * (0.85 + 0.25 * lt), 0.18); // frío
+      gris = mix(gris, blanco * 0.92, step(0.8, hf) * smoothstep(0.15, 0.45, abs(nrm.y)) * 0.85); // nieve posada en caras algo tendidas
     }
     diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(gris, blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); }
 }
@@ -401,6 +401,14 @@ if (uCuadricula > 0.0) {
     }
     const altN = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) altN[j * (nx + 1) + i] = this.alturaDibujo(i * paso, j * paso, tipoNodo[j * (nx + 1) + i]);
+    if (M.tono === 'nieve') { // acantilados nevados: el borde no sigue la cuadrícula (se muestrea la altura algo desplazada donde hay mucho desnivel)
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+        const x = i * paso, z = j * paso, g = Math.max(Math.abs(M.altura(x + 1, z) - M.altura(x - 1, z)), Math.abs(M.altura(x, z + 1) - M.altura(x, z - 1))) / 2;
+        const k = Math.min(1, Math.max(0, (g - 0.5) / 1.2)); if (!k) continue;
+        const jx = (ruidoSuave(x * 0.45, z * 0.45) + 0.5 * ruidoSuave(x * 1.3 + 7, z * 1.3 - 3)) * 1.5 * k, jz = (ruidoSuave(x * 0.45 + 31, z * 0.45 - 17) + 0.5 * ruidoSuave(x * 1.3 - 11, z * 1.3 + 5)) * 1.5 * k;
+        altN[j * (nx + 1) + i] = this.alturaDibujo(Math.min(M.ancho, Math.max(0, x + jx)), Math.min(M.alto, Math.max(0, z + jz)), tipoNodo[j * (nx + 1) + i]) + ruidoSuave(x * 0.9, z * 0.9) * 0.5 * k;
+      }
+    }
     const ntri = nx * nz * 2;
     const pos = new Float32Array(ntri * 9), tip = new Float32Array(ntri * 3);
     const crudo = (x, z) => { const ci = Math.min(M.gw - 1, Math.max(0, Math.floor(x / CELDA))), cj = Math.min(M.gh - 1, Math.max(0, Math.floor(z / CELDA))); return M.suelo[cj * M.gw + ci]; };

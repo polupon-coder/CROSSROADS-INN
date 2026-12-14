@@ -99,12 +99,13 @@ function torre(c, R, H, E, alta = 1) {
   const filas = Math.round(H / 1.05), hh = H / filas;
   for (let f = 0; f < filas; f++) c.prisma(n, Rn - (f === 0 ? -0.25 : 0), Rn + (f === 0 ? 0.45 : 0), hh - 0.05, 0, hh * (f + 0.5), 0, f % 2 ? E.piedra : tono(E.piedra, 0.93), { ry: giro + (f % 2) * PI / n, tor: 0.07, varia: 0.14 });
   // aspilleras
-  for (let f = 2; f < filas - 1; f += 3) for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + f; c.caja(0.28, 0.9, 0.3, Math.sin(a) * (Rn - 0.05), hh * (f + 0.5), Math.cos(a) * (Rn - 0.05), HUECO, { ry: a, varia: 0 }); }
+  for (let f = 2; f < filas - 1; f += 3) for (let k = 0; k < 4; k++) { const a = n === 4 ? k / 4 * TAU + (f % 2) * 0 : k / 4 * TAU + f, rr = n === 4 ? Rn * Math.SQRT1_2 : Rn - 0.05; c.caja(0.28, 0.9, 0.3, Math.sin(a) * rr, hh * (f + 0.5), Math.cos(a) * rr, HUECO, { ry: a, varia: 0 }); } // en las cuadradas, en el centro de cada cara
   // matacanes y almenas
   c.prisma(n, Rn + 0.55, Rn + 0.1, 0.7, 0, H + 0.3, 0, E.piedraO, { ry: giro, tor: 0.05 });
   c.prisma(n, Rn + 0.6, Rn + 0.6, 0.3, 0, H + 0.8, 0, E.piedra, { ry: giro });
   const nm = Math.max(8, Math.round(Rn * 2.6));
-  for (let k = 0; k < nm; k++) { const a = k / nm * TAU; c.caja(0.85, 1.0, 0.5, Math.sin(a) * (Rn + 0.35), H + 1.45, Math.cos(a) * (Rn + 0.35), k % 3 ? E.piedra : E.piedraO, { ry: a, tor: 0.05 }); }
+  if (n === 4) almenasCuadradas(c, 0, 0, Rn + 0.6, H + 1.45, E, 1.0);
+  else for (let k = 0; k < nm; k++) { const a = k / nm * TAU; c.caja(0.85, 1.0, 0.5, Math.sin(a) * (Rn + 0.35), H + 1.45, Math.cos(a) * (Rn + 0.35), k % 3 ? E.piedra : E.piedraO, { ry: a, tor: 0.05 }); }
   const y = H + 0.95;
   switch (E.forma) {
     case 'cono': c.prisma(n, 0.05, Rn + 0.45, 4.2, 0, y + 2.1, 0, E.techo, { ry: giro, tor: 0.08, varia: 0.2 }); bandera(c, 0, y + 4.2, 0, E); break;
@@ -117,6 +118,11 @@ function torre(c, R, H, E, alta = 1) {
 }
 function zocalo(c, R, E) { // base de rocas de una torre avanzada, para asentarla en el campo
   for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + c.r() * 0.3; c.caja(1.1 + c.r() * 0.8, 0.7 + c.r() * 0.5, 0.9 + c.r() * 0.6, Math.sin(a) * (R + 0.9), 0.15, Math.cos(a) * (R + 0.9), tono(E.piedraO, 0.85 + c.r() * 0.3), { ry: a, rx: c.r() * 0.4, tor: 0.15 }); }
+}
+// almenas sobre el borde de una planta cuadrada (prisma de 4 lados girado 45°, radio de esquina R)
+function almenasCuadradas(c, x, z, R, y, E, alto) {
+  const L = R * Math.SQRT2, m = Math.max(3, Math.round(L / 1.5));
+  for (let q = 0; q < 4; q++) { const a = q * PI / 2; for (let u = 0; u < m; u++) { const t = -L / 2 + (u + 0.5) * L / m; c.caja(0.85, alto, 0.45, x + Math.sin(a) * (L / 2 - 0.22) + Math.cos(a) * t, y, z + Math.cos(a) * (L / 2 - 0.22) - Math.sin(a) * t, u % 3 ? E.piedra : E.piedraO, { ry: a, tor: 0.04 }); } }
 }
 function bandera(c, x, y, z, E) {
   c.caja(0.1, 2.2, 0.1, x, y + 1.1, z, MAD);
@@ -223,9 +229,9 @@ function torreon(c, W, D, H, E) {
     c.prisma(n, Rn, Rn + 0.15, Ht, x, Ht / 2, z, E.piedra, { ry: g, tor: 0.02, varia: 0.1 });
     for (const f of [0.38, 0.72]) c.prisma(n, Rn + 0.18, Rn + 0.18, 0.3, x, y0 + hc * f, z, E.piedraO, { ry: g });
     c.prisma(n, Rn + 0.6, Rn + 0.1, 0.8, x, Ht + 0.3, z, E.piedraO, { ry: g, tor: 0.03 });
-    const nm = Math.max(6, Math.round(Rn * 2.6));
-    for (let k = 0; k < nm; k++) { const a = k / nm * TAU; c.caja(0.75, 0.9, 0.4, x + Math.sin(a) * (Rn + 0.35), Ht + 1.15, z + Math.cos(a) * (Rn + 0.35), E.piedra, { ry: a }); }
-    const ax = Math.atan2(x, z); ventanal(c, x + Math.sin(ax) * Rn, Ht - 2.2, z + Math.cos(ax) * Rn, ax, E, 0.5, 1.1);
+    if (n === 4) almenasCuadradas(c, x, z, Rn + 0.6, Ht + 1.15, E, 0.9);
+    else { const nm = Math.max(6, Math.round(Rn * 2.6)); for (let k = 0; k < nm; k++) { const a = k / nm * TAU; c.caja(0.75, 0.9, 0.4, x + Math.sin(a) * (Rn + 0.35), Ht + 1.15, z + Math.cos(a) * (Rn + 0.35), E.piedra, { ry: a }); } }
+    const ax = n === 4 ? (x > 0 ? PI / 2 : -PI / 2) : Math.atan2(x, z), rv = n === 4 ? Rn * Math.SQRT1_2 : Rn; ventanal(c, x + Math.sin(ax) * rv, Ht - 2.2, z + Math.cos(ax) * rv, ax, E, 0.5, 1.1);
     remateRaza(c, x, Ht + 0.7, z, Rn, E, 0.7, n, false);
     if (E.forma === 'plano') bandera(c, x, Ht + 0.7, z, E);
   }
