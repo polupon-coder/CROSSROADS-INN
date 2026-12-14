@@ -965,7 +965,7 @@ district('OT', 'Old Town', [-200, -21, -120, 120], () => {
     const rw = mk(new THREE.CircleGeometry(4, 32), new THREE.MeshStandardMaterial({ map:rose, emissive:0xffffff, emissiveMap:rose, emissiveIntensity:0.6, roughness:0.8 }), -175.95, 10, 0); rw.rotation.y = Math.PI/2;
     const dr = mk(new THREE.BoxGeometry(0.2, 5, 3.4), new THREE.MeshStandardMaterial({ color:0x1d140d, roughness:0.7 }), -175.95, 2.5, 0);
     for(let k=0;k<3;k++) solid(-176, -173 - k, -5, 5, 0, 0.3*(k+1), stoneMat, 'walk');
-    for(const [a, b] of [[16, 36], [-36, -28], [54, 106], [-106, -54]]) buildRow(-1, a, b, [], { ...base, faceX:-186, depth:14 });
+    for(const [a, b] of [[16, 36], [-36, -28], [54, 106], [-106, -54]]) buildRow(1, a, b, [], { ...base, faceX:-200, depth:14 });   /* fronts on the quay walk, backs against the blocks */
   }
   // no street ends in a building: the north-south street runs on to Downtown and the docks
   CITY.manholes.push([-100, 2], [-150, HZ+1.5], [-60, -HZ+1]);
@@ -997,7 +997,8 @@ district('DT', 'Downtown', [-102, 102, -360, -130], () => {
     block({ D, x0:-112, x1:-90, z0:-282, z1:-268, edges:{ s:'row' }, opts:{ ...base, depth:12 } }); mass(-112, -90, -360, -282, 26, fillM);
     block({ D, x0:90, x1:112, z0:-282, z1:-268, edges:{ s:'row' }, opts:{ ...base, depth:12 } }); mass(90, 112, -360, -282, 26, fillM); 
     /* the last empty lots found in the city plan (no building drawn, no street, no pavement): built over */
-    for(const [x0, x1, z0, z1, h] of [[45.3, 86.7, -129.7, -68.3, 15], [-89.7, -33.3, -129.7, -106.3, 17], [24.3, 86.7, 69.3, 110.7, 12]]) mass(x0, x1, z0, z1, h, fillM); }
+    { const m = new THREE.Mesh(new THREE.BoxGeometry(24.1, 11, 57.2), new THREE.MeshStandardMaterial({ color:0x4e443a, roughness:1 })); m.position.set(33.25, 5.5, -100.9); m.castShadow = m.receiveShadow = true; scene.add(m); addBox(21.2, 45.3, -129.5, -72.3, 0, 11, 'bld'); }   /* the last open lot inside the block south of Downtown, built up low behind the fronts */
+    for(const [x0, x1, z0, z1, h] of [[45.3, 86.7, -129.7, -68.3, 15], [-89.7, -33.3, -129.7, -106.3, 17], ]) mass(x0, x1, z0, z1, h, fillM); }
   /* the old end buildings that closed the cross streets are gone: the streets run on to the shore roads */
   { // the Loop: an elevated line right over the cross street, the street dark and noisy underneath
     const LZ = -190, steel = new THREE.MeshStandardMaterial({ color:0x1d1a15, roughness:0.7, metalness:0.5 }), x0 = -450, x1 = 450;   /* on past the shore, over the water */
@@ -1217,15 +1218,16 @@ district('PT', 'El puerto', [-145, 265, 100, 340], () => {
   flat(-152, -130, 188, 192, WALKS.PT, TILE.PT, 0.005);
   block({ D, x0:-90, x1:-6, z0:130, z1:176, edges:{ e:'row', s:'row', w:'row' }, opts:base });
   block({ D, x0:6, x1:90, z0:130, z1:176, edges:{ w:'row', s:'row' }, opts:base });
-  block({ D, x0:-88, x1:-22, z0:113, z1:127, edges:{ n:'row', s:'row', e:'row', w:'row' }, opts:base });   /* the open ground north of the docks filled with two more blocks */
-  block({ D, x0:26, x1:88, z0:113, z1:127, edges:{ n:'row', s:'row', e:'row', w:'row' }, opts:base });
+  /* the open ground north of the docks built over solid, joined to the blocks round it: no moat of blind walls */
+  block({ D, x0:-90, x1:-21, z0:106, z1:130, edges:{ w:'row' }, opts:base });
+  mass(21, 87, 66, 130, 12); mass(87, 90, 106, 130, 12);
   const sootMat = new THREE.MeshStandardMaterial({ color:0x5a4a3c, map:SOOT_FACADES[0].map, roughness:1 });
   crossRow(176, 1, 90, 150, [], { ...base, faceX:0 });
   block({ D, x0:-152, x1:-106, z0:112, z1:176, edges:{ n:'row', e:'row', s:'row', w:'row' }, opts:base });   // one closed block between the lane, the Old Town street, the dock road and the quay: fronts all round, no blind walls
   block({ D, x0:-212, x1:-158, z0:112, z1:176, edges:{ n:'row', e:'row', s:'row', w:'row' }, opts:base });   // and its twin out to the shore, a street between them
   roadRect(-158, -152, 112, 176, 0.007, COBBLE); roadRect(-212, -152, 176, 188); CITY.wet.push([-158, -152, 112, 176], [-212, -152, 176, 188]);
-  buildRow(-1, 112, 164, [], { ...base, faceX:150, depth:10 }); mass(90, 140, 112, 164, 12, sootMat);          // and on the Chinatown street
-  buildRow(1, 112, 172, [], { ...base, faceX:170, depth:6 });
+  block({ D, x0:90, x1:150, z0:106, z1:164, edges:{ e:'row' }, opts:base });          // and on the Chinatown street
+  buildRow(1, 112, 172, [], { ...base, faceX:170, depth:6 }); buildRow(-1, 112, 172, [], { ...base, faceX:182, depth:6 });   /* and a second row back to back, fronting the river walk: no blind backs on it */
   buildRow(-1, 192, WATER_Z, [], { ...base, faceX:-130, depth:15 });   // the dock road runs through to the shore
   // apron
   flat(-130, RIVER.x0, 188, WATER_Z, WALKS.PT, TILE.PT, 0.005); CITY.wet.push([-130, RIVER.x0, 188, WATER_Z]);
@@ -1260,7 +1262,7 @@ district('PT', 'El puerto', [-145, 265, 100, 340], () => {
     flat(176, x0, z0, 176, WALKS.PT, TILE.PT, 0.005); CITY.strips.push([177, x0-1, z0+2, 175]);
     flat(x1, 244, z0, WATER_Z, WALKS.PT, TILE.PT, 0.005); CITY.strips.push([x1+1, 243, z0+2, WATER_Z-2]);
     crossRow(z0, 1, 176, 244, [], { ...base, faceX:0 });          // the river runs in under a building
-    mass(244, 262, z0, WATER_Z, 11, shedMat); mass(262, 276, 100, WATER_Z, 14, sootMat);
+    buildRow(1, z0 + 2, WATER_Z, [], { ...base, faceX:244, depth:16 }); buildRow(-1, 100, WATER_Z, [], { ...base, faceX:276, depth:16 });   /* fronts on the river walk and on the quay, back to back: no blind sheds */
     // embankments: stone faces, curbs, bollards and an invisible rail
     for(const [ex, dir] of [[x0, 1], [x1, -1]]){
       mk(new THREE.BoxGeometry(1.2, 4, WATER_Z - z0), stoneMat, ex + dir*0.6, -2, (z0+WATER_Z)/2);
@@ -4449,7 +4451,7 @@ async function dressBuildings(){
   // tenements side by side (storefronts to the street; the other three sides are façades too, so no blind walls show);
   // the big block cores get a grid of them. The old kit buildings are gone.
   const TN = BAKED['tripo|Tene1'], TW = TN.size[2], TD = TN.size[0], TH = TN.size[1], ROWS = Object.keys(GEN.SPECS)   /* no houses with a stoop in front; plus the modelled ones */.filter(k => BAKED[k] && !GEN.SPECS[k].corner && !GEN.SPECS[k].warehouse && !GEN.SPECS[k].variantOf);
-  const rows = new Map(), LADDERS = [], PIPES2 = [], FOOT = [];
+  const rows = new Map(), LADDERS = [], PIPES2 = [], FOOT = [], YARD = [];
   for(const f of REST){ if(f.mass) continue; const b = f.b, front = f.nx ? (f.nx > 0 ? b.maxX : b.minX) : (f.nz > 0 ? b.maxZ : b.minZ);
     const k = f.nx + ',' + f.nz + ',' + Math.round(front); if(!rows.has(k)) rows.set(k, []); rows.get(k).push(f); }
   // one run along a street: buildings at their own proportions (uniform scale only, never stretched), side by side.
@@ -4491,6 +4493,10 @@ async function dressBuildings(){
       { const n = f0.nx || f0.nz, back = front - n*(TENE_D + 0.3);   /* the plot behind the buildings is open ground (a yard or a square): its collision ends where the buildings end */
         for(const f of R.fs){ const b = f.b; unindexBox(b); if(f0.nx){ if(n > 0) b.minX = Math.max(b.minX, Math.min(b.maxX - 1, back)); else b.maxX = Math.min(b.maxX, Math.max(b.minX + 1, back)); } else { if(n > 0) b.minZ = Math.max(b.minZ, Math.min(b.maxZ - 1, back)); else b.maxZ = Math.min(b.maxZ, Math.max(b.minZ + 1, back)); }
           gridCells(b, k => { let c = GRID.get(k); if(!c) GRID.set(k, c = []); c.push(b); }); } }
+      { const n = f0.nx || f0.nz, b0 = front - n*(TENE_D + 0.3), b1 = front - n*R.dep;   /* the rest of the plot behind the buildings is built up too (lower back wings): no open yard, no blind walls round it */
+        if(Math.abs(b1 - b0) > 1.2){ const a0 = Math.min(b0, b1), a1 = Math.max(b0, b1), h = Math.max(5, top*0.72);
+          const lo2 = R.lo + 0.15, hi2 = R.hi - 0.15;   /* flush with the corner: the block stays closed */
+          if(hi2 - lo2 > 2){ if(ax === 'x') YARD.push([lo2, hi2, a0, a1, h]); else YARD.push([a0, a1, lo2, hi2, h]); } } }
       FOOT.push([ax, R.lo, R.hi, front, f0.nx || f0.nz]);   // where the walls meet the pavement
       { const d0 = front - (f0.nx || f0.nz)*Math.min(R.dep, 14, TENE_D + 0.3), a0 = Math.min(front, d0), a1 = Math.max(front, d0);   // the joined run is solid all along, gaps included
         if(ax === 'x') addBox(R.lo, R.hi, a0, a1, 0, top, 'bld'); else addBox(a0, a1, R.lo, R.hi, 0, top, 'bld'); } }
@@ -4499,12 +4505,16 @@ async function dressBuildings(){
   for(const f of REST){ if(!f.mass) continue; CUR_FI = FILL.indexOf(f);   // block cores: a grid of tenements, each at its own proportions
     { const b = f.b, w = b.maxX - b.minX, d = b.maxZ - b.minZ, cx = (b.minX + b.maxX)/2, cz = (b.minZ + b.maxZ)/2;   /* a few Downtown cores hold the user's tall building B_09 instead */
       if(BLD8 && B9N === 1 && cz < -130 && Math.min(w, d) > 13 && Math.max(w, d)/Math.min(w, d) < 1.6){ const u = Math.min(1, w/BLD8.size[0], d/BLD8.size[2]); B8SPOTS.push({ x:cx, z:cz, rot:Math.floor(r2()*4)*Math.PI/2, s:u }); b.top = BLD8.size[1]*u;
+        YARD.push([b.minX + 0.15, b.maxX - 0.15, b.minZ + 0.15, b.maxZ - 0.15, 7]);   /* the block round the tower stays built up, lower */
         unindexBox(b); const hx = BLD8.size[0]*u/2 + 0.2, hz = BLD8.size[2]*u/2 + 0.2; b.minX = cx - Math.max(hx, hz); b.maxX = cx + Math.max(hx, hz); b.minZ = cz - Math.max(hx, hz); b.maxZ = cz + Math.max(hx, hz); gridCells(b, k => { let c = GRID.get(k); if(!c) GRID.set(k, c = []); c.push(b); });   /* the rest of the block is open ground */
         B9N++; continue; }
       if(BAKED['tripo|B09'] && B9N < 3 && cz < -130 && Math.min(w, d) > 13 && Math.max(w, d)/Math.min(w, d) < 1.6 && r2() < 0.6){ const A = BAKED['tripo|B09'], u = Math.min(w/A.size[0], d/A.size[2]); put('tripo|B09', { x:cx, z:cz, rot:Math.floor(r2()*4)*Math.PI/2, s:u, rad:Math.hypot(w, d)/2 + 2 }); b.top = A.size[1]*u; B9N++; continue; } }
     const b = f.b, w = b.maxX - b.minX, d = b.maxZ - b.minZ, nx = Math.max(1, Math.round(w / TW)), nz = Math.max(1, Math.round(d / TW)), cw = w/nx, cd = d/nz, u = Math.min(cw / TD, cd / TW);
     for(let i=0;i<nx;i++) for(let j=0;j<nz;j++){ const k = GK[Math.floor(r2()*GK.length)], A = BAKED[k], uu = Math.min(cw/A.size[0], cd/A.size[2]); put(k, { x:b.minX + cw*(i + 0.5), z:b.minZ + cd*(j + 0.5), rot:(r2() < 0.5 ? 0 : Math.PI), s:uu, rad:Math.hypot(cw, cd)/2 + 2 }); }
-    b.top = TH*u; }
+    b.top = TH*u; YARD.push([b.minX + 0.15, b.maxX - 0.15, b.minZ + 0.15, b.maxZ - 0.15, Math.max(5, b.top*0.6)]); }   /* the gaps between the core's buildings filled low */
+  if(YARD.length){ const ym = new THREE.MeshStandardMaterial({ color:0x4e443a, roughness:1 }), im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), ym, YARD.length), m4y = new THREE.Matrix4(), qy = new THREE.Quaternion();
+    YARD.forEach(([x0, x1, z0, z1, h], k) => { im.setMatrixAt(k, m4y.compose(new V3((x0 + x1)/2, h/2, (z0 + z1)/2), qy, new V3(x1 - x0, h, z1 - z0))); addBox(x0, x1, z0, z1, 0, h, 'bld'); });
+    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); window.__yards = YARD.length; }
   // the landmark slots: an art deco tower per Downtown block, factories round the docks
   for(const [name, x, z, fw, fd] of []){   // the art deco towers are off while the city is brick only const key = 'deco|' + name, A = BAKED[key]; if(!A) continue; const u = Math.min(fw / A.size[0], fd / A.size[2]);
     addBox(x - A.size[0]*u/2, x + A.size[0]*u/2, z - A.size[2]*u/2, z + A.size[2]*u/2, 0, A.size[1]*u, 'bld'); put(key, { x, z, rot:0, s:u, rad:Math.max(fw, fd) }); }
