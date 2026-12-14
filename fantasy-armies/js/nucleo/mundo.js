@@ -4,6 +4,7 @@ import { stats, CATEGORIA, DEBILIDADES, OBJETO } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
 import { pasoDragon } from '../dragon.js';
+import { pasoGoblins } from '../goblins.js';
 import { distEstructura as distEst } from '../fortaleza.js';
 const ALC_ADARVE = 1.6; // alcance de los arqueros de la muralla (por la altura), para llegar a la artillería que asedia
 
@@ -107,9 +108,9 @@ export class Mundo {
     this.rejilla = new Rejilla(4);
     this.oyentes = {};
     this.sistemas = []; // sistemas extra (modos) con alPaso(dt) / antesDelPaso(dt)
-    this.visibles = [new Set(), new Set()];
+    this.visibles = [new Set(), new Set(), new Set()];
     this.tVision = 0; this.tCerca = 0;
-    this.bajas = [0, 0];
+    this.bajas = [0, 0, 0];
     this.terminado = null;
     // casas intactas: cubren de flechas y hechizos hasta que una explosión las derriba
     this.casas = (mapa.objetos || []).filter(o => { const d = OBJETO[o.t]; return d && (d.grupo === 'Edificios' || ES_CASA.test(o.t)) && !/ruina/.test(o.t); })
@@ -224,6 +225,7 @@ export class Mundo {
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
     pasoGemas(this, dt);
     pasoDragon(this);
+    pasoGoblins(this);
     for (const s of this.sistemas) s.alPaso && s.alPaso(dt);
   }
 
@@ -475,7 +477,7 @@ export class Mundo {
   resolverChoques() {
     this.rejilla.limpiar();
     for (const f of this.formaciones) for (const m of f.miembros) if (m.vivo) this.rejilla.meter(m);
-    for (let it = 0; it < 2; it++) for (const f of this.formaciones) for (const m of f.miembros) {
+    for (let it = 0; it < 3; it++) for (const f of this.formaciones) for (const m of f.miembros) {
       if (!m.vivo) continue;
       const R = f.s.radio;
       this.rejilla.cerca(m.x, m.z, R + 1.7, o => {

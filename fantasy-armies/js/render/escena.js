@@ -8,7 +8,7 @@ import { animarMallas, angulos } from './animacion.js';
 import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 import { analizarPiezas } from './piezas.js';
 
-const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d)];
+const COLOR_EQUIPO = [new THREE.Color(0x4aa3ff), new THREE.Color(0xff4a3d), new THREE.Color(0x9ad63a)]; // jugador, rival, goblins
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
 const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const EJE_Z = new THREE.Vector3(0, 0, 1), tmpQ2 = new THREE.Quaternion(), tmpE2 = new THREE.Vector3(), tmpEu = new THREE.Euler();
@@ -199,6 +199,7 @@ export class Escena {
         const f = m.f;
         const visible = f.colocada === false ? false : estado.despliegue ? true : (mundo.esVisible(equipoJugador, f) || !m.vivo && m.muerteT < 0.1);
         let y = m.y;
+        if (!m.vivo && m.muerteT === 0 && f.equipo > 1) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; } // goblins aún por salir
         if (!m.vivo) {
           if (m.muerteT > 2.2 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
           // caída: acelera hacia el suelo, rebota un poco y se queda; cada uno cae hacia un lado distinto

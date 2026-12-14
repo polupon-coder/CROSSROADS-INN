@@ -67,7 +67,7 @@ export class Batalla {
   }
 
   // 0 = azul, 1 = rojo. En el mismo dispositivo cada jugador conserva su color; si no, el propio es azul.
-  colorDe(e) { return this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
+  colorDe(e) { return e > 1 ? 2 : this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
   get rival() { return 1 - this.equipo; }
   ordenar(f, orden, encolar = false) {
     if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonidoTropa(f.cat, true);
@@ -596,7 +596,7 @@ export class Batalla {
   iniciarTurnos() {
     this.porTurnos = this.tipo === 'ia' || this.tipo === 'local';
     if (!this.porTurnos) return;
-    for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
+    for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada && f.equipo < 2) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
     this.turnoDespl = this.tipo === 'ia' ? this.equipo : 0;
     this.pilaColoc = [[], []];
     this.btnBatalla.disabled = true;
@@ -795,7 +795,9 @@ export class Batalla {
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z), TONO_TROPA[s.f?.cat] || 1));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a'), true); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
-    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
+    m.on('goblins', ({ x, z, contra }) => { this.aviso(contra === this.equipo ? '¡Goblins ladrones van a por tus tropas!' : contra >= 0 ? '¡Goblins ladrones atacan al rival!' : '¡Goblins ladrones!', contra === this.equipo ? 'malo' : 'info', 'ico_alerta'); sonido('alerta'); this.escena.chispas(x, this.mapa.alturaPaso(x, z) + 1, z, 0x9ad63a, 14, 5, 0.5, 0.8); });
+    m.on('gemaRobada', ({ gema }) => { if (!gema) return; const g = GEMA[gema.id]; this.aviso(`Los goblins roban ${g.nombre}`, 'info', 'ico_diamante'); });
+    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; if (f.equipo > 1) { this.aviso('Goblins ladrones derrotados', 'bueno', 'ico_calavera'); return; } this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
     });
@@ -1537,7 +1539,7 @@ export class Batalla {
     for (const f of this.mundo.formaciones) {
       if (!f.viva || !this.mundo.esVisible(this.equipo, f)) continue;
       const propia = f.equipo === this.equipo;
-      x.fillStyle = this.seleccion.has(f) ? '#fff6a0' : propia ? '#4aa3ff' : '#ff4a3d';
+      x.fillStyle = this.seleccion.has(f) ? '#fff6a0' : f.equipo > 1 ? '#9ad63a' : propia ? '#4aa3ff' : '#ff4a3d';
       if (f.esGeneral) {
         x.save(); x.translate(f.centro.x * sx, f.centro.z * sz); x.fillStyle = propia ? '#ffd75a' : '#ff9a3d'; x.strokeStyle = '#000'; x.lineWidth = 1;
         x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.5 : 6, a = k / 10 * Math.PI * 2 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); x.restore();

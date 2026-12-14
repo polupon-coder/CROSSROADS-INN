@@ -36,6 +36,8 @@ export function grabarEventos(mundo, buffer) {
   mundo.on('dragonAviso', d => buffer.push(['dragonAviso', d]));
   mundo.on('dragonAtaque', d => buffer.push(['dragonAtaque', d]));
   mundo.on('especial', d => buffer.push(['especial', d]));
+  mundo.on('goblins', d => buffer.push(['goblins', { fi: fi.get(d.f), x: r1(d.x), z: r1(d.z), contra: d.contra }]));
+  mundo.on('gemaRobada', d => buffer.push(['gemaRobada', { i: d.gema.i }]));
   mundo.on('curacion', d => buffer.push(['curacion', { x: r1(d.x), z: r1(d.z), area: d.area }]));
   mundo.on('explosion', d => buffer.push(['explosion', { x: r1(d.x), z: r1(d.z), tipo: d.tipo, area: d.area, raza: d.raza }]));
   mundo.on('disparo', d => buffer.push(['disparo', { si: si.get(d.m), tipo: d.tipo }]));
@@ -52,6 +54,8 @@ function reproducirEventos(mundo, eventos, modo) {
     else if (tipo === 'gemaUsada') mundo.emit('gemaUsada', d);
     else if (tipo === 'dragonAviso' || tipo === 'dragonAtaque') mundo.emit(tipo, d);
     else if (tipo === 'especial') mundo.emit('especial', d);
+    else if (tipo === 'goblins' && F[d.fi]) mundo.emit('goblins', { f: F[d.fi], x: d.x, z: d.z, contra: d.contra });
+    else if (tipo === 'gemaRobada' && mundo.gemas) mundo.emit('gemaRobada', { gema: mundo.gemas[d.i] });
     else if (tipo === 'gema' && mundo.gemas) mundo.emit('gema', { gema: mundo.gemas[d.i], equipo: d.equipo });
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });
     else if (tipo === 'golpe' && sol[d.si]) mundo.emit('golpe', { m: sol[d.si] });

@@ -25,6 +25,9 @@ export const RAZAS = [
     estrella: 'arcanistas', extra: { arcanistas: { hp: 1.1, atk: 1.08, cad: 0.92 } } },
 ];
 export const RAZA = Object.fromEntries(RAZAS.map(r => [r.id, r]));
+// Goblins ladrones: bandas neutrales que no se eligen en el menú (ver js/goblins.js)
+RAZA.goblins = { id: 'goblins', nombre: 'Goblins', color: '#8fbf3a', bandera: 'bandera_orcos', estandarte: 'estandarte_goblins', desc: 'Ladrones del bosque.',
+  mod: { hp: 0.72, atk: 0.85, def: 0.8, vel: 1.4, alc: 1, prec: 0 }, altura: 1.15, extra: {} };
 
 // Categorías de unidades. Las estadísticas son por integrante.
 // n: integrantes · coste: puntos · hp: salud · atk: ataque · def: defensa · vel: m/s · alc: alcance (m)
@@ -87,6 +90,10 @@ export const GENERALES = {
     desc: 'Las tropas cercanas recuperan un 3,5% de su salud por segundo.' } },
 };
 
+// Radio del cuerpo de cada modelo (m, medido sobre el modelo a su tamaño): evita que los soldados se solapen.
+// Solo se anotan los que superan el radio de su categoría; la artillería, como mucho 3 m.
+export const RADIO_CUERPO = { humanos_infanteria: 0.5, humanos_artilleria: 2.35, humanos_golem: 1.9, elfos_artilleria: 1.95, elfos_golem: 1.75, enanos_infanteria: 0.5, enanos_arquero: 0.5, enanos_artilleria: 2.05, orcos_infanteria: 0.8, orcos_lancero: 0.55, orcos_arquero: 0.6, orcos_mago: 0.65, orcos_artilleria: 2.85, gnomos_artilleria: 1.85, bestiales_infanteria: 0.65, bestiales_arquero: 0.55, bestiales_mago: 0.7, bestiales_artilleria: 3.0, silvanos_mago: 0.65, silvanos_artilleria: 2.8 };
+
 // Estadísticas finales de un integrante de una categoría para una raza.
 export const RITMO_MARCHA = 0.65; // las tropas se mueven más despacio
 export function stats(razaId, catId) {
@@ -105,6 +112,8 @@ export function stats(razaId, catId) {
   if (x.antiCab && base.antiCab) s.antiCab = base.antiCab * x.antiCab;
   s.estrella = r.estrella === catId; // tropa destacada de la raza
   s.regen = m.regen || 0;
+  const rc = RADIO_CUERPO[modeloDe(razaId, catId)];
+  if (rc) { s.radio = rc; s.sep = Math.max(base.sep, rc * 2 + 0.25); } // hueco suficiente entre soldados para que no se metan unos en otros
   if (catId === 'general') {
     const g = GENERALES[razaId].mod;
     s.hp = Math.round(base.hp * g.hp); s.atk = base.atk * g.atk; s.def = base.def * g.def; s.vel = base.vel * g.vel * RITMO_MARCHA;

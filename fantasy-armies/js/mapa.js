@@ -256,6 +256,7 @@ export class Mapa {
       ...(this.daninoBorde ? { daninoBorde: this.daninoBorde } : {}),
       ...(this.agua ? { agua: this.agua } : {}),
       ...(this.fortaleza ? { fortaleza: fortalezaAJSON(this.fortaleza) } : {}),
+      ...(this.goblins ? { goblins: true } : {}),
       ...(this.hora ? { hora: this.hora } : {}), ...(this.tiempo ? { tiempo: this.tiempo } : {}),
     };
   }
@@ -271,6 +272,7 @@ export class Mapa {
     m.pueblo = d.pueblo || [];
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
+    m.goblins = !!d.goblins; // salen bandas de goblins ladrones
     m.rocasExt = d.rocasExt ?? null; m.matices = !!d.matices; m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null;
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)

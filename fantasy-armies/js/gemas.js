@@ -117,7 +117,8 @@ export function pasoGemas(mundo, dt) {
     if (g.cogida) continue;
     let quien = null;
     mundo.rejilla.cerca(g.x, g.z, RADIO_RECOGIDA, s => { if (!quien && s.vivo && Math.hypot(s.x - g.x, s.z - g.z) < RADIO_RECOGIDA) quien = s; });
-    if (quien) { g.cogida = true; mundo.inventario[quien.f.equipo].push(g.id); mundo.emit('gema', { gema: g, equipo: quien.f.equipo }); }
+    if (quien && quien.f.equipo > 1) { g.cogida = true; mundo.emit('gemaRobada', { gema: g }); } // los goblins se lo llevan
+    else if (quien) { g.cogida = true; mundo.inventario[quien.f.equipo].push(g.id); mundo.emit('gema', { gema: g, equipo: quien.f.equipo }); }
   }
   mundo.areas = (mundo.areas || []).filter(a => {
     if (mundo.t > a.hasta) return false;
