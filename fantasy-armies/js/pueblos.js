@@ -360,31 +360,43 @@ def('hogar_silvano', 1201, (c, r) => {
   for (const [a, y] of [[0.5, 4.6], [-0.7, 6.4], [2.4, 5.2]]) { c.prisma(8, 0.4, 0.4, 0.2, Math.sin(a) * 2.05, y, Math.cos(a) * 2.05, LUZ, { rx: PI / 2, ry: a, varia: 0 }); c.aro(0.45, 0.08, Math.sin(a) * 2.1, y, Math.cos(a) * 2.1, CORTEZA_O, { ry: a, n: 8 }); }
   c.caja(0.08, 0.8, 0.08, 1.3, 2.9, 2.7, CORTEZA_O); c.bola(0.22, 1.3, 2.4, 2.7, LUZ);
 });
-// Cabaña de troncos silvana (antes casa seta): troncos apilados sobre un zócalo de piedra y raíces, tejado a dos aguas
-// de tablas cubierto de musgo, ventanas redondas encendidas y un arbolillo que crece en la esquina.
-def('casa_seta', 1209, (c, r) => {
-  const W = 5.2, D = 4.4, H = 3.3;
-  c.caja(W + 0.6, 0.6, D + 0.6, 0, 0.3, 0, [0.42, 0.4, 0.34], { tor: 0.1, varia: 0.25 }); // zócalo
-  for (let k = 0; k < 6; k++) { const y = 0.6 + k * (H / 6) + H / 12, col = k % 2 ? CORTEZA : [0.4, 0.3, 0.2];
-    c.prisma(7, 0.3, 0.3, W + 0.8, 0, y, D / 2, col, { rz: PI / 2, varia: 0.12 }); c.prisma(7, 0.3, 0.3, W + 0.8, 0, y, -D / 2, col, { rz: PI / 2, varia: 0.12 });
-    c.prisma(7, 0.3, 0.3, D + 0.8, W / 2, y + H / 12, 0, col, { rx: PI / 2, varia: 0.12 }); c.prisma(7, 0.3, 0.3, D + 0.8, -W / 2, y + H / 12, 0, col, { rx: PI / 2, varia: 0.12 }); }
-  c.caja(W - 0.3, H, D - 0.3, 0, 0.6 + H / 2, 0, CORTEZA_O); // relleno
-  // hastiales y tejado
-  for (const z of [D / 2, -D / 2]) for (let k = 0; k < 4; k++) c.caja(W - k * 1.2, 0.55, 0.3, 0, 0.6 + H + 0.28 + k * 0.55, z * 0.96, k % 2 ? CORTEZA : [0.4, 0.3, 0.2], { varia: 0.1 });
-  const ang = 0.68, lp = 3.6;
-  for (const l of [-1, 1]) {
-    c.caja(lp, 0.28, D + 1.4, l * 1.38, 0.6 + H + 1.25, 0, [0.36, 0.27, 0.17], { rz: -l * ang, varia: 0.15 });
-    for (let k = 0; k < 4; k++) c.caja(lp * 0.9, 0.22, (D + 1.2) / 4 - 0.1, l * 1.38, 0.6 + H + 1.43, -D / 2 - 0.45 + (k + 0.5) * (D + 1.2) / 4, tono3(MUSGO, 0.8 + r() * 0.4), { rz: -l * ang, varia: 0.2 }); // musgo
+// Morada silvana (antes casa seta): un tronco vivo y hueco que se abre en dos estancias ovaladas a distinta altura,
+// raíces que la sujetan al suelo, cubiertas de hojas largas que se curvan hacia arriba en punta, puerta ojival
+// de madera clara, rendijas de luz y una enredadera en espiral; un farol cuelga de una rama.
+const MADV = [0.64, 0.56, 0.42], MADV_C = [0.82, 0.72, 0.5], HOJA_S = [0.36, 0.55, 0.26], HOJA_O = [0.22, 0.4, 0.18], ORO_S = [0.86, 0.72, 0.34];
+function copaHojas(c, r, x, y, z, R, alto, n, curva) { // corona de hojas alargadas alrededor de un eje: forman un tejado que se cierra en punta
+  for (let k = 0; k < n; k++) {
+    const a = k / n * TAU + r() * 0.2, col = tono3(k % 2 ? HOJA_S : HOJA_O, 0.85 + r() * 0.3);
+    c.bola(1, x + Math.sin(a) * R * 0.55, y + alto * 0.32, z + Math.cos(a) * R * 0.55, col, { sx: R * 0.42, sy: alto * 0.62, sz: 0.14, ry: a, rx: -0.62 - r() * 0.1 });
   }
-  c.prisma(6, 0.2, 0.2, D + 1.6, 0, 0.6 + H + 2.45, 0, CORTEZA_O, { rx: PI / 2 });
-  // puerta, porche y ventanas
-  c.caja(1.1, 2.0, 0.2, 0, 1.6, D / 2 + 0.3, [0.46, 0.33, 0.18]); c.aro(0.6, 0.1, 0, 2.6, D / 2 + 0.35, MUSGO, { n: 8 });
-  for (const l of [-1, 1]) { c.prisma(6, 0.14, 0.16, 2.6, l * 1.1, 1.9, D / 2 + 1.1, CORTEZA_O); c.prisma(8, 0.36, 0.36, 0.15, l * 1.6, 2.3, D / 2 + 0.25, LUZ, { rx: PI / 2, varia: 0 }); c.prisma(8, 0.36, 0.36, 0.15, l * (W / 2 + 0.25), 2.3, 0, LUZ, { rz: PI / 2, varia: 0 }); }
-  c.caja(2.8, 0.15, 1.3, 0, 3.25, D / 2 + 0.9, [0.38, 0.28, 0.17], { rx: -0.25 });
-  // arbolillo en la esquina y matas de musgo
-  const ax = W / 2 + 0.5, az = -D / 2 - 0.4; c.prisma(6, 0.22, 0.32, 5.2, ax, 2.6, az, CORTEZA, { tor: 0.15 });
-  for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + r(); c.bola(1.0 + r() * 0.4, ax + Math.cos(a) * 0.8, 5.4 + r() * 0.8, az + Math.sin(a) * 0.8, tono3(COPA, 0.85 + r() * 0.3), { det: 0 }); }
-  for (let k = 0; k < 5; k++) { const a = r() * TAU; c.bola(0.5, Math.cos(a) * 3.1, 0.35, Math.sin(a) * 2.7, MUSGO, { sy: 0.5 }); }
+  for (let k = 0; k < 4; k++) c.prisma(6, 0.02 + (3 - k) * 0.05 * R, 0.04 + (4 - k) * 0.05 * R, alto * 0.3, x + curva * k * k * 0.06, y + alto * (0.72 + k * 0.27), z, k === 3 ? ORO_S : HOJA_S, { rz: -curva * k * 0.18, varia: 0.1 }); // aguja curvada
+}
+def('casa_seta', 1209, (c, r) => {
+  // raíces
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + r() * 0.3, d = 2.2 + r() * 0.5; c.prisma(5, 0.1, 0.45, 2.8, Math.sin(a) * d, 0.75, Math.cos(a) * d, k % 2 ? CORTEZA : MADV, { ry: a, rx: 2.0 + r() * 0.2, tor: 0.12 }); }
+  // tronco-estancia baja: ovalado, con nervios de madera viva
+  c.prisma(9, 2.0, 2.35, 3.6, 0, 1.8, 0, MADV, { varia: 0.1, tor: 0.12 });
+  for (let k = 0; k < 9; k++) { const a = k / 9 * TAU + 0.2; c.prisma(5, 0.1, 0.2, 3.9, Math.sin(a) * 2.18, 1.95, Math.cos(a) * 2.18, CORTEZA, { ry: a, rx: -0.08, rz: 0.12, varia: 0.1 }); }
+  c.aro(2.1, 0.16, 0, 3.55, 0, MADV_C, { rx: PI / 2, n: 12 });
+  copaHojas(c, r, 0, 3.4, 0, 3.1, 2.6, 9, 0);
+  // estancia alta, desplazada y unida al tronco por una rama-columna
+  const ox = 1.3, oz = -0.8, oy = 5.4;
+  c.prisma(6, 0.35, 0.55, 2.6, ox * 0.6, 4.5, oz * 0.6, CORTEZA, { rz: -0.25, tor: 0.08 });
+  c.prisma(8, 1.15, 1.35, 1.9, ox, oy, oz, MADV, { varia: 0.1, tor: 0.08 });
+  c.aro(1.25, 0.12, ox, oy + 0.95, oz, MADV_C, { rx: PI / 2, n: 10 });
+  copaHojas(c, r, ox, oy + 0.8, oz, 2.0, 2.4, 7, 1);
+  // puerta ojival
+  c.caja(1.0, 1.9, 0.3, 0, 1.0, 2.25, [0.2, 0.14, 0.09]);
+  c.caja(0.7, 0.7, 0.3, 0, 2.05, 2.25, [0.2, 0.14, 0.09], { rz: PI / 4 });
+  for (const l of [-1, 1]) { c.caja(0.2, 2.2, 0.3, l * 0.6, 1.1, 2.33, MADV_C); c.caja(0.2, 1.0, 0.3, l * 0.3, 2.55, 2.35, MADV_C, { rz: l * 0.75 }); }
+  c.bola(0.16, 0, 3.0, 2.4, ORO_S);
+  // rendijas de luz
+  for (const [a, y, h] of [[1.2, 1.9, 1.3], [-1.3, 2.1, 1.0], [2.6, 1.8, 1.2], [-2.5, 2.0, 1.1]]) c.caja(0.34, h, 0.2, Math.sin(a) * 2.2, y, Math.cos(a) * 2.2, LUZ, { ry: a, varia: 0 });
+  for (const a of [0.6, 2.4]) c.caja(0.2, 0.75, 0.16, ox + Math.sin(a) * 1.25, oy, oz + Math.cos(a) * 1.25, LUZ, { ry: a, varia: 0 });
+  // enredadera en espiral
+  for (let k = 0; k < 16; k++) { const a = k * 0.62 + 0.8, y = 0.5 + k * 0.2; c.bola(0.32, Math.sin(a) * 2.4, y, Math.cos(a) * 2.4, tono3(k % 3 ? HOJA_S : ORO_S, 0.9 + r() * 0.3), { sx: 0.5, sy: 1, sz: 0.25, ry: a, rz: 0.8 }); }
+  // rama con farol
+  c.prisma(5, 0.06, 0.16, 1.9, -2.95, 3.2, 0.9, CORTEZA, { rz: 1.4 }); c.caja(0.04, 0.6, 0.04, -3.85, 3.05, 0.9, CORTEZA_O); c.bola(0.26, -3.85, 2.65, 0.9, LUZ, { sy: 1.4 });
 });
 const tono3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // Círculo de piedras: un anillo de trilitos gigantes (dos menhires y un dintel), algunos caídos, cubiertos de musgo
