@@ -5,6 +5,7 @@ import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
 import './casas.js';
+import { puentesPropios } from './render/puentes.js';
 import './pueblos.js';
 import './arcano.js';
 import { CELDA } from './mapa.js';
@@ -648,7 +649,7 @@ if (uCuadricula > 0.0) {
     }
     for (const o of objs) { if (M.puentesPropios && OBJETO[o.t]?.puente) continue; const k = versionLigera(o.t, (o.s || 1) < 0.3 ? 'lod' : 'mid'); if (!porTipo.has(k)) porTipo.set(k, []); porTipo.get(k).push(o); }
     const nuevo = new THREE.Group();
-    if (M.puentesPropios && M.puentes?.length) nuevo.add(puentesDePiedra(M));
+    if (M.puentesPropios && M.puentes?.length) { const conEstilo = M.puentes.some(p => p.estilo); nuevo.add(conEstilo ? puentesPropios(M) : puentesDePiedra(M)); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     await Promise.all([...porTipo].map(async ([t, lista]) => {
       const mod = await modeloObjeto(t);

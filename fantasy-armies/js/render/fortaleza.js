@@ -86,6 +86,9 @@ function torre(c, R, H, E, alta = 1) {
       c.prisma(7, 0.7, 0.9, 4.5, 0, H + 2.2, 0, tono(E.madera, 0.75), { tor: 0.12 });
       for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; c.bola(1.6 + r() * 0.7, Math.cos(a) * (R * 0.75), H + 4.4 + r() * 1.2, Math.sin(a) * (R * 0.75), hoja(E, 0.82 + r() * 0.3), { det: 0 }); }
       c.bola(R * 0.95, 0, H + 6, 0, hoja(E), { det: 1, sy: 0.8 });
+      for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + 0.5; c.caja(0.05, 0.5, 0.05, Math.cos(a) * (R + 0.9), H + 0.0, Math.sin(a) * (R + 0.9), HIERRO); c.bola(0.26, Math.cos(a) * (R + 0.9), H - 0.4, Math.sin(a) * (R + 0.9), [1, 0.82, 0.42], { sy: 1.4 }); } // faroles
+      for (let k = 0; k < 22; k++) { const a = k * 0.62, y = 1.6 + k * (H - 1.6) / 22; c.bola(0.32, Math.cos(a) * (R + 0.3), y, Math.sin(a) * (R + 0.3), hoja(E, 1.1, E.musgo), { sx: 0.6, sz: 0.3, ry: -a }); } // enredadera
+      coronaHojas(c, E, 0, H + 1.5, 0, R * 1.6, 2.2, 9);
       bandera(c, R * 0.9, H + 0.6, 0, E);
       return;
     }
@@ -152,6 +155,7 @@ function hojas(c, A, G, E) {
 // Torreón: cuerpo W × D y alto H, torrecillas en las esquinas y puerta al sur (+z)
 function torreon(c, W, D, H, E) {
   const r = c.r;
+  if (E.empalizada && E.forma === 'copa') return torreonSilvano(c, W, D, H, E);
   if (E.empalizada) {
     c.caja(W, 2.2, D, 0, 1.1, 0, E.piedraO, { tor: 0.12, varia: 0.25 });
     c.caja(W - 1, H - 4, D - 1, 0, 2.2 + (H - 4) / 2, 0, tono(E.madera, 0.75), { varia: 0.15 });
@@ -181,6 +185,57 @@ function torreon(c, W, D, H, E) {
   else if (E.forma === 'copa') { for (let k = 0; k < 7; k++) c.bola(2 + r(), (r() - 0.5) * W * 0.6, y + 1.5 + r(), (r() - 0.5) * D * 0.6, hoja(E, 0.85 + r() * 0.3)); }
   else bandera(c, 0, y, 0, E);
   if (E.musgo) for (let k = 0; k < 12; k++) c.bola(0.5 + r() * 0.6, (r() - 0.5) * W, r() * H, (r() < 0.5 ? -1 : 1) * D / 2, hoja(E, 0.8 + r() * 0.4, E.musgo), { sy: 0.5 });
+}
+// Hojas largas en corona (se cierran hacia arriba en punta, como los tejados de las moradas silvanas)
+function coronaHojas(c, E, x, y, z, R, alto, n) {
+  const r = c.r;
+  for (let k = 0; k < n; k++) { const a = k / n * TAU + r() * 0.2; c.bola(1, x + Math.sin(a) * R * 0.55, y + alto * 0.32, z + Math.cos(a) * R * 0.55, hoja(E), { sx: R * 0.42, sy: alto * 0.62, sz: 0.16, ry: a, rx: -0.62 - r() * 0.1 }); }
+}
+// Torreón silvano: el Gran Roble. Terrazas de piedra con raíces, una sala ovalada de troncos con galería
+// y faroles, cuatro torrecillas-árbol con tejado de hojas, y en el centro un roble enorme que la atraviesa.
+function torreonSilvano(c, W, D, H, E) {
+  const r = c.r, LUZ = [1, 0.82, 0.42], ORO = [0.86, 0.72, 0.34], MAD_V = tono(E.madera, 1.15), R0 = Math.min(W, D) / 2;
+  // terrazas
+  c.prisma(10, R0 + 0.6, R0 + 1.4, 1.2, 0, 0.6, 0, E.piedraO, { tor: 0.15, varia: 0.25 });
+  c.prisma(10, R0 - 0.2, R0 + 0.4, 1.0, 0, 1.6, 0, E.piedra, { ry: 0.3, tor: 0.12, varia: 0.2 });
+  for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + 0.15; c.prisma(5, 0.15, 0.55, 3.6, Math.sin(a) * (R0 + 0.9), 1.3, Math.cos(a) * (R0 + 0.9), k % 2 ? tono(E.madera, 0.7) : E.madera, { ry: a, rx: 2.1, tor: 0.15 }); } // raíces
+  // sala ovalada de troncos verticales
+  const Rs = R0 - 0.9, hs = H - 3;
+  c.prisma(12, Rs - 0.3, Rs - 0.3, hs, 0, 2.1 + hs / 2, 0, tono(E.madera, 0.6), { varia: 0.1 });
+  for (let k = 0; k < 30; k++) { const a = k / 30 * TAU, h = hs + r() * 0.6; c.prisma(6, 0.32, 0.36, h, Math.sin(a) * Rs, 2.1 + h / 2, Math.cos(a) * Rs, tono(E.madera, 0.8 + r() * 0.35), { ry: r() * 3, tor: 0.05 }); }
+  // galería a media altura con barandilla y faroles
+  const yg = 2.1 + hs * 0.55;
+  c.prisma(12, Rs + 1.3, Rs + 1.3, 0.3, 0, yg, 0, MAD_V, { varia: 0.15 });
+  for (let k = 0; k < 24; k++) { const a = k / 24 * TAU; c.caja(0.14, 0.9, 0.14, Math.sin(a) * (Rs + 1.2), yg + 0.6, Math.cos(a) * (Rs + 1.2), MAD); }
+  c.aro(Rs + 1.2, 0.09, 0, yg + 1.05, 0, MAD_V, { rx: PI / 2, n: 24 });
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.26; const x = Math.sin(a) * (Rs + 1.25), z = Math.cos(a) * (Rs + 1.25); c.caja(0.05, 0.5, 0.05, x, yg - 0.4, z, HIERRO); c.bola(0.3, x, yg - 0.85, z, LUZ, { sy: 1.4 }); }
+  // rendijas de luz y puerta ojival al sur
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + 0.4; if (Math.abs(Math.sin(a)) < 0.3 && Math.cos(a) > 0) continue; c.caja(0.4, 1.6, 0.2, Math.sin(a) * (Rs + 0.3), yg + 2.2, Math.cos(a) * (Rs + 0.3), LUZ, { ry: a, varia: 0 }); }
+  c.caja(2.4, 3.2, 0.4, 0, 3.7, Rs + 0.25, HUECO, { varia: 0 }); c.caja(1.7, 1.7, 0.4, 0, 5.3, Rs + 0.25, HUECO, { rz: PI / 4, varia: 0 });
+  for (const l of [-1, 1]) { c.caja(0.35, 3.6, 0.5, l * 1.4, 3.9, Rs + 0.4, ORO); c.caja(0.35, 1.9, 0.5, l * 0.65, 6.1, Rs + 0.42, ORO, { rz: l * 0.78 }); }
+  for (let k = 0; k < 3; k++) c.caja(4.4 - k * 0.6, 0.3, 1.2, 0, 0.15 + k * 0.3 + 1.9, Rs + 1.0 + (2 - k) * 0.5, E.piedra, { tor: 0.04 });
+  // tejado de hojas alrededor del tronco
+  coronaHojas(c, E, 0, 2.1 + hs - 0.3, 0, Rs * 2.3, 5.5, 14);
+  // el Gran Roble
+  const hT = H + 11;
+  for (let k = 0; k < 5; k++) c.prisma(8, 1.9 - k * 0.25, 2.2 - k * 0.25, hT / 5, Math.sin(k * 1.3) * 0.3, hT / 10 + k * hT / 5, Math.cos(k) * 0.2, tono(E.madera, 0.65 + (k % 2) * 0.12), { ry: k * 0.4, tor: 0.25, varia: 0.15 });
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.3, l = 5 + r() * 2; c.prisma(6, 0.25, 0.6, l, Math.sin(a) * l * 0.42, hT - 2.5 + r(), Math.cos(a) * l * 0.42, tono(E.madera, 0.7), { ry: a, rx: 1.05, tor: 0.15 }); }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + r() * 0.3, d = 3 + r() * 5.5; c.bola(2.2 + r() * 1.6, Math.sin(a) * d, hT + 0.5 + r() * 3 - d * 0.2, Math.cos(a) * d, hoja(E), { det: 0 }); }
+  c.bola(4.2, 0, hT + 3.4, 0, hoja(E), { det: 1, sy: 0.75 });
+  for (let k = 0; k < 7; k++) { const a = k / 7 * TAU, d = 4 + r() * 4; c.bola(0.32, Math.sin(a) * d, hT - 1.2 - r(), Math.cos(a) * d, LUZ, { sy: 1.3 }); } // luciérnagas / faroles en las ramas
+  // cuatro torrecillas-árbol
+  for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
+    const ht = H + 1.5;
+    c.prisma(7, 1.1, 1.5, ht, x, ht / 2, z, tono(E.madera, 0.75), { tor: 0.15 });
+    c.prisma(8, 1.9, 1.9, 0.25, x, ht - 1.2, z, MAD_V);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.caja(0.12, 0.8, 0.12, x + Math.sin(a) * 1.8, ht - 0.7, z + Math.cos(a) * 1.8, MAD); }
+    coronaHojas(c, E, x, ht - 0.9, z, 3.6, 3.4, 8);
+    c.prisma(5, 0.02, 0.16, 1.4, x, ht + 2.6, z, ORO);
+    c.bola(0.28, x + 1.9, ht - 1.9, z, LUZ, { sy: 1.4 });
+  }
+  // enredaderas por la sala
+  for (let k = 0; k < 40; k++) { const a = k * 0.55, y = 2.3 + (k % 20) * hs / 20; c.bola(0.28, Math.sin(a) * (Rs + 0.4), y, Math.cos(a) * (Rs + 0.4), hoja(E, 1.2, E.musgo), { sx: 0.6, sz: 0.3, ry: a }); }
+  bandera(c, Rs + 1.2, yg + 1.2, 0, E);
 }
 function torreEsquina(c, x, z, H, E) {
   const R = 1.7, n = E.torreN === 4 ? 4 : 8, g = n === 4 ? PI / 4 : 0;

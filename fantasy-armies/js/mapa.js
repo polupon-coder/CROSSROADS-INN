@@ -120,7 +120,7 @@ export class Mapa {
       const def = OBJETO[o.t]; if (!def) continue;
       if (def.puente) {
         const largo = (def.largo || 16) * o.s, ancho = 5 * o.s;
-        const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 0.35 * o.s };
+        const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 0.35 * o.s, estilo: o.estilo || this.estiloPuente || null };
         // los extremos del puente toman la altura de las orillas
         const c = Math.cos(p.r), s = Math.sin(p.r);
         const e1 = this.altura(o.x + c * largo / 2, o.z - s * largo / 2), e2 = this.altura(o.x - c * largo / 2, o.z + s * largo / 2);
@@ -239,7 +239,7 @@ export class Mapa {
       ancho: this.ancho, alto: this.alto, nivelAgua: this.nivelAgua,
       alturas: Array.from(this.alturas, r1),
       suelo: Array.from(this.suelo).join(''),
-      objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100 })),
+      objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100, ...(o.estilo ? { estilo: o.estilo } : {}) })),
       zonas: JSON.parse(JSON.stringify(this.zonas)),
       arbol: this.arbol || 'arbol_normal_01',
       pueblo: this.pueblo || [],
@@ -252,7 +252,7 @@ export class Mapa {
       ...(this.tinteArboles ? { tinteArboles: this.tinteArboles } : {}),
       ...(this.contraste != null ? { contraste: this.contraste } : {}),
       ...(this.contrasteArboles ? { contrasteArboles: this.contrasteArboles } : {}),
-      ...(this.puentesPropios ? { puentesPropios: true } : {}),
+      ...(this.puentesPropios ? { puentesPropios: true } : {}), ...(this.estiloPuente ? { estiloPuente: this.estiloPuente } : {}),
       ...(this.daninoBorde ? { daninoBorde: this.daninoBorde } : {}),
       ...(this.agua ? { agua: this.agua } : {}),
       ...(this.fortaleza ? { fortaleza: fortalezaAJSON(this.fortaleza) } : {}),
@@ -280,7 +280,7 @@ export class Mapa {
     m.contraste = d.contraste ?? null; // contraste de matices del suelo (1 = normal)
     m.agua = d.agua || null; // color del agua ('lila')
     m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla
-    m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
+    m.estiloPuente = d.estiloPuente || null; m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.daninoBorde = d.daninoBorde || null; // manchas dañinas solo a menos de estos metros del borde
     m.fortaleza = d.fortaleza ? prepararFortaleza(d.fortaleza) : null; // mapas de asalto
     m.calcularBloqueo();
