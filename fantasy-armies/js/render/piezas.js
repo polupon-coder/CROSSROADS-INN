@@ -5,13 +5,13 @@
 //    con todo lo que empuña (la lanza entera hasta el suelo, la espada, el escudo, el arco o el bastón)
 //  · cabeza y cola de la montura: delante de las patas delanteras y detrás de las traseras
 //  · ruedas de las máquinas: discos verticales en los costados que tocan el suelo
-// Cada vértice recibe su pieza, un peso (suavizado en las uniones para que la malla se doble y no se rasgue)
-// y el pivote sobre el que gira (cadera, hombro, cuello, eje de la rueda).
+// Cada triángulo acaba entero en una pieza rígida (bloques por cambio de material, cortes cerrados con tapas)
+// y cada vértice lleva el pivote sobre el que gira (cadera, hombro, cuello, eje de la rueda).
 import * as THREE from 'three';
 
 export const PZ = { CUERPO: 0, PIERNA_I: 1, PIERNA_D: 2, BRAZO_A: 3, BRAZO_E: 4, PATA_DI: 5, PATA_DD: 6, PATA_TI: 7, PATA_TD: 8, CABEZA: 9, COLA: 10, RUEDA: 11 };
 
-export function analizarPiezas(geo, H, cat) {
+export function analizarPiezas(geo, H, cat, mapa) {
   if (geo.userData.piezas) return geo.userData.piezas;
   const pos = geo.attributes.position, n = pos.count;
   geo.computeBoundingBox();
@@ -262,8 +262,10 @@ export function analizarPiezas(geo, H, cat) {
       const del = pat.comps.filter(o => o.cz >= zm).length === 2 ? pat.comps.filter(o => o.cz >= zm) : pat.comps.slice().sort((p, q) => q.cz - p.cz).slice(0, 2);
       const tra = pat.comps.filter(o => !del.includes(o));
       let zF = -1e9, zB = 1e9;
-      for (const o of del) { const p = marcarPierna(o, o.cx < xm ? PZ.PATA_DI : PZ.PATA_DD, pat.yc, xm); zF = Math.max(zF, p[2]); }
-      for (const o of tra) { const p = marcarPierna(o, o.cx < xm ? PZ.PATA_TI : PZ.PATA_TD, pat.yc, xm); zB = Math.min(zB, p[2]); }
+      // izquierda y derecha dentro de cada par (dos patas no pueden ser la misma)
+      const lados = par => par.slice().sort((p, q) => p.cx - q.cx);
+      lados(del).forEach((o, k) => { const p = marcarPierna(o, k ? PZ.PATA_DD : PZ.PATA_DI, pat.yc, xm); zF = Math.max(zF, p[2]); });
+      lados(tra).forEach((o, k) => { const p = marcarPierna(o, k ? PZ.PATA_TD : PZ.PATA_TI, pat.yc, xm); zB = Math.min(zB, p[2]); });
       info.piernas = 4;
       // cabeza y cuello: delante de las patas delanteras, por debajo de la silla y del jinete
       const zC0 = zF + 0.05, zC1 = zF + 0.15;
@@ -303,9 +305,7 @@ export function analizarPiezas(geo, H, cat) {
   // ---- triángulos entre dos piezas lejos de la articulación (la mano apoyada en la cadera, el puño junto a la
   // rodilla, la punta del bastón en la túnica): se van enteros con una de las dos, duplicando sus vértices,
   // para que al moverse no se estiren en hilos. Junto a la articulación se dejan suaves (la malla se dobla).
-  const RJ = [0, 0.1, 0.1, 0.14, 0.14, 0.1, 0.1, 0.1, 0.1, 0.12, 0.1, 0]; if (info.tipo === 'coloso') { RJ[3] = RJ[4] = 0.24; RJ[1] = RJ[2] = 0.14; }
   const iArr = geo.index ? Array.from(geo.index.array) : Array.from({ length: n }, (_, i) => i);
-  const nuevos = [], dup = new Map(), pivDe = i => [aPiv[i * 4] / H, aPiv[i * 4 + 1] / H, aPiv[i * 4 + 2] / H];
   // dueño de cada triángulo (pieza dominante con peso medio >= 0.5, si no el cuerpo)
   const NT = iArr.length / 3, dueno = new Uint8Array(NT), domT = new Uint8Array(NT), areaT = new Float32Array(NT);
   const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
@@ -351,44 +351,294 @@ export function analizarPiezas(geo, H, cat) {
     }
   }
   let nForz = 0; for (let t = 0; t < NT; t++) if (forz[t] >= 0) nForz++; info.forzados = nForz;
-  for (let t = 0; t < iArr.length; t += 3) {
-    const v = [iArr[t], iArr[t + 1], iArr[t + 2]], pz = v.map(i => aPieza[i * 2]), w = v.map(i => aPieza[i * 2 + 1]);
-    const f = forz[t / 3];
-    if (f < 0 && pz[0] === pz[1] && pz[1] === pz[2] && w[0] === w[1] && w[1] === w[2]) continue;
-    // pieza dominante del triángulo
-    const P = f > 0 ? f : domT[t / 3]; if (!P) { if (f !== 0) continue; }
-    let ref = v[pz.indexOf(P)]; if (ref === undefined) ref = refF[t / 3];
-    if (P && ref < 0) continue;
-    if (f < 0) {
-      const pv = pivDe(ref);
-      const cxT = v.reduce((s, i) => s + pos.getX(i), 0) / 3 / H, cyT = v.reduce((s, i) => s + pos.getY(i), 0) / 3 / H, czT = v.reduce((s, i) => s + pos.getZ(i), 0) / 3 / H;
-      if (Math.hypot(cxT - pv[0], cyT - pv[1], czT - pv[2]) < RJ[P] && pz.every(x => x === P || x === 0)) continue; // junto a la articulación: se dobla
-    }
-    const con = f >= 0 ? f > 0 : dueno[t / 3] === P; // el triángulo se va con la pieza o se queda con el cuerpo
-    for (let q = 0; q < 3; q++) {
-      const i = v[q], quiere = con ? P : 0, wq = con ? 1 : 0;
-      if (pz[q] === quiere && w[q] === wq) continue;
-      const k = i + '|' + quiere; let j = dup.get(k);
-      if (j === undefined) { j = n + nuevos.length; nuevos.push([i, quiere, wq, ref]); dup.set(k, j); }
-      iArr[t + q] = j;
+
+  // ---- bloques rígidos: cada triángulo pertenece entero a una sola pieza, sin pesos degradados (no se estira
+  // ni se rasga). Las fronteras siguen los cambios de material de la textura: un parche del mismo color
+  // (manga, hombrera, bota, escudo) va entero con la pieza que tiene casi todo, y cada corte se cierra con
+  // tapas para que al girar la pieza no se vea el hueco. Las caras negras que quedaban ocultas junto a los
+  // cortes toman el color de su pieza.
+  const tex = leerTextura(mapa), uvA = geo.attributes.uv;
+  const colT = new Float32Array(NT * 3), lumT = new Float32Array(NT);
+  const col = (u, v, o, k) => { const S = tex.S, x = Math.min(S - 1, Math.floor((u - Math.floor(u)) * S)), y = Math.min(S - 1, Math.floor((v - Math.floor(v)) * S)), q = (y * S + x) * 4; o[k] += tex.d[q] / 255; o[k + 1] += tex.d[q + 1] / 255; o[k + 2] += tex.d[q + 2] / 255; };
+  if (tex && uvA) for (let t = 0; t < NT; t++) {
+    const a = iArr[t * 3], b = iArr[t * 3 + 1], c = iArr[t * 3 + 2];
+    for (const [wa, wb, wc] of [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]])
+      col(uvA.getX(a) * wa + uvA.getX(b) * wb + uvA.getX(c) * wc, uvA.getY(a) * wa + uvA.getY(b) * wb + uvA.getY(c) * wc, colT, t * 3);
+    for (let k = 0; k < 3; k++) colT[t * 3 + k] /= 4;
+    lumT[t] = (colT[t * 3] + colT[t * 3 + 1] + colT[t * 3 + 2]) / 3;
+  }
+  // pieza rígida de cada triángulo (cada pata y cada rueda, la suya) y el vértice de referencia de su pivote.
+  // La cabeza y la cola de las monturas son carne: siguen doblándose con suavidad (van con el cuerpo).
+  const blando = i => (aPieza[i * 2] === PZ.CABEZA || aPieza[i * 2] === PZ.COLA) && aPieza[i * 2 + 1] > 0;
+  const refT = new Int32Array(NT).fill(-1), gid = new Int32Array(NT), claves = new Map(), grP = [], grRef = [];
+  const grupoDe = (P, ref) => { if (!P || ref < 0) return 0; const k = P + '|' + aPiv[ref * 4] + '|' + aPiv[ref * 4 + 1] + '|' + aPiv[ref * 4 + 2]; let g = claves.get(k); if (g === undefined) { g = grP.length; claves.set(k, g); grP.push(P); grRef.push(ref); } return g; };
+  claves.set('0', 0); grP.push(0); grRef.push(-1); // el grupo 0 es el cuerpo
+  for (let t = 0; t < NT; t++) {
+    let P = dueno[t], ref = -1;
+    if (P === PZ.CABEZA || P === PZ.COLA || [0, 1, 2].some(e => blando(iArr[t * 3 + e]))) P = dueno[t] = 0;
+    if (P) { if (forz[t] >= 0) ref = refF[t]; else { let mw = -1; for (let e = 0; e < 3; e++) { const i = iArr[t * 3 + e]; if (aPieza[i * 2] === P && aPieza[i * 2 + 1] > mw) { mw = aPieza[i * 2 + 1]; ref = i; } } } }
+    if (P && ref < 0) dueno[t] = 0;
+    refT[t] = ref; gid[t] = grupoDe(dueno[t], ref);
+  }
+  // parches de material: triángulos vecinos del mismo color
+  const parche = new Int32Array(NT).fill(-1), parches = [];
+  const dif = (t, u) => Math.hypot(colT[t * 3] - colT[u * 3], colT[t * 3 + 1] - colT[u * 3 + 1], colT[t * 3 + 2] - colT[u * 3 + 2]);
+  for (let t0 = 0; t0 < NT; t0++) {
+    if (parche[t0] >= 0) continue;
+    const L = parches.length, lista = [t0], m = [colT[t0 * 3], colT[t0 * 3 + 1], colT[t0 * 3 + 2]]; parche[t0] = L;
+    for (let h = 0; h < lista.length; h++) { const t = lista[h];
+      for (const u of vec[t]) if (parche[u] < 0 && (!tex || (dif(t, u) < 0.09 && Math.hypot(colT[u * 3] - m[0], colT[u * 3 + 1] - m[1], colT[u * 3 + 2] - m[2]) < 0.17))) { parche[u] = L; lista.push(u); } }
+    parches.push(lista);
+  }
+  // un parche repartido entre piezas va entero con la mayoritaria, salvo que el trozo menor sea buena parte
+  // de su propia pieza (la manga del mismo paño que el pecho sigue con el brazo)
+  const areaG = new Float64Array(grP.length); for (let t = 0; t < NT; t++) areaG[gid[t]] += areaT[t];
+  let nReas = 0;
+  if (tex) for (const lista of parches) {
+    const porG = new Map(); let tot = 0; for (const t of lista) { porG.set(gid[t], (porG.get(gid[t]) || 0) + areaT[t]); tot += areaT[t]; }
+    if (porG.size < 2) continue;
+    if ([...porG.keys()].some(g => grP[g] === PZ.RUEDA)) continue;
+    const [G, aG] = [...porG.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (aG < tot * 0.6) continue;
+    const tG = lista.find(t => gid[t] === G);
+    for (const t of lista) {
+      const g = gid[t]; if (g === G) continue;
+      if (porG.get(g) > areaG[g] * 0.15 || [0, 1, 2].some(e => blando(iArr[t * 3 + e]))) continue;
+      gid[t] = G; dueno[t] = grP[G]; refT[t] = refT[tG]; nReas++;
     }
   }
-  let aPz = aPieza, aPv = aPiv;
-  if (nuevos.length) {
-    const m = n + nuevos.length;
-    for (const nombre of Object.keys(geo.attributes)) {
-      const at = geo.attributes[nombre]; if (at.isInstancedBufferAttribute) continue;
-      const it = at.itemSize, arr = new Float32Array(m * it), get = [at.getX, at.getY, at.getZ, at.getW];
-      for (let i = 0; i < n; i++) for (let c = 0; c < it; c++) arr[i * it + c] = get[c].call(at, i);
-      nuevos.forEach(([i], k) => { for (let c = 0; c < it; c++) arr[(n + k) * it + c] = get[c].call(at, i); });
-      geo.setAttribute(nombre, new THREE.BufferAttribute(arr, it, at.normalized));
+  info.reasignados = nReas;
+  // lo empuñado por encima del hombro (la hoja del hacha, la cabeza de la maza): parches del cuerpo pegados al
+  // brazo, altos y apartados del tronco hacia ese lado, van con el brazo para que no se queden flotando
+  let cxB = 0;
+  { let sx = 0, sa = 0; for (let t = 0; t < NT; t++) if (!gid[t]) { sx += (pos.getX(iArr[t * 3]) + pos.getX(iArr[t * 3 + 1]) + pos.getX(iArr[t * 3 + 2])) / 3 * areaT[t]; sa += areaT[t]; }
+    cxB = sa ? sx / sa : 0; let nAlto = 0;
+    for (let G = 1; G < grP.length; G++) {
+      if (grP[G] !== PZ.BRAZO_A && grP[G] !== PZ.BRAZO_E) continue;
+      const r0 = grRef[G], px = aPiv[r0 * 4], py = aPiv[r0 * 4 + 1], lado = Math.sign(px - cxB), dx = Math.abs(px - cxB);
+      const tG = gid.indexOf(G); if (tG < 0 || dx < 0.02 * H) continue;
+      for (let pasada = 0, mas = true; pasada < 40 && mas; pasada++) {
+        mas = false;
+        for (const lista of parches) {
+          if (gid[lista[0]] === G && lista.every(t => gid[t] === G)) continue;
+          if (!lista.some(t => !gid[t] && vec[t].some(u => gid[u] === G))) continue;
+          let ym = 0, xm = 0, am = 0; for (const t of lista) for (let e = 0; e < 3; e++) { const i = iArr[t * 3 + e]; ym += pos.getY(i) * areaT[t]; xm += pos.getX(i) * areaT[t]; am += areaT[t]; }
+          xm /= am || 1; ym /= am || 1;
+          if (ym < py + 0.04 * H || (xm - cxB) * lado < dx * 0.7) continue;
+          for (const t of lista) if (!gid[t] && ![0, 1, 2].some(e => blando(iArr[t * 3 + e]))) { gid[t] = G; dueno[t] = grP[G]; refT[t] = refT[tG]; nAlto++; mas = true; }
+        }
+      }
     }
-    aPz = new Float32Array(m * 2); aPz.set(aPieza); aPv = new Float32Array(m * 4); aPv.set(aPiv);
-    nuevos.forEach(([i, quiere, wq, ref], k) => { const j = n + k; aPz[j * 2] = quiere; aPz[j * 2 + 1] = wq; if (quiere && ref >= 0) for (let c = 0; c < 4; c++) aPv[j * 4 + c] = aPiv[ref * 4 + c]; });
-    geo.setIndex(m > 65535 ? new THREE.Uint32BufferAttribute(iArr, 1) : new THREE.Uint16BufferAttribute(iArr, 1));
+    info.empunado = nAlto;
+    // el brazo entero: lo que queda por fuera del tronco (pasado el sobaco) desde el hombro hasta la cintura y
+    // unido al brazo va con él (en los corpulentos el analizador solo veía antebrazo y mano); la capa de
+    // detrás y la montura no
+    let nBr = 0; const xT = t => [0, 1, 2].map(e => pos.getX(iArr[t * 3 + e])), yT = t => (pos.getY(iArr[t * 3]) + pos.getY(iArr[t * 3 + 1]) + pos.getY(iArr[t * 3 + 2])) / 3, zT = t => (pos.getZ(iArr[t * 3]) + pos.getZ(iArr[t * 3 + 1]) + pos.getZ(iArr[t * 3 + 2])) / 3;
+    for (let G = 1; G < grP.length; G++) {
+      if (grP[G] !== PZ.BRAZO_A && grP[G] !== PZ.BRAZO_E) continue;
+      const r0 = grRef[G]; if (aPiv[r0 * 4 + 3] < 0) continue;
+      const px = aPiv[r0 * 4], py = aPiv[r0 * 4 + 1], pzz = aPiv[r0 * 4 + 2], lado = Math.sign(px - cxB), sc = Math.abs(px - cxB) - 0.035 * H; if (sc < 0.03 * H) continue;
+      const yMin = Math.max(py - 0.4 * H, info.ySilla ? (info.ySilla + 0.02) * H : -1e9), tG = gid.indexOf(G);
+      // colores principales del brazo (piel, manga, guante): solo se añade lo de esos materiales
+      const porCol = new Map(); for (let t = 0; t < NT; t++) if (gid[t] === G) { const k = parche[t]; porCol.set(k, (porCol.get(k) || 0) + areaT[t]); }
+      const cols = [...porCol.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => parches[k][0]);
+      const mismoMat = t => !tex || cols.some(c => dif(t, c) < 0.12);
+      const vale = t => !gid[t] && mismoMat(t) && xT(t).every(x => (x - cxB) * lado >= sc) && yT(t) > yMin && yT(t) < py + 0.12 * H && zT(t) > pzz - 0.1 * H && ![0, 1, 2].some(e => blando(iArr[t * 3 + e]));
+      const cola = []; for (let t = 0; t < NT; t++) if (gid[t] === G) cola.push(t);
+      for (let h = 0; h < cola.length; h++) for (const u of vec[cola[h]]) if (vale(u)) { gid[u] = G; dueno[u] = grP[G]; refT[u] = refT[tG]; nBr++; cola.push(u); }
+    }
+    info.brazoEntero = nBr;
+    // tiras de capa o de piel del cuerpo que el análisis metió en el brazo: si su parche es sobre todo del
+    // cuerpo y su color no es de los propios del brazo, vuelven al cuerpo (no salen volando al alzar el arma)
+    let nCapa = 0;
+    for (let G = 1; G < grP.length; G++) {
+      if (grP[G] !== PZ.BRAZO_A && grP[G] !== PZ.BRAZO_E) continue;
+      const enG = new Map(), tot = new Map(), pzG = aPiv[grRef[G] * 4 + 2];
+      for (let t = 0; t < NT; t++) { const k = parche[t]; tot.set(k, (tot.get(k) || 0) + areaT[t]); if (gid[t] === G) enG.set(k, (enG.get(k) || 0) + areaT[t]); }
+      const propios = [...enG.entries()].filter(([k, a]) => a >= tot.get(k) * 0.5).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => parches[k][0]);
+      if (!propios.length || !tex) continue;
+      for (const [k, a] of enG) {
+        if (a >= tot.get(k) * 0.5) continue;
+        const t0 = parches[k][0]; if (propios.some(c => dif(t0, c) < 0.12)) continue;
+        for (const t of parches[k]) if (gid[t] === G && zT(t) < pzG + 0.02 * H) { gid[t] = 0; dueno[t] = 0; refT[t] = -1; nCapa++; } // lo de delante (la empuñadura) sigue en el brazo
+      }
+    }
+    info.capa = nCapa;
+    // limpieza: los trocitos de una pieza que no están unidos al resto de ella (motas sueltas) van al cuerpo
+    let nMota = 0;
+    for (let G = 1; G < grP.length; G++) {
+      if (grP[G] === PZ.RUEDA) continue;
+      const comp = new Int32Array(NT).fill(-1), areas = [];
+      for (let t0 = 0; t0 < NT; t0++) { if (gid[t0] !== G || comp[t0] >= 0) continue; const L = areas.length, pila = [t0]; comp[t0] = L; let a = 0;
+        while (pila.length) { const t = pila.pop(); a += areaT[t]; for (const u of vec[t]) if (gid[u] === G && comp[u] < 0) { comp[u] = L; pila.push(u); } }
+        areas.push(a); }
+      const mx = Math.max(0, ...areas);
+      for (let t = 0; t < NT; t++) if (gid[t] === G && areas[comp[t]] < mx * 0.02) { gid[t] = 0; dueno[t] = 0; refT[t] = -1; nMota++; }
+    }
+    info.motas = nMota;
   }
-  info.duplicados = nuevos.length;
+
+  // vértices: los originales y los nuevos que crean los cortes por plano (en mitad de una arista)
+  const virt = [], vVirt = new Map(), sVirt = new Map(), soldV = [];
+  const VP = (v, c) => { if (v < n) return c === 0 ? pos.getX(v) : c === 1 ? pos.getY(v) : pos.getZ(v); const [a, b, f] = virt[v - n]; return VP(a, c) * (1 - f) + VP(b, c) * f; };
+  const SV = v => v < n ? sold[v] : soldV[v - n];
+  const enArista = (a, b, f) => {
+    if (a > b) { [a, b] = [b, a]; f = 1 - f; }
+    const k = a + '|' + b; let v = vVirt.get(k); if (v !== undefined) return v;
+    v = n + virt.length; virt.push([a, b, f]); vVirt.set(k, v);
+    const sa = SV(a), sb = SV(b), ks = sa < sb ? sa + '|' + sb : sb + '|' + sa; let s = sVirt.get(ks); if (s === undefined) sVirt.set(ks, s = 1e9 + sVirt.size); soldV.push(s);
+    return v;
+  };
+  // lista de triángulos de trabajo: vértices, pieza y triángulo original del que salen
+  let T3 = iArr.slice(), TG = Array.from(gid), TO = Array.from({ length: NT }, (_, t) => t);
+  // corte limpio de una pieza por un plano (como en la infantería remodelada): d(v) < 0 es el lado de la pieza.
+  // Los triángulos candidatos que lo cruzan se parten (Sutherland-Hodgman): un lado a la pieza, el otro al cuerpo.
+  let nCortes = 0;
+  function cortar(G, d, esCand) {
+    const eps = 1e-4 * H, toca = new Set(); for (let t = 0; t < TO.length; t++) if (TG[t] === G) for (let e = 0; e < 3; e++) toca.add(SV(T3[t * 3 + e]));
+    const N3 = [], NG = [], NO = [];
+    for (let t = 0; t < TO.length; t++) {
+      const vs = [T3[t * 3], T3[t * 3 + 1], T3[t * 3 + 2]], g = TG[t];
+      const cand = (g === G || (g === 0 && vs.some(v => toca.has(SV(v))))) && esCand(vs);
+      if (!cand) { N3.push(...vs); NG.push(g); NO.push(TO[t]); continue; }
+      const dd = vs.map(d), dentro = dd.every(x => x <= eps), fuera = dd.every(x => x >= -eps);
+      if (g === 0 && (dentro || fuera)) { N3.push(...vs); NG.push(g); NO.push(TO[t]); continue; }
+      if (dentro || fuera) { N3.push(...vs); NG.push(dentro ? G : 0); NO.push(TO[t]); continue; }
+      const lp = [], lc = [];
+      for (let e = 0; e < 3; e++) {
+        const a = vs[e], b = vs[(e + 1) % 3], da = dd[e], db = dd[(e + 1) % 3];
+        if (da <= 0) lp.push(a); if (da >= 0) lc.push(a);
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const x = enArista(a, b, da / (da - db)); lp.push(x); lc.push(x); }
+      }
+      for (const [pol, gg] of [[lp, G], [lc, 0]]) for (let k = 1; k + 1 < pol.length; k++) { N3.push(pol[0], pol[k], pol[k + 1]); NG.push(gg); NO.push(TO[t]); }
+      nCortes++;
+    }
+    // esquirlas que el corte dejó sueltas pegadas al plano: vuelven al cuerpo
+    const pa = new Map(), raiz = a => { while (pa.get(a) !== a) a = pa.get(a); return a; };
+    for (let t = 0; t < NG.length; t++) if (NG[t] === G) for (let e = 0; e < 3; e++) { const v = SV(N3[t * 3 + e]); if (!pa.has(v)) pa.set(v, v); }
+    for (let t = 0; t < NG.length; t++) if (NG[t] === G) { const a = raiz(SV(N3[t * 3])); for (let e = 1; e < 3; e++) { const b = raiz(SV(N3[t * 3 + e])); if (b !== a) pa.set(b, a); } }
+    const comp = new Map(); for (let t = 0; t < NG.length; t++) if (NG[t] === G) { const c = raiz(SV(N3[t * 3])); let o = comp.get(c); if (!o) comp.set(c, o = { ts: [], lejos: 0 }); o.ts.push(t); for (let e = 0; e < 3; e++) o.lejos = Math.min(o.lejos, d(N3[t * 3 + e])); }
+    const mayor = Math.max(0, ...[...comp.values()].map(o => o.ts.length));
+    for (const o of comp.values()) if (o.ts.length < mayor && o.lejos > -0.025 * H) for (const t of o.ts) NG[t] = 0;
+    T3 = N3; TG = NG; TO = NO;
+  }
+  const cen = vs => [0, 1, 2].map(c => (VP(vs[0], c) + VP(vs[1], c) + VP(vs[2], c)) / 3);
+  for (let G = 1; G < grP.length; G++) {
+    const P = grP[G], r0 = grRef[G], px = aPiv[r0 * 4], py = aPiv[r0 * 4 + 1], pzz = aPiv[r0 * 4 + 2];
+    if ((P >= PZ.PIERNA_I && P <= PZ.PIERNA_D) || (P >= PZ.PATA_DI && P <= PZ.PATA_TD)) {
+      // piernas y patas: por el plano de la cadera, solo junto a la pierna
+      let rad = 0; for (let t = 0; t < TO.length; t++) if (TG[t] === G) for (let e = 0; e < 3; e++) { const v = T3[t * 3 + e]; if (VP(v, 1) < py) rad = Math.max(rad, Math.hypot(VP(v, 0) - px, VP(v, 2) - pzz)); }
+      rad += 0.02 * H;
+      cortar(G, v => VP(v, 1) - py, vs => { const c = cen(vs); return Math.hypot(c[0] - px, c[2] - pzz) < rad; });
+    } else if ((P === PZ.BRAZO_A || P === PZ.BRAZO_E) && !(aPiv[r0 * 4 + 3] < 0)) {
+      // brazos: por un plano vertical algo hacia dentro del hombro, solo alrededor del hombro
+      const lado = Math.sign(px - cxB), sc = Math.abs(px - cxB) - 0.035 * H; if (sc < 0.03 * H) continue;
+      cortar(G, v => sc - (VP(v, 0) - cxB) * lado, vs => { const c = cen(vs); return Math.hypot(c[0] - px, c[1] - py, c[2] - pzz) < 0.13 * H && c[1] > py - 0.1 * H; });
+    }
+  }
+  info.cortes = nCortes;
+  const NT2 = TO.length, areaN = new Float32Array(NT2);
+  for (let t = 0; t < NT2; t++) { const p = [0, 1, 2].map(e => [0, 1, 2].map(c => VP(T3[t * 3 + e], c))), u = p[1].map((x, c) => x - p[0][c]), w = p[2].map((x, c) => x - p[0][c]);
+    areaN[t] = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; }
+  // centro de cada pieza y aristas soldadas con sus triángulos
+  const cenG = Array.from(grP, () => [0, 0, 0, 0]);
+  for (let t = 0; t < NT2; t++) { const c = cenG[TG[t]]; for (let e = 0; e < 3; e++) for (let k = 0; k < 3; k++) c[k] += VP(T3[t * 3 + e], k) * areaN[t]; c[3] += areaN[t] * 3; }
+  for (const c of cenG) if (c[3]) { c[0] /= c[3]; c[1] /= c[3]; c[2] /= c[3]; }
+  const ar2 = new Map(), ka = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+  for (let t = 0; t < NT2; t++) for (let e = 0; e < 3; e++) { const k = ka(SV(T3[t * 3 + e]), SV(T3[t * 3 + (e + 1) % 3])); let l = ar2.get(k); if (!l) ar2.set(k, l = []); l.push(t); }
+  const corte = new Uint8Array(NT); // triángulo original con alguna arista en un corte
+  const bordes = new Map(); // grupo -> aristas orientadas del corte [a, b, vértice de a]
+  for (let t = 0; t < NT2; t++) for (let e = 0; e < 3; e++) {
+    const i0 = T3[t * 3 + e], i1 = T3[t * 3 + (e + 1) % 3], a = SV(i0), b = SV(i1);
+    if (!ar2.get(ka(a, b)).some(u => TG[u] !== TG[t])) continue;
+    corte[TO[t]] = 1; let l = bordes.get(TG[t]); if (!l) bordes.set(TG[t], l = []); l.push([a, b, i0]);
+  }
+  // caras oscuras junto a un corte: color representativo de su pieza (parche mayor, luminancia baja-media)
+  const OSC = 0.125, oscuro = new Uint8Array(NT), uvRep = grP.map(() => null);
+  if (tex && uvA) {
+    let areaTot = 0; for (let t = 0; t < NT; t++) areaTot += areaT[t];
+    for (const lista of parches) { // solo manchas pequeñas: una túnica negra de verdad conserva su color
+      if (lumT[lista[0]] >= OSC || !lista.some(t => corte[t])) continue;
+      if (lista.reduce((s, t) => s + areaT[t], 0) < areaTot * 0.012) for (const t of lista) oscuro[t] = 1;
+    }
+    const mejor = grP.map(() => [0, null]);
+    for (const lista of parches) { if (lumT[lista[0]] < OSC) continue; const porG = new Map(); for (const t of lista) porG.set(gid[t], (porG.get(gid[t]) || 0) + areaT[t]);
+      for (const [g, a] of porG) if (a > mejor[g][0]) mejor[g] = [a, lista]; }
+    mejor.forEach(([, lista], g) => { if (!lista) return; const ts = lista.filter(t => gid[t] === g).sort((p, q) => lumT[p] - lumT[q]), t = ts[Math.floor(ts.length / 3)];
+      uvRep[g] = [0, 1, 2].reduce((s, e) => [s[0] + uvA.getX(iArr[t * 3 + e]) / 3, s[1] + uvA.getY(iArr[t * 3 + e]) / 3], [0, 0]); });
+  }
+  info.oscuras = oscuro.reduce((s, x) => s + x, 0);
+  // geometría nueva: vértices propios de cada pieza (y de cada cara repintada)
+  const orig = [], pz2 = [], ref2 = [], uvSet = [], posSet = [], idx2 = [], mapaV = new Map();
+  const nuevoV = (i, g, uv, p) => { orig.push(i); pz2.push(grP[g]); ref2.push(grRef[g]); uvSet.push(uv); posSet.push(p); return orig.length - 1; };
+  for (let t = 0; t < NT2; t++) {
+    const g = TG[t], o = oscuro[TO[t]] && uvRep[g];
+    for (let e = 0; e < 3; e++) {
+      const i = T3[t * 3 + e];
+      if (o) { idx2.push(nuevoV(i, g, uvRep[g], null)); continue; }
+      const k = i * 256 + g; let j = mapaV.get(k); if (j === undefined) { j = nuevoV(i, g, null, null); mapaV.set(k, j); } idx2.push(j);
+    }
+  }
+  // tapas: cada lazo de aristas del corte se cierra en abanico, por las dos caras, algo metido hacia su pieza
+  const base = v => { while (v >= n) v = virt[v - n][0]; return v; };
+  let nTapas = 0; const lumV = i => { if (!tex || !uvA) return 0; i = base(i); const o = [0, 0, 0]; col(uvA.getX(i), uvA.getY(i), o, 0); return o[0] + o[1] + o[2]; };
+  for (const [g, aristas] of bordes) {
+    const sig = new Map(); for (const ar of aristas) { let l = sig.get(ar[0]); if (!l) sig.set(ar[0], l = []); l.push(ar); }
+    const usada = new Set();
+    for (const ar0 of aristas) {
+      if (usada.has(ar0)) continue;
+      const lazo = []; let ar = ar0, ok = false;
+      while (ar && !usada.has(ar) && lazo.length < 600) { usada.add(ar); lazo.push(ar); if (ar[1] === ar0[0]) { ok = true; break; } ar = (sig.get(ar[1]) || []).find(x => !usada.has(x)); }
+      if (!ok || lazo.length < 3) continue;
+      const pts = lazo.map(x => [0, 1, 2].map(c => VP(x[2], c))), c = [0, 0, 0]; for (const p of pts) for (let k = 0; k < 3; k++) c[k] += p[k] / pts.length;
+      const cg = cenG[g], d = Math.hypot(cg[0] - c[0], cg[1] - c[1], cg[2] - c[2]) || 1, m = 0.0035 * H / d, off = [(cg[0] - c[0]) * m, (cg[1] - c[1]) * m, (cg[2] - c[2]) * m];
+      const ord = lazo.map(x => base(x[2])).sort((p, q) => lumV(p) - lumV(q)), iu = ord[Math.floor(ord.length * 0.75)], uv = uvA ? [uvA.getX(iu), uvA.getY(iu)] : null;
+      const P = p => [p[0] + off[0], p[1] + off[1], p[2] + off[2]];
+      // triangulación del polígono (también cóncavo) proyectado sobre su plano medio
+      const nr = [0, 0, 0]; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; nr[0] += (a[1] - b[1]) * (a[2] + b[2]); nr[1] += (a[2] - b[2]) * (a[0] + b[0]); nr[2] += (a[0] - b[0]) * (a[1] + b[1]); }
+      const ln = Math.hypot(...nr); if (!ln) continue;
+      const N = new THREE.Vector3(nr[0] / ln, nr[1] / ln, nr[2] / ln), U = new THREE.Vector3().crossVectors(N, Math.abs(N.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), V = new THREE.Vector3().crossVectors(N, U);
+      const p2 = pts.map(p => new THREE.Vector2(p[0] * U.x + p[1] * U.y + p[2] * U.z, p[0] * V.x + p[1] * V.y + p[2] * V.z));
+      let tris = []; try { tris = THREE.ShapeUtils.triangulateShape(p2, []); } catch (e) { tris = []; }
+      if (!tris.length) continue;
+      for (const lado of [0, 1]) {
+        const vs = pts.map(p => nuevoV(iu, g, uv, P(p)));
+        for (const [a, b, d] of tris) { if (lado) idx2.push(vs[a], vs[b], vs[d]); else idx2.push(vs[a], vs[d], vs[b]); }
+      }
+      nTapas++;
+    }
+  }
+  info.tapas = nTapas;
+  const m = orig.length;
+  for (const nombre of Object.keys(geo.attributes)) {
+    const at = geo.attributes[nombre]; if (at.isInstancedBufferAttribute) continue;
+    const it = at.itemSize, arr = new Float32Array(m * it), get = [at.getX, at.getY, at.getZ, at.getW];
+    const val = (v, c) => { if (v < n) return get[c].call(at, v); const [a, b, f] = virt[v - n]; return val(a, c) * (1 - f) + val(b, c) * f; };
+    for (let j = 0; j < m; j++) { const i = orig[j]; for (let c = 0; c < it; c++) arr[j * it + c] = val(i, c); }
+    if (nombre === 'position') for (let j = 0; j < m; j++) if (posSet[j]) arr.set(posSet[j], j * 3);
+    if (nombre === 'uv') for (let j = 0; j < m; j++) if (uvSet[j]) arr.set(uvSet[j], j * 2);
+    geo.setAttribute(nombre, new THREE.BufferAttribute(arr, it, at.normalized));
+  }
+  const aPz = new Float32Array(m * 2), aPv = new Float32Array(m * 4);
+  for (let j = 0; j < m; j++) {
+    const P = pz2[j], r = ref2[j], i0 = base(orig[j]);
+    if (P && r >= 0) { aPz[j * 2] = P; aPz[j * 2 + 1] = 1; for (let c = 0; c < 4; c++) aPv[j * 4 + c] = aPiv[r * 4 + c]; }
+    else if (!P && blando(i0)) { aPz[j * 2] = aPieza[i0 * 2]; aPz[j * 2 + 1] = aPieza[i0 * 2 + 1]; for (let c = 0; c < 4; c++) aPv[j * 4 + c] = aPiv[i0 * 4 + c]; }
+  }
+  geo.setIndex(m > 65535 ? new THREE.Uint32BufferAttribute(idx2, 1) : new THREE.Uint16BufferAttribute(idx2, 1));
+  info.duplicados = m - n;
   const r = { aPieza: aPz, aPiv: aPv, info };
   geo.userData.piezas = r;
   return r;
+}
+
+// Píxeles de la textura (reducida) para leer el color de cada triángulo
+function leerTextura(mapa) {
+  const img = mapa && mapa.image; if (!img || !img.width) return null;
+  if (mapa.userData.pix) return mapa.userData.pix;
+  try {
+    const S = 256, cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(S, S) : Object.assign(document.createElement('canvas'), { width: S, height: S });
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, S, S);
+    return (mapa.userData.pix = { S, d: cx.getImageData(0, 0, S, S).data });
+  } catch (e) { return null; }
 }

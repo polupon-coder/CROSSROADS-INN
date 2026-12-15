@@ -821,7 +821,7 @@ void pzPieza(out mat3 R, out vec3 T) {
   else { R = pzRotX(fa / max(aPiv.w, 0.01)); }
 }`;
   partes.forEach((p, i) => {
-    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
+    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
     p.geo.setAttribute('aMov', at); p.geo.setAttribute('aAtq', at2); mallas[i].geometry = p.geo;
     if (p.mat.userData.mov) return; p.mat.userData.mov = true; // material compartido entre partidas: se prepara una sola vez
     const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
