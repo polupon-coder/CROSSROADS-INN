@@ -272,7 +272,7 @@ const CUEVA_A = { desde: -2946, tunel: -2975, puente1: [-2988, -3012], borde1: [
 const enZ = (z, [a, b]) => z < a && z > b, anchoCueva = z => z > CUEVA_A.tunel ? 3.5 : z < CUEVA_A.caverna ? 3.5 + 18.5 * suave(CUEVA_A.caverna, CUEVA_A.caverna - 12, z) : 8;
 const simaCueva = z => enZ(z, CUEVA_A.puente1) || enZ(z, CUEVA_A.rocas) || enZ(z, CUEVA_A.puente2);
 const ZONA_NUEVA = false;   /* (tras el cementerio, el mapa vacío: el camino se modela en el editor) */
-const FIN_Z = -3465;   /* (al fondo del valle de la hora azul, tras la cueva) */
+const FIN_Z = ZONA_NUEVA ? -3465 : -1988;   /* (mientras se rehace lo de tras el cementerio, el juego acaba al final del cementerio) */   /* (al fondo del valle de la hora azul, tras la cueva) */
 const VALLE_AZUL = { desde: -3342, fin: -3490 };   /* (ahora, en la puerta de la cueva del claro, tras los acantilados) */
 // Tras el cementerio de huesos: zona de rocas, montañas y grandes acantilados (escaleras y pasos por el borde del precipicio).
 const _ojoL = new THREE.Vector3(), _miraL = new THREE.Vector3(), decorMontes = [], nieblasMont = [];
@@ -3987,7 +3987,7 @@ const estela = (() => {
   const N = 10, geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3));
   const uv = new Float32Array(N * 4), idx = []; for (let i = 0; i < N; i++) uv.set([i / (N - 1), 0, i / (N - 1), 1], i * 4); for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
   m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; scene.add(m);
   return { m, pts: Array.from({ length: N }, () => new THREE.Vector3()), paso: 0 };
 })();
@@ -4011,6 +4011,7 @@ function luzBaston(dt) {
   const quiere = luzChispa > 0 || efectoEspiral > 0.05 || estado === "llamando" || estado === "trazando" || estado === "despertando" || llevando ? 1 : 0;
   brilloBaston = lerp(brilloBaston, quiere, 1 - Math.exp(-dt * (quiere ? 8 : 2)));
   const { luz, piedra } = baston.userData;
+  if (!luz.userData.sinExpo) { luz.userData.sinExpo = true; luz.material.toneMapped = false; luz.material.needsUpdate = true; if (luz.userData.halo) { luz.userData.halo.material.toneMapped = false; luz.userData.halo.material.needsUpdate = true; } }   /* (la luz de la magia no se apaga con la exposición: en las cuevas, igual de viva) */
   luz.material.opacity = brilloBaston * 0.55;   /* (la bola de luz y su halo, solo al hacer magia) */ luz.visible = brilloBaston > 0.01;
   if (luz.userData.halo) { luz.userData.halo.material.opacity = brilloBaston * 0.28; luz.userData.halo.visible = brilloBaston > 0.01; luz.userData.halo.scale.setScalar(1.3 + 0.15 * Math.sin(reloj * 5)); }
   luz.scale.setScalar(0.7 + brilloBaston * 0.4 + Math.sin(reloj * 9) * 0.04 * brilloBaston);
@@ -4098,7 +4099,7 @@ const espiral = (() => {
   grad.addColorStop(0.35, "rgba(244,248,255,0.62)"); grad.addColorStop(0.5, "rgba(244,248,255,0.52)");
   grad.addColorStop(0.65, "rgba(244,248,255,0.62)"); grad.addColorStop(0.88, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,1)");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 4, 64);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lienzo), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lienzo), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
   m.frustumCulled = false; m.renderOrder = 3;
   scene.add(m);
   m.userData.N = N;
@@ -5601,6 +5602,7 @@ function actualizar(dt) {
     if (!avisoGrieta && pos.z < GRIETA.z + 14 && tieneBaston) { avisoGrieta = true; rotular("Una grieta. Corre, salta y usa el viento.", 4); }
     if (!avisoRellano && pos.z < RELLANO.z + 8 && pos.z > RELLANO.z) { avisoRellano = true; rotular("Muy alto. Usa el viento.", 3); }
     if (!finMostrado && pos.z < FIN_Z && pos.y > RELLANO.alto - 1) { finMostrado = true; estado = "fin"; rotular("Continuará…", 10); }
+    if (!ZONA_NUEVA && pos.z < FIN_Z - 1.5 && !window.BLIZZARD_EDITOR) { pos.z = FIN_Z - 1.5; if (vel.z < 0) vel.z = 0; }   /* (y no se puede seguir más allá) */
 
     // Orientación y huellas.
     const v = Math.hypot(vel.x, vel.z);
@@ -6291,7 +6293,7 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
   // y a jirones que arrastra el viento. Cada vértice lee la altura del suelo del mismo mapa (sin coste en
   // la CPU); se apaga junto a la cámara, en el borde de la capa y sobre los abismos.
   {
-    const L = 72, N = 104, geo = new THREE.PlaneGeometry(L, L, N, N); geo.rotateX(-Math.PI / 2);
+    const L = 72, N = TACTIL ? 64 : 104, geo = new THREE.PlaneGeometry(L, L, N, N);   /* (en el móvil, menos fina: pesaba) */ geo.rotateX(-Math.PI / 2);
     const mat = new THREE.ShaderMaterial({
       uniforms: { capa: { value: 0 }, mapa: { value: mapaAlturas }, tiempo: { value: 0 }, color: { value: scene.fog.color }, centro: { value: new THREE.Vector3() }, ojo: { value: new THREE.Vector3() }, jugador: { value: new THREE.Vector3() } },
       vertexShader: `uniform sampler2D mapa; uniform float tiempo; uniform float capa; varying vec3 vP; varying float vSuelo; varying float vRango; varying float vMonton; varying float vPared;
@@ -6328,7 +6330,7 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
     });
     // Cinco láminas muy tenues apiladas (de ras de suelo a la altura de arriba): sumadas dan una niebla
     // que se degrada hacia arriba sin que se vea ninguna línea donde cortan una roca o a Blizzard.
-    const capas = [0, 0.25, 0.5, 0.75, 1].map((k, i) => {
+    const capas = (TACTIL ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((k, i) => {   /* (en el móvil, tres capas en vez de cinco) */
       const m = mat.clone(); m.uniforms = { ...mat.uniforms, capa: { value: k } };
       const c = new THREE.Mesh(geo, m); c.frustumCulled = false; c.renderOrder = 2 + i; scene.add(c); return c;
     });
