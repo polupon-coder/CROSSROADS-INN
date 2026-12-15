@@ -1742,14 +1742,18 @@ function creased(g, ang){   // smooth across gentle curves, hard across real edg
 function setupCarVariants(hi, lo){
   const mats = {}; for(const [k, m] of Object.entries(CARV_MAT)) mats[k] = new THREE.MeshStandardMaterial(m);
   CARV.mats = mats; CARV.paint = CARV_PAINT.map((c, i) => { const m = new THREE.MeshStandardMaterial({ color:new THREE.Color(c).multiplyScalar(0.92), metalness:0.12, roughness:0.74 }); carGrime(m); m.roughness = 0.62; m.metalness = 0.2; m.envMapIntensity = 0.5; return m; });   /* road dust low down, grime streaks and faded patches */   // matte, sun-faded paint
-  for(const key of Object.keys(CARV_YAW)) if(hi[key] && lo[key]) CARV.list.push({ hi:carVariantGeo(hi[key], CARV_YAW[key]), lo:carVariantGeo(lo[key], CARV_YAW[key]) });
+  for(const key of Object.keys(CARV_YAW)) if(hi[key] && lo[key]) CARV.list.push({ key, hi:carVariantGeo(hi[key], CARV_YAW[key]), lo:carVariantGeo(lo[key], CARV_YAW[key]) });
 }
 function makeCarVariant(n){
   const V = CARV.list[n % CARV.list.length], grp = new THREE.Group(), lod = new THREE.LOD(), body = CARV.paint[(n*7 + 3) % CARV.paint.length];
   for(const [lvl, d] of [['hi', 0], ['lo', 60]]){ const g = new THREE.Group();
     for(const [k, geo] of Object.entries(V[lvl])){ const m = new THREE.Mesh(geo, k === 'body' ? body : CARV.mats[k]); m.castShadow = lvl === 'hi'; m.receiveShadow = lvl === 'hi'; g.add(m); }
     lod.addLevel(g, d); }
-  lod.addLevel(new THREE.Object3D(), 130); grp.add(lod); const door = new THREE.Group(); grp.add(door); grp.userData.door = door; grp.userData.variant = true;   // no hinged door on these models
+  lod.addLevel(new THREE.Object3D(), 130); grp.add(lod); const door = new THREE.Group(); grp.add(door); grp.userData.door = door; grp.userData.variant = true;
+  if(V.hi.leather && V.hi.body){ const bb = (V.hi.body.computeBoundingBox(), V.hi.body.boundingBox), lb = (V.hi.leather.computeBoundingBox(), V.hi.leather.boundingBox), w = bb.max.x - bb.min.x;   /* the open tourer: a cockpit floor so no road shows through, and the driver sat up on the bench */
+    const fm = CARV.cabFloor || (CARV.cabFloor = new THREE.MeshStandardMaterial({ color:0x17130f, roughness:0.95 })), xi = w/2 - 0.16, z0 = lb.min.z - 0.2, z1 = Math.min(bb.max.z - 1.2, lb.max.z + 1.3);
+    const fl = new THREE.Mesh(new THREE.BoxGeometry(2*xi, 0.12, z1 - z0), fm); fl.position.set(0, lb.min.y + 0.02, (z0 + z1)/2); fl.receiveShadow = true; grp.add(fl);
+    grp.userData.seat = new V3(SEAT_HERO.x, SEAT_HERO.y + 0.4, SEAT_HERO.z); grp.userData.cab = [lb.min.y, lb.max.y, lb.min.z, lb.max.z]; }   // no hinged door on these models
   scene.add(grp); return grp;
 }
 function makeCar(tint, lit){
@@ -1845,6 +1849,7 @@ function makeBike(){ const g = new THREE.Group(), bk = new THREE.Group(), frame 
 function newVehicle(g, x, z, h, lane){
   const v = { g, door:g.userData.door, box:null, heading:h, v:0, steer:0, doorOpen:0, doorTarget:0, driver:null, lane, start:{ x, z, h, lane }, honkT:0, wait:0, wantDriver:false, crew:false };
   if(!g.userData.noDecal && Math.random() < 0.4) for(const sd of [-1, 1]) speedDecal(g, 1.8, 0.55, sd*0.93, 0.72, -0.2, sd*Math.PI/2, sd < 0);   /* speed lines printed along some cars' flanks */
+  if(g.userData.seat) v.seatHero = g.userData.seat;
   VEH.push(v); resetVehicle(v); return v;
 }
 function resetVehicle(v){
@@ -7064,7 +7069,7 @@ function updatePlayer(dt){
   if(wakeTick(dt)) return;
   if(p.entering){
     const c = p.entering.v, en = p.entering; en.t += dt; const k = Math.min(1, en.t/(c.bike ? 0.85 : 0.5)), sm = k*k*(3-2*k);
-    const seat = carDoorWorld(c, SEAT_HERO); p.pos.lerpVectors(en.from, seat, sm); p.facing = en.f0 + angDiff(c.heading, en.f0)*sm;
+    const seat = carDoorWorld(c, c.seatHero || SEAT_HERO); p.pos.lerpVectors(en.from, seat, sm); p.facing = en.f0 + angDiff(c.heading, en.f0)*sm;
     if(k >= 1){ p.inCar = c; p.entering = null; c.doorTarget = 0; c.v = 0; }
     return;
   }
