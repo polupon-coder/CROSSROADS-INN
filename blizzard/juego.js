@@ -672,7 +672,7 @@ const plano = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, fla
 const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo: en la zona de hielo)
 // Nieve facetada: el suelo y la nieve acumulada se sombrean como hechos de triángulos irregulares de ~1,2 m
 // (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
-const NIEVE_FACETADA = false;   /* (apagada: en algunos equipos se veía rota; pendiente de revisar) */
+const NIEVE_FACETADA = true;
 let FACETA_NIEVE = null;
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
@@ -6306,20 +6306,21 @@ function facetarNieve(m) {
       float hsF(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   /* (sin seno: en las GPU de los móviles, sin() de números grandes salía a ruido) */
       vec2 jpF(vec2 c) { return c * ${f(S)} + (vec2(hsF(c), hsF(c + 17.3)) - 0.5) * ${f(S * 0.6)}; }
       float ladoF(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
-      bool dentroF(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoF(p, a, b), d2 = ladoF(p, b, c), d3 = ladoF(p, c, a); return !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0)); }
+      bool dentroF(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoF(p, a, b), d2 = ladoF(p, b, c), d3 = ladoF(p, c, a), e = 1e-3; return !((d1 < -e || d2 < -e || d3 < -e) && (d1 > e || d2 > e || d3 > e)); }   /* (con holgura en los bordes: sin rendijas entre triángulos) */
       vec4 normalFaceta(vec2 xz) { vec2 c0 = floor(xz / ${f(S)}), A = jpF(c0), B = A, C = A; bool hay = false;
         for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { if (hay) continue; vec2 c = c0 + vec2(float(dx), float(dy));
           vec2 p00 = jpF(c), p10 = jpF(c + vec2(1.0, 0.0)), p01 = jpF(c + vec2(0.0, 1.0)), p11 = jpF(c + 1.0);
           if (hsF(c + 3.7) > 0.5) { if (dentroF(xz, p00, p10, p11)) { A = p00; B = p10; C = p11; hay = true; } else if (dentroF(xz, p00, p11, p01)) { A = p00; B = p11; C = p01; hay = true; } }
           else { if (dentroF(xz, p00, p10, p01)) { A = p00; B = p10; C = p01; hay = true; } else if (dentroF(xz, p10, p11, p01)) { A = p10; B = p11; C = p01; hay = true; } } }
         vec3 a3 = vec3(A.x, hF(A), A.y), b3 = vec3(B.x, hF(B), B.y), c3 = vec3(C.x, hF(C), C.y);
-        vec3 n = normalize(cross(c3 - a3, b3 - a3)); if (n.y < 0.0) n = -n; n.xz *= 1.6;
+        vec3 n = cross(c3 - a3, b3 - a3); float ln = length(n); if (!hay || ln < 1e-5) return vec4(0.0, 1.0, 0.0, 0.0);   /* (sin triángulo: la normal de siempre, nunca un valor inválido) */
+        n /= ln; if (n.y < 0.0) n = -n; n.xz *= 1.6;
         float salto = max(max(a3.y, b3.y), c3.y) - min(min(a3.y, b3.y), c3.y);
         return vec4(normalize(n), 1.0 - smoothstep(0.9, 1.6, salto)); }
 ` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec4 nF = normalFaceta(vMundoF.xz);
         float k = smoothstep(0.55, 0.75, nW.y) * nF.w * (1.0 - smoothstep(0.35, 0.7, abs(vMundoF.y - hF(vMundoF.xz))));
-        normal = normalize(mix(normal, (viewMatrix * vec4(nF.xyz, 0.0)).xyz, k)); }`); };
+        vec3 nM = mix(normal, (viewMatrix * vec4(nF.xyz, 0.0)).xyz, k); if (dot(nM, nM) > 1e-6) normal = normalize(nM); }`); };
   m.customProgramCacheKey = () => ck + "|facetaNieve"; m.needsUpdate = true;
 }
 // ─── Nieve al pie, veladura y sombra de contacto ───────────────────────────
