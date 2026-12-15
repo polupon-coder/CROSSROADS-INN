@@ -129,14 +129,21 @@ aviso.style.cssText = "position:fixed;inset:0;margin:0;display:grid;place-conten
 const avisoHTML = aviso.innerHTML, avisoCSS = aviso.style.cssText;   /* (la misma pantalla de meditar, para cuando se empieza en un santuario) */
 document.body.appendChild(aviso);
 const cargador = new THREE.GLTFLoader();
+if (window.MeshoptDecoder) cargador.setMeshoptDecoder(window.MeshoptDecoder);   /* (los modelos van comprimidos: la mitad de descarga) */
+// Los modelos comprimidos guardan normales y UV en enteros: al cargar, otra vez en decimales (el resto del juego los lee así).
+function desempacar(gl) { if (!(gl.asset && gl.asset.extras && gl.asset.extras.blizzardQ)) return gl;
+  gl.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry; for (const k in g.attributes) { const a = g.attributes[k]; if (!a.normalized || a.isInterleavedBufferAttribute) continue;
+    const n = a.count * a.itemSize, f = new Float32Array(n), d = a.array instanceof Int8Array ? 127 : a.array instanceof Uint8Array ? 255 : a.array instanceof Int16Array ? 32767 : 65535;
+    for (let i = 0; i < n; i++) f[i] = Math.max(-1, a.array[i] / d); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } });
+  return gl; }
 // En el artefacto de claude.ai los GLB van en JSON (base64), porque allí no se sirven archivos .glb.
-const cargar = nombre => window.BLIZZARD_MODELOS_JSON
+const cargar = nombre => (window.BLIZZARD_MODELOS_JSON
   ? fetch("modelos/" + nombre + ".json").then(r => r.json()).then(o => fetch("data:application/octet-stream;base64," + o.glb).then(r => r.arrayBuffer()).catch(() => {
       const bin = atob(o.glb), buf = new Uint8Array(bin.length);   /* (si el navegador no deja leer data:, a mano) */
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       return buf.buffer;
     })).then(buf => new Promise((ok, ko) => cargador.parse(buf, "", ok, ko)))
-  : new Promise((ok, ko) => cargador.load("modelos/" + nombre + ".glb", ok, undefined, ko));
+  : new Promise((ok, ko) => cargador.load("modelos/" + nombre + ".glb", ok, undefined, ko))).then(desempacar);
 // La capa es de tela simulada hecha aquí (ver «Capa de tela»): el modelo de capa no se carga.
 const CON_CAPA = false;
 const [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gHuella, gPlatAntigua, gAcantilado, gEsfera, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gHieloA, gHieloB, gIceberg, gBloques, gCristal, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gGolemPiedra, gGolemRoca, gRuinaPiedra, gPlatFlotante, gRocaBrillante, gArcoRoca, gCapa] = await Promise.all(["personaje", "plataforma", "rocas", "ruinas", "pilares", "plataforma_simple", "muro", "ladrillos", "escudo", "anillo_piedra", "huella", "plataforma_antigua", "acantilado", "esfera", "escalinata", "ruina_alta", "puente", "arco_ruina", "camino", "hielo_bloque", "hielo_azul", "iceberg", "bloques", "cristal", "ruina_antigua", "portal_ruina", "plataforma_ruina", "escalera_piedra", "golem_piedra", "golem_roca", "ruina_piedra", "plataforma_flotante", "roca_brillante", "arco_roca", ...(CON_CAPA ? ["capa"] : [])].map(cargar));
