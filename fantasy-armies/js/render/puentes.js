@@ -107,7 +107,7 @@ function tablero(K, lz0, lz1, rgb, g = 0.12, n = K.N) {
 const ESTILOS = {
   // Humanos: arco de piedra con camino de tierra y pretiles; mojones con farol en los extremos
   humanos(K) {
-    const PIEDRA = [0.47, 0.41, 0.35], CAMINO = [0.58, 0.45, 0.3], BORDE = [0.4, 0.36, 0.31], BAJO = [0.26, 0.23, 0.2];
+    const PIEDRA = [0.7, 0.65, 0.57], CAMINO = [0.78, 0.66, 0.5], BORDE = [0.63, 0.58, 0.51], BAJO = [0.44, 0.4, 0.35];
     const b = K.W / 2, pr = 0.35, alto = 0.45, arco = arcoDe(K, 0.36);
     tablero(K, -b + pr, b - pr, CAMINO, 0.05);
     costados(K, arco, PIEDRA, BAJO, b, 0.55);
