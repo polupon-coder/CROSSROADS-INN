@@ -3695,7 +3695,27 @@ const blizzard = new THREE.Group(), figura = gPersonaje.scene;
 figura.scale.setScalar(ESC);
 blizzard.add(figura);
 scene.add(blizzard);
-figura.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+// El personaje en caras grandes: una red de triángulos irregulares sobre sus UV; cada triángulo, con su inclinación y su tono.
+function facetarPantalla(m, f, N) { if (!m || m.userData.facetaP) return; m.userData.facetaP = true; const prev = m.onBeforeCompile, ck = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.vertexShader = "varying vec2 vUvF;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvF = uv;");
+    sh.fragmentShader = `varying vec2 vUvF;
+float hsP(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 jpP(vec2 c) { return c + (vec2(hsP(c), hsP(c + 17.3)) - 0.5) * 0.6; }
+float ladoP(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+bool dentroP(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoP(p, a, b), d2 = ladoP(p, b, c), d3 = ladoP(p, c, a), e = 1e-4; return !((d1 < -e || d2 < -e || d3 < -e) && (d1 > e || d2 > e || d3 > e)); }
+vec2 celdaP(vec2 x) { vec2 c0 = floor(x);
+  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { vec2 c = c0 + vec2(float(dx), float(dy)), p00 = jpP(c), p10 = jpP(c + vec2(1.0, 0.0)), p01 = jpP(c + vec2(0.0, 1.0)), p11 = jpP(c + 1.0);
+    if (hsP(c + 3.7) > 0.5) { if (dentroP(x, p00, p10, p11)) return c * 2.0 + 0.3; if (dentroP(x, p00, p11, p01)) return c * 2.0 + 1.1; }
+    else { if (dentroP(x, p00, p10, p01)) return c * 2.0 + 0.7; if (dentroP(x, p10, p11, p01)) return c * 2.0 + 1.5; } }
+  return c0; }
+` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    { vec2 cP = celdaP(vUvF * vec2(${N.toFixed(1)}, ${(N * 0.85).toFixed(1)}));
+      vec3 tW = vec3(hsP(cP) - 0.5, hsP(cP + 5.1) - 0.5, hsP(cP + 8.3) - 0.5) * ${(f * 0.65).toFixed(2)};
+      vec3 nE = normal + (viewMatrix * vec4(tW, 0.0)).xyz; if (dot(nE, nE) > 1e-6) normal = normalize(nE);
+      diffuseColor.rgb *= 1.0 - ${(f * 0.11).toFixed(3)} + ${(f * 0.11).toFixed(3)} * hsP(cP + 9.7); }`); };
+  m.customProgramCacheKey = () => ck + "|facetaP" + f + "," + N; m.needsUpdate = true; }
+figura.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const m of [].concat(o.material)) facetarPantalla(m, 1.5, 9); } });
 const mixer = new THREE.AnimationMixer(figura);
 const acciones = {};
 for (const clip of gPersonaje.animations) {
@@ -3885,6 +3905,7 @@ const capaTela = (() => {
   mat.onBeforeCompile = sh => { sh.uniforms.uMuescas = capaE.u; sh.vertexShader = "varying vec2 vUvCapa;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvCapa = uv;"); sh.fragmentShader = "uniform vec3 uMuescas; varying vec2 vUvCapa;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
  if (uMuescas.x > 0.5) { float N = floor(uMuescas.x + 0.001), u = vUvCapa.x * N, k = floor(u), f = fract(u) - 0.5, v = abs(vUvCapa.y - 0.62) * 9.0; float rombo = 1.0 - smoothstep(0.26, 0.34, abs(f) * 1.6 + v);   /* (las muescas: rombos en una fila de la capa) */
    float llena = clamp(uMuescas.y - k, 0.0, 1.0); vec3 cM = mix(vec3(0.35, 0.32, 0.28), vec3(1.0, 0.86, 0.5) * (1.6 + 0.4 * sin(uMuescas.z * 3.0 + k)), llena); diffuseColor.rgb = mix(diffuseColor.rgb, cM * 0.5, rombo * 0.85); totalEmissiveRadiance += cM * rombo * llena * 0.9; }`); };   /* (por dentro, algo más oscura; y las muescas de la capa) */
+  facetarPantalla(mat, 1.0, 5);
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false;   // sin sombra sobre el cuerpo
   scene.add(malla);
   const hIzq = hueso("LeftArm"), hDer = hueso("RightArm"), hCuello = hueso("Neck"), hEspalda = hueso("Spine2");
