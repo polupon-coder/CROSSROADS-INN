@@ -277,14 +277,14 @@ const VALLE_AZUL = { desde: -3342, fin: -3490 };   /* (ahora, en la puerta de la
 const _ojoL = new THREE.Vector3(), _miraL = new THREE.Vector3(), decorMontes = [], nieblasMont = [];
 const MONT = { rocas: -2010, mont: -2110, acant: -2150, esc1: [-2104, -2123], esc2: [-2123, -2142], borde1: [1, 1], borde2: [1, 1], borde3: [1, 1], platA: -2346, esferas: [1, 1], platB: -2641, rodantes: [1, 1], golem: [-2664, -2792], claro: [-2885, -2948] };   /* (la zona tras el cementerio, rehecha: desfiladero de islas, planeo, lluvia, arena de gólems) */
 // La zona nueva: tramos sobre el vacío (islas de roca unidas por puentes y pasarelas, o separadas para cruzarlas planeando) y la arena de los gólems.
-const ZN = { puentes: [-2158, -2322], planeo: [-2366, -2474], lluvia: [-2480, -2628], golems: [-2664, -2792], techo: [-2522, -2562], bajada: [-2572, -2588], subida: [-2602, -2618] };
+const ZN = { puentes: [-2158, -2322], planeo: [-2366, -2461], lluvia: [-2480, -2628], golems: [-2664, -2792], techo: [-2522, -2562], bajada: [-2572, -2588], subida: [-2602, -2618] };
 const ISLAS_ZN = [{ x: -6, z: -2172, r: 5.5, h: 0 }, { x: 7, z: -2196, r: 6, h: 0 }, { x: -3, z: -2222, r: 5, h: 5 }, { x: 8, z: -2250, r: 6.5, h: 5 }, { x: -7, z: -2276, r: 5.5, h: 0 }, { x: 2, z: -2302, r: 6, h: 0 },
-  { x: 0, z: -2378, r: 6, h: 0, planeo: true }, { x: -5, z: -2401, r: 5.5, h: 0, planeo: true }, { x: 3, z: -2426, r: 5.5, h: 0, planeo: true }, { x: -2, z: -2452, r: 5.5, h: 0, planeo: true },
+  { x: 0, z: -2378, r: 6, h: 0, planeo: true }, { x: -3, z: -2400.5, r: 5.5, h: 0, planeo: true }, { x: 2, z: -2422.5, r: 5.5, h: 0, planeo: true }, { x: -2, z: -2444.5, r: 5.5, h: 0, planeo: true },
   { x: -7, z: -2690, r: 7, h: 0, arena: true }, { x: 8, z: -2722, r: 7.5, h: 0, arena: true }, { x: -4, z: -2758, r: 7, h: 0, arena: true }];
 const abismoZN = z => enZ(z, ZN.puentes) || enZ(z, ZN.planeo) || enZ(z, ZN.golems);
 const lluviaK = () => window.BLIZZARD_EDITOR ? 0 : suave(ZN.lluvia[0] + 4, ZN.lluvia[0] - 8, pos.z) * (1 - suave(ZN.lluvia[1] + 8, ZN.lluvia[1] - 4, pos.z));
 const golemsPozos = [], zonaN = { mp: [] }; let avisoPozos = false;
-const CAM_LATERAL = [[-2203, -2213, 1], [-2257, -2268, -1], [-2408, -2420, 1]];   /* (tramo, y lado del vacío) */
+const CAM_LATERAL = [[-2203, -2213, 1], [-2257, -2268, -1]];   /* (tramo, y lado del vacío) */
 const anchoMont = z => enZ(z, [-2150, -2330]) ? 24 : enZ(z, [-2330, -2362]) ? 12 : enZ(z, [-2362, -2478]) ? 24 : enZ(z, [-2478, -2626]) ? 7 : enZ(z, [-2626, -2658]) ? 15 : enZ(z, [-2658, -2798]) ? 26 : z < MONT.claro[0] + 6 ? 8 + 18 * suave(MONT.claro[0] + 6, MONT.claro[0] - 6, z) : 8;   /* (la anchura entre las paredes, por tramos) */
 const altoMont = z => 10 * suave(MONT.esc1[0], MONT.esc1[1], z) + 10 * suave(MONT.esc2[0], MONT.esc2[1], z);   /* (al fondo de la zona de dunas y ruinas) */   // (el final, al fondo de las dunas tras la cueva)
 // Tras el desfiladero final: otras dunas, sembradas de nieve que se hunde (solo un paso serpenteante es
@@ -529,7 +529,7 @@ function alturaTerreno(x, z) {
     if (ac > 0) { const wl = b1 ? 1.6 : W, wr = b2 ? 1.6 : W; n += ac * 38 * Math.max(dx < 0 && !b2 ? suave(wl, wl + 3, -dx) : 0, dx > 0 && !b1 ? suave(wr, wr + 3, dx) : 0);   /* (paredes de acantilado) */
       if ((b1 && dx > 2.3) || (b2 && dx < -2.3)) n = -60; if (z < MONT.claro[1] && (d > 3.5 || z > CUEVA_A.desde)) n += 45 * suave(MONT.claro[1], MONT.claro[1] - 4, z); }   /* (con la puerta abierta a la cueva) */   /* (al fondo del claro, la pared de la cueva) */   /* (el paso por el borde: al otro lado, el precipicio) */
     if (z < -2142 && z > CUEVA_A.desde) n -= 8 * (suave(ZN.bajada[0], ZN.bajada[1], z) - suave(ZN.subida[0], ZN.subida[1], z)) * (1 - suave(W, W + 2, d));   /* (en la lluvia, se baja por una escalera a una garganta y se vuelve a subir) */
-    if (abismoZN(z)) { let t = -60; for (const I of ISLAS_ZN) { const dI = Math.hypot(x - I.x, z - I.z); if (dI < I.r + 2) t = Math.max(t, lerp(-60, E + I.h + 0.4 * Math.sin(x * 0.7 + z * 0.5) * suave(I.r - 1, I.r - 3, dI), suave(I.r + 1.2, I.r - 0.4, dI))); }
+    if (abismoZN(z)) { let t = -60; for (const I of ISLAS_ZN) { const dI = Math.hypot(x - I.x, z - I.z); if (dI < I.r + 2) t = Math.max(t, lerp(-60, E + I.h + 0.4 * Math.sin(x * 0.7 + z * 0.5) * suave(I.r - 1, I.r - 3, dI), suave(I.r + 0.4, I.r - 0.2, dI))); }
       n = Math.max(t, lerp(-60, E + 38, suave(W, W + 3, d))); }   /* (sobre el vacío: solo las islas de roca, y las paredes a los lados) */
     if (z < CUEVA_A.desde) { const W = anchoCueva(z); n = 20 + 30 * suave(W, W + 2, d);   /* (la cueva: suelo a la altura de los acantilados; paredes a los lados) */
       if (simaCueva(z) && d < W + 1) n = -60; if (enZ(z, CUEVA_A.borde1) && dx > 0.6) n = -60; if (enZ(z, CUEVA_A.borde2) && dx < -0.6) n = -60;
@@ -4400,12 +4400,12 @@ function animarPaso(dt) {
       // el desfiladero de las islas: un puente, uno roto (se salta), una subida, una pasarela pegada a la pared, una bajada y dos más
       const P = [suelo(ZN.puentes[0] + 0.6), I[0], I[1], I[2], I[3], I[4], I[5], suelo(ZN.puentes[1] - 0.6)];
       for (let k = 0; k < P.length - 1; k++) { const A = filo(P[k], P[k + 1]), B = filo(P[k + 1], P[k]);
-        if (k === 3) { const M = V(cx((A.z + B.z) / 2) + 19, E0 + 5, (A.z + B.z) / 2); tramo(A, M, 2, 0, false); tramo(M, B, 2, 0, false); pilarTallado(kitPilares[4], V(M.x + 1.5, -50, M.z), V(M.x + 1.5, M.y - 1, M.z), 2.4, 0.3); }   /* (la pasarela, pegada a la pared del desfiladero) */
+        if (k === 3) { const M = V(cx((A.z + B.z) / 2) + 16, E0 + 5, (A.z + B.z) / 2); tramo(A, M, 2.6, 0, false); tramo(M, B, 2.6, 0, false); colisiones.push({ x: M.x, z: M.z, r: 2, techo: M.y + 0.05, plataforma: true, fija: true }); pilarTallado(kitPilares[4], V(M.x + 1.5, -50, M.z), V(M.x + 1.5, M.y - 1, M.z), 2.4, 0.3); }   /* (la pasarela, pegada a la pared del desfiladero) */
         else tramo(A, B, k === 1 ? 2.4 : 2.8, k === 1 ? 2.2 : 0); }
       { const J = I[3]; pieza(gArcoRoca, J.x, E0 + J.h - 1.2, J.z, 13, 12, 7, 0.4); }   /* (sobre una de las islas, un arco de roca: se pasa por debajo, como una cueva) */
       for (const J of I) if (!J.arena) for (let k = 0; k < 3; k++) { const a = rD() * 6.28; roca(J.x + Math.cos(a) * (J.r - 1), J.z + Math.sin(a) * (J.r - 1), 1 + rD() * 1.6, E0 + J.h); }
       // la lluvia: un largo techo de roca (cueva abierta a los lados) y la escalera que baja a la garganta y vuelve a subir
-      { const [z0, z1] = ZN.techo, W = 7, c = cx((z0 + z1) / 2), t = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 10, 7, z0 - z1), matHexPozo()); t.position.set(c, E0 + 14.5, (z0 + z1) / 2); t.castShadow = true; scene.add(t); dec.push(t);
+      { const [z0, z1] = ZN.techo, W = 7, c = cx((z0 + z1) / 2), t = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 10, 7, z0 - z1)); setTimeout(() => { t.material = matHexPozo(); }, 0); t.position.set(c, E0 + 14.5, (z0 + z1) / 2); t.castShadow = true; scene.add(t); dec.push(t);
         for (let z = z0 - 2; z > z1; z -= 7) for (const l of [-1, 1]) pilarTallado(kitPilares[3 + Math.floor(rD() * 3)], V(c + l * (W + 0.6), E0 - 1, z), V(c + l * (W + 0.6), E0 + 11.5, z), 2.2, rD() * 6);
         for (let z = z0 - 4; z > z1 + 2; z -= 5) roca(c + (rD() - 0.5) * 8, z, 1.2 + rD() * 1.5, E0 + 11.5 + rD()); }   /* (piedras colgando del techo) */
       for (const [[za, zb], sube] of [[ZN.bajada, false], [ZN.subida, true]]) for (let k = 0; k < 2; k++) { const L = (za - zb) / 2, zA = za - L * k, z = zA - L / 2, yA = alturaTerreno(cx(zA), zA), yB = alturaTerreno(cx(zA - L), zA - L);
@@ -4413,7 +4413,7 @@ function animarPaso(dt) {
       // la arena de los gólems: islas fijas y, entre ellas, plataformas que van y vienen
       const Q = [suelo(ZN.golems[0] + 0.6), I[10], I[11], I[12], suelo(ZN.golems[1] - 0.6)];
       for (let k = 0; k < Q.length - 1; k++) { const A = filo(Q[k], Q[k + 1]), B = filo(Q[k + 1], Q[k]), d = B.clone().sub(A).setY(0).normalize(), a = A.clone().addScaledVector(d, 2.6), b = B.clone().addScaledVector(d, -2.6);
-        const m = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.4, 5.2), matHexPozo()); m.castShadow = m.receiveShadow = true; scene.add(m); const col = { x: a.x, z: a.z, r: 2.7, techo: E0 + 0.05, plataforma: true, fija: true }; colisiones.push(col);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.4, 5.2)); setTimeout(() => { m.material = matHexPozo(); }, 0); m.castShadow = m.receiveShadow = true; scene.add(m); const col = { x: a.x, z: a.z, r: 2.7, techo: E0 + 0.05, plataforma: true, fija: true }; colisiones.push(col);
         m.position.set(a.x, E0 - 0.65, a.z); zonaN.mp.push({ m, col, a, b, fase: k * 1.7, vel: 0.42 + k * 0.04, x: a.x, z: a.z }); }
       golemsPozos.push({ x0: I[10].x, z0: I[10].z, ry: Math.PI }, { x0: I[11].x, z0: I[11].z, ry: Math.PI }, { x0: I[12].x, z0: I[12].z, ry: Math.PI }, { x0: 0, z0: 0, ry: Math.PI, mp: 2 }); }
     for (let i = n0; i < scene.children.length; i++) { const o = scene.children[i]; if (!dec.includes(o)) dec.push(o); } for (const o of dec) o.traverse(q => { if (q.isMesh) q.castShadow = false; });   /* (todo lo de la zona, sin sombra propia y sin dibujar de lejos: el juego iba lento) */
@@ -5497,8 +5497,8 @@ function actualizar(dt) {
     if (pulsada("KeyE", "KeyJ") && !enSuelo && tieneBaston && !impulsoUsado && (!enZonaCapa() || capaE.e >= 1)) { if (enZonaCapa()) capaE.e -= 1;   /* (en la zona nueva, el salto mágico gasta una muesca) */
       vel.y = Math.max(vel.y, 0) * 0.5 + V_IMPULSO; impulsoUsado = true; efectoEspiral = 0.8; estelaT = 0.7; musica.viento(0.3, 1.25); musica.impulso();
     }
-    planeando = planea && !enSuelo && impulsoUsado && vel.y < 0.6 && !rescate && (tecla("KeyE") || tecla("KeyJ")) && (!enZonaCapa() || capaE.e > 0.02); if (planeando && enZonaCapa()) capaE.e = Math.max(0, capaE.e - dt * 0.55);   /* (planear gasta capa) */
-    if (enZonaCapa() && enSuelo && !planeando) capaE.e = Math.min(capaE.max, capaE.e + dt * 0.3); capaE.u.value.set(enZonaCapa() ? capaE.max : 0, capaE.e, reloj);   /* (planear: tras el salto mágico, manteniendo el botón, el bastón en alto y se baja despacio) */
+    planeando = planea && !enSuelo && impulsoUsado && vel.y < 0.6 && !rescate && (tecla("KeyE") || tecla("KeyJ")) && (!enZonaCapa() || capaE.e > 0.02); if (planeando && enZonaCapa()) capaE.e = Math.max(0, capaE.e - dt * 0.3);   /* (planear gasta capa) */
+    if (enZonaCapa() && enSuelo && !planeando) capaE.e = Math.min(capaE.max, capaE.e + dt * 0.9); capaE.u.value.set(enZonaCapa() ? capaE.max : 0, capaE.e, reloj);   /* (planear: tras el salto mágico, manteniendo el botón, el bastón en alto y se baja despacio) */
     if (planeando) { vel.y = Math.max(vel.y, -1.4); const hs = Math.hypot(vel.x, vel.z), fx = Math.sin(rumbo), fz = Math.cos(rumbo); if (hs < 6) { vel.x += fx * (6 - hs) * Math.min(1, dt * 3); vel.z += fz * (6 - hs) * Math.min(1, dt * 3); } }
 
     const xAntes = pos.x, zAntes = pos.z;
@@ -6770,7 +6770,7 @@ function moverGolemsPozos(dt) {
     const dx = pos.x - G.x, dz = pos.z - G.z, d = Math.hypot(dx, dz);
     if (G.cae) { G.caeT += dt; G.vy = (G.vy || 0) + dt * 14; G.y -= G.vy * dt; G.g.rotation.x += dt * 0.8; G.g.position.set(G.x, G.y, G.z); G.mix.update(dt * 0.3); moverOjos(G, Math.max(0, 1 - G.caeT)); if (G.caeT > 3.5) { G.fin = true; G.g.visible = false; } continue; }
     if (G.dormido) { if (G.desp < 0 && !rescate && d < 30) { G.desp = 0; musica.golpe(0.35); }   /* (despiertan en cuanto te ven) */
-      if (G.desp >= 0) { G.desp += dt; if (G.desp > 0.9 && !G.ruge) { G.ruge = true; temblorCam = 0.5; musica.rocas(0.6); if (G.quieto) G.quieto.timeScale = 1; if (!avisoPozos) { avisoPozos = true; rotular(tactil ? "Gólems.\nÉchalos a los pozos con la onda: mantén ◇." : "Gólems.\nÉchalos a los pozos con la onda: mantén E.", 6); } }
+      if (G.desp >= 0) { G.desp += dt; if (G.desp > 0.9 && !G.ruge) { G.ruge = true; temblorCam = 0.5; musica.rocas(0.6); if (G.quieto) G.quieto.timeScale = 1; if (!avisoPozos) { avisoPozos = true; rotular(G.z < -2600 ? (tactil ? "Gólems en las plataformas.\nÉchalos al vacío con la onda: mantén ◇." : "Gólems en las plataformas.\nÉchalos al vacío con la onda: mantén E.") : tactil ? "Gólems.\nÉchalos a los pozos con la onda: mantén ◇." : "Gólems.\nÉchalos a los pozos con la onda: mantén E.", 6); } }
         if (G.desp > 1.6) { G.dormido = false; if (G.quieto) G.quieto.fadeOut(0.4); G.andar.reset().fadeIn(0.4).play(); } }
       G.mix.update(dt); moverOjos(G, G.desp >= 0 ? suave(0, 0.8, G.desp) : 0); continue; }
     G.golpeT = Math.max(0, G.golpeT - dt);
