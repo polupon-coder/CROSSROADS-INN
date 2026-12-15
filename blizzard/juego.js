@@ -159,8 +159,9 @@ if (window.BLIZZARD_EDITOR) await extrasListos;
 // la forma queda exacta (lo que se pisa o choca no cambia). Lo oscuro va en el atributo «oscuroF»: las mallas
 // que no lo llevan leen 0 (sin cambio).
 { const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
-    L[k].vertexShader = "attribute float oscuroF;\nvarying float vOscuroF;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vOscuroF = oscuroF;");
-    L[k].fragmentShader = "varying float vOscuroF;\n" + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 1.0 - vOscuroF;"); } }
+    L[k].vertexShader = "attribute float oscuroF;\nattribute vec4 normalS;\nvarying float vOscuroF;\nvarying vec4 vNormalSV;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "vNormalSV = vec4(normalMatrix * normalS.xyz, normalS.w); if (normalS.w < 0.5) objectNormal = normalS.xyz;\n#include <begin_vertex>\n vOscuroF = oscuroF;");   /* (la luz ya va con la normal plana de la cara; lo de después —la nieve— con la suave: sin bordes poligonales) */
+    L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\n" + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 1.0 - vOscuroF;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); normal = normalize(mix(normal, normalize(vNormalSV.xyz), smoothstep(0.5, 0.75, lumN))); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
 function facetarModelo(g) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); }); }
 function facetar(geo, celdas = 0) {
   const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
@@ -179,12 +180,15 @@ function facetar(geo, celdas = 0) {
   const cav = P3.map((p, a) => NC[a] ? VC[a].clone().divideScalar(NC[a]).sub(p).dot(NV[a].normalize()) / pasoC : 0);   /* (cuánto se hunde cada vértice entre sus vecinos: las grietas) */
   const h = x => { const q = Math.sin(x * 12.9898) * 43758.5453; return q - Math.floor(q); };
   const N = tri.length, g = new THREE.BufferGeometry(), arr = new Float32Array(N * 3), osc = new Float32Array(N), extra = {};
-  for (const nom in geo.attributes) if (nom !== "position" && nom !== "normal" && nom !== "oscuroF") { const a = geo.attributes[nom], T = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor; extra[nom] = [a, new T(N * a.itemSize)]; }   /* (mismo tipo: los pesos de los golems van en enteros normalizados) */
+  for (const nom in geo.attributes) if (nom !== "position" && nom !== "normal" && nom !== "oscuroF" && nom !== "normalS") { const a = geo.attributes[nom], T = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor; extra[nom] = [a, new T(N * a.itemSize)]; }   /* (mismo tipo: los pesos de los golems van en enteros normalizados) */
   for (let i = 0; i < N; i += 3) { const A = P3[tri[i]], r = h(i * 0.37 + A.x * 3.1 + A.z * 1.7), cv = Math.max(cav[tri[i]], cav[tri[i + 1]], cav[tri[i + 2]]), grieta = Math.min(1, Math.max(0, (cv - 0.12) / 0.35)), o = 1 - (0.9 + r * 0.1) * (1 - grieta * 0.6);
     for (let j = 0; j < 3; j++) { const p = P3[tri[i + j]]; arr[(i + j) * 3] = p.x; arr[(i + j) * 3 + 1] = p.y; arr[(i + j) * 3 + 2] = p.z; osc[i + j] = o;
       for (const nom in extra) { const [a, out] = extra[nom], s = a.itemSize, q = org[i + j], d = (i + j) * s; out[d] = a.getX(q); if (s > 1) out[d + 1] = a.getY(q); if (s > 2) out[d + 2] = a.getZ(q); if (s > 3) out[d + 3] = a.getW(q); } } }
   g.setAttribute("position", new THREE.BufferAttribute(arr, 3)); for (const nom in extra) g.setAttribute(nom, new THREE.BufferAttribute(extra[nom][1], extra[nom][0].itemSize, extra[nom][0].normalized));
-  g.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1)); g.setIndex(Array.from({ length: N }, (_, i) => i)); g.computeVertexNormals();   /* (sin vértices compartidos: normal plana por cara) */
+  g.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1));
+  { const ns = new Float32Array(N * 4), nO = !celdas && geo.attributes.normal;   /* (normal suave de cada esquina, para la nieve: la del modelo, o la media de las caras) */
+    for (let i = 0; i < N; i++) { const q = nO ? org[i] : tri[i]; if (nO) { ns[i * 4] = nO.getX(q); ns[i * 4 + 1] = nO.getY(q); ns[i * 4 + 2] = nO.getZ(q); } else { ns[i * 4] = NV[q].x; ns[i * 4 + 1] = NV[q].y; ns[i * 4 + 2] = NV[q].z; } }
+    g.setAttribute("normalS", new THREE.BufferAttribute(ns, 4)); } g.setIndex(Array.from({ length: N }, (_, i) => i)); g.computeVertexNormals();   /* (sin vértices compartidos: normal plana por cara) */
   if (!celdas) for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   return g;
 }
