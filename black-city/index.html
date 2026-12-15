@@ -5447,6 +5447,11 @@ async function dressBuildings(){
           if(PM.length){ const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, 1, 8), new THREE.MeshStandardMaterial({ color:0x2a2622, roughness:0.5, metalness:0.6 }), PM.length); PM.forEach((m, k) => im.setMatrixAt(k, m)); im.castShadow = true; im.frustumCulled = false; scene.add(im); }
           window.__zips2 = added; window.__zipRoofs = R5.length; window.__zipBare = R5.filter(f => !has(f)).length; }
         if(pos.length){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color:0x0c0a08 }))); }
+        { /* a short iron brace bolted across each top post: the hero wrenches it off and slides down the cable hanging from it */
+          const bm = new THREE.MeshStandardMaterial({ color:0x3a3430, roughness:0.45, metalness:0.7 }), bg = new THREE.CylinderGeometry(0.03, 0.03, 0.8, 8), cg = new THREE.CylinderGeometry(0.095, 0.095, 0.09, 10);
+          for(const Z of ZIPS){ const g = new THREE.Group(), dx = Z.bx - Z.ax, dz = Z.bz - Z.az; g.position.set(Z.ax, Z.top + 1.3, Z.az); g.rotation.y = Math.atan2(dx, dz);
+            const bar = new THREE.Mesh(bg, bm); bar.rotation.z = Math.PI/2; bar.position.z = -0.1; g.add(bar); const cl = new THREE.Mesh(cg, bm); cl.position.z = 0; g.add(cl);   /* the bar, and the clamp ring round the post it is bolted to */
+            scene.add(g); Z.brace = g; } }
         window.__zips = ZIPS.length; } }
     /* the parapets themselves hold you on the deck: a thin wall of collision round each roof edge that stands free, left open where a ladder arrives */
     let np = 0; const nearLad = (x, z) => LADP.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 1.8) || LADDERS.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 1.8) || CLIMBS.some(c => Math.hypot(c.x - x, c.z - z) < 1.8);
@@ -7068,6 +7073,7 @@ function updatePlayer(dt){
   if(p.hang){ updateHang(dt); return; }
   if(p.zipCool > 0) p.zipCool -= dt;
   if(!p.zip){ const zc = zipCatch(p); if(zc){ p.zip = { Z:zc.Z, t:zc.t, v:3, dir:1 }; p.vel.set(0, 0, 0); sndOnce('whoosh', 0.3, 0.7); } }
+  zipBarTick(dt);
   if(p.zip){ updateZip(dt); return; }
   if(p.mantle){ updateMantle(dt); return; }
   /* (health no longer comes back by itself: eat at a bakery, bar or diner, or from the ice box at home or at the office) */
@@ -7173,13 +7179,24 @@ function zipEnd(pos, Z){ return Math.hypot(pos.x - Z.bx, pos.z - Z.bz) < Math.hy
 function zipCatch(p){ if(p.grounded || p.vel.y > 0.5 || p.zipCool > 0) return null; for(const Z of ZIPS){ const dx = Z.bx - Z.ax, dz = Z.bz - Z.az, L2 = dx*dx + dz*dz || 1, t = ((p.pos.x - Z.ax)*dx + (p.pos.z - Z.az)*dz)/L2; if(t < 0.05 || t > 0.93) continue;
   const cx = Z.ax + dx*t, cz = Z.az + dz*t, cy = Z.ay + (Z.by - Z.ay)*t; if(Math.hypot(p.pos.x - cx, p.pos.z - cz) < 0.7 && Math.abs(p.pos.y + 2.05 - cy) < 0.55) return { Z, t }; } return null; }   /* jump at a cable and you catch it */
 function updateZip(dt){ const p = player, z = p.zip, Z = z.Z, L = Math.hypot(Z.bx - Z.ax, Z.bz - Z.az, Z.by - Z.ay);   /* sliding down the cable, faster as you go */
+  if(z.pry > 0){ p.vel.set(0, 0, 0); p.facing = Math.atan2(Z.bx - Z.ax, Z.bz - Z.az); z.pry -= dt;   /* first wrench the brace off the post */
+    if(z.pry <= 0){ if(Z.brace) Z.brace.visible = false; Z.braceGone = true; z.bar = true; sndOnce('clunk', 0.45, 1.3); for(const O of ZIPS) if(O !== Z && O.braceGone && Math.hypot(O.ax - p.pos.x, O.az - p.pos.z) > 30){ O.braceGone = false; if(O.brace) O.brace.visible = true; } }
+    return; }
+  if(z.bar){ const t = z.t, cx = Z.ax + (Z.bx - Z.ax)*t, cy = Z.ay + (Z.by - Z.ay)*t, cz = Z.az + (Z.bz - Z.az)*t; ZBAR.visible = true; ZBAR.position.set(cx, cy - 0.04, cz); ZBAR.rotation.set(0, Math.atan2(Z.bx - Z.ax, Z.bz - Z.az), Math.PI/2); }
   if(z.dir < 0){ const x = Z.ax + (Z.bx - Z.ax)*z.t, y = Z.ay + (Z.by - Z.ay)*z.t, zz = Z.az + (Z.bz - Z.az)*z.t; z.t = Math.max(0, z.t - 1.25*dt/L); p.pos.set(x, y - 2.05, zz); p.vel.set(0, 0, 0); p.facing = Math.atan2(Z.ax - Z.bx, Z.az - Z.bz);   /* climbing up the cable */
     if(jumpPressed && z.t < 0.95){ jumpPressed = false; p.zip = null; p.zipCool = 0.6; p.grounded = false; return; }
     if(z.t <= 0.03){ p.zip = null; const d = Math.hypot(Z.bx - Z.ax, Z.bz - Z.az) || 1; p.mantle = { t:0, from:p.pos.clone(), to:new V3(Z.ax + (Z.bx - Z.ax)/d*0.9, Z.top, Z.az + (Z.bz - Z.az)/d*0.9) }; sndOnce('clunk', 0.35); } return; }
   z.v = Math.min(14, z.v + 9*dt); z.t = Math.min(1, z.t + z.v*dt/L); const x = Z.ax + (Z.bx - Z.ax)*z.t, y = Z.ay + (Z.by - Z.ay)*z.t, zz = Z.az + (Z.bz - Z.az)*z.t;
   p.pos.set(x, y - 2.05, zz); p.vel.set(0, 0, 0); p.facing = Math.atan2(Z.bx - Z.ax, Z.bz - Z.az);
-  if(jumpPressed && z.t > 0.1){ jumpPressed = false; p.zip = null; p.zipCool = 0.6; p.vel.set((Z.bx - Z.ax)/L*z.v*0.6, 0, (Z.bz - Z.az)/L*z.v*0.6); p.grounded = false; return; }
-  if(z.t >= 0.97){ p.zip = null; const d = Math.hypot(Z.bx - Z.ax, Z.bz - Z.az) || 1; p.mantle = { t:0, from:p.pos.clone(), to:new V3(Z.bx - (Z.bx - Z.ax)/d*0.9, Z.bot, Z.bz - (Z.bz - Z.az)/d*0.9) }; sndOnce('clunk', 0.35); } }
+  if(jumpPressed && z.t > 0.1){ jumpPressed = false; zipDrop(z, Z); p.zip = null; p.zipCool = 0.6; p.vel.set((Z.bx - Z.ax)/L*z.v*0.6, 0, (Z.bz - Z.az)/L*z.v*0.6); p.grounded = false; return; }
+  if(z.t >= 0.97){ zipDrop(z, Z); p.zip = null; const d = Math.hypot(Z.bx - Z.ax, Z.bz - Z.az) || 1; p.mantle = { t:0, from:p.pos.clone(), to:new V3(Z.bx - (Z.bx - Z.ax)/d*0.9, Z.bot, Z.bz - (Z.bz - Z.az)/d*0.9) }; sndOnce('clunk', 0.35); } }
+const ZBAR = (() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 8), new THREE.MeshStandardMaterial({ color:0x3a3430, roughness:0.45, metalness:0.7 })); m.visible = false; scene.add(m); return m; })(), ZDROP = [];
+function zipDrop(z, Z){ if(!z.bar) return; z.bar = false; const L = Math.hypot(Z.bx - Z.ax, Z.bz - Z.az) || 1, m = ZBAR.clone(); scene.add(m); ZBAR.visible = false;   /* let go: the bar clatters down */
+  ZDROP.push({ m, v:new V3((Z.bx - Z.ax)/L*z.v*0.5, 1.5, (Z.bz - Z.az)/L*z.v*0.5), spin:(Math.random() - 0.5)*14, t:0, rest:false }); }
+function zipBarTick(dt){ for(let i = ZDROP.length - 1; i >= 0; i--){ const d = ZDROP[i]; d.t += dt; const m = d.m;
+    if(!d.rest){ d.v.y -= 18*dt; m.position.addScaledVector(d.v, dt); m.rotation.y += d.spin*dt; m.rotation.x += d.spin*0.6*dt; const gy = groundHeight(m.position.x, m.position.z, m.position.y + 0.5) + 0.03;
+      if(m.position.y <= gy){ m.position.y = gy; if(Math.abs(d.v.y) > 3){ d.v.y *= -0.3; d.v.x *= 0.5; d.v.z *= 0.5; d.spin *= 0.5; sndOnce('clunk', 0.2, 1.6); } else { d.rest = true; m.rotation.set(0, m.rotation.y, Math.PI/2); } } }
+    if(d.t > 25){ scene.remove(m); ZDROP.splice(i, 1); } } }
 function nearHang(pos){ for(const H of HANGS){ for(const [ex, ez, ox, oz, s] of [[H.ax, H.az, H.bx, H.bz, 0], [H.bx, H.bz, H.ax, H.az, 1]]){ const d = Math.hypot(pos.x - ex, pos.z - ez); if(d < 1.4 && Math.abs(pos.y - (H.y + 0.25)) < 0.8) return { H, s }; } } return null; }
 function updateHang(dt){ const p = player, h = p.hang, H = h.H; let v = ((keys.KeyW||keys.ArrowUp)?1:0) - ((keys.KeyS||keys.ArrowDown)?1:0); if(joy.id !== null && Math.abs(joy.y) > 0.25) v = -Math.sign(joy.y);   /* hand over hand along the pipe; forward heads for the far side */
   const L = Math.hypot(H.bx - H.ax, H.bz - H.az), dirS = h.s === 0 ? 1 : -1; h.t = Math.max(0, Math.min(1, h.t + v*dirS*1.3*dt/L)); h.mv = v;
@@ -7190,7 +7207,7 @@ function updateHang(dt){ const p = player, h = p.hang, H = h.H; let v = ((keys.K
     const tx = E[0] + (E[0] - O[0])/d*0.9, tz = E[1] + (E[1] - O[1])/d*0.9; p.hang = null; p.mantle = { t:0, from:p.pos.clone(), to:new V3(tx, H.y + 0.25, tz) }; } }   /* at the end: up and over onto the roof */
 function tryClimb(){
   const p = player; if(p.inCar || p.entering || p.holding || p.climb || p.mantle || p.hp <= 0) return false;
-  { const nz = p.grounded && p.pos.y > 3 ? nearZip(p.pos) : null; if(nz){ const dir = zipEnd(p.pos, nz); p.zip = { Z:nz, t:dir > 0 ? 0 : 1, v:2, dir }; p.vel.set(0, 0, 0); sndOnce('whoosh', 0.3, 0.7); return true; } }   /* at the top of a zip line: grab it */
+  { const nz = p.grounded && p.pos.y > 3 ? nearZip(p.pos) : null; if(nz){ const dir = zipEnd(p.pos, nz); p.zip = { Z:nz, t:dir > 0 ? 0 : 1, v:2, dir, pry:dir > 0 ? 0.7 : 0 }; p.vel.set(0, 0, 0); sndOnce('whoosh', 0.3, 0.7); return true; } }   /* at the top of a zip line: grab it */
   { const nh = p.grounded && p.pos.y > 3 ? nearHang(p.pos) : null; if(nh){ p.hang = { H:nh.H, s:nh.s, t:nh.s === 0 ? 0 : 1, mv:0 }; p.vel.set(0, 0, 0); return true; } }   /* at a pipe's end on the roof edge: swing down and hang from it */
   let c = nearClimbBase(p.pos);
   if(c){ p.climb = { c, y:p.pos.y, mount:null, v:0 }; p.vel.set(0,0,0); return true; }
@@ -7466,6 +7483,11 @@ function animateHero(dt){
     const k = Math.min(1, p.entering.t/0.85), sw = Math.sin(Math.PI*Math.min(1, k*1.15)), R = hero.root, up = R.getObjectByName('mixamorigRightUpLeg'), lo = R.getObjectByName('mixamorigRightLeg');
     if(up){ up.rotateX(-1.1*sw); up.rotateZ(-0.55*sw); } if(lo) lo.rotateX(0.9*sw); return; }
   if(p.entering){ heroPlay('entercar', { from:2.2, speed:3.2, fade:0.12 }); hero.lock = 0; hero.mixer.update(dt); return; }
+  if(p.zip && p.zip.pry > 0){ heroPlay('idle', { fade:0.1 }); hero.lock = 0; hero.mixer.update(dt);   /* both hands on the brace, a heave, a second heave, and it snaps */
+    const k = 1 - p.zip.pry/0.7, R = hero.root, yank = Math.max(0, Math.sin(k*Math.PI*2.2))*0.35;
+    for(const [n, sg] of [['mixamorigRightArm', -1], ['mixamorigLeftArm', 1]]){ const b = R.getObjectByName(n); if(b){ b.rotateZ(sg*0.9); b.rotateX(-1.15 + yank); } }
+    for(const n of ['mixamorigRightForeArm', 'mixamorigLeftForeArm']){ const b = R.getObjectByName(n); if(b) b.rotateX(-0.4 - yank*0.8); }
+    const sp = R.getObjectByName('mixamorigSpine'); if(sp) sp.rotateX(-0.2 - yank*0.5); return; }
   if(p.zip){ heroPlay('freehang', { speed:1, fade:0.15 }); hero.lock = 0; hero.mixer.update(dt); return; }
   if(p.hang){ heroPlay(hero.actions.shimmy && Math.abs(p.hang.mv) > 0 ? 'shimmy' : 'freehang', { speed:1, fade:0.15 }); hero.lock = 0; hero.mixer.update(dt); return; }
   if(p.mantle){ heroPlay('hanghop', { speed:1.6, fade:0.12 }); hero.lock = 0; if(hero.actions.carry) hero.actions.carry.setEffectiveWeight(0); hero.mixer.update(dt); return; }
