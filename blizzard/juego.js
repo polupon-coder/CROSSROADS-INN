@@ -670,6 +670,10 @@ const texturaHueco = () => new THREE.TextureLoader().load("texturas/hueco.png");
 const plano = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, ...extra });
 
 const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo: en la zona de hielo)
+// Nieve facetada: el suelo y la nieve acumulada se sombrean como hechos de triángulos irregulares de ~1,2 m
+// (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
+const NIEVE_FACETADA = true;
+let FACETA_NIEVE = null;
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
 {
@@ -726,6 +730,16 @@ let MAT_SUELO = null;                                        // el material del 
   }
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  if (NIEVE_FACETADA) {   // alturas del suelo en una rejilla regular (para las facetas de la nieve): se leen de esta misma malla
+    const E = !TACTIL && renderer.capabilities.maxTextureSize >= 4096 ? 1 : 2,   /* (en el móvil, cada 2 m: la cuarta parte de memoria) */ X0 = xs[0], Z0 = Math.ceil(zs[0]), NX = Math.floor((xs[xs.length - 1] - X0) / E) + 1, NZ = Math.floor((zs[zs.length - 1] - Z0) / E) + 1, alt = new Float32Array(NX * NZ * 4);
+    const tramo = (L, v) => { let lo = 0, hi = L.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= v) lo = m; else hi = m; } return [lo, hi, L[hi] > L[lo] ? (v - L[lo]) / (L[hi] - L[lo]) : 0]; };
+    const cx = Array.from({ length: NX }, (_, i) => tramo(xs, X0 + i * E)), W = xs.length;
+    for (let iz = 0; iz < NZ; iz++) { const [z0, z1, fz] = tramo(zs, Z0 + iz * E);
+      for (let ix = 0; ix < NX; ix++) { const [x0, x1, fx] = cx[ix], y00 = pos.getY(z0 * W + x0), y10 = pos.getY(z0 * W + x1), y01 = pos.getY(z1 * W + x0), y11 = pos.getY(z1 * W + x1);
+        alt[(iz * NX + ix) * 4] = (y00 * (1 - fx) + y10 * fx) * (1 - fz) + (y01 * (1 - fx) + y11 * fx) * fz; } }
+    const t = new THREE.DataTexture(alt, NX, NZ, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+    FACETA_NIEVE = { t, alt, X0, Z0, NX, NZ, E };
+  }
   // Textura de nieve (lámina 144) repetida cada 9 unidades; en espejo para que no se noten las uniones.
   const nieveTex = new THREE.TextureLoader().load("texturas/nieve.jpg");
   nieveTex.wrapS = nieveTex.wrapT = THREE.MirroredRepeatWrapping;
@@ -6277,6 +6291,37 @@ addEventListener("resize", ajustar);
 ajustar();
 camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
 
+// Sombreado facetado de la nieve: para cada punto, el triángulo (de una rejilla de vértices desplazados al
+// azar: sin líneas rectas) que lo contiene; su inclinación, sacada de las alturas, es la normal de la luz.
+// Donde la superficie no está a la altura del suelo (nieve sobre un muro…) o el triángulo cruza un desnivel
+// (borde de un abismo), la normal de siempre.
+function facetarNieve(m) {
+  const F = FACETA_NIEVE, S = 1.2, prev = m.onBeforeCompile, ck = m.customProgramCacheKey(), f = v => v.toFixed(3);
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.altFaceta = { value: F.t };
+    sh.vertexShader = "varying vec3 vMundoF;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMundoF = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = `varying vec3 vMundoF; uniform sampler2D altFaceta;
+      float hF(vec2 xz) { vec2 c = (xz - vec2(${f(F.X0)}, ${f(F.Z0)})) / ${f(F.E)}, i = floor(c), q = c - i, t = vec2(${F.NX}.0, ${F.NZ}.0);
+        float a = texture2D(altFaceta, (i + 0.5) / t).r, b = texture2D(altFaceta, (i + vec2(1.5, 0.5)) / t).r, d = texture2D(altFaceta, (i + vec2(0.5, 1.5)) / t).r, e = texture2D(altFaceta, (i + 1.5) / t).r;
+        return mix(mix(a, b, q.x), mix(d, e, q.x), q.y); }
+      float hsF(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec2 jpF(vec2 c) { return c * ${f(S)} + (vec2(hsF(c), hsF(c + 17.3)) - 0.5) * ${f(S * 0.6)}; }
+      float ladoF(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+      bool dentroF(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoF(p, a, b), d2 = ladoF(p, b, c), d3 = ladoF(p, c, a); return !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0)); }
+      vec4 normalFaceta(vec2 xz) { vec2 c0 = floor(xz / ${f(S)}), A = jpF(c0), B = A, C = A; bool hay = false;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { if (hay) continue; vec2 c = c0 + vec2(float(dx), float(dy));
+          vec2 p00 = jpF(c), p10 = jpF(c + vec2(1.0, 0.0)), p01 = jpF(c + vec2(0.0, 1.0)), p11 = jpF(c + 1.0);
+          if (hsF(c + 3.7) > 0.5) { if (dentroF(xz, p00, p10, p11)) { A = p00; B = p10; C = p11; hay = true; } else if (dentroF(xz, p00, p11, p01)) { A = p00; B = p11; C = p01; hay = true; } }
+          else { if (dentroF(xz, p00, p10, p01)) { A = p00; B = p10; C = p01; hay = true; } else if (dentroF(xz, p10, p11, p01)) { A = p10; B = p11; C = p01; hay = true; } } }
+        vec3 a3 = vec3(A.x, hF(A), A.y), b3 = vec3(B.x, hF(B), B.y), c3 = vec3(C.x, hF(C), C.y);
+        vec3 n = normalize(cross(c3 - a3, b3 - a3)); if (n.y < 0.0) n = -n; n.xz *= 1.6;
+        float salto = max(max(a3.y, b3.y), c3.y) - min(min(a3.y, b3.y), c3.y);
+        return vec4(normalize(n), 1.0 - smoothstep(0.9, 1.6, salto)); }
+` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec4 nF = normalFaceta(vMundoF.xz);
+        float k = smoothstep(0.55, 0.75, nW.y) * nF.w * (1.0 - smoothstep(0.35, 0.7, abs(vMundoF.y - hF(vMundoF.xz))));
+        normal = normalize(mix(normal, (viewMatrix * vec4(nF.xyz, 0.0)).xyz, k)); }`); };
+  m.customProgramCacheKey = () => ck + "|facetaNieve"; m.needsUpdate = true;
+}
 // ─── Nieve al pie, veladura y sombra de contacto ───────────────────────────
 // Como en los acantilados: la nieve sube un poco por la base de rocas, pilastras, piedras móviles y
 // por los pies de Blizzard, con el borde irregular. Para saber dónde está el suelo bajo cada punto,
@@ -6324,6 +6369,14 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
       const h = [hT(ix + 1, iz), hT(ix - 1, iz), hT(ix, iz + 1), hT(ix, iz - 1)], k = (iz * NX + ix) * 4 + 3;
       alt[k] = Math.max(alt[k], (Math.max(...h) - Math.min(...h)) * 4);
     } }
+  if (FACETA_NIEVE) {   // la nieve acumulada, sumada a las alturas de las facetas; y su sombreado, a los materiales de la nieve
+    const F = FACETA_NIEVE;
+    for (const v of ventisqueros) { const P = v.geo.attributes.position;
+      for (let i = 0; i < P.count; i++) { if (v.base[i] <= 0) continue; const ix = Math.round((P.getX(i) - F.X0) / F.E), iz = Math.round((P.getZ(i) - F.Z0) / F.E);
+        if (ix < 0 || iz < 0 || ix >= F.NX || iz >= F.NZ) continue; const k = (iz * F.NX + ix) * 4; F.alt[k] = Math.max(F.alt[k], v.suelo[i] + v.base[i]); } }
+    F.t.needsUpdate = true; const mats = new Set([MAT_SUELO]); for (const v of ventisqueros) if (v.malla && v.malla.material) mats.add(v.malla.material);
+    for (const m of mats) facetarNieve(m);
+  }
   const mapaAlturas = new THREE.DataTexture(alt, NX, NZ, THREE.RGBAFormat, THREE.FloatType);
   mapaAlturas.magFilter = mapaAlturas.minFilter = THREE.NearestFilter; mapaAlturas.needsUpdate = true;
   const texNieve = new THREE.TextureLoader().load("texturas/nieve.jpg"); texNieve.wrapS = texNieve.wrapT = THREE.MirroredRepeatWrapping;
