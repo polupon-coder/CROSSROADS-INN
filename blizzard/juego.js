@@ -148,12 +148,46 @@ if (window.BLIZZARD_EDITOR) await golemsListos;
 // (en el editor, antes de abrir el catálogo); su piedra, al gris azulado del juego.
 const EXTRAS = ["estatua_piedra", "escalera_caracol", "brazo_piedra", "esqueleto_ballena", "esqueleto_mamut", "esqueleto_dragon", "escalera_ruina", "arco_ruina_piedra"], gExtras = {};
 const extrasListos = new Promise(ok => setTimeout(ok, window.BLIZZARD_EDITOR ? 0 : 2500)).then(() => Promise.all(EXTRAS.map(n => cargar(n).then(g => { prepararExtra(g); gExtras[n] = g; }).catch(e => console.warn("modelo", n, e)))));
-function prepararExtra(g) { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (o.material && o.material.precision === undefined) o.material.precision = null; const m = o.material, img = m.map && m.map.image;
+function prepararExtra(g) { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (!Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); if (o.material && o.material.precision === undefined) o.material.precision = null; const m = o.material, img = m.map && m.map.image;
   if (img && !(m.map.userData && m.map.userData.gris)) { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
     for (let i = 0; i < a.length; i += 4) { const l = a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114; a[i] = l * 0.9; a[i + 1] = l * 0.96; a[i + 2] = Math.min(255, l * 1.1); }
     x.putImageData(d, 0, 0); m.map.image = c; m.map.userData = Object.assign(m.map.userData || {}, { gris: true }); }
   if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; m.map.needsUpdate = true; } }); }
 if (window.BLIZZARD_EDITOR) await extrasListos;
+// Piedra facetada (aristas definidas, como talladas): cada cara con su normal propia y las grietas oscurecidas.
+// Con «celdas», además se simplifica la pieza (vértices agrupados en una rejilla: menos triángulos). Sin ellas,
+// la forma queda exacta (lo que se pisa o choca no cambia). Lo oscuro va en el atributo «oscuroF»: las mallas
+// que no lo llevan leen 0 (sin cambio).
+{ const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
+    L[k].vertexShader = "attribute float oscuroF;\nvarying float vOscuroF;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vOscuroF = oscuroF;");
+    L[k].fragmentShader = "varying float vOscuroF;\n" + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 1.0 - vOscuroF;"); } }
+function facetarModelo(g) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); }); }
+function facetar(geo, celdas = 0) {
+  const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
+  const v = new THREE.Vector3(), bb = new THREE.Box3(); for (let i = 0; i < n0; i++) bb.expandByPoint(v.fromBufferAttribute(pa, iv(i)));
+  const t = bb.getSize(new THREE.Vector3()), tam = Math.max(t.x, t.y, t.z) || 1, paso = celdas ? tam / celdas : 1e-4 * tam, pasoC = celdas ? paso : tam / 64, clave = new Map(), suma = [];
+  const id = !celdas ? k => k : k => { v.fromBufferAttribute(pa, k); const q = Math.round((v.x - bb.min.x) / paso) + "_" + Math.round((v.y - bb.min.y) / paso) + "_" + Math.round((v.z - bb.min.z) / paso);
+    let c = clave.get(q); if (c === undefined) { c = suma.length; clave.set(q, c); suma.push([0, 0, 0, 0]); } const s = suma[c]; s[0] += v.x; s[1] += v.y; s[2] += v.z; s[3]++; return c; };
+  const tri = [], org = [], visto = celdas ? new Set() : null;
+  for (let i = 0; i + 2 < n0; i += 3) { const a = id(iv(i)), b = id(iv(i + 1)), c = id(iv(i + 2));
+    if (celdas) { if (a === b || b === c || a === c) continue; const k = a < b ? (b < c ? a + "," + b + "," + c : a < c ? a + "," + c + "," + b : c + "," + a + "," + b) : (a < c ? b + "," + a + "," + c : b < c ? b + "," + c + "," + a : c + "," + b + "," + a); if (visto.has(k)) continue; visto.add(k); }
+    tri.push(a, b, c); org.push(iv(i), iv(i + 1), iv(i + 2)); }   /* (sin simplificar no se quita ninguna cara ni se mueve ningún vértice: los grupos de material siguen valiendo) */
+  const P3 = celdas ? suma.map(s => new THREE.Vector3(s[0] / s[3], s[1] / s[3], s[2] / s[3])) : Array.from({ length: pa.count }, (_, k) => new THREE.Vector3().fromBufferAttribute(pa, k)), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+  const NV = P3.map(() => new THREE.Vector3()), VC = P3.map(() => new THREE.Vector3()), NC = new Float32Array(P3.length);
+  for (let i = 0; i < tri.length; i += 3) { const A = P3[tri[i]]; e1.subVectors(P3[tri[i + 1]], A); e2.subVectors(P3[tri[i + 2]], A); n.crossVectors(e1, e2);
+    for (let j = 0; j < 3; j++) { const a = tri[i + j]; NV[a].add(n); for (let k = 1; k < 3; k++) { VC[a].add(P3[tri[i + (j + k) % 3]]); NC[a]++; } } }
+  const cav = P3.map((p, a) => NC[a] ? VC[a].clone().divideScalar(NC[a]).sub(p).dot(NV[a].normalize()) / pasoC : 0);   /* (cuánto se hunde cada vértice entre sus vecinos: las grietas) */
+  const h = x => { const q = Math.sin(x * 12.9898) * 43758.5453; return q - Math.floor(q); };
+  const N = tri.length, g = new THREE.BufferGeometry(), arr = new Float32Array(N * 3), osc = new Float32Array(N), extra = {};
+  for (const nom in geo.attributes) if (nom !== "position" && nom !== "normal" && nom !== "oscuroF") { const a = geo.attributes[nom], T = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor; extra[nom] = [a, new T(N * a.itemSize)]; }   /* (mismo tipo: los pesos de los golems van en enteros normalizados) */
+  for (let i = 0; i < N; i += 3) { const A = P3[tri[i]], r = h(i * 0.37 + A.x * 3.1 + A.z * 1.7), cv = Math.max(cav[tri[i]], cav[tri[i + 1]], cav[tri[i + 2]]), grieta = Math.min(1, Math.max(0, (cv - 0.12) / 0.35)), o = 1 - (0.9 + r * 0.1) * (1 - grieta * 0.6);
+    for (let j = 0; j < 3; j++) { const p = P3[tri[i + j]]; arr[(i + j) * 3] = p.x; arr[(i + j) * 3 + 1] = p.y; arr[(i + j) * 3 + 2] = p.z; osc[i + j] = o;
+      for (const nom in extra) { const [a, out] = extra[nom], s = a.itemSize, q = org[i + j], d = (i + j) * s; out[d] = a.getX(q); if (s > 1) out[d + 1] = a.getY(q); if (s > 2) out[d + 2] = a.getZ(q); if (s > 3) out[d + 3] = a.getW(q); } } }
+  g.setAttribute("position", new THREE.BufferAttribute(arr, 3)); for (const nom in extra) g.setAttribute(nom, new THREE.BufferAttribute(extra[nom][1], extra[nom][0].itemSize, extra[nom][0].normalized));
+  g.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1)); g.setIndex(Array.from({ length: N }, (_, i) => i)); g.computeVertexNormals();   /* (sin vértices compartidos: normal plana por cara) */
+  if (!celdas) for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
+}
 // El resto de la escena usa colores sin corrección de gamma: las texturas se toman tal cual.
 // Los modelos nuevos traen la piedra tirando a amarillo: su textura de color se pasa a gris azulado, el
 // tono de la piedra del juego (se conserva el dibujo y el contraste).
@@ -170,6 +204,8 @@ for (const g of [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple
   o.castShadow = o.receiveShadow = true;
   if (o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.map.anisotropy = 8; o.material.map.needsUpdate = true; }
 });
+// Todo facetado (forma exacta: lo que se pisa no cambia) menos el personaje, los golems y la huella (es nieve).
+for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g);
 aviso.remove();
 
 // ─── Ajustes de juego ──────────────────────────────────────────────────────
@@ -272,7 +308,7 @@ const CUEVA_A = { desde: -2946, tunel: -2975, puente1: [-2988, -3012], borde1: [
 const enZ = (z, [a, b]) => z < a && z > b, anchoCueva = z => z > CUEVA_A.tunel ? 3.5 : z < CUEVA_A.caverna ? 3.5 + 18.5 * suave(CUEVA_A.caverna, CUEVA_A.caverna - 12, z) : 8;
 const simaCueva = z => enZ(z, CUEVA_A.puente1) || enZ(z, CUEVA_A.rocas) || enZ(z, CUEVA_A.puente2);
 const ZONA_NUEVA = false;   /* (tras el cementerio, el mapa vacío: el camino se modela en el editor) */
-const FIN_Z = -3465;   /* (al fondo del valle de la hora azul, tras la cueva) */
+const FIN_Z = ZONA_NUEVA ? -3465 : -1988;   /* (mientras se rehace lo de tras el cementerio, el juego acaba al final del cementerio) */   /* (al fondo del valle de la hora azul, tras la cueva) */
 const VALLE_AZUL = { desde: -3342, fin: -3490 };   /* (ahora, en la puerta de la cueva del claro, tras los acantilados) */
 // Tras el cementerio de huesos: zona de rocas, montañas y grandes acantilados (escaleras y pasos por el borde del precipicio).
 const _ojoL = new THREE.Vector3(), _miraL = new THREE.Vector3(), decorMontes = [], nieblasMont = [];
@@ -634,6 +670,10 @@ const texturaHueco = () => new THREE.TextureLoader().load("texturas/hueco.png");
 const plano = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.95, ...extra });
 
 const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo: en la zona de hielo)
+// Nieve facetada: el suelo y la nieve acumulada se sombrean como hechos de triángulos irregulares de ~1,2 m
+// (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
+const NIEVE_FACETADA = true;
+let FACETA_NIEVE = null;
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
 {
@@ -690,6 +730,16 @@ let MAT_SUELO = null;                                        // el material del 
   }
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  if (NIEVE_FACETADA) {   // alturas del suelo en una rejilla regular (para las facetas de la nieve): se leen de esta misma malla
+    const E = !TACTIL && renderer.capabilities.maxTextureSize >= 4096 ? 1 : 2,   /* (en el móvil, cada 2 m: la cuarta parte de memoria) */ X0 = xs[0], Z0 = Math.ceil(zs[0]), NX = Math.floor((xs[xs.length - 1] - X0) / E) + 1, NZ = Math.floor((zs[zs.length - 1] - Z0) / E) + 1, alt = new Float32Array(NX * NZ * 4);
+    const tramo = (L, v) => { let lo = 0, hi = L.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= v) lo = m; else hi = m; } return [lo, hi, L[hi] > L[lo] ? (v - L[lo]) / (L[hi] - L[lo]) : 0]; };
+    const cx = Array.from({ length: NX }, (_, i) => tramo(xs, X0 + i * E)), W = xs.length;
+    for (let iz = 0; iz < NZ; iz++) { const [z0, z1, fz] = tramo(zs, Z0 + iz * E);
+      for (let ix = 0; ix < NX; ix++) { const [x0, x1, fx] = cx[ix], y00 = pos.getY(z0 * W + x0), y10 = pos.getY(z0 * W + x1), y01 = pos.getY(z1 * W + x0), y11 = pos.getY(z1 * W + x1);
+        alt[(iz * NX + ix) * 4] = (y00 * (1 - fx) + y10 * fx) * (1 - fz) + (y01 * (1 - fx) + y11 * fx) * fz; } }
+    const t = new THREE.DataTexture(alt, NX, NZ, THREE.RGBAFormat, THREE.FloatType); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true;
+    FACETA_NIEVE = { t, alt, X0, Z0, NX, NZ, E };
+  }
   // Textura de nieve (lámina 144) repetida cada 9 unidades; en espejo para que no se noten las uniones.
   const nieveTex = new THREE.TextureLoader().load("texturas/nieve.jpg");
   nieveTex.wrapS = nieveTex.wrapT = THREE.MirroredRepeatWrapping;
@@ -833,6 +883,8 @@ function separarKit(gltf) {
 const kitRocas = separarKit(gRocas), kitRuinas = separarKit(gRuinas), kitHielo = separarKit(gCristal), kitCubosHielo = separarKit(gHieloA), kitBloques = separarKit(gBloques);   // (kitHielo: las pilastras de hielo, una a una)
 // Kit de piedra tallada: tres bloques (0-2) y tres pilares limpios (3-5), el 5 el más alto.
 const kitPilares = separarKit(gPilares), PILAR_ALTO = kitPilares[kitPilares.length - 1];
+// Las piezas sueltas de piedra, además simplificadas (unas 3,7 veces menos triángulos; las grietas grandes se conservan).
+for (const K of [kitRocas, kitRuinas, kitPilares, kitBloques]) for (const P of K) P.geo = facetar(P.geo, 32);
 // Nieve fina, sin volumen: solo en la textura, en las caras que miran hacia arriba, con el borde
 // irregular. Normal en el mundo con la escala de cada eje corregida (las piezas se estiran).
 let cieloRefHielo = null;   // (el reflejo del hielo del lago: también para el hielo puesto en el editor)
@@ -3987,7 +4039,7 @@ const estela = (() => {
   const N = 10, geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3));
   const uv = new Float32Array(N * 4), idx = []; for (let i = 0; i < N; i++) uv.set([i / (N - 1), 0, i / (N - 1), 1], i * 4); for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
   m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; scene.add(m);
   return { m, pts: Array.from({ length: N }, () => new THREE.Vector3()), paso: 0 };
 })();
@@ -4011,6 +4063,7 @@ function luzBaston(dt) {
   const quiere = luzChispa > 0 || efectoEspiral > 0.05 || estado === "llamando" || estado === "trazando" || estado === "despertando" || llevando ? 1 : 0;
   brilloBaston = lerp(brilloBaston, quiere, 1 - Math.exp(-dt * (quiere ? 8 : 2)));
   const { luz, piedra } = baston.userData;
+  if (!luz.userData.sinExpo) { luz.userData.sinExpo = true; luz.material.toneMapped = false; luz.material.needsUpdate = true; if (luz.userData.halo) { luz.userData.halo.material.toneMapped = false; luz.userData.halo.material.needsUpdate = true; } }   /* (la luz de la magia no se apaga con la exposición: en las cuevas, igual de viva) */
   luz.material.opacity = brilloBaston * 0.55;   /* (la bola de luz y su halo, solo al hacer magia) */ luz.visible = brilloBaston > 0.01;
   if (luz.userData.halo) { luz.userData.halo.material.opacity = brilloBaston * 0.28; luz.userData.halo.visible = brilloBaston > 0.01; luz.userData.halo.scale.setScalar(1.3 + 0.15 * Math.sin(reloj * 5)); }
   luz.scale.setScalar(0.7 + brilloBaston * 0.4 + Math.sin(reloj * 9) * 0.04 * brilloBaston);
@@ -4098,7 +4151,7 @@ const espiral = (() => {
   grad.addColorStop(0.35, "rgba(244,248,255,0.62)"); grad.addColorStop(0.5, "rgba(244,248,255,0.52)");
   grad.addColorStop(0.65, "rgba(244,248,255,0.62)"); grad.addColorStop(0.88, "rgba(255,255,255,0.9)"); grad.addColorStop(1, "rgba(255,255,255,1)");
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 4, 64);
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lienzo), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lienzo), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
   m.frustumCulled = false; m.renderOrder = 3;
   scene.add(m);
   m.userData.N = N;
@@ -5601,6 +5654,7 @@ function actualizar(dt) {
     if (!avisoGrieta && pos.z < GRIETA.z + 14 && tieneBaston) { avisoGrieta = true; rotular("Una grieta. Corre, salta y usa el viento.", 4); }
     if (!avisoRellano && pos.z < RELLANO.z + 8 && pos.z > RELLANO.z) { avisoRellano = true; rotular("Muy alto. Usa el viento.", 3); }
     if (!finMostrado && pos.z < FIN_Z && pos.y > RELLANO.alto - 1) { finMostrado = true; estado = "fin"; rotular("Continuará…", 10); }
+    if (!ZONA_NUEVA && pos.z < FIN_Z - 1.5 && !window.BLIZZARD_EDITOR) { pos.z = FIN_Z - 1.5; if (vel.z < 0) vel.z = 0; }   /* (y no se puede seguir más allá) */
 
     // Orientación y huellas.
     const v = Math.hypot(vel.x, vel.z);
@@ -6237,6 +6291,38 @@ addEventListener("resize", ajustar);
 ajustar();
 camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
 
+// Sombreado facetado de la nieve: para cada punto, el triángulo (de una rejilla de vértices desplazados al
+// azar: sin líneas rectas) que lo contiene; su inclinación, sacada de las alturas, es la normal de la luz.
+// Donde la superficie no está a la altura del suelo (nieve sobre un muro…) o el triángulo cruza un desnivel
+// (borde de un abismo), la normal de siempre.
+function facetarNieve(m) {
+  const F = FACETA_NIEVE, S = 1.2, prev = m.onBeforeCompile, ck = m.customProgramCacheKey(), f = v => v.toFixed(3);
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.altFaceta = { value: F.t };
+    sh.vertexShader = "varying vec3 vMundoF;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMundoF = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    sh.fragmentShader = `varying vec3 vMundoF; uniform sampler2D altFaceta;
+      float hF(vec2 xz) { vec2 c = (xz - vec2(${f(F.X0)}, ${f(F.Z0)})) / ${f(F.E)}, i = floor(c), q = c - i, t = vec2(${F.NX}.0, ${F.NZ}.0);
+        float a = texture2D(altFaceta, (i + 0.5) / t).r, b = texture2D(altFaceta, (i + vec2(1.5, 0.5)) / t).r, d = texture2D(altFaceta, (i + vec2(0.5, 1.5)) / t).r, e = texture2D(altFaceta, (i + 1.5) / t).r;
+        return mix(mix(a, b, q.x), mix(d, e, q.x), q.y); }
+      float hsF(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   /* (sin seno: en las GPU de los móviles, sin() de números grandes salía a ruido) */
+      vec2 jpF(vec2 c) { return c * ${f(S)} + (vec2(hsF(c), hsF(c + 17.3)) - 0.5) * ${f(S * 0.6)}; }
+      float ladoF(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
+      bool dentroF(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoF(p, a, b), d2 = ladoF(p, b, c), d3 = ladoF(p, c, a), e = 1e-3; return !((d1 < -e || d2 < -e || d3 < -e) && (d1 > e || d2 > e || d3 > e)); }   /* (con holgura en los bordes: sin rendijas entre triángulos) */
+      vec4 normalFaceta(vec2 xz) { vec2 c0 = floor(xz / ${f(S)}), A = jpF(c0), B = A, C = A; bool hay = false;
+        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { if (hay) continue; vec2 c = c0 + vec2(float(dx), float(dy));
+          vec2 p00 = jpF(c), p10 = jpF(c + vec2(1.0, 0.0)), p01 = jpF(c + vec2(0.0, 1.0)), p11 = jpF(c + 1.0);
+          if (hsF(c + 3.7) > 0.5) { if (dentroF(xz, p00, p10, p11)) { A = p00; B = p10; C = p11; hay = true; } else if (dentroF(xz, p00, p11, p01)) { A = p00; B = p11; C = p01; hay = true; } }
+          else { if (dentroF(xz, p00, p10, p01)) { A = p00; B = p10; C = p01; hay = true; } else if (dentroF(xz, p10, p11, p01)) { A = p10; B = p11; C = p01; hay = true; } } }
+        vec3 a3 = vec3(A.x, hF(A), A.y), b3 = vec3(B.x, hF(B), B.y), c3 = vec3(C.x, hF(C), C.y);
+        vec3 n = cross(c3 - a3, b3 - a3); float ln = length(n); if (!hay || ln < 1e-5) return vec4(0.0, 1.0, 0.0, 0.0);   /* (sin triángulo: la normal de siempre, nunca un valor inválido) */
+        n /= ln; if (n.y < 0.0) n = -n; n.xz *= 1.6;
+        float salto = max(max(a3.y, b3.y), c3.y) - min(min(a3.y, b3.y), c3.y);
+        return vec4(normalize(n), 1.0 - smoothstep(0.9, 1.6, salto)); }
+` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec4 nF = normalFaceta(vMundoF.xz);
+        float k = smoothstep(0.55, 0.75, nW.y) * nF.w * (1.0 - smoothstep(0.35, 0.7, abs(vMundoF.y - hF(vMundoF.xz))));
+        vec3 nM = mix(normal, (viewMatrix * vec4(nF.xyz, 0.0)).xyz, k); if (dot(nM, nM) > 1e-6) normal = normalize(nM); }`); };
+  m.customProgramCacheKey = () => ck + "|facetaNieve"; m.needsUpdate = true;
+}
 // ─── Nieve al pie, veladura y sombra de contacto ───────────────────────────
 // Como en los acantilados: la nieve sube un poco por la base de rocas, pilastras, piedras móviles y
 // por los pies de Blizzard, con el borde irregular. Para saber dónde está el suelo bajo cada punto,
@@ -6284,6 +6370,14 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
       const h = [hT(ix + 1, iz), hT(ix - 1, iz), hT(ix, iz + 1), hT(ix, iz - 1)], k = (iz * NX + ix) * 4 + 3;
       alt[k] = Math.max(alt[k], (Math.max(...h) - Math.min(...h)) * 4);
     } }
+  if (FACETA_NIEVE) {   // la nieve acumulada, sumada a las alturas de las facetas; y su sombreado, a los materiales de la nieve
+    const F = FACETA_NIEVE;
+    for (const v of ventisqueros) { const P = v.geo.attributes.position;
+      for (let i = 0; i < P.count; i++) { if (v.base[i] <= 0) continue; const ix = Math.round((P.getX(i) - F.X0) / F.E), iz = Math.round((P.getZ(i) - F.Z0) / F.E);
+        if (ix < 0 || iz < 0 || ix >= F.NX || iz >= F.NZ) continue; const k = (iz * F.NX + ix) * 4; F.alt[k] = Math.max(F.alt[k], v.suelo[i] + v.base[i]); } }
+    F.t.needsUpdate = true; const mats = new Set([MAT_SUELO]); for (const v of ventisqueros) if (v.malla && v.malla.material) mats.add(v.malla.material);
+    for (const m of mats) facetarNieve(m);
+  }
   const mapaAlturas = new THREE.DataTexture(alt, NX, NZ, THREE.RGBAFormat, THREE.FloatType);
   mapaAlturas.magFilter = mapaAlturas.minFilter = THREE.NearestFilter; mapaAlturas.needsUpdate = true;
   const texNieve = new THREE.TextureLoader().load("texturas/nieve.jpg"); texNieve.wrapS = texNieve.wrapT = THREE.MirroredRepeatWrapping;
@@ -6291,7 +6385,7 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
   // y a jirones que arrastra el viento. Cada vértice lee la altura del suelo del mismo mapa (sin coste en
   // la CPU); se apaga junto a la cámara, en el borde de la capa y sobre los abismos.
   {
-    const L = 72, N = 104, geo = new THREE.PlaneGeometry(L, L, N, N); geo.rotateX(-Math.PI / 2);
+    const L = 72, N = TACTIL ? 64 : 104, geo = new THREE.PlaneGeometry(L, L, N, N);   /* (en el móvil, menos fina: pesaba) */ geo.rotateX(-Math.PI / 2);
     const mat = new THREE.ShaderMaterial({
       uniforms: { capa: { value: 0 }, mapa: { value: mapaAlturas }, tiempo: { value: 0 }, color: { value: scene.fog.color }, centro: { value: new THREE.Vector3() }, ojo: { value: new THREE.Vector3() }, jugador: { value: new THREE.Vector3() } },
       vertexShader: `uniform sampler2D mapa; uniform float tiempo; uniform float capa; varying vec3 vP; varying float vSuelo; varying float vRango; varying float vMonton; varying float vPared;
@@ -6328,7 +6422,7 @@ camara.position.set(0, pos.y + 3.6, pos.z + 7.2);
     });
     // Cinco láminas muy tenues apiladas (de ras de suelo a la altura de arriba): sumadas dan una niebla
     // que se degrada hacia arriba sin que se vea ninguna línea donde cortan una roca o a Blizzard.
-    const capas = [0, 0.25, 0.5, 0.75, 1].map((k, i) => {
+    const capas = (TACTIL ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((k, i) => {   /* (en el móvil, tres capas en vez de cinco) */
       const m = mat.clone(); m.uniforms = { ...mat.uniforms, capa: { value: k } };
       const c = new THREE.Mesh(geo, m); c.frustumCulled = false; c.renderOrder = 2 + i; scene.add(c); return c;
     });

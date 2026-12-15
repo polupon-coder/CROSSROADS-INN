@@ -1182,8 +1182,8 @@ district('CT', 'Chinatown', [84, 256, -120, 120], () => {
   }
   // the pavilion square
   plazaBase(185, 223, -39, -6, 'CTP');   /* the square cut to half: a block either side */
-  block({ D, x0:166, x1:185, z0:-39, z1:-6, edges:{ w:'row', e:'row' }, opts:{ ...base, depth:7 } });
-  block({ D, x0:223, x1:242, z0:-39, z1:-6, edges:{ w:'row' }, opts:{ ...base, depth:7 } });   /* fronts on the square only: its back runs solid into the quay row (no blind lane behind) */
+  block({ D, x0:166, x1:185, z0:-39, z1:-6, edges:{ w:'row', e:'row', n:'row', s:'row' }, opts:{ ...base, depth:7 } });   /* sidewalks and fronts on the cross streets too */
+  block({ D, x0:223, x1:242, z0:-39, z1:-6, edges:{ w:'row', n:'row', s:'row' }, opts:{ ...base, depth:7 } });   /* fronts on the square only: its back runs solid into the quay row (no blind lane behind) */
   curbLamps(185, 223, 0, 0, 'x', -38.4); curbLamps(185, 223, 0, 0, 'x', -6.6);
   {
     const px = 204, pz = -22.5;
