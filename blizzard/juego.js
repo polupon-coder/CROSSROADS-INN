@@ -5121,9 +5121,18 @@ const musica = (() => {
 // ─── Controles ─────────────────────────────────────────────────────────────
 const teclas = new Set();
 const pulsadas = new Set(); // solo el fotograma en que se pulsan
-let estado = "portada";
+// Todo lo de la escena, a la tarjeta gráfica de una vez (un dibujo a 1×1 con todo visible): si no, cada pieza se subía al
+// aparecer por primera vez, y la cámara del principio daba tirones al cruzar la niebla.
+function precalentar() { const rt = new THREE.WebGLRenderTarget(1, 1), antes = [];
+  const bueno = m => m && typeof m.customProgramCacheKey === "function";
+  scene.traverse(o => { if (o.material && ![].concat(o.material).every(bueno)) return; antes.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });   /* (las de material raro, como estaban) */
+  try { renderer.setRenderTarget(rt); renderer.render(scene, camara); } finally { renderer.setRenderTarget(null); for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } rt.dispose(); } }
+let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = false;
 function empezar(santuario = 0) {
-  if (estado !== "portada") return;
+  if (estado !== "portada" || esperandoInicio) return;
+  if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
+    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
+    const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
   if (tactil) { mandos.hidden = false; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
   estado = "intro"; tIntro = 0;
   efectoEspiral = 0; rescate = null;                          // sin espiral al empezar (la carga pudo dejar un rescate)
@@ -7039,7 +7048,7 @@ const texNieblaEd = (() => { const c = document.createElement("canvas"); c.width
 // Material retocado en el editor (color, brillo, metal, luz propia, transparencia), sobre una copia del original.
 function aplicarMatEd(g, it) {
   const M = it.mat, T = it.tinte;
-  g.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; if (o.userData.matOrig === undefined) o.userData.matOrig = o.material; const base = o.userData.matOrig;
+  g.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; if (!(o.userData.matOrig && o.userData.matOrig.isMaterial)) o.userData.matOrig = o.material;   /* (al clonar una pieza, three pasa userData por JSON: el material guardado llegaba como texto, roto) */ const base = o.userData.matOrig;
     if ((!M && !T) || Array.isArray(base)) { o.material = base; return; }
     const m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; if (base.customProgramCacheKey) m.customProgramCacheKey = base.customProgramCacheKey;
     if (T && m.color) m.color = new THREE.Color(T);
@@ -7715,7 +7724,7 @@ buscarMundo({ n: -1, c: [0, 0, 0] });   // (el índice de piezas del mundo, con 
     if (d > 10.8) { o.visible = false; for (let i = colisiones.length - 1; i >= 0; i--) if (dentro(colisiones[i])) colisiones.splice(i, 1); }
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } setTimeout(() => { try { renderer.compile(scene, camara); } catch (e) { } }, 300);   /* (los sombreadores, preparados de antemano: al llegar a una zona nueva, como el cementerio, el juego se paraba a prepararlos) */ try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; });   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
