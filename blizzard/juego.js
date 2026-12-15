@@ -148,12 +148,46 @@ if (window.BLIZZARD_EDITOR) await golemsListos;
 // (en el editor, antes de abrir el catálogo); su piedra, al gris azulado del juego.
 const EXTRAS = ["estatua_piedra", "escalera_caracol", "brazo_piedra", "esqueleto_ballena", "esqueleto_mamut", "esqueleto_dragon", "escalera_ruina", "arco_ruina_piedra"], gExtras = {};
 const extrasListos = new Promise(ok => setTimeout(ok, window.BLIZZARD_EDITOR ? 0 : 2500)).then(() => Promise.all(EXTRAS.map(n => cargar(n).then(g => { prepararExtra(g); gExtras[n] = g; }).catch(e => console.warn("modelo", n, e)))));
-function prepararExtra(g) { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (o.material && o.material.precision === undefined) o.material.precision = null; const m = o.material, img = m.map && m.map.image;
+function prepararExtra(g) { g.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; if (!Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); if (o.material && o.material.precision === undefined) o.material.precision = null; const m = o.material, img = m.map && m.map.image;
   if (img && !(m.map.userData && m.map.userData.gris)) { const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
     for (let i = 0; i < a.length; i += 4) { const l = a[i] * 0.299 + a[i + 1] * 0.587 + a[i + 2] * 0.114; a[i] = l * 0.9; a[i + 1] = l * 0.96; a[i + 2] = Math.min(255, l * 1.1); }
     x.putImageData(d, 0, 0); m.map.image = c; m.map.userData = Object.assign(m.map.userData || {}, { gris: true }); }
   if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; m.map.needsUpdate = true; } }); }
 if (window.BLIZZARD_EDITOR) await extrasListos;
+// Piedra facetada (aristas definidas, como talladas): cada cara con su normal propia y las grietas oscurecidas.
+// Con «celdas», además se simplifica la pieza (vértices agrupados en una rejilla: menos triángulos). Sin ellas,
+// la forma queda exacta (lo que se pisa o choca no cambia). Lo oscuro va en el atributo «oscuroF»: las mallas
+// que no lo llevan leen 0 (sin cambio).
+{ const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
+    L[k].vertexShader = "attribute float oscuroF;\nvarying float vOscuroF;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vOscuroF = oscuroF;");
+    L[k].fragmentShader = "varying float vOscuroF;\n" + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= 1.0 - vOscuroF;"); } }
+function facetarModelo(g) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); }); }
+function facetar(geo, celdas = 0) {
+  const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
+  const v = new THREE.Vector3(), bb = new THREE.Box3(); for (let i = 0; i < n0; i++) bb.expandByPoint(v.fromBufferAttribute(pa, iv(i)));
+  const t = bb.getSize(new THREE.Vector3()), tam = Math.max(t.x, t.y, t.z) || 1, paso = celdas ? tam / celdas : 1e-4 * tam, pasoC = celdas ? paso : tam / 64, clave = new Map(), suma = [];
+  const id = !celdas ? k => k : k => { v.fromBufferAttribute(pa, k); const q = Math.round((v.x - bb.min.x) / paso) + "_" + Math.round((v.y - bb.min.y) / paso) + "_" + Math.round((v.z - bb.min.z) / paso);
+    let c = clave.get(q); if (c === undefined) { c = suma.length; clave.set(q, c); suma.push([0, 0, 0, 0]); } const s = suma[c]; s[0] += v.x; s[1] += v.y; s[2] += v.z; s[3]++; return c; };
+  const tri = [], org = [], visto = celdas ? new Set() : null;
+  for (let i = 0; i + 2 < n0; i += 3) { const a = id(iv(i)), b = id(iv(i + 1)), c = id(iv(i + 2));
+    if (celdas) { if (a === b || b === c || a === c) continue; const k = a < b ? (b < c ? a + "," + b + "," + c : a < c ? a + "," + c + "," + b : c + "," + a + "," + b) : (a < c ? b + "," + a + "," + c : b < c ? b + "," + c + "," + a : c + "," + b + "," + a); if (visto.has(k)) continue; visto.add(k); }
+    tri.push(a, b, c); org.push(iv(i), iv(i + 1), iv(i + 2)); }   /* (sin simplificar no se quita ninguna cara ni se mueve ningún vértice: los grupos de material siguen valiendo) */
+  const P3 = celdas ? suma.map(s => new THREE.Vector3(s[0] / s[3], s[1] / s[3], s[2] / s[3])) : Array.from({ length: pa.count }, (_, k) => new THREE.Vector3().fromBufferAttribute(pa, k)), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), n = new THREE.Vector3();
+  const NV = P3.map(() => new THREE.Vector3()), VC = P3.map(() => new THREE.Vector3()), NC = new Float32Array(P3.length);
+  for (let i = 0; i < tri.length; i += 3) { const A = P3[tri[i]]; e1.subVectors(P3[tri[i + 1]], A); e2.subVectors(P3[tri[i + 2]], A); n.crossVectors(e1, e2);
+    for (let j = 0; j < 3; j++) { const a = tri[i + j]; NV[a].add(n); for (let k = 1; k < 3; k++) { VC[a].add(P3[tri[i + (j + k) % 3]]); NC[a]++; } } }
+  const cav = P3.map((p, a) => NC[a] ? VC[a].clone().divideScalar(NC[a]).sub(p).dot(NV[a].normalize()) / pasoC : 0);   /* (cuánto se hunde cada vértice entre sus vecinos: las grietas) */
+  const h = x => { const q = Math.sin(x * 12.9898) * 43758.5453; return q - Math.floor(q); };
+  const N = tri.length, g = new THREE.BufferGeometry(), arr = new Float32Array(N * 3), osc = new Float32Array(N), extra = {};
+  for (const nom in geo.attributes) if (nom !== "position" && nom !== "normal" && nom !== "oscuroF") { const a = geo.attributes[nom], T = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor; extra[nom] = [a, new T(N * a.itemSize)]; }   /* (mismo tipo: los pesos de los golems van en enteros normalizados) */
+  for (let i = 0; i < N; i += 3) { const A = P3[tri[i]], r = h(i * 0.37 + A.x * 3.1 + A.z * 1.7), cv = Math.max(cav[tri[i]], cav[tri[i + 1]], cav[tri[i + 2]]), grieta = Math.min(1, Math.max(0, (cv - 0.12) / 0.35)), o = 1 - (0.9 + r * 0.1) * (1 - grieta * 0.6);
+    for (let j = 0; j < 3; j++) { const p = P3[tri[i + j]]; arr[(i + j) * 3] = p.x; arr[(i + j) * 3 + 1] = p.y; arr[(i + j) * 3 + 2] = p.z; osc[i + j] = o;
+      for (const nom in extra) { const [a, out] = extra[nom], s = a.itemSize, q = org[i + j], d = (i + j) * s; out[d] = a.getX(q); if (s > 1) out[d + 1] = a.getY(q); if (s > 2) out[d + 2] = a.getZ(q); if (s > 3) out[d + 3] = a.getW(q); } } }
+  g.setAttribute("position", new THREE.BufferAttribute(arr, 3)); for (const nom in extra) g.setAttribute(nom, new THREE.BufferAttribute(extra[nom][1], extra[nom][0].itemSize, extra[nom][0].normalized));
+  g.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1)); g.setIndex(Array.from({ length: N }, (_, i) => i)); g.computeVertexNormals();   /* (sin vértices compartidos: normal plana por cara) */
+  if (!celdas) for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  return g;
+}
 // El resto de la escena usa colores sin corrección de gamma: las texturas se toman tal cual.
 // Los modelos nuevos traen la piedra tirando a amarillo: su textura de color se pasa a gris azulado, el
 // tono de la piedra del juego (se conserva el dibujo y el contraste).
@@ -170,6 +204,8 @@ for (const g of [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple
   o.castShadow = o.receiveShadow = true;
   if (o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.map.anisotropy = 8; o.material.map.needsUpdate = true; }
 });
+// Todo facetado (forma exacta: lo que se pisa no cambia) menos el personaje, los golems y la huella (es nieve).
+for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g);
 aviso.remove();
 
 // ─── Ajustes de juego ──────────────────────────────────────────────────────
@@ -833,6 +869,8 @@ function separarKit(gltf) {
 const kitRocas = separarKit(gRocas), kitRuinas = separarKit(gRuinas), kitHielo = separarKit(gCristal), kitCubosHielo = separarKit(gHieloA), kitBloques = separarKit(gBloques);   // (kitHielo: las pilastras de hielo, una a una)
 // Kit de piedra tallada: tres bloques (0-2) y tres pilares limpios (3-5), el 5 el más alto.
 const kitPilares = separarKit(gPilares), PILAR_ALTO = kitPilares[kitPilares.length - 1];
+// Las piezas sueltas de piedra, además simplificadas (unas 3,7 veces menos triángulos; las grietas grandes se conservan).
+for (const K of [kitRocas, kitRuinas, kitPilares, kitBloques]) for (const P of K) P.geo = facetar(P.geo, 32);
 // Nieve fina, sin volumen: solo en la textura, en las caras que miran hacia arriba, con el borde
 // irregular. Normal en el mundo con la escala de cada eje corregida (las piezas se estiran).
 let cieloRefHielo = null;   // (el reflejo del hielo del lago: también para el hielo puesto en el editor)
