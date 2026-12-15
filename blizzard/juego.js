@@ -173,7 +173,7 @@ vec2 celdaR(vec2 xz) { vec2 c0 = floor(xz / 0.5);
 { const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
     L[k].vertexShader = "attribute float oscuroF;\nattribute vec4 normalS;\nvarying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "vNormalSV = vec4(normalMatrix * normalS.xyz, normalS.w); if (normalS.w < 0.5) objectNormal = normalS.xyz;\n#include <begin_vertex>\n vOscuroF = oscuroF; vMundoR = (modelMatrix * vec4(transformed, 1.0)).xyz;");   /* (la luz ya va con la normal plana de la cara; lo de después —la nieve— con la suave: sin bordes poligonales) */
     L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + NIEVE_TRI_R + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n float nevS = vNormalSV.w < 0.5 ? smoothstep(0.38, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) : 0.0; diffuseColor.rgb *= 1.0 - vOscuroF * (1.0 - nevS);")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.24; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.965 + 0.04 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.09; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.985 + 0.015 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
 function facetarModelo(g) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); }); }
 function facetar(geo, celdas = 0) {
   const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
@@ -6319,6 +6319,7 @@ function facetarNieve(m) {
       float hF(vec2 xz) { vec2 c = (xz - vec2(${f(F.X0)}, ${f(F.Z0)})) / ${f(F.E)}, i = floor(c), q = c - i, t = vec2(${F.NX}.0, ${F.NZ}.0);
         float a = texture2D(altFaceta, (i + 0.5) / t).r, b = texture2D(altFaceta, (i + vec2(1.5, 0.5)) / t).r, d = texture2D(altFaceta, (i + vec2(0.5, 1.5)) / t).r, e = texture2D(altFaceta, (i + 1.5) / t).r;
         return mix(mix(a, b, q.x), mix(d, e, q.x), q.y); }
+      float acF(vec2 xz) { return texture2D(altFaceta, (xz - vec2(${f(F.X0)}, ${f(F.Z0)})) / ${f(F.E)} / vec2(${F.NX}.0, ${F.NZ}.0) + 0.5 / vec2(${F.NX}.0, ${F.NZ}.0)).g; }
       float hsF(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   /* (sin seno: en las GPU de los móviles, sin() de números grandes salía a ruido) */
       vec2 jpF(vec2 c) { return c * ${f(S)} + (vec2(hsF(c), hsF(c + 17.3)) - 0.5) * ${f(S * 0.6)}; }
       float ladoF(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
@@ -6336,7 +6337,7 @@ function facetarNieve(m) {
         return vec4(normalize(n), 1.0 - smoothstep(0.9, 1.6, salto)); }
 ` + sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { vec3 nW = normalize((vec4(normal, 0.0) * viewMatrix).xyz); vec4 nF = normalFaceta(vMundoF.xz);
-        float k = smoothstep(0.55, 0.75, nW.y) * nF.w * (1.0 - smoothstep(0.35, 0.7, abs(vMundoF.y - hF(vMundoF.xz))));
+        float k = smoothstep(0.55, 0.75, nW.y) * nF.w * (1.0 - smoothstep(0.35, 0.7, abs(vMundoF.y - hF(vMundoF.xz)))) * (1.0 - 0.55 * smoothstep(0.05, 0.4, acF(vMundoF.xz)));   /* (sobre la nieve acumulada, más leve) */
         vec3 nM = mix(normal, (viewMatrix * vec4(nF.xyz, 0.0)).xyz, k); if (dot(nM, nM) > 1e-6) normal = normalize(nM); diffuseColor.rgb *= mix(1.0, tonoF, k); }`); };
   m.customProgramCacheKey = () => ck + "|facetaNieve"; m.needsUpdate = true;
 }
@@ -6391,7 +6392,7 @@ function facetarNieve(m) {
     const F = FACETA_NIEVE;
     for (const v of ventisqueros) { const P = v.geo.attributes.position;
       for (let i = 0; i < P.count; i++) { if (v.base[i] <= 0) continue; const ix = Math.round((P.getX(i) - F.X0) / F.E), iz = Math.round((P.getZ(i) - F.Z0) / F.E);
-        if (ix < 0 || iz < 0 || ix >= F.NX || iz >= F.NZ) continue; const k = (iz * F.NX + ix) * 4; F.alt[k] = Math.max(F.alt[k], v.suelo[i] + v.base[i]); } }
+        if (ix < 0 || iz < 0 || ix >= F.NX || iz >= F.NZ) continue; const k = (iz * F.NX + ix) * 4; F.alt[k] = Math.max(F.alt[k], v.suelo[i] + v.base[i]); F.alt[k + 1] = Math.max(F.alt[k + 1], v.base[i]); }   /* (en g, el grosor de la nieve acumulada) */ }
     F.t.needsUpdate = true; const mats = new Set([MAT_SUELO]); for (const v of ventisqueros) if (v.malla && v.malla.material) mats.add(v.malla.material);
     for (const m of mats) facetarNieve(m);
   }
