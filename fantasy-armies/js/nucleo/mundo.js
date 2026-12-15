@@ -410,7 +410,7 @@ export class Mundo {
       if (m.atasco > 1.2 && !m.desvio) { const r = buscarRuta(this.mapa, m.x, m.z, slot.x, slot.z); m.desvio = r && r.length ? r : null; m.atasco = 0; }
       // atasco largo aun con camino: se recoloca poco a poco junto a su formación (caso raro, evita quedarse clavado)
       m.atascoTotal = (m.atasco > 0.6 ? (m.atascoTotal || 0) + dt : 0);
-      if (m.atascoTotal > 4) { const q = this.mapa.puntoLibre(slot.x, slot.z); m.x += (q.x - m.x) * 0.08; m.z += (q.z - m.z) * 0.08; if (Math.hypot(q.x - m.x, q.z - m.z) < 1) { m.atascoTotal = 0; m.desvio = null; } }
+      if (m.atascoTotal > 4) { const q = this.mapa.puntoLibre(slot.x, slot.z), ax = m.x + (q.x - m.x) * 0.08, az = m.z + (q.z - m.z) * 0.08; if (this.mapa.paso(m.x, m.z, ax, az)) { m.x = ax; m.z = az; } if (Math.hypot(q.x - m.x, q.z - m.z) < 1) { m.atascoTotal = 0; m.desvio = null; } }
     } else { m.atasco = 0; m.desvio = null; m.atascoTotal = 0; }
     if (m.desvio) {
       const w = m.desvio[0]; tx = w.x; tz = w.z;
@@ -457,10 +457,14 @@ export class Mundo {
       } else if (dd <= 0.0001) { vx += (this.rand() - 0.5); vz += (this.rand() - 0.5); }
     });
     const nx = m.x + vx * dt, nz = m.z + vz * dt;
-    if (this.mapa.transitable(nx, nz)) { m.x = nx; m.z = nz; }
-    else if (this.mapa.transitable(nx, m.z)) m.x = nx;
-    else if (this.mapa.transitable(m.x, nz)) m.z = nz;
-    else if (!this.mapa.transitable(m.x, m.z)) { const p = this.mapa.puntoLibre(m.x, m.z); m.x += (p.x - m.x) * 0.2; m.z += (p.z - m.z) * 0.2; }
+    const M = this.mapa;
+    if (!M.transitable(m.x, m.z)) { // fuera del paso (empujado al agua, muro recién cerrado): vuelve por donde vino, nunca a la otra orilla
+      const p = m.ux !== undefined && M.transitable(m.ux, m.uz) ? { x: m.ux, z: m.uz } : M.puntoLibre(m.x, m.z); m.x += (p.x - m.x) * 0.2; m.z += (p.z - m.z) * 0.2;
+    }
+    else if (M.paso(m.x, m.z, nx, nz)) { m.x = nx; m.z = nz; }
+    else if (M.paso(m.x, m.z, nx, m.z)) m.x = nx;
+    else if (M.paso(m.x, m.z, m.x, nz)) m.z = nz;
+    if (M.transitable(m.x, m.z)) { m.ux = m.x; m.uz = m.z; }
     m.x = Math.min(Math.max(m.x, 0.5), this.mapa.ancho - 0.5); m.z = Math.min(Math.max(m.z, 0.5), this.mapa.alto - 0.5);
     const rap = Math.hypot(vx, vz);
     m.rapidez = rap;
@@ -541,9 +545,9 @@ export class Mundo {
         const ma = f.s.masa || 1, mb = o.f.s.masa || 1, sol = min - d;
         const pa = sol * mb / (ma + mb), pb = sol * ma / (ma + mb);
         const ax = m.x + ux * pa, az = m.z + uz * pa, bx = o.x - ux * pb, bz = o.z - uz * pb;
-        if (this.mapa.transitable(ax, az)) { m.x = ax; m.z = az; }
+        if (this.mapa.paso(m.x, m.z, ax, az)) { m.x = ax; m.z = az; }
         if (o.f.equipo !== f.equipo) this.vistaDe(o.f);
-        if (this.mapa.transitable(bx, bz)) { o.x = bx; o.z = bz; }
+        if (this.mapa.paso(o.x, o.z, bx, bz)) { o.x = bx; o.z = bz; }
         if (o.f.equipo !== f.equipo) this.vistaDe(f);
       });
     }
@@ -635,7 +639,7 @@ export class Mundo {
         // empujón
         const dx = obj.x - m.x, dz = obj.z - m.z, l = Math.hypot(dx, dz) || 1;
         const px = obj.x + dx / l * 1.4, pz = obj.z + dz / l * 1.4;
-        if (this.mapa.transitable(px, pz)) { obj.x = px; obj.z = pz; }
+        if (this.mapa.paso(obj.x, obj.z, px, pz)) { obj.x = px; obj.z = pz; }
         this.emit('carga', { m, obj });
       }
       m.cargaT = 0;
@@ -719,7 +723,7 @@ export class Mundo {
           let caida = 1 - 0.6 * d / p.area * (e.f.forma === 'dispersa' ? 1.3 : 1);
           if (p.tipo === 'magia') { if (this.cubiertoPorCasa(p.x0, p.z0, e)) caida *= 0.6; if (this.mapa.tipoSuelo(e.x, e.z).clave === 'bosque') caida *= 0.8; } // los árboles frenan los hechizos
           this.aplicarDanio(e, this.danio(p.de, e, p.danio * Math.max(0.1, caida), { perfora: p.perfora }), p.de); n++;
-          if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1; e.x += (e.x - p.x1) / l * 0.8; e.z += (e.z - p.z1) / l * 0.8; }
+          if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1, ax = e.x + (e.x - p.x1) / l * 0.8, az = e.z + (e.z - p.z1) / l * 0.8; if (this.mapa.paso(e.x, e.z, ax, az)) { e.x = ax; e.z = az; } }
         });
         this.derribarCasas(p.x1, p.z1, p.area * 1.3);
         this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza, equipo: p.equipo, danio: p.danio });

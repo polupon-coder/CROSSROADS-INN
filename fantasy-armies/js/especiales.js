@@ -74,7 +74,7 @@ export function usarEspecial(mundo, equipo, cat, x, z) {
     case 'lanceros': for (const f of mias) { f.atkMasHasta = t + e.dur; puntos.push(f.centro); extra.push({ x: f.centro.x, z: f.centro.z, txt: '+50%' }); } break;
     case 'caballeria': for (const f of mias) { f.velMasHasta = t + e.dur; puntos.push(f.centro); extra.push({ x: f.centro.x, z: f.centro.z, txt: '+60%' }); } break;
     case 'colosos': for (const f of mias) { const c = f.centro; puntos.push(c);
-      enemigosEn(c.x, c.z, e.radio, (s, u) => { mundo.aplicarDanio(s, e.dano * (1 - u * 0.5), null); const dx = s.x - c.x, dz = s.z - c.z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5; if (mundo.mapa.transitable(px, pz)) { s.x = px; s.z = pz; } }); } break;
+      enemigosEn(c.x, c.z, e.radio, (s, u) => { mundo.aplicarDanio(s, e.dano * (1 - u * 0.5), null); const dx = s.x - c.x, dz = s.z - c.z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5; if (mundo.mapa.paso(s.x, s.z, px, pz)) { s.x = px; s.z = pz; } }); } break;
     default: // arqueros, arcanistas y artillería: daño en la zona elegida
       enemigosEn(x, z, e.radio, (s, u) => mundo.aplicarDanio(s, e.dano * (1 - u * 0.45), null)); puntos.push({ x, z });
   }

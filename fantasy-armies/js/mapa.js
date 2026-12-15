@@ -1,6 +1,6 @@
 // Datos de un escenario (sin dependencias de dibujo): alturas, suelos, objetos y zonas.
 // Lo usan el juego, la IA, el buscador de rutas y el editor de mapas.
-import { SUELOS, OBJETO } from './datos.js';
+import { SUELOS, OBJETO, ANCHO_PUENTE } from './datos.js';
 import { prepararFortaleza, fortalezaAJSON, bloquearFortaleza, rellenarFosos } from './fortaleza.js';
 
 export const CELDA = 2; // metros por celda
@@ -59,6 +59,19 @@ export class Mapa {
     const [i, j] = this.celdaDe(x, z);
     if (!this.dentro(i, j)) return false;
     return this.bloqueo[j * this.gw + i] === 0;
+  }
+  // ¿Se puede dar este paso? Sin saltar celdas bloqueadas ni colarse en diagonal entre dos de ellas (orillas, fosos).
+  paso(x0, z0, x1, z1) {
+    const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.9));
+    let [pi, pj] = this.celdaDe(x0, z0);
+    for (let k = 1; k <= n; k++) {
+      const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n, [i, j] = this.celdaDe(x, z);
+      if (i === pi && j === pj) continue;
+      if (!this.transitableCelda(i, j)) return false;
+      if (i !== pi && j !== pj && (!this.transitableCelda(i, pj) || !this.transitableCelda(pi, j))) return false;
+      pi = i; pj = j;
+    }
+    return true;
   }
   transitableCelda(i, j) { return this.dentro(i, j) && this.bloqueo[j * this.gw + i] === 0; }
   velocidadEn(x, z) {
@@ -119,7 +132,7 @@ export class Mapa {
     for (const o of this.objetos) {
       const def = OBJETO[o.t]; if (!def) continue;
       if (def.puente) {
-        const largo = (def.largo || 16) * o.s, ancho = 5 * o.s;
+        const largo = (def.largo || 16) * o.s, ancho = 5 * ANCHO_PUENTE * o.s;
         const p = { x: o.x, z: o.z, r: o.r || 0, largo, ancho, y0: Math.max(this.altura(o.x, o.z), this.nivelAgua), alto: 0.35 * o.s, estilo: o.estilo || this.estiloPuente || null };
         // los extremos del puente toman la altura de las orillas
         const c = Math.cos(p.r), s = Math.sin(p.r);
@@ -276,6 +289,7 @@ export class Mapa {
     m.nivelAgua = d.nivelAgua ?? -0.8;
     if (d.alturas && d.alturas.length === m.alturas.length) m.alturas.set(d.alturas);
     if (d.suelo && d.suelo.length === m.suelo.length) for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = +d.suelo[k] || 0;
+    if (d.fortaleza) ahondarFosos(m); // fosos hondos: no se vadean
     m.objetos = (d.objetos || []).filter(o => OBJETO[o.t]).map(o => ({ ...o, s: o.s || 1, r: o.r || 0 }));
     if (d.zonas) m.zonas = d.zonas;
     m.arbol = d.arbol || 'arbol_normal_01';
@@ -299,5 +313,15 @@ export class Mapa {
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;
+  }
+}
+
+// Hunde el lecho del agua profunda (los fosos): los vértices rodeados de agua bajan bien por debajo del nivel.
+function ahondarFosos(m) {
+  const { gw, gh } = m, w = gw + 1, agua = (i, j) => i < 0 || j < 0 || i >= gw || j >= gh || (SUELOS[m.suelo[j * gw + i]] || {}).agua;
+  for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) {
+    const n = agua(i - 1, j - 1) + agua(i, j - 1) + agua(i - 1, j) + agua(i, j);
+    const k = j * w + i, fondo = m.nivelAgua - (n === 4 ? 3.6 : n === 3 ? 2.2 : 0);
+    if (n >= 3 && i > 0 && j > 0 && i < gw && j < gh) m.alturas[k] = Math.min(m.alturas[k], fondo);
   }
 }

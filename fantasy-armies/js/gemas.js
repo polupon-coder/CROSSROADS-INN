@@ -161,7 +161,7 @@ export function usarGema(mundo, equipo, i, x, z) {
     case 'sismo': enArea(g.radio, (s, u) => {
       mundo.aplicarDanio(s, g.dano * (1 - u * 0.5), null);
       const dx = s.x - x, dz = s.z - z, l = Math.hypot(dx, dz) || 1, px = s.x + dx / l * 2.5, pz = s.z + dz / l * 2.5;
-      if (mundo.mapa.transitable(px, pz)) { s.x = px; s.z = pz; }
+      if (mundo.mapa.paso(s.x, s.z, px, pz)) { s.x = px; s.z = pz; }
     }); break;
   }
   mundo.emit('gemaUsada', { id, equipo, x, z, radio: g.radio, cambios: [...extra, ...medir()] });

@@ -127,6 +127,7 @@ export function modeloDe(razaId, catId) {
 }
 
 export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el juego)
+export const ANCHO_PUENTE = 1.3; // los puentes son algo más anchos que el modelo original (paso y dibujo)
 // Tamaño en el mundo (metros) de cada modelo, en proporción con la infantería:
 // el jinete de la caballería y la dotación de la artillería tienen la talla de un soldado de a pie.
 // Ajuste por modelo (cada artillería y cada arcanista tienen proporciones distintas en su archivo)
