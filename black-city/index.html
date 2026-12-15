@@ -1753,7 +1753,7 @@ function makeCarVariant(n){
   if(V.hi.leather && V.hi.body){ const bb = (V.hi.body.computeBoundingBox(), V.hi.body.boundingBox), lb = (V.hi.leather.computeBoundingBox(), V.hi.leather.boundingBox), w = bb.max.x - bb.min.x;   /* the open tourer: a cockpit floor so no road shows through, and the driver sat up on the bench */
     const fm = CARV.cabFloor || (CARV.cabFloor = new THREE.MeshStandardMaterial({ color:0x17130f, roughness:0.95 })), xi = w/2 - 0.16, z0 = lb.min.z - 0.2, z1 = Math.min(bb.max.z - 1.2, lb.max.z + 1.3);
     const fl = new THREE.Mesh(new THREE.BoxGeometry(2*xi, 0.12, z1 - z0), fm); fl.position.set(0, lb.min.y + 0.02, (z0 + z1)/2); fl.receiveShadow = true; grp.add(fl);
-    grp.userData.seat = new V3(SEAT_HERO.x, SEAT_HERO.y + 0.4, SEAT_HERO.z); grp.userData.cab = [lb.min.y, lb.max.y, lb.min.z, lb.max.z]; }   // no hinged door on these models
+    grp.userData.seat = new V3(SEAT_HERO.x, SEAT_HERO.y + 0.37, SEAT_HERO.z + 0.1); grp.userData.cab = [lb.min.y, lb.max.y, lb.min.z, lb.max.z]; }   // no hinged door on these models
   scene.add(grp); return grp;
 }
 function makeCar(tint, lit){
