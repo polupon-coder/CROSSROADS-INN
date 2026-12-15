@@ -672,7 +672,7 @@ const plano = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, fla
 const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo: en la zona de hielo)
 // Nieve facetada: el suelo y la nieve acumulada se sombrean como hechos de triángulos irregulares de ~1,2 m
 // (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
-const NIEVE_FACETADA = true;
+const NIEVE_FACETADA = false;   /* (apagada: en algunos equipos se veía rota; pendiente de revisar) */
 let FACETA_NIEVE = null;
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
@@ -6303,7 +6303,7 @@ function facetarNieve(m) {
       float hF(vec2 xz) { vec2 c = (xz - vec2(${f(F.X0)}, ${f(F.Z0)})) / ${f(F.E)}, i = floor(c), q = c - i, t = vec2(${F.NX}.0, ${F.NZ}.0);
         float a = texture2D(altFaceta, (i + 0.5) / t).r, b = texture2D(altFaceta, (i + vec2(1.5, 0.5)) / t).r, d = texture2D(altFaceta, (i + vec2(0.5, 1.5)) / t).r, e = texture2D(altFaceta, (i + 1.5) / t).r;
         return mix(mix(a, b, q.x), mix(d, e, q.x), q.y); }
-      float hsF(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float hsF(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }   /* (sin seno: en las GPU de los móviles, sin() de números grandes salía a ruido) */
       vec2 jpF(vec2 c) { return c * ${f(S)} + (vec2(hsF(c), hsF(c + 17.3)) - 0.5) * ${f(S * 0.6)}; }
       float ladoF(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
       bool dentroF(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoF(p, a, b), d2 = ladoF(p, b, c), d3 = ladoF(p, c, a); return !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0)); }
