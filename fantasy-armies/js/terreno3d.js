@@ -400,10 +400,16 @@ if (uCuadricula > 0.0) {
       tipoNodo[j * (nx + 1) + i] = mejor;
     }
     const altN = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) altN[j * (nx + 1) + i] = this.alturaDibujo(i * paso, j * paso, tipoNodo[j * (nx + 1) + i]);
+    // vértices algo desplazados en el plano (fijos): triángulos irregulares, nunca una cuadrícula a la vista
+    const nodo = (i, j) => {
+      if (i <= 0 || j <= 0 || i >= nx || j >= nz) return [i * paso, j * paso, j * (nx + 1) + i];
+      const h1 = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, h2 = Math.sin(i * 269.5 + j * 183.3) * 43758.5453;
+      return [(i + ((h1 - Math.floor(h1)) - 0.5) * 0.62) * paso, (j + ((h2 - Math.floor(h2)) - 0.5) * 0.62) * paso, j * (nx + 1) + i];
+    };
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const n = nodo(i, j); altN[n[2]] = this.alturaDibujo(n[0], n[1], tipoNodo[n[2]]); }
     if (M.tono === 'nieve') { // acantilados nevados: el borde no sigue la cuadrícula (se muestrea la altura algo desplazada donde hay mucho desnivel)
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-        const x = i * paso, z = j * paso, g = Math.max(Math.abs(M.altura(x + 1, z) - M.altura(x - 1, z)), Math.abs(M.altura(x, z + 1) - M.altura(x, z - 1))) / 2;
+        const [x, z] = nodo(i, j), g = Math.max(Math.abs(M.altura(x + 1, z) - M.altura(x - 1, z)), Math.abs(M.altura(x, z + 1) - M.altura(x, z - 1))) / 2;
         const k = Math.min(1, Math.max(0, (g - 0.5) / 1.2)); if (!k) continue;
         const jx = (ruidoSuave(x * 0.45, z * 0.45) + 0.5 * ruidoSuave(x * 1.3 + 7, z * 1.3 - 3)) * 1.5 * k, jz = (ruidoSuave(x * 0.45 + 31, z * 0.45 - 17) + 0.5 * ruidoSuave(x * 1.3 - 11, z * 1.3 + 5)) * 1.5 * k;
         altN[j * (nx + 1) + i] = this.alturaDibujo(Math.min(M.ancho, Math.max(0, x + jx)), Math.min(M.alto, Math.max(0, z + jz)), tipoNodo[j * (nx + 1) + i]) + ruidoSuave(x * 0.9, z * 0.9) * 0.5 * k;
@@ -472,8 +478,7 @@ if (uCuadricula > 0.0) {
       for (const v of [a, b, c]) { dan[k] = dn; pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; luz[k] = l; cen[k * 2] = cx; cen[k * 2 + 1] = cz; k++; }
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const w = nx + 1;
-      const A = [i * paso, j * paso, j * w + i], B = [(i + 1) * paso, j * paso, j * w + i + 1], C = [i * paso, (j + 1) * paso, (j + 1) * w + i], D = [(i + 1) * paso, (j + 1) * paso, (j + 1) * w + i + 1];
+      const A = nodo(i, j), B = nodo(i + 1, j), C = nodo(i, j + 1), D = nodo(i + 1, j + 1);
       // diagonal alterna para que el facetado no sea monótono
       if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
     }
@@ -532,7 +537,8 @@ if (uCuadricula > 0.0) {
     // valores por nodo: alfa (transparente en la orilla) y hondura de tono k
     const nodo = (i, j) => {
       const q = j * (nx + 1) + i; if (id[q] >= 0) return id[q];
-      const x = i * paso, z = j * paso, prof = y - M.altura(x, z), dor = orilla[q];
+      const h1 = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, h2 = Math.sin(i * 269.5 + j * 183.3) * 43758.5453, borde = i <= 0 || j <= 0 || i >= nx || j >= nz;
+      const x = (i + (borde ? 0 : (h1 - Math.floor(h1) - 0.5) * 0.62)) * paso, z = (j + (borde ? 0 : (h2 - Math.floor(h2) - 0.5) * 0.62)) * paso, prof = y - M.altura(x, z), dor = orilla[q]; // triángulos irregulares
       const ondula = 0.16 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04) + 0.07 * Math.sin(x * 0.31 - z * 0.27); // vetas de distinta profundidad
       const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 4) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
       const k = Math.min(1, Math.max(0, Math.max(prof / 2.4, Math.min(0.95, dor / 8)) + ondula * Math.min(1, dor / 3))); // turquesa claro en lo somero → azul oscuro en lo hondo
