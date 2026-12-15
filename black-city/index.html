@@ -666,7 +666,7 @@ function building(side, z0, z1, h, opts={}){
   FILL.push({ b:bb, nx:XF ? 0 : -side, nz:XF ? side : 0, district:DG });
   if(opts.blank) return;
   // storefront group: local +z points out to the street
-  const grp = new THREE.Group(); grp.position.set(faceX, 0, zc); grp.rotation.y = side<0 ? Math.PI/2 : -Math.PI/2; ADD(grp);
+  const grp = new THREE.Group(); grp.position.set(faceX, 0, zc); grp.rotation.y = side<0 ? Math.PI/2 : -Math.PI/2; ADD(grp); FILL[FILL.length - 1].grp = grp;
   const sw = d - 0.8;
   const shop = null; if(false) new THREE.Mesh(new THREE.PlaneGeometry(sw, 3.4), cachedMat('shop' + Math.floor(rng()*10), () => new THREE.MeshBasicMaterial({ map:shopTex(Math.floor(rng()*1e6)), color:0x6f6556 })));
 
@@ -4419,12 +4419,14 @@ async function dressBuildings(){
   const pools = { town:BRICK, downtown:BRICK, port:BRICK };   // brick only, for now
   const r = mulberry32(2026), r2 = mulberry32(77), r3 = mulberry32(5150), choice = new Map(), CB = BAKED['tripo|Brick1'];
   let CUR_FI = -1; const put = (key, item) => { if(item.fi === undefined) item.fi = CUR_FI; if(!choice.has(key)) choice.set(key, []); choice.get(key).push(item); };
-  for(const i of ED.demo) if(FILL[i]){ FILL[i].cut = true; FILL[i].b.bottom = -1000; FILL[i].b.top = -999; }   // demolished in the editor
+  for(const f of FILL) f.key = Math.round((f.b.minX + f.b.maxX)/2) + ',' + Math.round((f.b.minZ + f.b.maxZ)/2);   /* a plot is known by where it stands, not by its place in the list (which shifts whenever the city is reworked) */
+  ED.demo = ED.demo.filter(d => typeof d === 'string');   /* old demolitions stored by list position now point at other buildings: dropped */
+  for(const f of FILL) if(ED.demo.includes(f.key)){ f.cut = true; f.b.bottom = -1000; f.b.top = -999; if(f.grp) f.grp.visible = false; }   // demolished in the editor
   const TOWER_PLOT = BAKED['tripo|Tower1'] ? FILL.filter(f => !f.mass && !inRailCorridor(f.b)).reduce((best, f) => { const d = Math.hypot((f.b.minX + f.b.maxX)/2 - 18, (f.b.minZ + f.b.maxZ)/2 + 52); return !best || d < best[1] ? [f, d] : best; }, null)[0] : null;
   for(const f of FILL) if(inRailCorridor(f.b)){ const b = f.b, c = RAIL_CORRIDORS.find(c => b.maxX > c.x0 - 1 && b.minX < c.x1 + 1 && b.maxZ > c.z - c.w - 0.6 && b.minZ < c.z + c.w + 0.6), lo = c.z - c.w - 0.6, hi = c.z + c.w + 0.6;
     if(b.minZ < lo && b.maxZ - lo > 0 && lo - b.minZ > 3 && b.maxZ <= hi + 0.01 + 99 && (b.minZ + b.maxZ)/2 < c.z){ b.maxZ = lo; continue; }   /* a building that only grazes the tracks keeps its front: it is trimmed back, not torn down */
     if(b.maxZ > hi && b.minZ < hi && b.maxZ - hi > 3 && (b.minZ + b.maxZ)/2 > c.z){ b.minZ = hi; continue; }
-    f.cut = true; b.bottom = -1000; b.top = -999; }   // an empty lot under the tracks
+    f.cut = true; b.bottom = -1000; b.top = -999; if(f.grp) f.grp.visible = false; }   // an empty lot under the tracks
   const REST = [];
   FILL.forEach((f, fi) => {
     CUR_FI = fi; if(f.cut) return;
@@ -8630,7 +8632,7 @@ function drawMap(){
   const S = ROT ? (x, z) => [PAD + (z - MAPB.z0)*sc, PAD + (MAPB.x1 - x)*sc] : (x, z) => [PAD + (x - MAPB.x0)*sc, PAD + (z - MAPB.z0)*sc];   /* labels and signs in screen pixels, readable at any size */
   const inMap = (sx, sz) => sx > PAD + 3 && sx < PAD + MW - 3 && sz > PAD + 3 && sz < PAD + MH - 3;
   for(const [x, z] of CITY.manholes){ const [sx, sz] = S(x, z); if(!inMap(sx, sz)) continue; g.fillStyle = sewer ? '#e6d9b8' : '#2a2018'; g.beginPath(); g.arc(sx, sz, 3.6, 0, 7); g.fill(); g.strokeStyle = sewer ? '#2a2018' : '#d8c8a0'; g.lineWidth = 0.9; g.beginPath(); g.arc(sx, sz, 2.2, 0, 7); g.moveTo(sx - 2.2, sz); g.lineTo(sx + 2.2, sz); g.moveTo(sx, sz - 2.2); g.lineTo(sx, sz + 2.2); g.stroke(); }   /* a way down to the sewers: a small manhole cover */
-  if(!sewer){ const seen = []; for(const c of CLIMBS){ if(c.x < MAPB.x0 || c.x > MAPB.x1 || c.z < MAPB.z0 || c.z > MAPB.z1) continue; const [sx, sz] = S(c.x, c.z); if(!inMap(sx, sz) || seen.some(([a, b]) => Math.abs(a - sx) < 7 && Math.abs(b - sz) < 7)) continue; seen.push([sx, sz]);
+  if(!sewer && false){ const seen = []; for(const c of CLIMBS){ if(c.x < MAPB.x0 || c.x > MAPB.x1 || c.z < MAPB.z0 || c.z > MAPB.z1) continue; const [sx, sz] = S(c.x, c.z); if(!inMap(sx, sz) || seen.some(([a, b]) => Math.abs(a - sx) < 7 && Math.abs(b - sz) < 7)) continue; seen.push([sx, sz]);
       g.strokeStyle = '#4a3a22'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(sx - 2, sz - 4); g.lineTo(sx - 2, sz + 4); g.moveTo(sx + 2, sz - 4); g.lineTo(sx + 2, sz + 4); for(const dy of [-2.5, 0, 2.5]){ g.moveTo(sx - 2, sz + dy); g.lineTo(sx + 2, sz + dy); } g.stroke(); } }   /* a way up to the roofs: a little ladder */
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const lab = [['Little Italy', -170, -250], ['Old Town', -224, -40], ['Downtown', 200, -250], ['Chinatown', 285, -60], ['El puerto', -60, 290], ['El río', 150, 290], ['Las cloacas', 30, -350]];   /* the district names set out in the water round the city, clear of the streets */
@@ -9207,7 +9209,7 @@ function edMoveObj(it){ const o = EDS.objs.get(it); if(!o) return; o.position.se
 function edDemolish(p){
   const fi = FILL.findIndex(f => !f.cut && p.x > f.b.minX && p.x < f.b.maxX && p.z > f.b.minZ && p.z < f.b.maxZ);
   if(fi < 0){ edStatus('Ahí no hay ningún edificio de la ciudad'); return; }
-  edPushUndo(); const f = FILL[fi]; f.cut = true; f.b.bottom = -1000; f.b.top = -999; ED.demo.push(fi);
+  edPushUndo(); const f = FILL[fi]; f.cut = true; f.b.bottom = -1000; f.b.top = -999; if(f.grp) f.grp.visible = false; ED.demo.push(f.key);
   for(const F of FILLMESH) for(const it of F.list) if(it.fi === fi) it.hidden = true;
   cullFill(true); EDS.dirty = true; edStatus('Edificio demolido (Guardar para conservarlo)');
 }
