@@ -271,6 +271,7 @@ const PLAT_MONT = [{ x: 0, z: -2346, r: 7, runa: "espiral" }, { x: 0, z: -2641, 
 const CUEVA_A = { desde: -2946, tunel: -2975, puente1: [-2988, -3012], borde1: [-3030, -3080], rocas: [-3100, -3146.5], puente2: [-3168, -3194], borde2: [-3212, -3262], caverna: -3275, fin: -3330 };   /* (la cueva de ámbar, tras la puerta del claro) */
 const enZ = (z, [a, b]) => z < a && z > b, anchoCueva = z => z > CUEVA_A.tunel ? 3.5 : z < CUEVA_A.caverna ? 3.5 + 18.5 * suave(CUEVA_A.caverna, CUEVA_A.caverna - 12, z) : 8;
 const simaCueva = z => enZ(z, CUEVA_A.puente1) || enZ(z, CUEVA_A.rocas) || enZ(z, CUEVA_A.puente2);
+const ZONA_NUEVA = false;   /* (tras el cementerio, el mapa vacío: el camino se modela en el editor) */
 const FIN_Z = -3465;   /* (al fondo del valle de la hora azul, tras la cueva) */
 const VALLE_AZUL = { desde: -3342, fin: -3490 };   /* (ahora, en la puerta de la cueva del claro, tras los acantilados) */
 // Tras el cementerio de huesos: zona de rocas, montañas y grandes acantilados (escaleras y pasos por el borde del precipicio).
@@ -281,10 +282,10 @@ const ZN = { puentes: [-2158, -2322], planeo: [-2366, -2461], lluvia: [-2480, -2
 const ISLAS_ZN = [{ x: -6, z: -2172, r: 5.5, h: 0 }, { x: 7, z: -2196, r: 6, h: 0 }, { x: -3, z: -2222, r: 5, h: 5 }, { x: 8, z: -2250, r: 6.5, h: 5 }, { x: -7, z: -2276, r: 5.5, h: 0 }, { x: 2, z: -2302, r: 6, h: 0 },
   { x: 0, z: -2378, r: 6, h: 0, planeo: true }, { x: -3, z: -2400.5, r: 5.5, h: 0, planeo: true }, { x: 2, z: -2422.5, r: 5.5, h: 0, planeo: true }, { x: -2, z: -2444.5, r: 5.5, h: 0, planeo: true },
   { x: -7, z: -2690, r: 7, h: 0, arena: true }, { x: 8, z: -2722, r: 7.5, h: 0, arena: true }, { x: -4, z: -2758, r: 7, h: 0, arena: true }];
-const abismoZN = z => enZ(z, ZN.puentes) || enZ(z, ZN.planeo) || enZ(z, ZN.golems);
-const lluviaK = () => window.BLIZZARD_EDITOR ? 0 : suave(ZN.lluvia[0] + 4, ZN.lluvia[0] - 8, pos.z) * (1 - suave(ZN.lluvia[1] + 8, ZN.lluvia[1] - 4, pos.z));
+const abismoZN = z => ZONA_NUEVA && (enZ(z, ZN.puentes) || enZ(z, ZN.planeo) || enZ(z, ZN.golems));
+const lluviaK = () => window.BLIZZARD_EDITOR || !ZONA_NUEVA ? 0 : suave(ZN.lluvia[0] + 4, ZN.lluvia[0] - 8, pos.z) * (1 - suave(ZN.lluvia[1] + 8, ZN.lluvia[1] - 4, pos.z));
 const golemsPozos = [], zonaN = { mp: [] }; let avisoPozos = false;
-const CAM_LATERAL = [[-2203, -2213, 1], [-2257, -2268, -1]];   /* (tramo, y lado del vacío) */
+const CAM_LATERAL = ZONA_NUEVA ? [[-2203, -2213, 1], [-2257, -2268, -1]] : [];   /* (tramo, y lado del vacío) */
 const anchoMont = z => enZ(z, [-2150, -2330]) ? 24 : enZ(z, [-2330, -2362]) ? 12 : enZ(z, [-2362, -2478]) ? 24 : enZ(z, [-2478, -2626]) ? 7 : enZ(z, [-2626, -2658]) ? 15 : enZ(z, [-2658, -2798]) ? 26 : z < MONT.claro[0] + 6 ? 8 + 18 * suave(MONT.claro[0] + 6, MONT.claro[0] - 6, z) : 8;   /* (la anchura entre las paredes, por tramos) */
 const altoMont = z => 10 * suave(MONT.esc1[0], MONT.esc1[1], z) + 10 * suave(MONT.esc2[0], MONT.esc2[1], z);   /* (al fondo de la zona de dunas y ruinas) */   // (el final, al fondo de las dunas tras la cueva)
 // Tras el desfiladero final: otras dunas, sembradas de nieve que se hunde (solo un paso serpenteante es
@@ -521,7 +522,8 @@ function alturaTerreno(x, z) {
   if (z < HIELO.desde && z > HIELO.hasta && Math.abs(x) < 90) h = -60;   // (bajo el hielo: el vacío)   // (tampoco bajo la escalera: debajo, roca)   // (y bajo el muro: ninguna nieve del suelo asoma en la roca)   // (la nieve no llega al pie del muro)   // el abismo delante del muro (se cruza por el puente)   // (el escalón, metido dentro del acantilado; la escalera, aparte)
   { const zH = HIELO.hasta; if (z < zH && z > zH - 12 && Math.abs(x) < 90) h += 0.45 * suave(zH - 12, zH, z); }
   if (z < -1519 && z > -1543) h += 2.15 * suave(-1520, -1533.5, z) * suave(-1542, -1537.5, z) * suave(13, 9, Math.abs(x - 2));   /* (tras la segunda pared de hielo, el suelo de la cueva puesto en el editor empezaba 2 m más alto: una rampa suave para subir) */   /* (al salir del lago, sin escalón: el paso sube suave hasta el hielo) */
-  if (z < -1995) {   /* (la zona nueva) */
+  if (z < -1995 && !ZONA_NUEVA) { const k = suave(-1995, -2006, z); h = lerp(h, 31.8 * (1 - suave(-1998, -2095, z)) + 0.9 * Math.sin(x * 0.045 + z * 0.03) * Math.sin(z * 0.021 + 1.3) + 0.5 * Math.sin(x * 0.11 - z * 0.07), k); }   /* (tras el cementerio: una llanura de nieve, vacía y extensa, con ondas suaves) */
+  else if (z < -1995) {   /* (la zona nueva) */
     const k = suave(-1995, -2006, z), cx = caminoX(z), dx = x - cx, d = Math.abs(dx), E = altoMont(z);
     let n = E + 31.8 * (1 - suave(-1998, -2095, z)) + 0.9 * Math.sin(x * 0.1 + z * 0.07) * Math.sin(z * 0.05 + 1.1) * suave(2, 9, d);
     n += suave(MONT.mont, MONT.mont - 25, z) * (1 - suave(MONT.acant + 10, MONT.acant, z)) * 46 * suave(14, 70, d) * (0.65 + 0.35 * Math.sin(x * 0.05 + z * 0.03));   /* (montañas a los lados) */
@@ -2188,7 +2190,7 @@ const CHISPAS_TRAMO = 7;
 const chispaEd = new Map();   // (las movidas u ocultas desde el editor)
 let escenaLista = !!window.BLIZZARD_EDITOR, chispasHasta = 0;
 let especialAntes = null, especialDesde = 0;   // (para el arpegio: lo que ya estaba hecho al empezar no suena)   // (las chispas se colocan cuando ya están las piezas del editor: si no, alguna quedaba dentro de una roca)
-const tramosChispas = () => { const P = [PLATAFORMA, PLATAFORMA2, PLATAFORMA3, PLATAFORMA4, PLATAFORMA5, PLATAFORMA6, PLATAFORMA7, ...PLAT_MONT];   /* (y entre los santuarios nuevos) */ return P.slice(0, -1).map((A, k) => [A.z - A.r - 5, P[k + 1].z + P[k + 1].r + 5]); };
+const tramosChispas = () => { const P = [PLATAFORMA, PLATAFORMA2, PLATAFORMA3, PLATAFORMA4, PLATAFORMA5, PLATAFORMA6, PLATAFORMA7, ...(ZONA_NUEVA ? PLAT_MONT : [])];   /* (y entre los santuarios nuevos) */ return P.slice(0, -1).map((A, k) => [A.z - A.r - 5, P[k + 1].z + P[k + 1].r + 5]); };
 let _texHaloCh = null;
 const texHaloChispa = () => _texHaloCh || (_texHaloCh = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(0.25, "rgba(200,250,255,0.45)"); g.addColorStop(1, "rgba(150,240,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());
 const crearChispas = () => {
@@ -2234,7 +2236,7 @@ const crearChispas = () => {
 function aplicarChispaEd(it, L = chispas) { if (!L) return; const C = L.find(c => c.id === it.id); if (!C) return; C.oculta = !!it.oculto;
   const p = it.p || C.base; if (p) { it = { p }; C.x = it.p[0]; C.y = it.p[1]; C.z = it.p[2]; C.p.set(C.x, C.y, C.z); for (const q of C.cola) q.copy(C.p); } }
 // El tramo en el que se está (el siguiente santuario aún sin aprender) y lo recogido en él.
-const tramoActual = () => pos.z < PLATAFORMA7.z - PLATAFORMA7.r - 5 ? (pos.z > PLAT_MONT[0].z ? 6 : pos.z > PLAT_MONT[1].z ? 7 : 8) : !muevePiedras ? 0 : !abrePuertas ? 1 : !giraBloques ? 2 : !barre ? 3 : !onda ? 4 : 5;
+const tramoActual = () => ZONA_NUEVA && pos.z < PLATAFORMA7.z - PLATAFORMA7.r - 5 ? (pos.z > PLAT_MONT[0].z ? 6 : pos.z > PLAT_MONT[1].z ? 7 : 8) : !muevePiedras ? 0 : !abrePuertas ? 1 : !giraBloques ? 2 : !barre ? 3 : !onda ? 4 : 5;
 function cuentaTramo(k) { if (!chispas) { if (!escenaLista) return [0, CHISPAS_TRAMO]; chispas = crearChispas(); } const L = chispas.filter(c => c.tramo === k && !c.oculta); return [L.filter(c => c.abs >= 0).length, L.length]; }
 let avisoChispasT = 0;
 function chispasListas(k) { const [n, t] = cuentaTramo(k); if (n >= t) return true;
@@ -4340,6 +4342,7 @@ function animarPaso(dt) {
   // La zona de pozos: las paredes de cada pozo, de pilares tallados de pie, juntos (como las paredes de los desfiladeros),
   // desde lo hondo hasta el filo; por fuera y por dentro (el pie del hexágono).
   /* (los pozos: sin disco de fondo; lo hondo se oscurece en el propio suelo) */
+  if (ZONA_NUEVA) {   /* (todo lo de tras el cementerio: desactivado, para modelar el camino en el editor sobre un mapa vacío) */
   // Tras el cementerio de huesos: rocas grandes a los lados; en los acantilados, su choque y las escaleras (dos tipos).
   const nevarPiezaG = g => g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const m = o.material = o.material.clone(); m.onBeforeCompile = sh => nieveFinaBase(sh); m.customProgramCacheKey = () => "nevarPieza"; } });
   { const rM = generador(4747), nevarPieza = g => g.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const m = o.material = o.material.clone(); m.onBeforeCompile = sh => nieveFinaBase(sh); m.customProgramCacheKey = () => "nevarPieza"; } });
@@ -4431,6 +4434,7 @@ function animarPaso(dt) {
   { const z = MONT.claro[1] + 2, cx = caminoX(z), y = altoMont(z); nevarPiezaG(encajar(gArcoRuina, cx, y - 0.3, z, 12, 13, 4, 0));
 
     const rM2 = generador(5858); for (let k = 0; k < 14; k++) { const a = rM2() * Math.PI - Math.PI / 2, d = 14 + rM2() * 9; enterrar(kitRocas[1 + Math.floor(rM2() * 4)], cx + Math.sin(a) * d, (MONT.claro[0] + MONT.claro[1]) / 2 + Math.cos(a) * 10, 1.4 + rM2() * 3, rM2() * 6, 0.3); } }
+  }   /* (fin de la zona tras el cementerio) */
   // Toda la zona final, cubierta de nieve acumulada: un manto continuo que se pisa (como la del paso de hielo).
   { const x0 = -70, x1 = 50, z0 = SALIDA_CUEVA_Z - 2, z1 = -2010, dist = (x, z) => Math.max(0, x0 + 3 - x, x - (x1 - 3), z - (z0 - 3), (z1 + 3) - z, ...POZOS_HEX.map(P => 3.2 - (Math.hypot(x - P.x, z - P.z) - P.ro)));   /* (junto a los pozos, el manto se afina hasta nada: sin dientes en el filo) */   /* (la zona de pozos y la de los cadáveres: toda cubierta de nieve honda, como la de la zona de las ruedas) */
     for (let x = x0; x < x1 - 1; x += 40) for (let z = z0; z > z1 + 1; z -= 40) { const zb = Math.max(z1, z - 40); ventisquero(x + 20, (z + zb) / 2, 40, z - zb, 0.32, { dist, R: 3, sueloEn: (x, z) => enPozoHex(x, z, 0.4) ? -99 : alturaTerreno(x, z), celda: 0.5, salto: 0.6 }, true);   /* (salto corto: en el filo de los pozos salían dientes y láminas que cortaban los puentes) */ }
@@ -5091,7 +5095,7 @@ const SANTUARIOS = [
 {
   const lista = portada.querySelector(".lista"), caja = portada.querySelector(".santuarios"), botones = portada.querySelector(".botones");
   { const f = document.createElement("div"); f.className = "flechaLista"; f.textContent = "⌄"; f.setAttribute("aria-hidden", "true"); lista.after(f); const ver = () => f.classList.toggle("fuera", lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 8); lista.addEventListener("scroll", ver); setTimeout(ver, 300); new ResizeObserver(ver).observe(lista); }   /* (hay más santuarios abajo) */
-  SANTUARIOS.forEach((S, i) => {
+  SANTUARIOS.forEach((S, i) => { if (i >= 7 && !ZONA_NUEVA) return;   /* (los santuarios de tras el cementerio: ocultos mientras se rehace la zona) */
     const pts = FIGURAS[S.runa].puntos.filter((_, k, a) => a.length < 60 || k % 3 === 0);
     const b = document.createElement("button"); b.type = "button";
     b.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M${pts.map(p => p.map(v => v.toFixed(1)).join(" ")).join(" L")}"/></svg><div><b data-t="${S.nombre}">${tr(S.nombre)}</b></div>`;
@@ -5125,7 +5129,7 @@ let avisoCamara = 0, avisoRocas = false, avisoSalto = false, avisoAgacharse = fa
 const _espMono = new THREE.Vector3();
 let planea = false, planeando = false, avisoPlanea = false;
 // Las muescas de la capa (en la zona nueva): se llenan con las chispas y se gastan con el salto mágico y al planear; en el suelo se recargan despacio.
-const capaE = { max: 3, e: 3, u: { value: new THREE.Vector3(0, 0, 0) } }; const enZonaCapa = () => !window.BLIZZARD_EDITOR && pos.z < -2142;   /* (planear: se aprende en el santuario de las cumbres) */
+const capaE = { max: 3, e: 3, u: { value: new THREE.Vector3(0, 0, 0) } }; const enZonaCapa = () => ZONA_NUEVA && !window.BLIZZARD_EDITOR && pos.z < -2142;   /* (planear: se aprende en el santuario de las cumbres) */
 let giraAspas = false, puenteHecho = false, abrePuertas = false, aprende = "", giraBloques = false, avisoPuzle = false, hundimiento = 0, hundePaso = 0, barre = false, onda = false, cargaOnda = 0, ondaSoltar = false, ondaT = -1, avisoCilindros = false, avisoCol4 = false;
 const _espArena = new THREE.Vector3(), _puntaEsp = new THREE.Vector3(), salidaEsp = { obj: null, pos: null, t: 1 };
 let muevePiedras = false, avisoPenascos = false, gesto = 0, llevando = null, espiralTam = null;
@@ -6622,7 +6626,7 @@ function barreraSima4Paso() {
   if (!barreraSima4Puesta) { barreraSima4Puesta = true; if (puzle.col4.t >= 0) return; const z = SIMA4.desde + 0.45, cx = caminoX(z); for (let x = cx - 16; x <= cx + 16; x += 1.1) { const c = { x, z, r: 0.75, techo: 99 }; barreraSima4.push(c); colisiones.push(c); } }
   if (barreraSima4.length && puzle.col4.t >= 1.2) { for (const c of barreraSima4) { const k = colisiones.indexOf(c); if (k >= 0) colisiones.splice(k, 1); } barreraSima4.length = 0; } }
 // La cueva de ámbar: cada vez más oscura; las rocas de las paredes se encienden en ámbar y el bastón da luz.
-const _grisLluvia = new THREE.Color(0x5f6874), _oscuroCueva = new THREE.Color(0x0b0d12), _horaAzul = new THREE.Color(0x0c1430), oscCueva = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.desde - 8, CUEVA_A.desde - 150, pos.z) * (1 - suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 6, pos.z)), horaAzul = () => window.BLIZZARD_EDITOR ? 0 : suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 8, pos.z);
+const _grisLluvia = new THREE.Color(0x5f6874), _oscuroCueva = new THREE.Color(0x0b0d12), _horaAzul = new THREE.Color(0x0c1430), oscCueva = () => window.BLIZZARD_EDITOR || !ZONA_NUEVA ? 0 : suave(CUEVA_A.desde - 8, CUEVA_A.desde - 150, pos.z) * (1 - suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 6, pos.z)), horaAzul = () => window.BLIZZARD_EDITOR || !ZONA_NUEVA ? 0 : suave(CUEVA_A.fin - 4, VALLE_AZUL.desde - 8, pos.z);
 const cuevaA = { listo: false, t: 0, tablas: [], rocas: [], ambar: [], luces: [], luzB: null, mat: null };
 function crearCuevaA() { cuevaA.listo = true; const E = 20, n0 = scene.children.length, rC = generador(6262);
   const techo = new THREE.Mesh(new THREE.BoxGeometry(70, 4, CUEVA_A.desde - CUEVA_A.fin + 10), new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 1 })); techo.position.set(0, E + 19, (CUEVA_A.desde + CUEVA_A.fin) / 2 - 2); scene.add(techo);   /* (el techo: no entra la luz) */
@@ -6690,7 +6694,7 @@ function moverNoche() {
     nocheV.luna = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, fog: false })); nocheV.luna.scale.set(70, 70, 1); scene.add(nocheV.luna); }
   nocheV.est.material.opacity = 0.9 * k; nocheV.luna.material.opacity = k; nocheV.est.visible = nocheV.luna.visible = k > 0.01;
   nocheV.est.position.copy(camara.position); nocheV.luna.position.set(camara.position.x + 120, camara.position.y + 230, camara.position.z - 330); }
-function moverCuevaA(dt) { moverNoche();
+function moverCuevaA(dt) { if (!ZONA_NUEVA) return; moverNoche();
   if (window.BLIZZARD_EDITOR || pos.z > CUEVA_A.desde + 40) { if (cuevaA.luzB) cuevaA.luzB.intensity = 0; return; } if (cuevaA.listo && horaAzul() > 0.5 && !cuevaA.runa) { cuevaA.runa = true; cuevaA.k = 1; } if (!cuevaA.listo) crearCuevaA(); cuevaA.t += dt; const E = 20, o = oscCueva();
   { const S = PLAT_MONT[2]; if (!cuevaA.runa) { if (!rescate && Math.hypot(pos.x - S.x, pos.z - S.z) < 3.5 && pos.y > S.techo - 0.5) { if (!cuevaA.avisoR) { cuevaA.avisoR = true; rotular(tactil ? "La runa de la cueva.\nMantén ◇ sobre ella." : "La runa de la cueva.\nMantén E sobre ella.", 5); } cuevaA.carga = (teclas.has("KeyE") || teclas.has("KeyJ")) ? (cuevaA.carga || 0) + dt : 0; efectoEspiral = Math.max(efectoEspiral, cuevaA.carga * 0.6);
         if (cuevaA.carga > 1.4) { cuevaA.runa = true; cuevaA.k = 0; musica.impulso(); temblorCam = 0.6; rotular("La runa despierta: la piedra se enciende.", 5); } } else cuevaA.carga = 0; } }   /* (resolver la runa de la cueva: todo se enciende y la puerta se abre) */
@@ -6732,13 +6736,13 @@ function moverRodantesCem(dt) {
     if (!rescate && Math.hypot(pos.x - Q.x, pos.z - Q.z) < Q.R + 0.5 && pos.y < y + 2 * Q.R + 0.3) empujarBlizzard(Math.sign(Q.x - xa || 1) * 12, (pos.z > Q.z ? 1 : -1) * 4, 5); }
 }
 function moverZonaNueva(dt) {   // las plataformas de la arena: van y vienen, y llevan encima a Blizzard y a los gólems
-  if (window.BLIZZARD_EDITOR || !zonaN.mp.length || pos.z > -2620 || pos.z < -2820) return; zonaN.t = (zonaN.t || 0) + dt;
+  if (!ZONA_NUEVA || window.BLIZZARD_EDITOR || !zonaN.mp.length || pos.z > -2620 || pos.z < -2820) return; zonaN.t = (zonaN.t || 0) + dt;
   zonaN.mp.forEach((M, iM) => { const s = 0.5 - 0.5 * Math.cos(zonaN.t * M.vel + M.fase), x = lerp(M.a.x, M.b.x, s), z = lerp(M.a.z, M.b.z, s), dx = x - M.x, dz = z - M.z;
     if (!rescate && enSuelo && Math.abs(pos.y - M.col.techo) < 0.5 && Math.hypot(pos.x - M.x, pos.z - M.z) < M.col.r + 0.2) { pos.x += dx; pos.z += dz; }
     for (const G of golemsPozos) if (G.g && !G.cae && !G.fin && (G.mp === iM || (Math.abs(G.y - M.col.techo) < 0.6 && Math.hypot(G.x - M.x, G.z - M.z) < M.col.r))) { G.x += dx; G.z += dz; G.x0 += dx; G.z0 += dz; }
     M.x = x; M.z = z; M.col.x = x; M.col.z = z; M.m.position.set(x, M.col.techo - 0.7, z); }); }
 function moverMontes(dt) {
-  if (window.BLIZZARD_EDITOR || pos.z > -2300 || pos.z < -2400) return; const E = 20;
+  if (!ZONA_NUEVA || window.BLIZZARD_EDITOR || pos.z > -2300 || pos.z < -2400) return; const E = 20;
   { const S = PLAT_MONT[0]; if (!planea && Math.hypot(pos.x - S.x, pos.z - S.z) < S.r && pos.y > S.techo - 0.5) { planea = true; musica.impulso(); rotular(tactil ? "Aprendes a planear.\nTras el salto mágico, mantén ◇." : "Aprendes a planear.\nTras el salto mágico, mantén E.", 6); } }   /* (en el santuario de las cumbres se aprende a planear) */
   return;   /* (los peligros de antes —esferas, salientes, rodantes— ya no están: la zona se ha rehecho) */
   if (!montes.listo) { montes.listo = true; for (let k = 0; k < 4; k++) montes.esf.push({ ...bolaMonte(1.3), activa: false });
