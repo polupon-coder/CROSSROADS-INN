@@ -3157,6 +3157,9 @@ function intSetup(){
   // the detective's own places and the old rooms take the nearest doors to where they used to be
   const take = (type, x, z) => { let best = null, bd = 1e9; for(const e of INT.entries) if(!e.fixed){ const d = Math.hypot(e.p.x - x, e.p.z - z); if(d < bd){ bd = d; best = e; } } if(best){ best.type = type; best.fixed = true; } };
   take('apt', START.x, START.z); take('office', 9, -158); take('tea', 180, 20); take('warehouse', 62, 190);
+  { const all = INT.entries, keep = all.filter(e => e.fixed);   /* no repeats: one door of each kind of shop, spread over the city as far from one another as they can be; your own places and the story's always */
+    for(const t of [...new Set(all.map(e => e.type))].sort()){ if(keep.some(e => e.type === t)) continue; let best = null, bd = -1; for(const e of all) if(e.type === t){ const d = keep.length ? Math.min(...keep.map(k => Math.hypot(k.p.x - e.p.x, k.p.z - e.p.z))) : 0; if(d > bd){ bd = d; best = e; } } if(best) keep.push(best); }
+    INT.entries = keep; }
   INT.entries.push({ type:'cityhall', fixed:true, seed:7, p:new V3(0, 1.2, -328.7), out:new V3(0, 1.2, -327.4), facing:0, yaw:Math.PI, spec:{}, fx:1 });   /* the bronze doors of the city hall open too */
   { const a = INT.entries.find(e => e.type === 'apt'), poi = CITY.pois.find(p => p.icon === 'home'); if(a && poi){ poi.x = a.p.x; poi.z = a.p.z; } }   /* the map marks your flat at its real front door */
   window.__tInt = performance.now()|0; INT.entries = INT.entries.filter(E => !boxes.some(b => b.kind === 'prop' && E.p.x > b.minX - 0.9 && E.p.x < b.maxX + 0.9 && E.p.z > b.minZ - 0.9 && E.p.z < b.maxZ + 0.9));   /* a door with a bin or crates in front of it stays shut */
@@ -9638,20 +9641,20 @@ function questInit(){
   const free = INT.entries.filter(e => !e.fixed), used = new Set();
   JOBS.forEach((J, i) => {
     // the places the job sends you to: a shop of the kind asked for, picked the same way every time
-    for(const S of J.st){ if(S.t === 'beat' || S.t === 'meet') continue; let c = free.filter(e => e.type === S.shop && !used.has(e)); if(!c.length) c = free.filter(e => e.type === S.shop); if(!c.length) c = free.filter(e => !used.has(e));
+    for(const S of J.st){ if(S.t === 'beat' || S.t === 'meet') continue; let c = free.filter(e => e.type === S.shop && !used.has(e)); if(!c.length) c = free.filter(e => e.type === S.shop); if(!c.length) c = free.filter(e => !used.has(e)); if(!c.length) c = free;
       S.entry = c[(i*7 + 3) % c.length]; used.add(S.entry); S.place = questPlace(S.entry); if(S.lock){ S.entry.qLock = i; } }
     // the one who asks stands outside some other shop door in their district, a step aside so the door stays clear
     if(J.inside){ let ins = free.filter(e => e.type === J.inside && !used.has(e)); if(!ins.length) ins = free.filter(e => e.type === J.inside); const E = ins[(i*3 + 1) % ins.length]; used.add(E); const F = civFigure(J.kind); F.g.visible = false; civPlay(F, 'idle2');   /* she is found inside the place, not at its door */
       const sp = new THREE.Sprite(QMARK.avail); sp.scale.set(0.55, 0.55, 1); sp.position.set(0, 2.35, 0); sp.renderOrder = 5; F.g.add(sp); QUEST.givers.push({ i, J, F, sp, x:-9999, z:-9999, P:{}, inside:E, face:0 }); return; }
-    for(const S of J.st) if(S.t === 'meet'){ let ms = free.filter(e => !used.has(e) && districtAt(e.p.x, e.p.z) && districtAt(e.p.x, e.p.z).key === S.dist); if(!ms.length) ms = free.filter(e => !used.has(e)); { const calm = ms.filter(e => !enemies.some(en => !en.civilian && !en.dead && Math.hypot(en.pos.x - e.p.x, en.pos.z - e.p.z) < 22)); if(calm.length) ms = calm; }   /* never a crew of thugs standing round the one you are sent to meet (the policeman least of all) */ const E = ms[(i*11 + 2) % ms.length]; used.add(E);   /* the one you are sent to find stands about a street door in that district */
+    for(const S of J.st) if(S.t === 'meet'){ let ms = free.filter(e => !used.has(e) && districtAt(e.p.x, e.p.z) && districtAt(e.p.x, e.p.z).key === S.dist); if(!ms.length) ms = free.filter(e => !used.has(e)); if(!ms.length) ms = free; { const calm = ms.filter(e => !enemies.some(en => !en.civilian && !en.dead && Math.hypot(en.pos.x - e.p.x, en.pos.z - e.p.z) < 22)); if(calm.length) ms = calm; }   /* never a crew of thugs standing round the one you are sent to meet (the policeman least of all) */ const E = ms[(i*11 + 2) % ms.length]; used.add(E);   /* the one you are sent to find stands about a street door in that district */
       const sd2 = [Math.cos(E.facing), -Math.sin(E.facing)], x = E.out.x + sd2[0]*1.8, z = E.out.z + sd2[1]*1.8, F = civFigure(S.who); F.g.position.set(x, groundHeight(x, z, 0.5), z); F.g.rotation.y = E.facing; civPlay(F, 'idle3'); S.npc = { F, x, z }; S.place = questPlace(E); }
     if(J.at){ const [x, z, f] = J.at, F = civFigure(J.kind); F.g.position.set(x, groundHeight(x, z, 0.5), z); F.g.rotation.y = f; civPlay(F, 'idle2'); const sp = new THREE.Sprite(QMARK.avail); sp.scale.set(0.55, 0.55, 1); sp.position.set(0, 2.35, 0); sp.renderOrder = 5; F.g.add(sp);   /* at the door of the police station */
       QUEST.givers.push({ i, J, F, sp, x, z, P:{}, bx:x, bz:z, side:[0, 1], face:f, off:0, goal:0, wait:9999 }); return; }
-    let gs = free.filter(e => !used.has(e) && districtAt(e.p.x, e.p.z) && districtAt(e.p.x, e.p.z).key === J.dist); if(!gs.length) gs = free.filter(e => !used.has(e));
+    let gs = free.filter(e => !used.has(e) && districtAt(e.p.x, e.p.z) && districtAt(e.p.x, e.p.z).key === J.dist); if(!gs.length) gs = free.filter(e => !used.has(e)); if(!gs.length) gs = free;
     const E = gs[(i*5 + 1) % gs.length]; used.add(E); const side = [Math.cos(E.facing), -Math.sin(E.facing)];
-    const x = E.out.x + side[0]*1.6, z = E.out.z + side[1]*1.6, F = civFigure(J.kind); F.g.position.set(x, groundHeight(x, z, 0.5), z); F.g.rotation.y = E.facing; civPlay(F, i % 2 ? 'idle3' : 'idle2');
+    const nb = QUEST.givers.filter(g => g.E === E).length, off = (nb % 2 ? -1 : 1)*(1.6 + Math.floor(nb/2)*2.2), x = E.out.x + side[0]*off, z = E.out.z + side[1]*off, F = civFigure(J.kind);   /* two people waiting at the same door stand either side of it */ F.g.position.set(x, groundHeight(x, z, 0.5), z); F.g.rotation.y = E.facing; civPlay(F, i % 2 ? 'idle3' : 'idle2');
     const sp = new THREE.Sprite(QMARK.avail); sp.scale.set(0.55, 0.55, 1); sp.position.set(0, 2.35, 0); sp.renderOrder = 5; F.g.add(sp);
-    QUEST.givers.push({ i, J, F, sp, x, z, P:{}, bx:x, bz:z, side, face:E.facing, off:0, goal:0, wait:2 + (i % 4) }); });
+    QUEST.givers.push({ i, J, F, sp, x, z, E, P:{}, bx:x, bz:z, side, face:E.facing, off:0, goal:0, wait:2 + (i % 4) }); });
   questHud();
 }
 function questStage(){ return QUEST.active >= 0 ? JOBS[QUEST.active].st[QUEST.stage] : null; }
