@@ -181,7 +181,7 @@ vec2 celdaR(vec2 xz) { vec2 c0 = floor(xz / 0.5);
     L[k].vertexShader = "attribute float oscuroF;\nattribute vec4 normalS;\nvarying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "vNormalSV = vec4(normalMatrix * normalS.xyz, normalS.w); if (normalS.w < 0.5) objectNormal = normalS.xyz;\n#include <begin_vertex>\n vOscuroF = oscuroF; vMundoR = (modelMatrix * vec4(transformed, 1.0)).xyz;");   /* (la luz ya va con la normal plana de la cara; lo de después —la nieve— con la suave: sin bordes poligonales) */
     L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + NIEVE_TRI_R + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n float nevS = vNormalSV.w < 0.5 ? smoothstep(0.38, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) : 0.0; diffuseColor.rgb *= 1.0 - vOscuroF * (1.0 - nevS);")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.09; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.985 + 0.015 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
-function facetarModelo(g) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry); }); }
+function facetarModelo(g, celdas = 0) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry, celdas); }); }
 function facetar(geo, celdas = 0) {
   const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
   const v = new THREE.Vector3(), bb = new THREE.Box3(); for (let i = 0; i < n0; i++) bb.expandByPoint(v.fromBufferAttribute(pa, iv(i)));
@@ -227,8 +227,10 @@ for (const g of [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple
   o.castShadow = o.receiveShadow = true;
   if (o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.map.anisotropy = 8; o.material.map.needsUpdate = true; }
 });
+// Remodelados en caras grandes (simplificados, como los kits de rocas): puentes, plataformas arcanas, hielo y las ruedas grandes.
+const REMODELA = new Map([[gPuente, 40], [gPlataforma, 24], [gPlatSimple, 24], [gPlatAntigua, 24], [gPlatFlotante, 24], [gHieloA, 22], [gHieloB, 22], [gIceberg, 24], [gCristal, 20]]);
 // Todo facetado (forma exacta: lo que se pisa no cambia) menos el personaje, los golems y la huella (es nieve).
-for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g);
+for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g, REMODELA.get(g) || 0);
 aviso.remove();
 
 // ─── Ajustes de juego ──────────────────────────────────────────────────────
@@ -1948,7 +1950,7 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
   { const C = 2, y0 = alturaTerreno(caminoX(HIELO.desde + 3), HIELO.desde + 3), geo = new THREE.BoxGeometry(C + 0.02, 0.5, C + 0.02); geo.translate(0, -0.25, 0);
     const cieloRef = (() => { const c = document.createElement("canvas"); c.width = 64; c.height = 32; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 32); g.addColorStop(0, "#e9dde0"); g.addColorStop(0.5, "#f4f1f2"); g.addColorStop(1, "#9fb3c9"); x.fillStyle = g; x.fillRect(0, 0, 64, 32); const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; return t; })(); cieloRefHielo = cieloRef;   // (lo que refleja el hielo)
     const tex = new THREE.TextureLoader().load("texturas/placas.jpg"); tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;   /* (en espejo: sin costuras entre repeticiones) */   // (el hielo del lago: tu textura de hielo roto, en grande)
-    const porMundo = (m, inst) => { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vUv = (modelMatrix * " + (inst ? "instanceMatrix * " : "") + "vec4(position, 1.0)).xz * 0.1;"); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), 0.5);   /* (la textura, suavizada y sin cian: el tono de las formas de hielo) */").replace("#include <tonemapping_fragment>", LUZ_HIELO); }; return m; };   // (la textura por posición: sin juntas)
+    const porMundo = (m, inst) => { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vUv = (modelMatrix * " + (inst ? "instanceMatrix * " : "") + "vec4(position, 1.0)).xz * 0.1;"); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), 0.5);   /* (la textura, suavizada y sin cian: el tono de las formas de hielo) */").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n { vec2 cH = celdaR(vUv * 10.0 / 2.4); vec3 tH = vec3(hsR(cH) - 0.5, 0.0, hsR(cH + 5.1) - 0.5) * 0.3; normal = normalize(normal + (viewMatrix * vec4(tH, 0.0)).xyz); diffuseColor.rgb *= 0.95 + 0.08 * hsR(cH + 9.7); }   /* (el hielo, en triángulos irregulares de ~1,2 m, como la nieve) */").replace("#include <tonemapping_fragment>", LUZ_HIELO); }; m.customProgramCacheKey = () => "hieloTri" + (inst ? 1 : 0); return m; };   // (la textura por posición: sin juntas)
     const matCian = new THREE.MeshStandardMaterial({ color: 0x9fd6e4, emissive: 0x2b5f6e, roughness: 0.28, metalness: 0.05, envMap: cieloRef, envMapIntensity: 0.45 });   /* (todo el hielo de la zona: un cian uniforme, con algo de brillo) */
     const matH = porMundo(new THREE.MeshStandardMaterial({ map: tex, color: 0xe8f0f8, emissive: 0x1c2834, roughness: 0.3, metalness: 0.02, envMap: cieloRef, envMapIntensity: 0.2 }), true);   /* (tu textura de hielo, con matiz azulado) */
     const matL = porMundo(new THREE.MeshStandardMaterial({ map: tex, color: 0xe8f0f8, emissive: 0x1c2834, roughness: 0.3, metalness: 0.02, envMap: cieloRef, envMapIntensity: 0.2 }), false); void matCian;
@@ -3715,7 +3717,7 @@ vec2 celdaP(vec2 x) { vec2 c0 = floor(x);
       vec3 nE = normal + (viewMatrix * vec4(tW, 0.0)).xyz; if (dot(nE, nE) > 1e-6) normal = normalize(nE);
       diffuseColor.rgb *= 1.0 - ${(f * 0.11).toFixed(3)} + ${(f * 0.11).toFixed(3)} * hsP(cP + 9.7); }`); };
   m.customProgramCacheKey = () => ck + "|facetaP" + f + "," + N; m.needsUpdate = true; }
-figura.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const m of [].concat(o.material)) facetarPantalla(m, 1.5, 9); } });
+figura.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const m of [].concat(o.material)) facetarPantalla(m, 1.0, 6); } });
 const mixer = new THREE.AnimationMixer(figura);
 const acciones = {};
 for (const clip of gPersonaje.animations) {
@@ -3905,7 +3907,7 @@ const capaTela = (() => {
   mat.onBeforeCompile = sh => { sh.uniforms.uMuescas = capaE.u; sh.vertexShader = "varying vec2 vUvCapa;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvCapa = uv;"); sh.fragmentShader = "uniform vec3 uMuescas; varying vec2 vUvCapa;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
  if (uMuescas.x > 0.5) { float N = floor(uMuescas.x + 0.001), u = vUvCapa.x * N, k = floor(u), f = fract(u) - 0.5, v = abs(vUvCapa.y - 0.62) * 9.0; float rombo = 1.0 - smoothstep(0.26, 0.34, abs(f) * 1.6 + v);   /* (las muescas: rombos en una fila de la capa) */
    float llena = clamp(uMuescas.y - k, 0.0, 1.0); vec3 cM = mix(vec3(0.35, 0.32, 0.28), vec3(1.0, 0.86, 0.5) * (1.6 + 0.4 * sin(uMuescas.z * 3.0 + k)), llena); diffuseColor.rgb = mix(diffuseColor.rgb, cM * 0.5, rombo * 0.85); totalEmissiveRadiance += cM * rombo * llena * 0.9; }`); };   /* (por dentro, algo más oscura; y las muescas de la capa) */
-  facetarPantalla(mat, 1.0, 5);
+  facetarPantalla(mat, 0.7, 3.2);
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false;   // sin sombra sobre el cuerpo
   scene.add(malla);
   const hIzq = hueso("LeftArm"), hDer = hueso("RightArm"), hCuello = hueso("Neck"), hEspalda = hueso("Spine2");
@@ -5121,9 +5123,18 @@ const musica = (() => {
 // ─── Controles ─────────────────────────────────────────────────────────────
 const teclas = new Set();
 const pulsadas = new Set(); // solo el fotograma en que se pulsan
-let estado = "portada";
+// Todo lo de la escena, a la tarjeta gráfica de una vez (un dibujo a 1×1 con todo visible): si no, cada pieza se subía al
+// aparecer por primera vez, y la cámara del principio daba tirones al cruzar la niebla.
+function precalentar() { const rt = new THREE.WebGLRenderTarget(1, 1), antes = [];
+  const bueno = m => m && typeof m.customProgramCacheKey === "function";
+  scene.traverse(o => { if (o.material && ![].concat(o.material).every(bueno)) return; antes.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });   /* (las de material raro, como estaban) */
+  try { renderer.setRenderTarget(rt); renderer.render(scene, camara); } finally { renderer.setRenderTarget(null); for (const [o, v, f] of antes) { o.visible = v; o.frustumCulled = f; } rt.dispose(); } }
+let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = false;
 function empezar(santuario = 0) {
-  if (estado !== "portada") return;
+  if (estado !== "portada" || esperandoInicio) return;
+  if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
+    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
+    const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
   if (tactil) { mandos.hidden = false; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
   estado = "intro"; tIntro = 0;
   efectoEspiral = 0; rescate = null;                          // sin espiral al empezar (la carga pudo dejar un rescate)
@@ -7039,7 +7050,7 @@ const texNieblaEd = (() => { const c = document.createElement("canvas"); c.width
 // Material retocado en el editor (color, brillo, metal, luz propia, transparencia), sobre una copia del original.
 function aplicarMatEd(g, it) {
   const M = it.mat, T = it.tinte;
-  g.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; if (o.userData.matOrig === undefined) o.userData.matOrig = o.material; const base = o.userData.matOrig;
+  g.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; if (!(o.userData.matOrig && o.userData.matOrig.isMaterial)) o.userData.matOrig = o.material;   /* (al clonar una pieza, three pasa userData por JSON: el material guardado llegaba como texto, roto) */ const base = o.userData.matOrig;
     if ((!M && !T) || Array.isArray(base)) { o.material = base; return; }
     const m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; if (base.customProgramCacheKey) m.customProgramCacheKey = base.customProgramCacheKey;
     if (T && m.color) m.color = new THREE.Color(T);
@@ -7201,7 +7212,7 @@ function espolvoreoMapa(g, fuerza = 0.85, cache = null) {
 var _mallasEsp = [], _fotoEsp = null, _vistasEsp = 0;
 function revisarEsp() {   // la primera vez que una pieza espolvoreada se mueve, su espolvoreado se queda pegado a ella
   if (!_fotoEsp) { _fotoEsp = new Map(); _vistasEsp = 0; } for (; _vistasEsp < _mallasEsp.length; _vistasEsp++) { const o = _mallasEsp[_vistasEsp]; if (o.material && o.material.precision === undefined) { o.material.precision = null; o.material.needsUpdate = true; } o.updateMatrixWorld(true); _fotoEsp.set(o, o.matrixWorld.clone()); }
-  for (const [o, m0] of _fotoEsp) if (!o.matrixWorld.equals(m0)) { const m0 = o.material, m = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.userData.uEsp = { value: m0 }; m.userData.uUsaEsp = { value: 1 }; o.material = m; _fotoEsp.delete(o); } }
+  for (const [o, foto] of _fotoEsp) if (!o.matrixWorld.equals(foto)) { const m0 = o.material, m = m0.clone(); m.onBeforeCompile = m0.onBeforeCompile; m.customProgramCacheKey = m0.customProgramCacheKey; m.userData.uEsp = { value: foto };   /* (la foto de su sitio al empezar: antes se pasaba el material por error y el espolvoreado resbalaba por la pieza) */ m.userData.uUsaEsp = { value: 1 }; o.material = m; _fotoEsp.delete(o); } }
 function arreglarPrecision(raiz = scene) {   // materiales con la precisión sin definir: three los compila en baja precisión y en el móvil las texturas salen a rayas y rectángulos
   raiz.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.precision === undefined) { m.precision = null; m.needsUpdate = true; } }); }
 function espolvorearTodo() {   // el espolvoreado, por encima de rocas, ruinas, pilares, puentes… de todo el juego (no el suelo, ni Blizzard, ni los gólems, ni lo transparente)
@@ -7715,7 +7726,7 @@ buscarMundo({ n: -1, c: [0, 0, 0] });   // (el índice de piezas del mundo, con 
     if (d > 10.8) { o.visible = false; for (let i = colisiones.length - 1; i >= 0; i--) if (dentro(colisiones[i])) colisiones.splice(i, 1); }
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } setTimeout(() => { try { renderer.compile(scene, camara); } catch (e) { } }, 300);   /* (los sombreadores, preparados de antemano: al llegar a una zona nueva, como el cementerio, el juego se paraba a prepararlos) */ try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; });   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
