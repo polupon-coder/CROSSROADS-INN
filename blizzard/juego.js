@@ -124,7 +124,7 @@ const INGLES = {
 const tr = t => idioma === "en" ? INGLES[t] ?? t : t;
 document.documentElement.lang = idioma;
 const aviso = document.createElement("p");
-aviso.innerHTML = `<span class="medita">${tr("Meditando…")}</span><small>${tr("La paciencia es amarga, pero sus frutos son dulces.").replace(/,\s*/, ",<br>")}</small><style>@keyframes medita { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .medita { animation: medita 2.4s ease-in-out infinite; } #carga { text-align: center; } #carga small { display: block; margin-top: 44px; font-size: 15px; font-style: italic; opacity: .7; }</style>`; aviso.id = "carga";
+aviso.innerHTML = `<span class="medita">${tr("Meditando…")}</span><small>${tr("La paciencia es amarga, pero sus frutos son dulces.").replace(/,\s*/, ",<br>")}</small><style>@keyframes medita { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .medita { animation: medita 2.4s ease-in-out infinite; } #carga, .carga { text-align: center; } #carga small, .carga small { display: block; margin-top: 44px; font-size: 15px; font-style: italic; opacity: .7; }</style>`; aviso.id = "carga";
 aviso.style.cssText = "position:fixed;inset:0;margin:0;display:grid;place-content:center;font:20px Georgia,serif;color:#1f2a3d;background:#c9d8ee;z-index:9";
 const avisoHTML = aviso.innerHTML, avisoCSS = aviso.style.cssText;   /* (la misma pantalla de meditar, para cuando se empieza en un santuario) */
 document.body.appendChild(aviso);
@@ -180,12 +180,12 @@ vec2 celdaR(vec2 xz) { vec2 c0 = floor(xz / 0.5);
 { const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
     L[k].vertexShader = "attribute float oscuroF;\nattribute vec4 normalS;\nvarying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "vNormalSV = vec4(normalMatrix * normalS.xyz, normalS.w); if (normalS.w < 0.5) objectNormal = normalS.xyz;\n#include <begin_vertex>\n vOscuroF = oscuroF; vMundoR = (modelMatrix * vec4(transformed, 1.0)).xyz;");   /* (la luz ya va con la normal plana de la cara; lo de después —la nieve— con la suave: sin bordes poligonales) */
     L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + NIEVE_TRI_R + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n float nevS = vNormalSV.w < 0.5 ? smoothstep(0.38, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) : 0.0; diffuseColor.rgb *= 1.0 - vOscuroF * (1.0 - nevS);")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.09; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.985 + 0.015 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
-function facetarModelo(g, celdas = 0) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry, celdas); }); }
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); float kP = 1.0 - kS; if (kP > 0.01) { vec3 nW = abs((vec4(normal, 0.0) * viewMatrix).xyz); vec2 pP = nW.y > max(nW.x, nW.z) ? vMundoR.xz : (nW.x > nW.z ? vMundoR.zy : vMundoR.xy); vec2 cP = celdaR(pP / 2.0); vec3 tP = vec3(hsR(cP) - 0.5, hsR(cP + 2.3) - 0.5, hsR(cP + 5.1) - 0.5) * 0.14; normal = normalize(normal + kP * (viewMatrix * vec4(tP, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.96 + 0.05 * hsR(cP + 9.7), kP); } if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.09; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.985 + 0.015 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
+function facetarModelo(g, celdas = 0) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry, o.geometry.userData.celdasC ? 0 : celdas);   /* (los modelos que ya vienen simplificados de archivo, solo facetados) */ }); }
 function facetar(geo, celdas = 0) {
   const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
   const v = new THREE.Vector3(), bb = new THREE.Box3(); for (let i = 0; i < n0; i++) bb.expandByPoint(v.fromBufferAttribute(pa, iv(i)));
-  const t = bb.getSize(new THREE.Vector3()), tam = Math.max(t.x, t.y, t.z) || 1, paso = celdas ? tam / celdas : 1e-4 * tam, pasoC = celdas ? paso : tam / 64, clave = new Map(), suma = [];
+  const t = bb.getSize(new THREE.Vector3()), tam = Math.max(t.x, t.y, t.z) || 1, paso = celdas ? tam / celdas : 1e-4 * tam, pasoC = celdas ? paso : tam / ((geo.userData && geo.userData.celdasC) || 64), clave = new Map(), suma = [];
   const id = !celdas ? k => k : k => { v.fromBufferAttribute(pa, k); const q = Math.round((v.x - bb.min.x) / paso) + "_" + Math.round((v.y - bb.min.y) / paso) + "_" + Math.round((v.z - bb.min.z) / paso);
     let c = clave.get(q); if (c === undefined) { c = suma.length; clave.set(q, c); suma.push([0, 0, 0, 0]); } const s = suma[c]; s[0] += v.x; s[1] += v.y; s[2] += v.z; s[3]++; return c; };
   const tri = [], org = [], visto = celdas ? new Set() : null;
@@ -228,7 +228,7 @@ for (const g of [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple
   if (o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.map.anisotropy = 8; o.material.map.needsUpdate = true; }
 });
 // Remodelados en caras grandes (simplificados, como los kits de rocas): puentes, plataformas arcanas, hielo y las ruedas grandes.
-const REMODELA = new Map([[gPuente, 40], [gPlataforma, 24], [gPlatSimple, 24], [gPlatAntigua, 24], [gPlatFlotante, 24], [gHieloA, 22], [gHieloB, 22], [gIceberg, 24], [gCristal, 20]]);
+const REMODELA = new Map([[gPuente, 40], [gPlataforma, 48], [gPlatSimple, 48], [gPlatAntigua, 48], [gPlatFlotante, 48], [gHieloB, 22], [gIceberg, 24], [gMuro, 30], [gLadrillos, 30], [gAnilloP, 30], [gRuinaAlta, 30], [gArcoRuina, 30], [gRuinaAntigua, 30], [gPortalRuina, 30], [gRuinaPiedra, 30], [gArcoRoca, 30], [gAcantilado, 40]]);   // (sin simplificar: esfera y roca brillante —se abren agujeros—, escaleras y caminos —se pisan—; los kits —rocas, ruinas, pilares, bloques, cristal, cubos de hielo— vienen simplificados pieza a pieza de archivo: aquí se juntarían las piezas)
 // Todo facetado (forma exacta: lo que se pisa no cambia) menos el personaje, los golems y la huella (es nieve).
 for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g, REMODELA.get(g) || 0);
 aviso.remove();
@@ -3340,7 +3340,7 @@ const puzle = (() => {
   const piedra = (g, nieve) => {
     g.fillStyle = nieve ? "#e3e9f2" : "#768090"; g.fillRect(0, 0, 256, 256);   // un poco más oscuras que al principio
     for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "255,255,255" : "20,24,32"},${0.03 + rnd() * 0.07})`; g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 5); }
-    if (!nieve) { g.strokeStyle = "rgba(30,34,44,.35)"; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let x = rnd() * 256, y = rnd() < 0.5 ? 0 : 256; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (rnd() - 0.5) * 50; y += (y > 128 ? -1 : 1) * rnd() * 30; g.lineTo(x, y); } g.stroke(); } }
+    if (!nieve) { g.strokeStyle = "rgba(30,34,44,.35)"; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let x = rnd() * 256, y = rnd() < 0.5 ? 0 : 256; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (rnd() - 0.5) * 50; y += (y > 128 ? -1 : 1) * rnd() * 30; g.lineTo(x, y); } } }   /* (las grietas ya no se pintan: se veían dibujadas; los números se siguen sacando igual) */
     const b = g.createRadialGradient(128, 128, 90, 128, 128, 190); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(20,26,38,.35)"); g.fillStyle = b; g.fillRect(0, 0, 256, 256);
   };
   // Sin nieve pintada en la textura: la ponen el sombreado de las rocas móviles (encima y al pie). Los
@@ -3356,12 +3356,22 @@ const puzle = (() => {
   for (const n of NOMBRES) {
     const c = lienzo(), g = c.getContext("2d"); piedra(g, false);
     g.lineCap = g.lineJoin = "round";
-    g.save(); g.translate(2, 3); g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 20; g.stroke(); g.restore();   // canto claro de la talla
-    g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "#2c2a2b"; g.lineWidth = 15; g.stroke();
+    // Trazo a mano: el camino de la runa con temblor (no recto ni redondo perfecto), en varias pasadas.
+    const sdR = n.length * 3.7 + n.charCodeAt(0) * 0.11, tosco = (h, sd, amp) => { let cx = 0, cy = 0, sx = 0, sy = 0, t = 0, ab = false;
+      const ru = u => amp * (Math.sin(u * 0.19 + sd) * 0.55 + Math.sin(u * 0.47 + sd * 2.3) * 0.3 + Math.sin(u * 1.3 + sd * 5.1) * 0.15);
+      const pon = (x, y) => { if (ab) h.lineTo(x + ru(t), y + ru(t + 77)); else { h.moveTo(x + ru(t), y + ru(t + 77)); ab = true; sx = x; sy = y; } };
+      return { moveTo(x, y) { ab = false; cx = x; cy = y; pon(x, y); }, lineTo(x, y) { const L = Math.hypot(x - cx, y - cy), k = Math.max(1, Math.ceil(L / 5)); for (let q = 1; q <= k; q++) { t += L / k; pon(cx + (x - cx) * q / k, cy + (y - cy) * q / k); } cx = x; cy = y; },
+        arc(x0, y0, r, a0, a1) { const k = Math.ceil(Math.abs(a1 - a0) * r / 5); for (let q = 0; q <= k; q++) { const a = a0 + (a1 - a0) * q / k; if (q) t += Math.abs(a1 - a0) * r / k; cx = x0 + Math.cos(a) * r; cy = y0 + Math.sin(a) * r; pon(cx, cy); } },
+        closePath() { this.lineTo(sx, sy); } }; };
+    g.save(); g.translate(2, 3); g.beginPath(); RUNAS_P[n](tosco(g, sdR, 3)); g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 18; g.stroke(); g.restore();   // canto claro de la talla
+    { let sR = 1 + n.length * 7919 + n.charCodeAt(0) * 131; const r2 = () => (sR = sR * 16807 % 2147483647) / 2147483647;   // (generador propio: no toca «rnd», la solución sigue igual)
+      for (let k = 0; k < 5; k++) { g.beginPath(); RUNAS_P[n](tosco(g, sdR + k * 0.9, 2.5 + r2() * 2)); g.strokeStyle = `rgba(46,50,62,${0.22 + r2() * 0.12})`; g.lineWidth = 8 + r2() * 8; g.stroke(); }   // talla gastada: gris, borde y grosor irregulares
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r2() < 0.6 ? "118,128,144" : "150,160,175"},${0.2 + r2() * 0.5})`; const w = 1.5 + r2() * 5; g.fillRect(30 + r2() * 196, 30 + r2() * 196, w, w * (0.5 + r2())); }   // motas de piedra encima: no es un trazo perfecto
+      for (let k = 0; k < 6; k++) { g.fillStyle = "rgba(118,128,144,.75)"; g.beginPath(); g.ellipse(40 + r2() * 176, 40 + r2() * 176, 4 + r2() * 7, 2 + r2() * 4, r2() * 3, 0, 6.3); g.fill(); } }   // algún saltado que corta el trazo
     const limpia = new THREE.CanvasTexture(c);
     espolvorear(g);
     const e = lienzo(), ge = e.getContext("2d"); ge.fillStyle = "#000"; ge.fillRect(0, 0, 256, 256);
-    ge.filter = "blur(3px)"; ge.lineCap = ge.lineJoin = "round"; ge.beginPath(); RUNAS_P[n](ge); ge.strokeStyle = "#fff"; ge.lineWidth = 14; ge.stroke();
+    ge.filter = "blur(3px)"; ge.lineCap = ge.lineJoin = "round"; ge.beginPath(); RUNAS_P[n](tosco(ge, sdR, 3)); ge.strokeStyle = "#fff"; ge.lineWidth = 14; ge.stroke();
     caras[n] = { map: new THREE.CanvasTexture(c), limpia, luz: new THREE.CanvasTexture(e) };
   }
   const lisa = lienzo(); piedra(lisa.getContext("2d"), false);
@@ -3381,6 +3391,11 @@ const puzle = (() => {
     const muescas = [0, 1, 2, 3].map(c => [0, 1].filter(j => j === 0 || h(c * 7 + j) < 0.6).map(j => ({
       u: (h(c * 7 + j + 2) < 0.5 ? -1 : 1) * (0.74 + 0.12 * h(c * 7 + j + 3)), y0: -0.8 + h(c * 7 + j + 4) * 0.5, y1: 0.8 - h(c * 7 + j + 5) * 0.7, p: 0.07 + 0.05 * h(c * 7 + j + 6) })));
     const muesca = (c, u, y) => { let d = 0; for (const M of muescas[c]) { const q = (u - M.u) / 0.075; d = Math.max(d, M.p * Math.exp(-q * q) * suave(M.y0 - 0.1, M.y0 + 0.05, y) * (1 - suave(M.y1 - 0.05, M.y1 + 0.1, y))); } return d; };
+    // Roturas: algunas esquinas saltadas (un plano que corta la punta) y algún tramo de arista vertical mordido;
+    // lejos del centro de las caras, donde va la runa.
+    const picos = [], aristas = [];
+    for (let c = 0; c < 8; c++) if (h(40 + c) < 0.7) picos.push([c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1, 0.14 + 0.13 * h(50 + c)]);
+    for (let c = 0; c < 4; c++) if (h(60 + c) < 0.7) { const y0 = -0.8 + h(70 + c) * 0.9; aristas.push([c & 1 ? 1 : -1, c & 2 ? 1 : -1, 0.1 + 0.1 * h(80 + c), y0, y0 + 0.35 + h(90 + c) * 0.5]); }
     const ruido = (x, y, z) => Math.sin(x * 5.1 + sem) * Math.sin(y * 4.3 + sem * 1.7) * Math.sin(z * 4.7 + sem * 0.6);
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
@@ -3390,10 +3405,14 @@ const puzle = (() => {
       let mx = 0, mz = 0;                                              // las muescas, hacia dentro de su cara
       if (bx > 0.99 && bz < 0.97) mx = -Math.sign(x) * muesca(x > 0 ? 3 : 1, z / 0.85, y);
       if (bz > 0.99 && bx < 0.97) mz = -Math.sign(z) * muesca(z > 0 ? 0 : 2, x / 0.85, y);
-      P.setXYZ(i, x * k + mx, y * (1 - (borde >= 2 ? 0.02 : 0)), z * k + mz);
+      let X = x * k + mx, Y = y * (1 - (borde >= 2 ? 0.02 : 0)), Z = z * k + mz;
+      for (const C of picos) { const s = (C[0] * X / 0.85 + C[1] * Y / 0.8 + C[2] * Z / 0.85) / 3, d = s - (1 - C[3]); if (d > 0) { const f = d * 3 / (1 / 0.7225 + 1 / 0.64 + 1 / 0.7225); X -= C[0] * f / 0.85; Y -= C[1] * f / 0.8; Z -= C[2] * f / 0.85; } }
+      for (const A of aristas) { const ex = A[0] * X / 0.85, ez = A[1] * Z / 0.85, t = (ex + ez) / 2 - (1 - A[2]); if (t > 0 && Y > A[3] && Y < A[4]) { const w = Math.min(1, (Y - A[3]) / 0.25, (A[4] - Y) / 0.25), f = t * w; X -= A[0] * f * 0.85; Z -= A[1] * f * 0.85; } }
+      P.setXYZ(i, X, Y, Z);
     }
     geo.computeVertexNormals();
-    return geo;
+    const gf = facetar(geo), oF = gf.attributes.oscuroF.array; for (let i = 0; i < oF.length; i++) oF[i] = Math.min(oF[i], 0.1);   // (sin el oscurecido de grietas: en las muescas salía en franjas negras)
+    return gf;   // (en caras planas, como las rocas: se ven las roturas)
   };
   // Encima de las de arriba, un montón de nieve como el de las rocas: abombado, de borde irregular y
   // algo metido hacia dentro del canto (no acaba en la arista recta de la caja).
@@ -3717,7 +3736,7 @@ vec2 celdaP(vec2 x) { vec2 c0 = floor(x);
       vec3 nE = normal + (viewMatrix * vec4(tW, 0.0)).xyz; if (dot(nE, nE) > 1e-6) normal = normalize(nE);
       diffuseColor.rgb *= 1.0 - ${(f * 0.11).toFixed(3)} + ${(f * 0.11).toFixed(3)} * hsP(cP + 9.7); }`); };
   m.customProgramCacheKey = () => ck + "|facetaP" + f + "," + N; m.needsUpdate = true; }
-figura.traverse(o => { if (o.isMesh) { o.frustumCulled = false; for (const m of [].concat(o.material)) facetarPantalla(m, 1.0, 6); } });
+figura.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } });
 const mixer = new THREE.AnimationMixer(figura);
 const acciones = {};
 for (const clip of gPersonaje.animations) {
@@ -3907,7 +3926,6 @@ const capaTela = (() => {
   mat.onBeforeCompile = sh => { sh.uniforms.uMuescas = capaE.u; sh.vertexShader = "varying vec2 vUvCapa;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvCapa = uv;"); sh.fragmentShader = "uniform vec3 uMuescas; varying vec2 vUvCapa;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
  if (uMuescas.x > 0.5) { float N = floor(uMuescas.x + 0.001), u = vUvCapa.x * N, k = floor(u), f = fract(u) - 0.5, v = abs(vUvCapa.y - 0.62) * 9.0; float rombo = 1.0 - smoothstep(0.26, 0.34, abs(f) * 1.6 + v);   /* (las muescas: rombos en una fila de la capa) */
    float llena = clamp(uMuescas.y - k, 0.0, 1.0); vec3 cM = mix(vec3(0.35, 0.32, 0.28), vec3(1.0, 0.86, 0.5) * (1.6 + 0.4 * sin(uMuescas.z * 3.0 + k)), llena); diffuseColor.rgb = mix(diffuseColor.rgb, cM * 0.5, rombo * 0.85); totalEmissiveRadiance += cM * rombo * llena * 0.9; }`); };   /* (por dentro, algo más oscura; y las muescas de la capa) */
-  facetarPantalla(mat, 0.7, 3.2);
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false;   // sin sombra sobre el cuerpo
   scene.add(malla);
   const hIzq = hueso("LeftArm"), hDer = hueso("RightArm"), hCuello = hueso("Neck"), hEspalda = hueso("Spine2");
@@ -5133,7 +5151,7 @@ let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = 
 function empezar(santuario = 0) {
   if (estado !== "portada" || esperandoInicio) return;
   if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
-    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
+    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
     const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
   if (tactil) { mandos.hidden = false; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
   estado = "intro"; tIntro = 0;
@@ -5150,7 +5168,7 @@ function empezar(santuario = 0) {
 // sin la toma inicial.
 function empezarEnSantuario(n) {
   if (!window.BLIZZARD_EDITOR) {   /* (una cortina del color del cielo hasta que la escena esté entera y en su sitio: si no, se veía cargar por partes) */
-    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
+    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
     const mira = () => { const ahora = performance.now(); if (escenaLista && !listoT) listoT = ahora; if ((listoT && ahora - listoT > 1500 && ahora - t0 > 900) || ahora - t0 > 25000) { c.style.opacity = "0"; setTimeout(() => c.remove(), 1000); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); }
   let inicioYaw = null;
   const P = n >= 7 ? PLATAFORMA7 : n === 6 ? PLATAFORMA6 : PLATAFORMAS[Math.min(n, 5) - 1];
