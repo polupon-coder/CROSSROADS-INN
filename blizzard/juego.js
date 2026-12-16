@@ -228,7 +228,7 @@ for (const g of [gPersonaje, gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple
   if (o.material.map) { o.material.map.encoding = THREE.LinearEncoding; o.material.map.anisotropy = 8; o.material.map.needsUpdate = true; }
 });
 // Remodelados en caras grandes (simplificados, como los kits de rocas): puentes, plataformas arcanas, hielo y las ruedas grandes.
-const REMODELA = new Map([[gPuente, 40], [gPlataforma, 24], [gPlatSimple, 24], [gPlatAntigua, 24], [gPlatFlotante, 24], [gHieloB, 22], [gIceberg, 24], [gMuro, 30], [gLadrillos, 30], [gAnilloP, 30], [gRuinaAlta, 30], [gArcoRuina, 30], [gRuinaAntigua, 30], [gPortalRuina, 30], [gRuinaPiedra, 30], [gArcoRoca, 30], [gAcantilado, 40]]);   // (sin simplificar: esfera y roca brillante —se abren agujeros—, escaleras y caminos —se pisan—; los kits —rocas, ruinas, pilares, bloques, cristal, cubos de hielo— vienen simplificados pieza a pieza de archivo: aquí se juntarían las piezas)
+const REMODELA = new Map([[gPuente, 40], [gPlataforma, 48], [gPlatSimple, 48], [gPlatAntigua, 48], [gPlatFlotante, 48], [gHieloB, 22], [gIceberg, 24], [gMuro, 30], [gLadrillos, 30], [gAnilloP, 30], [gRuinaAlta, 30], [gArcoRuina, 30], [gRuinaAntigua, 30], [gPortalRuina, 30], [gRuinaPiedra, 30], [gArcoRoca, 30], [gAcantilado, 40]]);   // (sin simplificar: esfera y roca brillante —se abren agujeros—, escaleras y caminos —se pisan—; los kits —rocas, ruinas, pilares, bloques, cristal, cubos de hielo— vienen simplificados pieza a pieza de archivo: aquí se juntarían las piezas)
 // Todo facetado (forma exacta: lo que se pisa no cambia) menos el personaje, los golems y la huella (es nieve).
 for (const g of [gPlataforma, gRocas, gRuinas, gPilares, gPlatSimple, gMuro, gLadrillos, gEscudo, gAnilloP, gPlatAntigua, gAcantilado, gEscalinata, gRuinaAlta, gPuente, gArcoRuina, gCamino, gBloques, gRuinaAntigua, gPortalRuina, gPlataformaRuina, gEscaleraPiedra, gRuinaPiedra, gPlatFlotante, gArcoRoca, gEsfera, gHieloA, gHieloB, gIceberg, gCristal, gRocaBrillante]) if (g) facetarModelo(g, REMODELA.get(g) || 0);
 aviso.remove();
@@ -3356,14 +3356,22 @@ const puzle = (() => {
   for (const n of NOMBRES) {
     const c = lienzo(), g = c.getContext("2d"); piedra(g, false);
     g.lineCap = g.lineJoin = "round";
-    g.save(); g.translate(2, 3); g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 20; g.stroke(); g.restore();   // canto claro de la talla
+    // Trazo a mano: el camino de la runa con temblor (no recto ni redondo perfecto), en varias pasadas.
+    const sdR = n.length * 3.7 + n.charCodeAt(0) * 0.11, tosco = (h, sd, amp) => { let cx = 0, cy = 0, sx = 0, sy = 0, t = 0, ab = false;
+      const ru = u => amp * (Math.sin(u * 0.19 + sd) * 0.55 + Math.sin(u * 0.47 + sd * 2.3) * 0.3 + Math.sin(u * 1.3 + sd * 5.1) * 0.15);
+      const pon = (x, y) => { if (ab) h.lineTo(x + ru(t), y + ru(t + 77)); else { h.moveTo(x + ru(t), y + ru(t + 77)); ab = true; sx = x; sy = y; } };
+      return { moveTo(x, y) { ab = false; cx = x; cy = y; pon(x, y); }, lineTo(x, y) { const L = Math.hypot(x - cx, y - cy), k = Math.max(1, Math.ceil(L / 5)); for (let q = 1; q <= k; q++) { t += L / k; pon(cx + (x - cx) * q / k, cy + (y - cy) * q / k); } cx = x; cy = y; },
+        arc(x0, y0, r, a0, a1) { const k = Math.ceil(Math.abs(a1 - a0) * r / 5); for (let q = 0; q <= k; q++) { const a = a0 + (a1 - a0) * q / k; if (q) t += Math.abs(a1 - a0) * r / k; cx = x0 + Math.cos(a) * r; cy = y0 + Math.sin(a) * r; pon(cx, cy); } },
+        closePath() { this.lineTo(sx, sy); } }; };
+    g.save(); g.translate(2, 3); g.beginPath(); RUNAS_P[n](tosco(g, sdR, 3)); g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 18; g.stroke(); g.restore();   // canto claro de la talla
     { let sR = 1 + n.length * 7919 + n.charCodeAt(0) * 131; const r2 = () => (sR = sR * 16807 % 2147483647) / 2147483647;   // (generador propio: no toca «rnd», la solución sigue igual)
-      for (let k = 0; k < 4; k++) { g.save(); g.translate((r2() - 0.5) * 3.5, (r2() - 0.5) * 3.5); g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "rgba(40,44,56,.34)"; g.lineWidth = 11 + r2() * 6; g.stroke(); g.restore(); }   // talla gastada: gris oscuro, borde irregular
-      for (let k = 0; k < 420; k++) { g.fillStyle = `rgba(${r2() < 0.6 ? "118,128,144" : "150,160,175"},${0.25 + r2() * 0.45})`; const w = 1.5 + r2() * 4; g.fillRect(30 + r2() * 196, 30 + r2() * 196, w, w * (0.5 + r2())); } }   // motas de piedra encima: no es un trazo perfecto
+      for (let k = 0; k < 5; k++) { g.beginPath(); RUNAS_P[n](tosco(g, sdR + k * 0.9, 2.5 + r2() * 2)); g.strokeStyle = `rgba(46,50,62,${0.22 + r2() * 0.12})`; g.lineWidth = 8 + r2() * 8; g.stroke(); }   // talla gastada: gris, borde y grosor irregulares
+      for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${r2() < 0.6 ? "118,128,144" : "150,160,175"},${0.2 + r2() * 0.5})`; const w = 1.5 + r2() * 5; g.fillRect(30 + r2() * 196, 30 + r2() * 196, w, w * (0.5 + r2())); }   // motas de piedra encima: no es un trazo perfecto
+      for (let k = 0; k < 6; k++) { g.fillStyle = "rgba(118,128,144,.75)"; g.beginPath(); g.ellipse(40 + r2() * 176, 40 + r2() * 176, 4 + r2() * 7, 2 + r2() * 4, r2() * 3, 0, 6.3); g.fill(); } }   // algún saltado que corta el trazo
     const limpia = new THREE.CanvasTexture(c);
     espolvorear(g);
     const e = lienzo(), ge = e.getContext("2d"); ge.fillStyle = "#000"; ge.fillRect(0, 0, 256, 256);
-    ge.filter = "blur(3px)"; ge.lineCap = ge.lineJoin = "round"; ge.beginPath(); RUNAS_P[n](ge); ge.strokeStyle = "#fff"; ge.lineWidth = 14; ge.stroke();
+    ge.filter = "blur(3px)"; ge.lineCap = ge.lineJoin = "round"; ge.beginPath(); RUNAS_P[n](tosco(ge, sdR, 3)); ge.strokeStyle = "#fff"; ge.lineWidth = 14; ge.stroke();
     caras[n] = { map: new THREE.CanvasTexture(c), limpia, luz: new THREE.CanvasTexture(e) };
   }
   const lisa = lienzo(); piedra(lisa.getContext("2d"), false);
