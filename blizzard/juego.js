@@ -124,7 +124,7 @@ const INGLES = {
 const tr = t => idioma === "en" ? INGLES[t] ?? t : t;
 document.documentElement.lang = idioma;
 const aviso = document.createElement("p");
-aviso.innerHTML = `<span class="medita">${tr("Meditando…")}</span><small>${tr("La paciencia es amarga, pero sus frutos son dulces.").replace(/,\s*/, ",<br>")}</small><style>@keyframes medita { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .medita { animation: medita 2.4s ease-in-out infinite; } #carga { text-align: center; } #carga small { display: block; margin-top: 44px; font-size: 15px; font-style: italic; opacity: .7; }</style>`; aviso.id = "carga";
+aviso.innerHTML = `<span class="medita">${tr("Meditando…")}</span><small>${tr("La paciencia es amarga, pero sus frutos son dulces.").replace(/,\s*/, ",<br>")}</small><style>@keyframes medita { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .medita { animation: medita 2.4s ease-in-out infinite; } #carga, .carga { text-align: center; } #carga small, .carga small { display: block; margin-top: 44px; font-size: 15px; font-style: italic; opacity: .7; }</style>`; aviso.id = "carga";
 aviso.style.cssText = "position:fixed;inset:0;margin:0;display:grid;place-content:center;font:20px Georgia,serif;color:#1f2a3d;background:#c9d8ee;z-index:9";
 const avisoHTML = aviso.innerHTML, avisoCSS = aviso.style.cssText;   /* (la misma pantalla de meditar, para cuando se empieza en un santuario) */
 document.body.appendChild(aviso);
@@ -5133,7 +5133,7 @@ let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = 
 function empezar(santuario = 0) {
   if (estado !== "portada" || esperandoInicio) return;
   if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
-    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
+    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
     const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
   if (tactil) { mandos.hidden = false; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
   estado = "intro"; tIntro = 0;
@@ -5150,7 +5150,7 @@ function empezar(santuario = 0) {
 // sin la toma inicial.
 function empezarEnSantuario(n) {
   if (!window.BLIZZARD_EDITOR) {   /* (una cortina del color del cielo hasta que la escena esté entera y en su sitio: si no, se veía cargar por partes) */
-    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
+    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
     const mira = () => { const ahora = performance.now(); if (escenaLista && !listoT) listoT = ahora; if ((listoT && ahora - listoT > 1500 && ahora - t0 > 900) || ahora - t0 > 25000) { c.style.opacity = "0"; setTimeout(() => c.remove(), 1000); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); }
   let inicioYaw = null;
   const P = n >= 7 ? PLATAFORMA7 : n === 6 ? PLATAFORMA6 : PLATAFORMAS[Math.min(n, 5) - 1];
