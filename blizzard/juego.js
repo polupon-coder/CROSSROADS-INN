@@ -3340,7 +3340,7 @@ const puzle = (() => {
   const piedra = (g, nieve) => {
     g.fillStyle = nieve ? "#e3e9f2" : "#768090"; g.fillRect(0, 0, 256, 256);   // un poco más oscuras que al principio
     for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "255,255,255" : "20,24,32"},${0.03 + rnd() * 0.07})`; g.fillRect(rnd() * 256, rnd() * 256, 2 + rnd() * 5, 2 + rnd() * 5); }
-    if (!nieve) { g.strokeStyle = "rgba(30,34,44,.35)"; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let x = rnd() * 256, y = rnd() < 0.5 ? 0 : 256; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (rnd() - 0.5) * 50; y += (y > 128 ? -1 : 1) * rnd() * 30; g.lineTo(x, y); } g.stroke(); } }
+    if (!nieve) { g.strokeStyle = "rgba(30,34,44,.35)"; g.lineWidth = 1.5; for (let k = 0; k < 3; k++) { g.beginPath(); let x = rnd() * 256, y = rnd() < 0.5 ? 0 : 256; g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (rnd() - 0.5) * 50; y += (y > 128 ? -1 : 1) * rnd() * 30; g.lineTo(x, y); } } }   /* (las grietas ya no se pintan: se veían dibujadas; los números se siguen sacando igual) */
     const b = g.createRadialGradient(128, 128, 90, 128, 128, 190); b.addColorStop(0, "rgba(0,0,0,0)"); b.addColorStop(1, "rgba(20,26,38,.35)"); g.fillStyle = b; g.fillRect(0, 0, 256, 256);
   };
   // Sin nieve pintada en la textura: la ponen el sombreado de las rocas móviles (encima y al pie). Los
@@ -3357,7 +3357,9 @@ const puzle = (() => {
     const c = lienzo(), g = c.getContext("2d"); piedra(g, false);
     g.lineCap = g.lineJoin = "round";
     g.save(); g.translate(2, 3); g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 20; g.stroke(); g.restore();   // canto claro de la talla
-    g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "#2c2a2b"; g.lineWidth = 15; g.stroke();
+    { let sR = 1 + n.length * 7919 + n.charCodeAt(0) * 131; const r2 = () => (sR = sR * 16807 % 2147483647) / 2147483647;   // (generador propio: no toca «rnd», la solución sigue igual)
+      for (let k = 0; k < 4; k++) { g.save(); g.translate((r2() - 0.5) * 3.5, (r2() - 0.5) * 3.5); g.beginPath(); RUNAS_P[n](g); g.strokeStyle = "rgba(40,44,56,.34)"; g.lineWidth = 11 + r2() * 6; g.stroke(); g.restore(); }   // talla gastada: gris oscuro, borde irregular
+      for (let k = 0; k < 420; k++) { g.fillStyle = `rgba(${r2() < 0.6 ? "118,128,144" : "150,160,175"},${0.25 + r2() * 0.45})`; const w = 1.5 + r2() * 4; g.fillRect(30 + r2() * 196, 30 + r2() * 196, w, w * (0.5 + r2())); } }   // motas de piedra encima: no es un trazo perfecto
     const limpia = new THREE.CanvasTexture(c);
     espolvorear(g);
     const e = lienzo(), ge = e.getContext("2d"); ge.fillStyle = "#000"; ge.fillRect(0, 0, 256, 256);
@@ -3381,6 +3383,11 @@ const puzle = (() => {
     const muescas = [0, 1, 2, 3].map(c => [0, 1].filter(j => j === 0 || h(c * 7 + j) < 0.6).map(j => ({
       u: (h(c * 7 + j + 2) < 0.5 ? -1 : 1) * (0.74 + 0.12 * h(c * 7 + j + 3)), y0: -0.8 + h(c * 7 + j + 4) * 0.5, y1: 0.8 - h(c * 7 + j + 5) * 0.7, p: 0.07 + 0.05 * h(c * 7 + j + 6) })));
     const muesca = (c, u, y) => { let d = 0; for (const M of muescas[c]) { const q = (u - M.u) / 0.075; d = Math.max(d, M.p * Math.exp(-q * q) * suave(M.y0 - 0.1, M.y0 + 0.05, y) * (1 - suave(M.y1 - 0.05, M.y1 + 0.1, y))); } return d; };
+    // Roturas: algunas esquinas saltadas (un plano que corta la punta) y algún tramo de arista vertical mordido;
+    // lejos del centro de las caras, donde va la runa.
+    const picos = [], aristas = [];
+    for (let c = 0; c < 8; c++) if (h(40 + c) < 0.7) picos.push([c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1, 0.14 + 0.13 * h(50 + c)]);
+    for (let c = 0; c < 4; c++) if (h(60 + c) < 0.7) { const y0 = -0.8 + h(70 + c) * 0.9; aristas.push([c & 1 ? 1 : -1, c & 2 ? 1 : -1, 0.1 + 0.1 * h(80 + c), y0, y0 + 0.35 + h(90 + c) * 0.5]); }
     const ruido = (x, y, z) => Math.sin(x * 5.1 + sem) * Math.sin(y * 4.3 + sem * 1.7) * Math.sin(z * 4.7 + sem * 0.6);
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
@@ -3390,10 +3397,14 @@ const puzle = (() => {
       let mx = 0, mz = 0;                                              // las muescas, hacia dentro de su cara
       if (bx > 0.99 && bz < 0.97) mx = -Math.sign(x) * muesca(x > 0 ? 3 : 1, z / 0.85, y);
       if (bz > 0.99 && bx < 0.97) mz = -Math.sign(z) * muesca(z > 0 ? 0 : 2, x / 0.85, y);
-      P.setXYZ(i, x * k + mx, y * (1 - (borde >= 2 ? 0.02 : 0)), z * k + mz);
+      let X = x * k + mx, Y = y * (1 - (borde >= 2 ? 0.02 : 0)), Z = z * k + mz;
+      for (const C of picos) { const s = (C[0] * X / 0.85 + C[1] * Y / 0.8 + C[2] * Z / 0.85) / 3, d = s - (1 - C[3]); if (d > 0) { const f = d * 3 / (1 / 0.7225 + 1 / 0.64 + 1 / 0.7225); X -= C[0] * f / 0.85; Y -= C[1] * f / 0.8; Z -= C[2] * f / 0.85; } }
+      for (const A of aristas) { const ex = A[0] * X / 0.85, ez = A[1] * Z / 0.85, t = (ex + ez) / 2 - (1 - A[2]); if (t > 0 && Y > A[3] && Y < A[4]) { const w = Math.min(1, (Y - A[3]) / 0.25, (A[4] - Y) / 0.25), f = t * w; X -= A[0] * f * 0.85; Z -= A[1] * f * 0.85; } }
+      P.setXYZ(i, X, Y, Z);
     }
     geo.computeVertexNormals();
-    return geo;
+    const gf = facetar(geo), oF = gf.attributes.oscuroF.array; for (let i = 0; i < oF.length; i++) oF[i] = Math.min(oF[i], 0.1);   // (sin el oscurecido de grietas: en las muescas salía en franjas negras)
+    return gf;   // (en caras planas, como las rocas: se ven las roturas)
   };
   // Encima de las de arriba, un montón de nieve como el de las rocas: abombado, de borde irregular y
   // algo metido hacia dentro del canto (no acaba en la arista recta de la caja).
