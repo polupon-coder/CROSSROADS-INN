@@ -248,8 +248,9 @@ export class Terreno3D {
       sh.uniforms.uVolcan = { value: this.mapa.tono === 'volcanico' ? 1 : 0 };
       sh.uniforms.uTono = { value: { piedra: 1, arena: 2, bosque: 3, nieve: 4, selva: 5, otono: 6, ceniza: 7 }[this.mapa.tono] || 0 };
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
-      sh.uniforms.uMatices = { value: this.mapa.matices ? 1 : 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
+      sh.uniforms.uMatices = { value: this.mapa.matices === true ? 1 : +this.mapa.matices || 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
       sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
+      sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -264,7 +265,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) 
 flat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uComplejo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -355,7 +356,7 @@ if (t != 7 && t != 8) {
     diffuseColor.rgb = (roca < 0.5 && t != 4 && t != 5) ? (t == 3 ? vec3(0.56, 0.58, 0.62) * (0.9 + 0.25 * lt) : blanco) : mix(gris, blanco, smoothstep(0.5, 0.8, nrm.y) * (t == 5 || t == 4 ? 1.0 : 0.6)); }
 }
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 bv = vec3(0.11, 0.042, 0.028);
-  if (uMatices > 0.5) { // suelo con matices: manchas tostadas y ocres, caminos más claros, ceniza oscura en las pozas
+  if (uMatices > 0.0) { vec3 bv0 = bv; // suelo con matices: manchas tostadas y ocres, caminos más claros, ceniza oscura en las pozas (uMatices: intensidad)
     float on = 0.5 + 0.5 * sin(vWPos.x * 0.07 + sin(vWPos.z * 0.05) * 2.3) * cos(vWPos.z * 0.06 - vWPos.x * 0.04);
     float gr = azarC(floor(vWPos.xz * 0.35), 3.0);
     bv = mix(vec3(0.1, 0.036, 0.024), vec3(0.17, 0.09, 0.05), on) * (0.85 + 0.3 * gr);
@@ -363,6 +364,7 @@ if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0
     else if (t == 6) bv = mix(bv, vec3(0.065, 0.055, 0.05), 0.6);
     else if (t == 5) bv *= 0.78;
     bv *= 1.0 + vMatiz * 0.6;
+    bv = mix(bv0 * (1.0 + vMatiz * 0.6), bv, uMatices);
   }
   diffuseColor.rgb = bv * (0.6 + l * 0.8) * (0.9 + 0.2 * roca) * uLuzSuelo; } // rojizo como la roca orca // marrón negro de la roca orca
 if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.1, 0.016, 0.006), vec3(0.62, 0.2, 0.035), lv * lv); }
@@ -370,6 +372,23 @@ if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) 
 if (vDan > 0.1) {
   vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.12, 0.03, 0.015) * (0.7 + 0.8 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);
   diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.55 + 0.6 * vDan), 0.82);
+}
+// complejidad a media escala (visible a cualquier distancia): mosaico de triángulos de unos 6 m y 2,5 m con matices propios,
+// más marcado en unas zonas que en otras; tras los tonos de cada mapa para que ningún suelo quede de un color plano
+if (t != 7 && t != 8 && uComplejo > 0.0) {
+  float zona = 0.5 + 0.5 * sin(vWPos.x * 0.021 + sin(vWPos.z * 0.017) * 2.0) * cos(vWPos.z * 0.024 - vWPos.x * 0.013);
+  for (int capa = 0; capa < 2; capa++) {
+    vec2 q = vWPos.xz * (capa == 0 ? 0.16 : 0.4) + (capa == 0 ? vec2(3.1, 7.7) : vec2(11.3, 2.9));
+    vec2 sk = q + (q.x + q.y) * 0.3660254, id = floor(sk), f = sk - id; float up = step(f.y, f.x);
+    float h1 = fract(sin(dot(id + up * vec2(0.53, 0.21), vec2(269.5, 183.3))) * 43758.5453), h2 = fract(h1 * 23.7 + 0.17);
+    float a = (capa == 0 ? 0.15 : 0.08) * uComplejo * mix(0.45, 1.25, zona);
+    vec3 ti = vec3(1.0 + (h1 - 0.5) * 2.0 * a); // más claro / más oscuro
+    vec3 calido = uVolcan > 0.5 ? vec3(1.3, 0.98, 0.74) : uTono == 4 ? vec3(0.95, 0.98, 1.05) : uTono == 7 ? vec3(1.06, 1.0, 1.12) : uTono == 1 ? vec3(1.05, 1.03, 0.98) : vec3(1.08, 1.02, 0.84);
+    vec3 frio = uVolcan > 0.5 ? vec3(0.78, 0.8, 0.84) : uTono == 4 ? vec3(0.9, 0.94, 1.0) : vec3(0.9, 0.93, 0.96);
+    if (h2 > 0.78) ti *= mix(vec3(1.0), calido, min(1.0, a * 4.5)); // ocre / tostado
+    else if (h2 < 0.16) ti *= mix(vec3(1.0), frio, min(1.0, a * 4.5)); // ceniza / frío
+    diffuseColor.rgb *= mix(vec3(1.0), ti, roca > 0.5 ? 0.6 : 1.0);
+  }
 }
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
@@ -908,7 +927,7 @@ export function versionLigera(t, nivel) {
   return LIGEROS.has(t) ? `${t}_${nivel}` : t;
 }
 // Material de un objeto según el tono del mapa (roca gris en piedra, roca fría en nieve, plataforma rojiza en volcánico)
-const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.95, 0.5, 0.38]], selva: [/^arbol|^planta/, [0.42, 0.6, 0.3]] };
+const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.8, 0.68, 0.62]], selva: [/^arbol|^planta/, [0.42, 0.6, 0.3]] };
 const GRISES = new WeakMap();
 function matGris(mat, nieve) { // en nieve: piedra, puentes y ruinas en gris frío (sin beige)
   const k = GRISES.get(mat) || {}; GRISES.set(mat, k); let m = k[nieve ? 1 : 0]; if (m) return m;

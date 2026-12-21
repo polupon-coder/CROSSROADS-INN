@@ -268,7 +268,7 @@ export class Mapa {
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
-      rocasExt: this.rocasExt ?? null, ...(this.matices ? { matices: true } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
+      rocasExt: this.rocasExt ?? null, ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
       ...(this.exterior ? { exterior: this.exterior } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
@@ -297,7 +297,7 @@ export class Mapa {
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
     m.goblins = !!d.goblins; // salen bandas de goblins ladrones
-    m.rocasExt = d.rocasExt ?? null; m.matices = !!d.matices; m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null;
+    m.rocasExt = d.rocasExt ?? null; m.matices = d.matices ?? (d.tono === 'volcanico' ? 0.4 : false); m.complejidad = d.complejidad ?? null; // lo volcánico, con matices a media intensidad salvo que el mapa diga otra cosa m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null;
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;

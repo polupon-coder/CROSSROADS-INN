@@ -44,14 +44,27 @@ function kit(M, p, pos, col, rnd) {
       const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3, cz = (a[2] + b[2] + d[2]) / 3;
       const rodada = Math.abs(cz) < W * 0.12 && cy < y(cx) + 0.12;
       if (Math.abs(n[1]) / l > 0.72 && !rodada) { const k = 0.8 + rnd() * 0.15; rgb = [rgb[0] + (NIEVE[0] - rgb[0]) * k, rgb[1] + (NIEVE[1] - rgb[1]) * k, rgb[2] + (NIEVE[2] - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; }
-      else if (Math.abs(n[1]) / l > 0.72 && rnd() < 0.6) { rgb = [rgb[0] * 0.45 + 0.46, rgb[1] * 0.45 + 0.48, rgb[2] * 0.45 + 0.52]; } // rodada con algo de nieve pisada
+      else if (Math.abs(n[1]) / l > 0.72) { const k = 0.5 + rnd() * 0.18; rgb = [rgb[0] + (NIEVE[0] * 0.86 - rgb[0]) * k, rgb[1] + (NIEVE[1] * 0.87 - rgb[1]) * k, rgb[2] + (NIEVE[2] * 0.9 - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; } // rodada: nieve pisada gris, sin huecos oscuros
     }
     for (const q of [a, b, d]) { const w = mundo(q[0], q[1], q[2]); pos.push(w[0], w[1], w[2]); col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }
   };
-  const quad = (a, b, d, e, rgb) => { const v = 0.9 + rnd() * 0.2; tri(a, b, d, rgb, v); tri(a, d, e, rgb, v); };
+  // cara de cuatro esquinas: tono apenas distinto de la vecina (sin franjas marcadas entre tramos o tablas)
+  const quad = (a, b, d, e, rgb) => { const v = 0.96 + rnd() * 0.08; tri(a, b, d, rgb, v); tri(a, d, e, rgb, v); };
+  // cara de arriba triangulada: rejilla de triángulos de ~0,7 m con diagonales alternas y matices suaves por triángulo
+  const losa = (a, b, d, e, rgb) => {
+    const la = Math.hypot(b[0] - a[0], b[2] - a[2]), lb = Math.hypot(e[0] - a[0], e[2] - a[2]);
+    const nu = Math.min(6, Math.max(1, Math.round(la / 0.7))), nv = Math.min(6, Math.max(1, Math.round(lb / 0.7)));
+    if (nu * nv === 1) { const v = 0.96 + rnd() * 0.08; tri(a, b, d, rgb, v); tri(a, d, e, rgb, 0.96 + rnd() * 0.08); return; }
+    const P = (u, w) => [0, 1, 2].map(k => (a[k] * (1 - u) + b[k] * u) * (1 - w) + (e[k] * (1 - u) + d[k] * u) * w);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const A = P(i / nu, j / nv), B = P((i + 1) / nu, j / nv), C = P((i + 1) / nu, (j + 1) / nv), D = P(i / nu, (j + 1) / nv);
+      const v = () => 0.95 + rnd() * 0.1;
+      if ((i + j) % 2) { tri(A, B, C, rgb, v()); tri(A, C, D, rgb, v()); } else { tri(A, B, D, rgb, v()); tri(B, C, D, rgb, v()); }
+    }
+  };
   // prisma de 8 esquinas: b = 4 de abajo, t = 4 de arriba (en el mismo orden)
   const caja8 = (b, t, rgb) => {
-    quad(t[0], t[1], t[2], t[3], rgb); quad(b[0], b[1], b[2], b[3], tono(rgb, 0.7));
+    losa(t[0], t[1], t[2], t[3], rgb); quad(b[0], b[1], b[2], b[3], tono(rgb, 0.7));
     for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; quad(b[k], b[k2], t[k2], t[k], rgb); }
   };
   // caja alineada con el puente: de lx0 a lx1, de lz0 a lz1, alturas de base y techo en cada extremo
@@ -160,7 +173,7 @@ const ESTILOS = {
   // Orcos: tablones toscos sobre caballetes de troncos en aspa, estacas afiladas con punta roja
   // y una cadena de hierro por baranda; cuernos en los postes de entrada
   orcos(K) {
-    const MAD = [0.32, 0.21, 0.13], MAD_O = [0.22, 0.14, 0.09], HIERRO = [0.26, 0.25, 0.25], ROJO = [0.55, 0.12, 0.08], HUESO = [0.85, 0.79, 0.64];
+    const MAD = [0.32, 0.21, 0.13], MAD_O = [0.27, 0.175, 0.11], HIERRO = [0.26, 0.25, 0.25], ROJO = [0.55, 0.12, 0.08], HUESO = [0.85, 0.79, 0.64];
     const b = K.W / 2;
     for (let lx = -K.L / 2; lx < K.L / 2 - 0.2; lx += 0.55) { // tablones cruzados, desiguales
       const w = 0.42 + K.rnd() * 0.1, sob = K.rnd() * 0.5, y0 = K.y(lx + w / 2), d = (K.rnd() - 0.5) * 0.08;
@@ -213,7 +226,7 @@ const ESTILOS = {
   // Bestiales: puente colgante de tablas con huecos, maromas que cuelgan entre dos troncos-tótem
   // con cuernos, y péndolas de cuerda hasta el tablero
   bestiales(K) {
-    const TABLA = [0.45, 0.32, 0.2], TABLA_O = [0.34, 0.24, 0.15], CUERDA = [0.66, 0.56, 0.38], TRONCO = [0.34, 0.24, 0.15], HUESO = [0.86, 0.8, 0.66], OCRE = [0.72, 0.42, 0.18];
+    const TABLA = [0.45, 0.32, 0.2], TABLA_O = [0.4, 0.28, 0.175], CUERDA = [0.66, 0.56, 0.38], TRONCO = [0.34, 0.24, 0.15], HUESO = [0.86, 0.8, 0.66], OCRE = [0.72, 0.42, 0.18];
     const b = K.W / 2 - 0.3;
     for (let lx = -K.L / 2 + 0.6; lx < K.L / 2 - 0.6; lx += 0.62) { const w = 0.38 + K.rnd() * 0.14, y0 = K.y(lx), sx = (K.rnd() - 0.5) * 0.4; K.caja(lx, lx + w, -b + sx, b + sx, y0 - 0.1, y0, K.y(lx + w) - 0.1, K.y(lx + w), K.rnd() < 0.35 ? TABLA_O : TABLA); }
     const x0 = -K.L / 2 + 0.3, x1 = K.L / 2 - 0.3, n = 12;
