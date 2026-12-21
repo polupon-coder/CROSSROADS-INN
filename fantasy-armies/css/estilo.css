@@ -888,3 +888,19 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* repetición de una batalla: solo se mira */
 .en-repeticion .panel-sel, .en-repeticion .barra-especiales, .en-repeticion .barra-gemas, .en-repeticion .col-ordenes, .en-repeticion .rotador, .en-repeticion .aviso-pausa { display: none !important; }
 .en-repeticion .modo-hud span { display: inline !important; }
+/* iconos de batalla: circunferencias en vez de cuadrados redondeados */
+.barra-sup .btn-icono, .barra-sup .btn-vel { border-radius: 50% !important; width: 32px; min-width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.boton-esp, .boton-gema, .col-ordenes .btn-col, .recarga-esp { border-radius: 50% !important; }
+.boton-esp { overflow: hidden; }
+.boton-esp img { border-radius: 50%; }
+.panel-sel .tarjeta { border-radius: 50% !important; overflow: visible; }
+.panel-sel .tarjeta img { border-radius: 50% !important; }
+.panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta { width: 56px; height: 56px; padding: 0; border-width: 2px; }
+.panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta img { width: 100%; height: 100% !important; object-fit: cover; display: block; }
+.panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta .barra { position: absolute; left: 12%; right: 12%; bottom: -8px; }
+.panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta .n { top: -3px; right: -2px; }
+.panel-sel:not(.modo-colocar) .barra-ejercito { padding-bottom: 10px !important; }
+@media (max-height: 520px) {
+  .barra-sup .btn-icono, .barra-sup .btn-vel { width: 24px; min-width: 24px; height: 24px; }
+  .panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta { width: 38px; height: 38px; }
+}
