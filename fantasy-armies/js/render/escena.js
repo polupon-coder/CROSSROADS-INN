@@ -314,7 +314,7 @@ export class Escena {
         tmpM.compose(tmpP, tmpQ, tmpE);
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
         // anillo
-        const r = f.s.radio * 1.4 + 0.2;
+        const r = Math.min(f.s.radio * 1.4 + 0.2, f.s.sep * 0.5 + 0.1); // sin pisar los anillos vecinos
         tmpM.compose(tmpP.set(m.x, m.y + 0.08, m.z), tmpQ.identity(), tmpE.set(r, 1, r));
         this.anillos.setMatrixAt(ia, tmpM);
         const c = COLOR_EQUIPO[estado.colorDe ? estado.colorDe(f.equipo) : (f.equipo === equipoJugador ? 0 : 1)];

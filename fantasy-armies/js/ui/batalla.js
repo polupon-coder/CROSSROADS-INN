@@ -31,6 +31,17 @@ const h = (tag, attrs = {}, ...hijos) => {
 };
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const ui = n => urlActivo(`ui/${n}.webp`);
+// vídeo corto del general al acabar (victoria: señala; derrota: se tapa la cara). Sin vídeo: su retrato fijo.
+const SIN_VIDEO = new Set(['victoria_enanos']);
+function videoFin(gano, raza) {
+  const n = (gano ? 'victoria_' : 'derrota_') + raza;
+  if (SIN_VIDEO.has(n)) return h('img', { class: 'general-vencedor', src: ui('general_' + raza), alt: '' });
+  const v = document.createElement('video');
+  v.className = 'general-vencedor'; v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  v.poster = ui('general_' + raza); v.src = urlActivo(`ui/video/${n}.mp4`);
+  v.play?.()?.catch?.(() => {});
+  return v;
+}
 // Pantalla completa y orientación horizontal (en móviles que lo permiten).
 export function pantallaCompleta(forzar) {
   const d = document.documentElement;
@@ -871,7 +882,7 @@ export class Batalla {
     setTimeout(() => {
       this.historia ||= []; this.historia.push([m.t, ...val]);
       const fondo = h('div', { class: 'modal resultado' }, h('div', { class: 'caja-modal' },
-        empate ? h('img', { class: 'emblema-res', src: ui('ico_escudo') }) : h('img', { class: 'general-vencedor', src: ui('general_' + m.equipos[r.ganador].raza), alt: '' }), // el general vencedor, de brazos cruzados
+        empate ? h('img', { class: 'emblema-res', src: ui('ico_escudo') }) : this.tipo === 'local' || !m.equipos[this.equipo] ? videoFin(true, m.equipos[r.ganador].raza) : videoFin(gano, m.equipos[this.equipo].raza), // tu general: celebra o se lamenta
         h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : gano ? '¡VICTORIA!' : 'DERROTA'),
         h('div', { class: 'botones' },
           h('button', { class: 'btn btn-secundario', onclick: () => this.mostrarGrafica() }, 'Gráfica'),

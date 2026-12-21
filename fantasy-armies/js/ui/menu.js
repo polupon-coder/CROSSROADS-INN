@@ -11,6 +11,15 @@ import { GEMAS, claseGema } from '../gemas.js';
 import { Red, direccionServidor, guardarServidor } from '../red/red.js';
 
 const ui = n => urlActivo(`ui/${n}.webp`);
+// vídeos de portada: fondo con los generales (en bucle) y título animado con transparencia (una vez; Safari no tiene WebM con alfa: logo fijo)
+const ALFA_WEBM = !(/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android|Edg/.test(navigator.userAgent));
+function video(clase, src, poster, bucle) {
+  const v = document.createElement('video');
+  v.className = clase; v.muted = true; v.playsInline = true; v.autoplay = true; v.loop = bucle; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+  if (poster) v.poster = poster;
+  v.src = src; v.play?.()?.catch?.(() => {});
+  return v;
+}
 const h = (tag, attrs = {}, ...hijos) => {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -72,9 +81,9 @@ export class Menu {
   portada() {
     musica('menu');
     this.pantalla(h('div', { class: 'portada' },
-      h('div', { class: 'portada-fondo', style: `background-image:url(${ui('portada')})` }),
+      h('div', { class: 'portada-fondo', style: `background-image:url(${ui('portada')})` }, video('portada-video', urlActivo('ui/video/portada.mp4'), null, true)),
       h('div', { class: 'portada-contenido' },
-        h('img', { class: 'logo', src: ui('emblema'), alt: 'Fantasy Armies' }),
+        ALFA_WEBM ? video('logo logo-video', urlActivo('ui/video/titulo.webm'), null, false) : h('img', { class: 'logo', src: ui('emblema'), alt: 'Fantasy Armies' }),
         h('div', { class: 'menu-principal' },
           h('button', { class: 'btn btn-principal grande', onclick: () => { sonido('jugar'); this.inicioJuego(); } }, 'Jugar'),
           // (editor de mapas retirado por ahora; editor.html sigue en el proyecto)

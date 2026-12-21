@@ -846,3 +846,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .marcador .lado.mini { gap: 2px; font-size: 0.85em; border-bottom: 3px solid var(--c); padding-bottom: 1px; }
 .marcador .lado.mini img { height: 20px; }
 .marcador .lado.mini.caido { opacity: .4; }
+/* portada animada: vídeo de fondo bajo la viñeta y título en vídeo con transparencia */
+.portada-fondo .portada-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.portada .logo-video { aspect-ratio: 760 / 378; animation: none; }
+.resultado video.general-vencedor { object-fit: cover; object-position: top; background: #2a2433; }

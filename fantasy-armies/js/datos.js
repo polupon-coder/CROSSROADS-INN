@@ -90,9 +90,9 @@ export const GENERALES = {
     desc: 'Las tropas cercanas recuperan un 3,5% de su salud por segundo.' } },
 };
 
-// Radio del cuerpo de cada modelo (m, medido sobre el modelo a su tamaño): evita que los soldados se solapen.
+// Radio del cuerpo de cada modelo (m, medido sobre el modelo a su tamaño, entre el percentil 70 y el 90 de su silueta con armas): evita que los soldados se solapen.
 // Solo se anotan los que superan el radio de su categoría; la artillería, como mucho 3 m.
-export const RADIO_CUERPO = { humanos_infanteria: 0.5, humanos_artilleria: 2.35, humanos_golem: 1.9, elfos_artilleria: 1.95, elfos_golem: 1.75, enanos_infanteria: 0.5, enanos_arquero: 0.5, enanos_artilleria: 2.05, orcos_infanteria: 0.8, orcos_lancero: 0.55, orcos_arquero: 0.6, orcos_mago: 0.65, orcos_artilleria: 2.85, gnomos_artilleria: 1.85, bestiales_infanteria: 0.65, bestiales_arquero: 0.55, bestiales_mago: 0.7, bestiales_artilleria: 3.0, silvanos_mago: 0.65, silvanos_artilleria: 2.8 };
+export const RADIO_CUERPO = { humanos_infanteria: 0.61, humanos_artilleria: 2.35, humanos_golem: 2.19, elfos_infanteria: 0.54, elfos_artilleria: 1.95, elfos_golem: 2.04, enanos_infanteria: 0.58, enanos_arquero: 0.57, enanos_artilleria: 2.05, enanos_golem: 1.87, orcos_infanteria: 0.94, orcos_lancero: 0.67, orcos_arquero: 0.71, orcos_mago: 0.8, orcos_artilleria: 2.85, orcos_golem: 1.86, gnomos_artilleria: 1.85, gnomos_golem: 1.92, bestiales_infanteria: 0.78, bestiales_lancero: 0.56, bestiales_arquero: 0.66, bestiales_mago: 0.7, bestiales_artilleria: 3.0, silvanos_infanteria: 0.51, silvanos_lancero: 0.5, silvanos_arquero: 0.52, silvanos_mago: 0.65, silvanos_artilleria: 2.8, silvanos_golem: 1.74 };
 
 // Estadísticas finales de un integrante de una categoría para una raza.
 export const RITMO_MARCHA = 0.65; // las tropas se mueven más despacio
