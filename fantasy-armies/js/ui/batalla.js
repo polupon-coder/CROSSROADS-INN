@@ -222,7 +222,8 @@ export class Batalla {
     }
     if (this.tipo === 'anfitrion' && this.red) {
       this.tRed = (this.tRed || 0) - dt;
-      if (this.tRed <= 0) { this.tRed = 0.1; const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
+      if (this.tRed <= 0) { this.tRed = this.nEquipos > 4 ? 0.2 : this.nEquipos > 2 ? 0.15 : 0.1; // con más ejércitos, instantáneas algo más espaciadas (más tropas por mensaje)
+        const ev = this.eventosRed; this.eventosRed = []; this.red.enviar(instantanea(this.partida, { p: this.pausa, v: this.velocidad, ev, listo: !!this.listoYo })); }
     }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
     if (this.dragon) this.dragon.actualizar(this.mundo.t);
@@ -628,7 +629,7 @@ export class Batalla {
       h('p', {}, 'Selecciona unidades y haz clic derecho (o arrastra con clic derecho para formar en línea) dentro de tu zona azul. Cambia formación y postura con los botones de abajo.'),
       M.usaGeneral ? h('p', { class: 'nota' }, '★ Protege a tu general: si muere, pierdes la partida.') : null,
       this.btnBatalla = h('button', { class: 'btn btn-principal', onclick: () => this.comenzarBatalla() }, this.tipo === 'local' ? 'Listo: turno del Jugador 2' : '¡A la batalla!'),
-      this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que el rival termine su despliegue…'));
+      this.elEspera = h('p', { class: 'nota espera oculto' }, 'Esperando a que los rivales terminen su despliegue…'));
     this.panelDespliegue.insertBefore(h('p', { class: 'turno' }), this.btnBatalla);
     this.panelDespliegue.insertBefore(h('button', { class: 'btn-orden auto', onclick: () => this.colocarRestoAuto() }, 'Colocar resto'), this.btnBatalla);
     if (this.tipo === 'local') this.panelDespliegue.querySelector('h3').textContent = tr('Despliegue · Jugador 1');
@@ -755,7 +756,7 @@ export class Batalla {
     if (this.tipo === 'anfitrion' || this.tipo === 'invitado') {
       this.listoYo = true; this.btnBatalla.disabled = true; this.elEspera.classList.remove('oculto');
       if (this.tipo === 'invitado') this.red.enviar({ t: 'listo' });
-      else if (this.rivalListo) { this.red.enviar({ t: 'empieza' }); this.arrancar(); }
+      else this.comprobarListos();
       return;
     }
     if (this.tipo === 'local' && this.equipo === 1) this.cambiarJugador();
@@ -782,34 +783,48 @@ export class Batalla {
   // =================== red ===================
   conectarRed() {
     const r = this.red;
-    r.on('rival', ({ conectado }) => {
-      if (conectado) return;
-      this.aviso('El rival se ha desconectado.', 'malo', 'ico_alerta');
+    const perdida = () => {
       if (this.mundo.terminado) return;
-      const fondo = h('div', { class: 'modal' }, h('div', { class: 'caja-modal' }, h('h2', {}, 'Conexión perdida'), h('p', {}, 'El otro jugador ha abandonado la partida.'),
+      const fondo = h('div', { class: 'modal' }, h('div', { class: 'caja-modal' }, h('h2', {}, 'Conexión perdida'), h('p', {}, 'El anfitrión ha abandonado la partida.'),
         h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal'))));
       this.capa.append(fondo); this.pausa = true;
-    });
+    };
     r.on('cerrada', () => { if (!this.vivo || this.saliendo) return; this.aviso('Se ha perdido la conexión con el servidor.', 'malo', 'ico_alerta'); });
     if (this.tipo === 'anfitrion') {
+      // cada invitado manda con su plaza («de»); su ejército es el que le tocó al empezar
+      const plazas = this.partida.config.plazas || { 1: 1 }, eqDe = msg => plazas[msg.de] ?? (msg.de == null ? 1 : -1);
+      this.listosRed = new Set();
       grabarEventos(this.mundo, this.eventosRed);
-      r.on('orden', msg => aplicarOrden(this.mundo, msg, 1));
+      r.on('rival', ({ conectado, plaza }) => {
+        if (conectado) return;
+        const e = plazas[plaza]; if (e == null || !this.mundo.humanos.includes(e)) return;
+        this.aviso(`${RAZA[this.mundo.equipos[e].raza].nombre}: ${tr('jugador desconectado')}`, 'malo', 'ico_alerta');
+        this.partida.cederABot(e); // un bot sigue con su ejército
+        this.listosRed.delete(e); this.comprobarListos();
+      });
+      r.on('orden', msg => aplicarOrden(this.mundo, msg, eqDe(msg)));
       r.on('colocar', msg => {
-        const f = this.mundo.formaciones[msg.fi];
-        if (!f || f.equipo !== 1 || this.partida.fase !== 'despliegue') return;
-        const z = this.mapa.zonas.despliegue[1];
+        const e = eqDe(msg), f = this.mundo.formaciones[msg.fi];
+        if (!f || f.equipo !== e || this.partida.fase !== 'despliegue') return;
+        const z = this.mapa.zonas.despliegue[e];
         if (msg.x < z.x - 1 || msg.x > z.x + z.w + 1 || msg.z < z.z - 1 || msg.z > z.z + z.h + 1) return;
         f.cols = msg.cols; f.colocar(msg.x, msg.z, msg.dir);
         for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
       });
       r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
-      r.on('gema', msg => usarGema(this.mundo, 1, msg.i, msg.x, msg.z));
-      r.on('esp', msg => usarEspecial(this.mundo, 1, msg.cat, msg.x || 0, msg.z || 0));
+      r.on('gema', msg => { const e = eqDe(msg); if (e >= 0) usarGema(this.mundo, e, msg.i, msg.x, msg.z); });
+      r.on('esp', msg => { const e = eqDe(msg); if (e >= 0) usarEspecial(this.mundo, e, msg.cat, msg.x || 0, msg.z || 0); });
       r.on('vel', msg => this.cambiarVelocidad(+msg.v || 1));
-      r.on('listo', () => { this.rivalListo = true; if (this.listoYo) { r.enviar({ t: 'empieza' }); this.arrancar(); } else this.aviso('El rival ya ha desplegado su ejército.', 'info', 'ico_activada'); });
+      r.on('listo', msg => {
+        const e = eqDe(msg); if (e < 0) return;
+        this.listosRed.add(e);
+        if (!this.listoYo) this.aviso(`${RAZA[this.mundo.equipos[e].raza].nombre}: ${tr('despliegue terminado')}`, 'info', 'ico_activada');
+        this.comprobarListos();
+      });
     } else {
+      r.on('rival', ({ conectado, plaza }) => { if (!conectado && !plaza) { this.aviso('El anfitrión se ha desconectado.', 'malo', 'ico_alerta'); perdida(); } });
       r.on('est', est => {
-        aplicarInstantanea(this.partida, est);
+        aplicarInstantanea(this.partida, est, this.equipo);
         if (est.p !== this.pausa) { this.pausa = est.p; this.btnPausa.textContent = est.p ? '▶' : '⏸'; this.elPausa.classList.toggle('oculto', !est.p); this.raiz.classList.toggle('en-pausa', est.p); }
         if (est.v !== this.velocidad) { this.velocidad = est.v; for (const b of this.velos) b.classList.toggle('activo', +b.dataset.v === est.v); }
         if (est.fase === 'batalla' && this.partida.fase !== 'batalla') this.arrancar();
@@ -817,6 +832,11 @@ export class Batalla {
       });
       r.on('empieza', () => this.arrancar());
     }
+  }
+  // el anfitrión arranca cuando todos los jugadores que siguen conectados han desplegado
+  comprobarListos() {
+    if (this.tipo !== 'anfitrion' || !this.listoYo || this.partida.fase !== 'despliegue') return;
+    if (this.mundo.humanos.every(e => e === this.equipo || this.listosRed.has(e))) { this.red.enviar({ t: 'empieza' }); this.arrancar(); }
   }
 
   // =================== eventos del mundo ===================

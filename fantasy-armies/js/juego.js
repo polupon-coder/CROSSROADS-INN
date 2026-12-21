@@ -25,7 +25,8 @@ let batalla = null;
 async function iniciar(cfg) {
   // carga de la batalla: los dos campeones frente a frente (el rival volteado) con el logo encima
   const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
-  const [ra, rb] = cfg.razas || [], rivales = (cfg.razas || []).slice(1);
+  const yo = cfg.tipo === 'invitado' ? cfg.equipo ?? 1 : 0, todas = cfg.razas || []; // en línea, cada jugador se ve a la izquierda
+  const ra = todas[yo], rivales = todas.filter((_, i) => i !== yo), rb = rivales[0];
   const kDuelo = [1, 1, 0.72, 0.6, 0.54, 0.5, 0.46][rivales.length] || 0.46; // con varios rivales, todos (también el tuyo) a la misma escala, menor cuantos más hay
   raiz.innerHTML = rivales.length > 1 && DUELO.includes(ra) && rivales.every(r => DUELO.includes(r))
     ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${Math.round(TALLA[ra] * kDuelo)}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c varios">${rivales.map(r => `<img class="duelista volteado" style="--h:${Math.round(TALLA[r] * kDuelo)}" src="assets/ui/duelo/${r}.webp" alt="">`).join('')}</span></div><p class="parpadeo">Cargando…</p></div>`
@@ -54,9 +55,9 @@ async function iniciar(cfg) {
         ejercitos.push(r.ejercito); despliegues.push(nEj > 2 ? null : r.despliegue);
       }
     }
-    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla, equipoJugador: defiende ? 1 : 0 });
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla, equipoJugador: defiende ? 1 : 0, humanos: cfg.humanos, plazas: cfg.plazas });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
-    batalla = new Batalla(raiz, partida, { equipo: defiende ? 1 : undefined, red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
+    batalla = new Batalla(raiz, partida, { equipo: defiende ? 1 : tipo === 'invitado' ? cfg.equipo ?? 1 : undefined, red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
     window.__fa = { partida, batalla };
     await batalla.iniciar();
     for (const c of raiz.querySelectorAll(':scope > .cargando')) c.remove();

@@ -1,6 +1,6 @@
 // Sincronización de partidas en línea.
 // El anfitrión simula la batalla y envía instantáneas del estado ~10 veces por segundo;
-// el invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
+// cada invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
 const FORMAS = ['linea', 'bloque', 'columna', 'dispersa'], POSTURAS = ['agresiva', 'defensiva', 'mantener'], ORDENES = ['mover', 'atacar'];
 const PROY = ['flecha', 'magia', 'bala', 'cura'];
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -75,7 +75,9 @@ export function instantanea(partida, extra) {
   const s = [];
   for (const x of m.formaciones) for (const q of x.miembros) s.push(r1(q.x), r1(q.z), r2(q.ang), Math.round(q.hp), Math.round(q.golpe * 10), r1(q.rapidez), q.vivo ? 0 : r1(q.muerteT));
   const pr = m.proyectiles.map(p => [PROY.indexOf(p.tipo), r1(p.x0), r1(p.z0), r1(p.y0), r1(p.x1), r1(p.z1), r1(p.y1), r2(p.t), r2(p.dur), r1(p.arco), p.raza]);
-  const vis = [...m.visibles[1]].map(id => m.formaciones.findIndex(x => x.id === id)).filter(i => i >= 0);
+  // lo que ve cada jugador en línea (el anfitrión es el equipo 0)
+  const vis = {};
+  for (const e of m.humanos || [1]) if (e !== 0 && m.visibles[e]) vis[e] = [...m.visibles[e]].map(id => m.formaciones.findIndex(x => x.id === id)).filter(i => i >= 0);
   const est = { t: 'est', T: r2(m.t), fase: partida.fase, f, s, pr, vis, bj: m.bajas, fin: m.terminado || null, ...extra };
   if (m.gemas) { est.ge = m.gemas.map(g => g.cogida ? 1 : 0); est.inv = m.inventario; }
   if (m.recargaEsp) est.re = m.recargaEsp;
@@ -84,7 +86,7 @@ export function instantanea(partida, extra) {
   return est;
 }
 
-export function aplicarInstantanea(partida, est) {
+export function aplicarInstantanea(partida, est, equipo = 1) {
   const m = partida.mundo, { sol } = indices(m), modo = partida.modo;
   m.t = est.T; m.bajas = est.bj;
   est.f.forEach((d, i) => {
@@ -109,7 +111,7 @@ export function aplicarInstantanea(partida, est) {
   if (est.re) m.recargaEsp = est.re;
   if (est.ge && m.gemas) { est.ge.forEach((c, k) => { if (m.gemas[k]) m.gemas[k].cogida = !!c; }); m.inventario = est.inv; }
   m.proyectiles = est.pr.map(p => ({ tipo: PROY[p[0]], x0: p[1], z0: p[2], y0: p[3], x1: p[4], z1: p[5], y1: p[6], t: p[7], dur: p[8], arco: p[9], raza: p[10] }));
-  m.visibles[1] = new Set(est.vis.map(i => m.formaciones[i] && m.formaciones[i].id));
+  const vis = est.vis && est.vis[equipo]; if (vis) m.visibles[equipo] = new Set(vis.map(i => m.formaciones[i] && m.formaciones[i].id));
   if (est.g && modo.sistemas.generales) est.g.forEach((d, e) => { const g = modo.sistemas.generales.general(e); if (g && d) { g.habilidad.listaEn = d[0]; g.habilidad.activaHasta = d[1]; } });
   if (est.gm && modo.sistemas.generales) modo.sistemas.generales.muertes = est.gm;
   if (partida.vcs) partida.vcs.restanteRemoto = est.dur ? Math.max(0, est.dur - est.T) : Infinity;

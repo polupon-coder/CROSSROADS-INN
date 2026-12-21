@@ -1,5 +1,5 @@
 // FANTASY ARMIES — servidor para jugar en línea.
-// Sirve los archivos del juego y hace de enlace (WebSocket) entre los dos jugadores de cada sala.
+// Sirve los archivos del juego y hace de enlace (WebSocket) entre los jugadores de cada sala.
 // La partida la simula el navegador del anfitrión; el servidor solo reenvía mensajes.
 // Sin dependencias: node servidor.js  (puerto en la variable PORT, 8080 por defecto)
 'use strict';
@@ -79,12 +79,13 @@ const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function nuevoCodigo() { let k; do { k = ''; for (let i = 0; i < 5; i++) k += LETRAS[crypto.randomInt(LETRAS.length)]; } while (salas.has(k)); return k; }
 const json = (c, o) => c && c.enviar(JSON.stringify(o));
 
+// una sala: un anfitrión y hasta 6 invitados, cada uno en su plaza (1…6)
 function mensaje(c, txt) {
   let m; try { m = JSON.parse(txt); } catch (e) { return; }
   if (m.t === 'crear') {
     salir(c);
     const codigo = nuevoCodigo();
-    salas.set(codigo, { anfitrion: c, invitado: null, creada: Date.now() });
+    salas.set(codigo, { anfitrion: c, invitados: new Map(), max: Math.max(1, Math.min(6, +m.plazas || 1)), cerrada: false, creada: Date.now() });
     c.sala = codigo; c.rol = 'anfitrion';
     return json(c, { t: 'sala', codigo });
   }
@@ -92,26 +93,29 @@ function mensaje(c, txt) {
     const codigo = String(m.codigo || '').toUpperCase().trim();
     const s = salas.get(codigo);
     if (!s) return json(c, { t: 'error', texto: 'No existe ninguna sala con ese código.' });
-    if (s.invitado) return json(c, { t: 'error', texto: 'La sala ya está completa.' });
+    let plaza = 1; while (s.invitados.has(plaza)) plaza++;
+    if (s.cerrada || plaza > s.max) return json(c, { t: 'error', texto: 'La sala ya está completa.' });
     salir(c);
-    s.invitado = c; c.sala = codigo; c.rol = 'invitado';
-    json(c, { t: 'unido', codigo });
-    return json(s.anfitrion, { t: 'rival', conectado: true });
+    s.invitados.set(plaza, c); c.sala = codigo; c.rol = 'invitado'; c.plaza = plaza;
+    json(c, { t: 'unido', codigo, plaza });
+    return json(s.anfitrion, { t: 'rival', conectado: true, plaza });
   }
   if (m.t === 'salir') return salir(c);
-  // cualquier otro mensaje se reenvía tal cual al otro jugador de la sala
   const s = c.sala && salas.get(c.sala);
   if (!s) return;
-  const otro = c.rol === 'anfitrion' ? s.invitado : s.anfitrion;
-  if (otro) otro.enviar(txt);
+  if (c.rol === 'anfitrion') {
+    if (m.t === 'cerrarSala') { s.cerrada = true; return; }
+    if (m.t === 'plazas') { s.max = Math.max(1, Math.min(6, +m.n || 1)); return; }
+    for (const [p, o] of s.invitados) if (m.a == null || p === m.a) o.enviar(txt); // a un invitado (a: plaza) o a todos
+    return;
+  }
+  m.de = c.plaza; json(s.anfitrion, m); // de un invitado: al anfitrión, con su plaza
 }
 function salir(c) {
   const s = c.sala && salas.get(c.sala);
   if (s) {
-    const otro = c.rol === 'anfitrion' ? s.invitado : s.anfitrion;
-    json(otro, { t: 'rival', conectado: false });
-    if (c.rol === 'anfitrion') { salas.delete(c.sala); if (otro) { otro.sala = null; } }
-    else s.invitado = null;
+    if (c.rol === 'anfitrion') { for (const o of s.invitados.values()) { json(o, { t: 'rival', conectado: false, plaza: 0 }); o.sala = null; } salas.delete(c.sala); }
+    else { s.invitados.delete(c.plaza); json(s.anfitrion, { t: 'rival', conectado: false, plaza: c.plaza }); }
   }
   c.sala = null; c.rol = null;
 }
@@ -127,6 +131,6 @@ servidor.on('upgrade', (req, socket) => {
 // latidos para mantener viva la conexión y limpiar salas abandonadas
 setInterval(() => {
   for (const c of conexiones) { if (!c.vivo) { c.socket.destroy(); continue; } c.vivo = false; trama(c.socket, 9, Buffer.alloc(0)); }
-  for (const [k, s] of salas) if (!s.invitado && Date.now() - s.creada > 3 * 3600e3) salas.delete(k);
+  for (const [k, s] of salas) if (!s.invitados.size && Date.now() - s.creada > 3 * 3600e3) salas.delete(k);
 }, 25000);
 servidor.listen(PUERTO, () => console.log(`FANTASY ARMIES en http://localhost:${PUERTO}`));

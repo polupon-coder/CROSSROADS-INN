@@ -71,7 +71,9 @@ export class Salas extends DurableObject {
     return new Response(null, { status: 101, webSocket: cliente });
   }
   datos(ws) { return ws.deserializeAttachment() || {}; }
-  buscar(sala, rol) { return this.ctx.getWebSockets().find((w) => { const d = this.datos(w); return d.sala === sala && d.rol === rol; }); }
+  // una sala: un anfitrión y hasta 6 invitados, cada uno en su plaza (1…6)
+  anfitrion(sala) { return this.ctx.getWebSockets().find((w) => { const d = this.datos(w); return d.sala === sala && d.rol === 'anfitrion'; }); }
+  invitados(sala) { return this.ctx.getWebSockets().filter((w) => { const d = this.datos(w); return d.sala === sala && d.rol === 'invitado'; }); }
   json(ws, o) { if (ws) try { ws.send(JSON.stringify(o)); } catch (e) {} }
   nuevoCodigo() {
     const usados = new Set(this.ctx.getWebSockets().map((w) => this.datos(w).sala));
@@ -84,31 +86,40 @@ export class Salas extends DurableObject {
     if (m.t === 'crear') {
       this.salir(ws);
       const codigo = this.nuevoCodigo();
-      ws.serializeAttachment({ sala: codigo, rol: 'anfitrion' });
+      ws.serializeAttachment({ sala: codigo, rol: 'anfitrion', max: Math.max(1, Math.min(6, +m.plazas || 1)), cerrada: false });
       return this.json(ws, { t: 'sala', codigo });
     }
     if (m.t === 'unirse') {
       const codigo = String(m.codigo || '').toUpperCase().trim();
-      const anf = this.buscar(codigo, 'anfitrion');
+      const anf = this.anfitrion(codigo);
       if (!anf) return this.json(ws, { t: 'error', texto: 'No existe ninguna sala con ese código.' });
-      if (this.buscar(codigo, 'invitado')) return this.json(ws, { t: 'error', texto: 'La sala ya está completa.' });
+      const da = this.datos(anf), ocupadas = new Set(this.invitados(codigo).map((w) => this.datos(w).plaza));
+      let plaza = 1; while (ocupadas.has(plaza)) plaza++;
+      if (da.cerrada || plaza > (da.max || 1)) return this.json(ws, { t: 'error', texto: 'La sala ya está completa.' });
       this.salir(ws);
-      ws.serializeAttachment({ sala: codigo, rol: 'invitado' });
-      this.json(ws, { t: 'unido', codigo });
-      return this.json(anf, { t: 'rival', conectado: true });
+      ws.serializeAttachment({ sala: codigo, rol: 'invitado', plaza });
+      this.json(ws, { t: 'unido', codigo, plaza });
+      return this.json(anf, { t: 'rival', conectado: true, plaza });
     }
     if (m.t === 'salir') return this.salir(ws);
     const d = this.datos(ws);
     if (!d.sala) return;
-    const otro = this.buscar(d.sala, d.rol === 'anfitrion' ? 'invitado' : 'anfitrion');
-    if (otro) try { otro.send(txt); } catch (e) {}
+    if (d.rol === 'anfitrion') {
+      if (m.t === 'cerrarSala') { ws.serializeAttachment({ ...d, cerrada: true }); return; }
+      if (m.t === 'plazas') { ws.serializeAttachment({ ...d, max: Math.max(1, Math.min(6, +m.n || 1)) }); return; }
+      // a un invitado concreto (a: plaza) o a todos
+      for (const w of this.invitados(d.sala)) if (m.a == null || this.datos(w).plaza === m.a) try { w.send(txt); } catch (e) {}
+      return;
+    }
+    // de un invitado: al anfitrión, con su plaza
+    m.de = d.plaza;
+    this.json(this.anfitrion(d.sala), m);
   }
   salir(ws) {
     const d = this.datos(ws);
     if (d.sala) {
-      const otro = this.buscar(d.sala, d.rol === 'anfitrion' ? 'invitado' : 'anfitrion');
-      this.json(otro, { t: 'rival', conectado: false });
-      if (d.rol === 'anfitrion' && otro) otro.serializeAttachment({ sala: null, rol: null });
+      if (d.rol === 'anfitrion') for (const w of this.invitados(d.sala)) { this.json(w, { t: 'rival', conectado: false, plaza: 0 }); w.serializeAttachment({ sala: null, rol: null }); }
+      else this.json(this.anfitrion(d.sala), { t: 'rival', conectado: false, plaza: d.plaza });
     }
     try { ws.serializeAttachment({ sala: null, rol: null }); } catch (e) {}
   }

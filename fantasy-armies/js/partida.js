@@ -106,10 +106,20 @@ export class Partida {
     // un bot por cada ejército sin jugador humano
     const hum = this.mundo.humanos, n = this.mundo.equipos.length;
     this.ias = [];
-    if (tipo === 'ia' || n > 2) for (let e = 0; e < n; e++) if (!hum.includes(e)) this.ias.push(new IA(this, e, this.config.dificultad));
+    if (tipo !== 'invitado' && (tipo === 'ia' || n > 2)) for (let e = 0; e < n; e++) if (!hum.includes(e)) this.ias.push(new IA(this, e, this.config.dificultad));
     this.ia = this.ias[0] || null;
     if (this.ias.length) { this.mundo.fuerza = new Array(n).fill(1); for (const ia of this.ias) this.mundo.fuerza[ia.equipo] = ia.dif.fuerza ?? 1; }
     if (this.config.iaJugador) this.iaJugador = new IA(this, 0, this.config.dificultad);
+  }
+
+  // En línea: si un jugador se va, un bot se queda con su ejército
+  cederABot(e) {
+    const hum = this.mundo.humanos, i = hum.indexOf(e);
+    if (i < 0) return;
+    hum.splice(i, 1);
+    if (this.fase !== 'batalla' || this.ias.some(ia => ia.equipo === e)) return;
+    const ia = new IA(this, e, this.config.dificultad); this.ias.push(ia);
+    this.mundo.fuerza ||= new Array(this.mundo.equipos.length).fill(1); this.mundo.fuerza[e] = ia.dif.fuerza ?? 1;
   }
 
   // Avanza la simulación con pasos fijos. Devuelve los pasos dados.

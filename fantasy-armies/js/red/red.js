@@ -1,4 +1,5 @@
-// Conexión con el servidor de salas (WebSocket). El servidor solo reenvía mensajes entre los dos jugadores.
+// Conexión con el servidor de salas (WebSocket). El servidor solo reenvía mensajes: los del anfitrión a los
+// invitados (a todos o a uno, con «a: plaza») y los de cada invitado al anfitrión (con «de: plaza»).
 export function direccionServidor() {
   let guardada = '';
   try { guardada = localStorage.getItem('fa_servidor') || ''; } catch (e) {}
@@ -31,11 +32,11 @@ export class Red {
   }
   enviar(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
   get abierta() { return !!(this.ws && this.ws.readyState === 1); }
-  crearSala() { this.rol = 'anfitrion'; return new Promise(ok => { this.on('sala', m => { this.codigo = m.codigo; ok(m.codigo); }); this.enviar({ t: 'crear' }); }); }
+  crearSala(plazas = 6) { this.rol = 'anfitrion'; return new Promise(ok => { this.on('sala', m => { this.codigo = m.codigo; ok(m.codigo); }); this.enviar({ t: 'crear', plazas }); }); }
   unirse(codigo) {
     this.rol = 'invitado';
     return new Promise((ok, mal) => {
-      this.on('unido', m => { this.codigo = m.codigo; ok(m.codigo); });
+      this.on('unido', m => { this.codigo = m.codigo; this.plaza = m.plaza || 1; ok(m.codigo); });
       this.on('error', m => mal(new Error(m.texto)));
       this.enviar({ t: 'unirse', codigo });
     });

@@ -9,6 +9,7 @@ import { Mapa } from '../mapa.js';
 import { sonido, musica } from './audio.js';
 import { GEMAS, claseGema } from '../gemas.js';
 import { Red, direccionServidor, guardarServidor } from '../red/red.js';
+import { ejercitoRival } from '../ia/ejercitoIA.js';
 
 const ui = n => urlActivo(`ui/${n}.webp`);
 // vídeos de portada: solo la primera vez que se abre (fondo con los generales y título con transparencia, una sola pasada); después, imágenes fijas.
@@ -135,7 +136,7 @@ export class Menu {
   // ¿contra quién? (al crear partida)
   elegirTipo() {
     if (this.red) { this.red.cerrar(); this.red = null; }
-    const op = [['ia', 'Bots', 'Lucha contra un ejército dirigido por un bot.'], ['anfitrion', 'Jugador en línea', 'Comparte un código de sala con tu rival.']];
+    const op = [['ia', 'Bots', 'Lucha contra un ejército dirigido por un bot.'], ['anfitrion', 'Jugadores en línea', 'Comparte un código de sala con tus rivales.']];
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.inicioJuego(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, '¿Contra quién?'),
@@ -326,31 +327,71 @@ export class Menu {
       return null;
     }
   }
+  // sala del anfitrión: hasta 6 jugadores en línea (1 en el asalto) y bots para completar, todos contra todos
   async salaAnfitrion() {
     const caja = h('div', { class: 'caja-sala' }, h('p', {}, 'Conectando con el servidor…'));
-    this.pantalla(this.cabecera(3, 'Partida en línea', () => { this.red && this.red.cerrar(); this.red = null; this.componer(0, { conservar: true }); }), caja);
+    const salir = () => { this.red && this.red.cerrar(); this.red = null; this.componer(0, { conservar: true }); };
+    this.pantalla(this.cabecera(3, 'Partida en línea', salir), caja);
     const red = await this.conectar(caja); if (!red) return;
-    const codigo = await red.crearSala();
-    const M = MODOS.clase(this.cfg.modo);
-    const estado = h('p', { class: 'estado-sala' }, 'Esperando a que se una tu rival…');
-    caja.innerHTML = '';
-    caja.append(h('p', {}, 'Pásale este código a tu rival:'), h('div', { class: 'codigo-sala' }, codigo),
-      h('button', { class: 'btn btn-secundario', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(codigo); } }, 'Copiar código'),
-      h('p', { class: 'nota' }, `${M.nombre} · ${RAZA[this.cfg.razas[0]].nombre} · ${this.cfg.presupuesto} puntos`), estado);
+    const M = MODOS.clase(this.cfg.modo), maxInv = M.asalto ? 1 : 6;
+    const codigo = await red.crearSala(maxInv);
     const datos = await this.datosMapa(this.cfg.mapa);
-    red.on('rival', ({ conectado }) => {
-      if (conectado) { estado.textContent = tr('Tu rival se ha unido. Está eligiendo su ejército…'); sonido('bandera');
-        red.enviar({ t: 'propuesta', modo: this.cfg.modo, presupuesto: this.cfg.presupuesto, duracion: this.cfg.duracion, razaAnfitrion: this.cfg.razas[0], datosMapa: datos }); }
-      else estado.textContent = tr('Tu rival se ha ido. Esperando a otro jugador…');
-    });
-    red.on('composicion', m => {
-      const ej = (m.ejercito || []).filter(x => CATEGORIA[x.cat] && x.n > 0);
-      if (!RAZA[m.raza] || costeEjercito(ej) > this.cfg.presupuesto || !ej.length) return red.enviar({ t: 'rechazo', texto: 'Ejército no válido.' });
-      const cfg = { ...this.cfg, tipo: 'anfitrion', razas: [this.cfg.razas[0], m.raza], ejercitos: [this.cfg.ejercito, ej], datosMapa: datos, semilla: (Math.random() * 1e9) | 0 };
+    const jug = new Map(); // plaza → { raza, ejercito } (null mientras elige)
+    let bots = M.asalto ? 0 : Math.min(this.cfg.botsEnLinea || 0, maxInv);
+    const lista = h('div', { class: 'jugadores-sala' }), segBots = h('div', { class: 'segmentos bots-sala' });
+    const btn = h('button', { class: 'btn btn-principal', disabled: true, onclick: () => empezar() }, '¡A la batalla!');
+    const estado = h('p', { class: 'estado-sala' });
+    const pintar = () => {
+      const listos = [...jug.values()].filter(Boolean).length;
+      bots = Math.min(bots, maxInv - jug.size);
+      red.enviar({ t: 'plazas', n: Math.max(jug.size, maxInv - bots) });
+      lista.innerHTML = '';
+      lista.append(h('div', { class: 'jugador-sala' }, h('img', { src: ui(RAZA[this.cfg.razas[0]].estandarte) }), h('b', {}, tr('Tú')), h('span', {}, RAZA[this.cfg.razas[0]].nombre)));
+      for (const [p, j] of [...jug].sort((a, b) => a[0] - b[0])) lista.append(h('div', { class: 'jugador-sala' + (j ? '' : ' eligiendo') },
+        j ? h('img', { src: ui(RAZA[j.raza].estandarte) }) : h('span', { class: 'hueco' }), h('b', {}, tr('Jugador') + ' ' + (p + 1)), h('span', {}, j ? RAZA[j.raza].nombre : tr('Eligiendo…'))));
+      segBots.innerHTML = '';
+      if (!M.asalto) segBots.append(h('span', {}, 'Bots'), ...Array.from({ length: maxInv - jug.size + 1 }, (_, n) => h('button', { class: n === bots ? 'activo' : '', onclick: () => { bots = n; this.cfg.botsEnLinea = n; this.guardar(); sonido('elegir'); pintar(); } }, String(n))));
+      btn.disabled = !listos;
+      estado.textContent = jug.size ? '' : tr('Esperando jugadores…');
+    };
+    const empezar = () => {
+      const listos = [...jug].filter(([, j]) => j).sort((a, b) => a[0] - b[0]);
+      if (!listos.length) return;
+      const razas = [this.cfg.razas[0], ...listos.map(([, j]) => j.raza)], ejercitos = [this.cfg.ejercito, ...listos.map(([, j]) => j.ejercito)];
+      const dif = DIFICULTADES.find(d => d.id === this.cfg.dificultad) || DIFICULTADES[1], mapa = bots ? Mapa.desdeJSON(datos) : null;
+      for (let k = 0; k < bots; k++) {
+        const raza = (RAZAS.find(r => !razas.includes(r.id)) || RAZAS[(razas.length + k) % RAZAS.length]).id;
+        razas.push(raza);
+        ejercitos.push(ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza, dificultad: dif.id, mapa, presupuesto: Math.round(this.cfg.presupuesto * dif.presupuesto), rival: this.cfg.ejercito }).ejercito);
+      }
+      const plazas = Object.fromEntries(listos.map(([p], i) => [p, i + 1]));
+      const cfg = { ...this.cfg, tipo: 'anfitrion', razas, ejercitos, humanos: [0, ...listos.map((_, i) => i + 1)], plazas, datosMapa: datos, semilla: (Math.random() * 1e9) | 0 };
+      red.enviar({ t: 'cerrarSala' });
+      for (const [p, j] of jug) if (!j) red.enviar({ t: 'cancelada', a: p });
       red.off('rival'); red.off('composicion');
-      red.enviar({ t: 'inicio', cfg: { ...cfg, red: undefined } });
+      for (const [p, eq] of Object.entries(plazas)) red.enviar({ t: 'inicio', a: +p, cfg: { ...cfg, equipo: eq } });
       sonido('cuerno');
       this.alJugar({ ...cfg, red });
+    };
+    caja.innerHTML = '';
+    caja.classList.add('sala-varios');
+    caja.append(h('div', { class: 'fila-codigo' }, h('div', { class: 'codigo-sala' }, codigo),
+      h('button', { class: 'btn btn-secundario', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(codigo); } }, 'Copiar código')),
+      h('p', { class: 'nota' }, `${M.nombre} · ${datos.nombre || ''} · ${this.cfg.presupuesto} ${tr('puntos')}`), lista, segBots, estado, h('div', { class: 'botones' }, btn));
+    pintar();
+    red.on('rival', ({ conectado, plaza }) => {
+      if (conectado) {
+        jug.set(plaza, null); sonido('bandera');
+        red.enviar({ t: 'propuesta', a: plaza, modo: this.cfg.modo, presupuesto: this.cfg.presupuesto, duracion: this.cfg.duracion, razaAnfitrion: this.cfg.razas[0], datosMapa: datos });
+      } else jug.delete(plaza);
+      pintar();
+    });
+    red.on('composicion', m => {
+      if (!jug.has(m.de)) return;
+      const ej = (m.ejercito || []).filter(x => CATEGORIA[x.cat] && x.n > 0);
+      if (!RAZA[m.raza] || costeEjercito(ej) > this.cfg.presupuesto || !ej.length) return red.enviar({ t: 'rechazo', a: m.de, texto: 'Ejército no válido.' });
+      jug.set(m.de, { raza: m.raza, ejercito: ej }); sonido('raza_' + m.raza);
+      pintar();
     });
   }
   async unirse() {
@@ -369,9 +410,10 @@ export class Menu {
         this.propuesta = p;
         this.razaInvitado(p);
       });
-      red.on('inicio', m => { for (const t of ['propuesta', 'inicio', 'rechazo', 'rival', 'error', 'unido']) red.off(t); sonido('cuerno'); this.alJugar({ ...m.cfg, tipo: 'invitado', red }); });
+      red.on('inicio', m => { for (const t of ['propuesta', 'inicio', 'rechazo', 'rival', 'error', 'unido', 'cancelada']) red.off(t); sonido('cuerno'); this.alJugar({ ...m.cfg, tipo: 'invitado', red }); });
+      red.on('cancelada', () => { this.red && this.red.cerrar(); this.red = null; this.pantalla(this.cabecera(-1, 'Partida cancelada', () => this.elegirTipo()), h('p', {}, 'La batalla ha empezado sin ti.')); });
       red.on('rechazo', m => this.razaInvitado(this.propuesta, m.texto));
-      red.on('rival', ({ conectado }) => { if (!conectado) { this.red && this.red.cerrar(); this.red = null; this.pantalla(this.cabecera(-1, 'Partida cancelada', () => this.elegirTipo()), h('p', {}, 'El anfitrión ha cerrado la sala.')); } });
+      red.on('rival', ({ conectado, plaza }) => { if (!conectado && !plaza) { this.red && this.red.cerrar(); this.red = null; this.pantalla(this.cabecera(-1, 'Partida cancelada', () => this.elegirTipo()), h('p', {}, 'El anfitrión ha cerrado la sala.')); } });
     };
     campo.addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
     caja.append(h('p', {}, 'Escribe el código de sala que te ha dado tu rival:'), campo, error, h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: entrar }, 'Unirse')));
@@ -380,7 +422,7 @@ export class Menu {
   razaInvitado(p, aviso) {
     const M = MODOS.clase(p.modo);
     this.pantalla(this.cabecera(1, 'Elige tu ejército', () => this.elegirTipo()),
-      h('p', { class: 'nota' }, `Modo: ${M.nombre} · Escenario: ${p.datosMapa.nombre} · ${p.presupuesto} puntos · Tu rival lleva ${RAZA[p.razaAnfitrion].nombre}.`),
+      h('p', { class: 'nota' }, `Modo: ${M.nombre} · Escenario: ${p.datosMapa.nombre} · ${p.presupuesto} puntos · ${RAZA[p.razaAnfitrion].nombre}`),
       aviso ? h('p', { class: 'error' }, aviso) : null,
       h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
         onclick: () => {
