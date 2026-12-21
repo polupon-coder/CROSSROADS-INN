@@ -337,10 +337,6 @@ export class Mundo {
         if (d > alc * 0.92) {
           if (this.t - o.tRuta > 1.5) { o.ruta = buscarRuta(this.mapa, f.pos.x, f.pos.z, oc.x, oc.z); o.tRuta = this.t; }
           destino = o.ruta && o.ruta[0];
-        } else if (f.s.minAlc && d < f.s.minAlc) {
-          // demasiado cerca: retroceder
-          const dx = f.centro.x - oc.x, dz = f.centro.z - oc.z, l = Math.hypot(dx, dz) || 1;
-          destino = this.mapa.puntoLibre(f.centro.x + dx / l * 10, f.centro.z + dz / l * 10);
         } else { f.pos = { ...f.centro }; f.dirObjetivo = ang(oc.x - f.centro.x, oc.z - f.centro.z); }
       } else {
         if (d > 7 + obj.anchura() / 2) {
@@ -410,7 +406,14 @@ export class Mundo {
       if (m.atasco > 1.2 && !m.desvio) { const r = buscarRuta(this.mapa, m.x, m.z, slot.x, slot.z); m.desvio = r && r.length ? r : null; m.atasco = 0; }
       // atasco largo aun con camino: se recoloca poco a poco junto a su formación (caso raro, evita quedarse clavado)
       m.atascoTotal = (m.atasco > 0.6 ? (m.atascoTotal || 0) + dt : 0);
-      if (m.atascoTotal > 4) { const q = this.mapa.puntoLibre(slot.x, slot.z), ax = m.x + (q.x - m.x) * 0.08, az = m.z + (q.z - m.z) * 0.08; if (this.mapa.paso(m.x, m.z, ax, az)) { m.x = ax; m.z = az; } if (Math.hypot(q.x - m.x, q.z - m.z) < 1) { m.atascoTotal = 0; m.desvio = null; } }
+      if (m.atascoTotal > 4) {
+        const q = this.mapa.puntoLibre(slot.x, slot.z), ax = m.x + (q.x - m.x) * 0.08, az = m.z + (q.z - m.z) * 0.08;
+        if (this.mapa.paso(m.x, m.z, ax, az)) { m.x = ax; m.z = az; }
+        else if (!m.reruta) { m.desvio = null; m.reruta = true; const r = buscarRuta(this.mapa, m.x, m.z, slot.x, slot.z); m.desvio = r && r.length ? r : null; } // otro camino, una vez
+        // encajado detrás de una roca o un árbol sin salida: se reincorpora junto a su formación
+        if (m.atascoTotal > 7) { const c = f.centro, p2 = this.mapa.puntoEnRegion(q.x, q.z, this.mapa.regionDe(c.x, c.z)); m.x = p2.x; m.z = p2.z; m.px = m.x; m.pz = m.z; m.ux = m.x; m.uz = m.z; }
+        if (Math.hypot(q.x - m.x, q.z - m.z) < 1 || m.atascoTotal > 7) { m.atascoTotal = 0; m.desvio = null; m.reruta = false; m.atasco = 0; }
+      }
     } else { m.atasco = 0; m.desvio = null; m.atascoTotal = 0; }
     if (m.desvio) {
       const w = m.desvio[0]; tx = w.x; tz = w.z;
@@ -525,7 +528,9 @@ export class Mundo {
   // Puestos de la formación siempre en terreno transitable (si no, el soldado se quedaba clavado contra la roca)
   slotsAccesibles(f) {
     const sl = f.slots();
-    for (const k in sl) { const q = sl[k]; if (!this.mapa.transitable(q.x, q.z)) sl[k] = this.mapa.puntoLibre(q.x, q.z); }
+    // un puesto dentro de una roca o en un hueco cerrado entre obstáculos pasa al punto libre más cercano conectado con la formación
+    const M = this.mapa, ref = f.pos && M.transitable(f.pos.x, f.pos.z) ? f.pos : f.centro, reg = M.regionDe(ref.x, ref.z);
+    for (const k in sl) { const q = sl[k]; if (!M.transitable(q.x, q.z) || (reg >= 0 && M.regionDe(q.x, q.z) !== reg)) sl[k] = M.puntoEnRegion(q.x, q.z, reg); }
     return sl;
   }
 

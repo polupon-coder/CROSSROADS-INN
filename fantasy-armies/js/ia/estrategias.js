@@ -88,16 +88,7 @@ export class EstrategiaAniquilacion {
     const ia = this.ia;
     const radio = op.radio || (f.cat === 'caballeria' ? 40 : f.esDistancia ? f.s.alc + 8 : 24);
     const cerca = enem.filter(g => ia.dist(g.centro, f.centro) < radio + g.anchura() / 2);
-    // tiradores: retroceder si el cuerpo a cuerpo enemigo se acerca (dificultad alta)
-    if (f.esDistancia && ia.dif.flanqueo) {
-      const amenaza = enem.find(g => !g.esDistancia && ia.dist(g.centro, f.centro) < 11 && g.cat !== 'artilleria');
-      if (amenaza && !f.enCombate) {
-        const dx = f.centro.x - amenaza.centro.x, dz = f.centro.z - amenaza.centro.z, l = Math.hypot(dx, dz) || 1;
-        const p = ia.mundo.mapa.puntoLibre(f.centro.x + dx / l * 16, f.centro.z + dz / l * 16);
-        ia.mover(f, p.x, p.z, Math.atan2(-dx, -dz));
-        return;
-      }
-    }
+    // (ya no se retiran: los tiradores aguantan y, si les alcanzan, pelean cuerpo a cuerpo)
     if (cerca.length) {
       const g = ia.mejorObjetivo(f, cerca, op.extra);
       // caballería con flanqueo: rodear antes de cargar
@@ -162,19 +153,19 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
       else this.actuar(f, enem, dir, { extra });
     }
     if (!g || !g.viva) return;
-    // general: detrás de la línea, huye si le amenazan
-    const amenazas = enem.filter(x => ia.dist(x.centro, g.centro) < 20 && !x.esGeneral);
+    // general: detrás de la línea; si le alcanzan no huye, se defiende
+    const amenazas = enem.filter(x => ia.dist(x.centro, g.centro) < 12 && !x.esGeneral);
     let puesto;
     if (amenazas.length) {
-      const a = ia.centroide(amenazas), dx = g.centro.x - a.x, dz = g.centro.z - a.z, l = Math.hypot(dx, dz) || 1;
-      puesto = m.mapa.puntoLibre(g.centro.x + dx / l * 18, g.centro.z + dz / l * 18);
+      const a = amenazas.reduce((p, x) => ia.dist(x.centro, g.centro) < ia.dist(p.centro, g.centro) ? x : p);
+      if (!(g.orden && g.orden.tipo === 'atacar' && g.orden.objetivo === a)) ia.atacar(g, a);
     } else {
       const atras = resto.length ? 20 : 8;
       const ref = resto.length ? ia.centroide(resto) : yo;
       puesto = m.mapa.puntoLibre(ref.x - Math.sin(dir) * atras, ref.z - Math.cos(dir) * atras);
     }
     if (eg && egVisible && todos && ia.dif.experto && g.fraccion > 0.7 && ia.dist(eg.centro, g.centro) < 25) ia.atacar(g, eg);
-    else ia.mover(g, puesto.x, puesto.z, dir);
+    else if (puesto) ia.mover(g, puesto.x, puesto.z, dir);
     // habilidad: cuando hay tropas combatiendo cerca o el general sufre
     if (gs.listo(g)) {
       const aliados = tropas.filter(f => ia.dist(f.centro, g.centro) < g.habilidad.radio && f.enCombate).length;
