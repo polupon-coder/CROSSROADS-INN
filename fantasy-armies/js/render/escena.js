@@ -182,7 +182,7 @@ export class Escena {
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       for (const p of mod.partes) contrasteTropa(p.mat);
       const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
-      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov, cadera: mov ? alturaCadera(mod.partes) : 0 });
+      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
     this.prepararLOD();
     // anillos bajo cada soldado (color del equipo)
@@ -324,8 +324,8 @@ export class Escena {
         // ---- paso: la zancada avanza con la distancia recorrida (sin patinar); parado, se asienta en el pie más cercano
         const anda = Math.min(1, m.rapidez / 2);
         const cab = g.cat === 'caballeria', col = g.cat === 'colosos', alto = g.alto || 2;
-        // el coloso: la zancada sale del largo real de sus piernas y de cuánto las abre (sin deslizarse por el suelo)
-        const zancada = col && g.cadera ? 4 * g.cadera * Math.sin(AMP_PIERNA.colosos * Math.max(0.35, m.anima ?? anda)) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
+        // a pie: la zancada sale del largo real de las piernas y de cuánto las abre (sin deslizarse por el suelo)
+        const zancada = !cab && g.mov && g.mov.cadera ? 4 * g.mov.cadera * Math.sin(g.mov.amp * Math.max(0.35, m.anima ?? anda)) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
           : alto * (cab ? 1.7 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
         if (m.paso === undefined) { m.paso = (m.id * 2.39) % 6.283; m.angV = m.ang; m.rapV = 0; m.acel = 0; m.hpV = m.hp; m.tocado = 0; }
         if (m.rapidez > 0.05) m.paso += dt * m.rapidez / zancada * 6.283;
@@ -953,6 +953,10 @@ export function movimientoTropa(partes, mallas, H, n, cat, raza) {
   };
   const arma = { lanceros: 'lanza', arqueros: 'arco', arcanistas: 'baston', colosos: 'puno', general: 'mando' }[cat] || 'espada';
   const art = cat === 'artilleria' ? ART_PIEZAS[raza] : null;
+  for (const p of partes) if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map, raza); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
+  // giro de las piernas: lo bastante abierto para que el paso cubra lo que avanza la tropa (las piernas cortas abren más)
+  const cadera = art ? 0 : alturaCadera(partes);
+  const amp = cat === 'colosos' ? AMP_PIERNA.colosos : cadera ? Math.min(0.85, Math.max(0.5, Math.asin(Math.min(1, 0.8 * H / (4 * cadera))))) : 0.5;
   const glsl = `
 attribute vec2 aPieza; attribute vec4 aPiv; attribute vec4 aMov; attribute vec4 aAtq;
 mat3 pzRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
@@ -962,7 +966,7 @@ void pzPieza(out mat3 R, out vec3 T) {
   R = mat3(1.0); T = vec3(0.0);
   float idp = aPieza.x; if (idp < 0.5) return;
   float an = aMov.y, fa = aMov.x, sw = sin(fa) * an, al = aAtq.x, tj = aAtq.y, gu = aAtq.z, ang = 0.0;
-  if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * ${f(AMP_PIERNA[cat] || 0.5)}; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
+  if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * ${f(amp)}; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
   else if (idp < 3.5) { ${BR[arma].A} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
   else if (idp < 4.5) { ${BR[arma].E} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
   else if (idp < 8.5) { float ph = idp < 5.5 ? 0.0 : idp < 6.5 ? 0.6 : idp < 7.5 ? 3.1416 : 3.74; ang = -sin(fa + ph) * 0.6 * an; T.y = max(0.0, cos(fa + ph)) * an * ${h(0.03)}; R = pzRotX(ang); }
@@ -972,7 +976,6 @@ void pzPieza(out mat3 R, out vec3 T) {
   else { pzArt(idp, R, T); }
 }`;
   partes.forEach((p, i) => {
-    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map, raza); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
     p.geo.setAttribute('aMov', at); p.geo.setAttribute('aAtq', at2); mallas[i].geometry = p.geo;
     if (p.mat.userData.mov) return; p.mat.userData.mov = true; // material compartido entre partidas: se prepara una sola vez
     const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
@@ -987,10 +990,10 @@ void pzPieza(out mat3 R, out vec3 T) {
   transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.008)} * step(aPieza.x, 0.5);
 }`);
     };
-    mat.customProgramCacheKey = () => 'pz5' + arma + (art ? raza : '') + '|' + k0;
+    mat.customProgramCacheKey = () => 'pz6' + arma + f(amp) + (art ? raza : '') + '|' + k0;
     mat.needsUpdate = true;
   });
-  return { datos, at, atq, at2 };
+  return { datos, at, atq, at2, cadera, amp };
 }
 
 // Artillería pieza a pieza (cajas en piezas.js). Entradas: aMov = (distancia recorrida con el retroceso, cuánto
