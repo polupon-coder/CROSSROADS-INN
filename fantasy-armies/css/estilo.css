@@ -858,3 +858,5 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .fila-razas.compacta .tarjeta-raza .retrato-raza { height: 40px; width: auto; }
 .fila-razas.compacta .tarjeta-raza .retrato-raza.general { height: 64px; width: 51px; object-fit: cover; object-position: top; border-radius: 8px; }
 @media (max-height: 600px) { .fila-razas.compacta .tarjeta-raza .retrato-raza.general { height: 54px; width: 43px; } }
+/* varios rivales: una fila de tamaño normal por cada uno, una debajo de otra */
+.fila-razas + .fila-razas { margin-top: 12px; }

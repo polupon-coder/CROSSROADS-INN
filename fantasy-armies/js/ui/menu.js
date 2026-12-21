@@ -195,11 +195,11 @@ export class Menu {
     // en el asalto contra el bot puedes asaltar la fortaleza o defenderla
     const conBando = M.asalto && t === 'ia', defiendes = conBando && this.cfg.bando === 'defender';
     const filaAtacante = [h('h3', { class: 'subtitulo' }, defiendes ? 'Ejército atacante (bot)' : t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0)];
-    const filaRival = t === 'anfitrion' ? null : [h('h3', { class: 'subtitulo' }, defiendes ? 'Tu fortaleza' : M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : nRiv > 1 ? 'Ejércitos rivales (bots)' : 'Ejército rival (bot)'), fila(1, nRiv > 1)];
+    const filaRival = t === 'anfitrion' ? null : [h('h3', { class: 'subtitulo' }, defiendes ? 'Tu fortaleza' : M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : nRiv > 1 ? 'Ejércitos rivales (bots)' : 'Ejército rival (bot)'), fila(1)];
     if (varios) {
       filaRival.splice(1, 0, h('div', { class: 'segmentos segmentos-iguales num-rivales' }, ...[1, 2, 3, 4, 5, 6].map(n => h('button', { class: n === nRiv ? 'activo' : '',
         onclick: () => { this.cfg.rivales = n; this.guardar(); sonido('elegir'); this.elegirEjercitos(); } }, 'contra ' + n))));
-      for (let e = 2; e <= nRiv; e++) filaRival.push(fila(e, true));
+      for (let e = 2; e <= nRiv; e++) filaRival.push(fila(e));
     }
     this.pantalla(this.cabecera(1, 'Elige los ejércitos', () => conBando ? this.elegirBando() : this.elegirModo(), () => this.elegirEscenario()), h('div', { class: 'centrado' },
       ...(defiendes ? [...filaRival, ...filaAtacante] : [...filaAtacante, ...(filaRival || [])]),
