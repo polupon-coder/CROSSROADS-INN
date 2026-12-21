@@ -267,7 +267,7 @@ if (int(vTipo + 0.5) == 8) {
   vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lk = lavaK(lc, vMatiz);
   totalEmissiveRadiance += lavaColor(lc, lk) * (0.1 + 0.4 * lk * lk); // brilla más en el corazón; la costra apenas
 }
-if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.3, 0.07, 0.014) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan; attribute vec2 aCont; attribute float aTipoB;\nflat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan; vCont = aCont; vTipoB = aTipoB;');
@@ -287,10 +287,10 @@ vec3 lavaColor(vec2 c, float k) {
   vec3 col = k < 0.5 ? mix(vec3(0.26, 0.065, 0.03), vec3(0.6, 0.17, 0.035), k * 2.0) : mix(vec3(0.6, 0.17, 0.035), vec3(0.86, 0.36, 0.05), k * 2.0 - 1.0);
   return col * (0.93 + 0.14 * azarC(c, 2.3));
 }
-// brasas del terreno dañino volcánico: oscuras, y solo algunos triángulos se encienden a ratos
+// brasas del terreno dañino volcánico: rescoldo suave en todos los triángulos, cada uno con su intensidad, que late despacio
 float brasa(vec2 c) {
-  float h = azarC(c, 3.1), h2 = azarC(c, 7.7);
-  return step(0.55, h2) * smoothstep(0.75, 0.95, sin(uViento * (0.18 + h * 0.35) + h * 40.0));
+  float h = azarC(c, 3.1), h2 = azarC(c, 7.7), on = 0.5 + 0.5 * sin(uViento * (0.18 + h * 0.35) + h * 40.0);
+  return (0.15 + 0.85 * h2 * h2) * (0.3 + 0.7 * on * on);
 }
 // mezcla a tres escalas con un peso que varía por el terreno: rompe la repetición
 vec3 muestra(sampler2D t, vec2 p) {
@@ -385,7 +385,7 @@ if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0
 if (t == 8) { vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lt = dot(cs, vec3(0.5, 0.35, 0.15)); diffuseColor.rgb = lavaColor(lc, lavaK(lc, vMatiz)) * mix(1.0, clamp(lt * 2.2, 0.75, 1.2), 0.35); } // matices suaves de la textura
 // terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
 if (vDan > 0.1) {
-  vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.12, 0.03, 0.015) * (0.7 + 0.8 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);
+  vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.15, 0.045, 0.022) * (0.85 + 0.3 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);
   diffuseColor.rgb = mix(diffuseColor.rgb, dc * (0.55 + 0.6 * vDan), 0.82);
 }
 // complejidad a media escala (visible a cualquier distancia): mosaico de triángulos de unos 6 m y 2,5 m con matices propios,
