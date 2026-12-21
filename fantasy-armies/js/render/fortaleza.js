@@ -4,6 +4,50 @@
 import * as THREE from 'three';
 import { Casa } from '../casas.js';
 import { rellenoDe, angFuera } from '../fortaleza.js';
+import { urlActivo } from '../activos.js';
+
+// ---------- emblema de cada raza (recortado de su bandera) para los paños de la fortaleza ----------
+// [x, y, ancho, alto] del emblema en ui/bandera_<raza>.webp y color del paño, que se vuelve transparente
+const EMBLEMA = { humanos: [157, 49, 78, 76, [30, 50, 123]], elfos: [125, 45, 114, 122, [91, 33, 87]], enanos: [122, 50, 161, 92, [38, 42, 47]], orcos: [138, 46, 127, 114, [114, 33, 23]],
+  gnomos: [147, 51, 96, 96, [8, 119, 108]], bestiales: [119, 43, 160, 126, [170, 65, 17]], silvanos: [156, 42, 89, 129, [74, 72, 23]] };
+const cacheLogo = new Map();
+export function logoRaza(raza) {
+  if (!EMBLEMA[raza]) return null;
+  if (cacheLogo.has(raza)) return cacheLogo.get(raza);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const L = { canvas: cv, tex, mat: new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }) };
+  L.listo = new Promise(ok => {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => {
+      const [sx, sy, sw, sh, f] = EMBLEMA[raza], k = 120 / Math.max(sw, sh), w = sw * k, h = sh * k, x = cv.getContext('2d', { willReadFrequently: true });
+      x.drawImage(im, sx, sy, sw, sh, (128 - w) / 2, (128 - h) / 2, w, h);
+      try { const d = x.getImageData(0, 0, 128, 128), q = d.data; for (let i = 0; i < q.length; i += 4) q[i + 3] *= Math.min(1, Math.max(0, (Math.hypot(q[i] - f[0], q[i + 1] - f[1], q[i + 2] - f[2]) - 60) / 50)); x.putImageData(d, 0, 0); } catch (e) { /* sin acceso a los píxeles: emblema con su fondo */ }
+      tex.needsUpdate = true; ok(L);
+    };
+    im.onerror = () => ok(L); im.src = urlActivo(`ui/bandera_${raza}.webp`);
+  });
+  cacheLogo.set(raza, L); return L;
+}
+let logoActual = null; // emblema de la fortaleza que se está construyendo
+// paño de tela con el emblema por las dos caras (k: tamaño respecto al lado corto; dy: desplazamiento vertical)
+function conLogo(c, w, h, d, x, y, z, rgb, op = {}, k = 0.78, dy = 0) {
+  c.caja(w, h, d, x, y, z, rgb, op);
+  (c.logos ||= []).push({ s: Math.min(w, h) * k, d, x, y: y + dy, z, rx: op.rx || 0, ry: op.ry || 0, rz: op.rz || 0 });
+}
+function mallaLogos(logos) {
+  const pos = [], uv = [], nor = [], v = new THREE.Vector3(), n = new THREE.Vector3(), m = new THREE.Matrix4();
+  for (const l of logos) {
+    m.makeRotationFromEuler(new THREE.Euler(l.rx, l.ry, l.rz, 'YXZ'));
+    for (const sd of [1, -1]) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
+      v.set(sd * a * l.s / 2, b * l.s / 2, sd * (l.d / 2 + 0.015)).applyMatrix4(m); pos.push(v.x + l.x, v.y + l.y, v.z + l.z);
+      n.set(0, 0, sd).applyMatrix4(m); nor.push(n.x, n.y, n.z); uv.push((a + 1) / 2, (b + 1) / 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return new THREE.Mesh(g, logoActual.mat);
+}
 
 const PI = Math.PI, TAU = PI * 2;
 const MAD = [0.3, 0.18, 0.1], MAD_C = [0.44, 0.29, 0.16], HIERRO = [0.2, 0.2, 0.22], HUECO = [0.05, 0.045, 0.04], HUESO = [0.86, 0.8, 0.66];
@@ -126,7 +170,7 @@ function almenasCuadradas(c, x, z, R, y, E, alto) {
 }
 function bandera(c, x, y, z, E) {
   c.caja(0.1, 2.2, 0.1, x, y + 1.1, z, MAD);
-  c.caja(1.3, 0.8, 0.05, x + 0.68, y + 1.75, z, E.bandera, { varia: 0.08 });
+  conLogo(c, 1.3, 0.8, 0.05, x + 0.68, y + 1.75, z, E.bandera, { varia: 0.08 });
 }
 
 // Arco de la puerta (sin las hojas): pilares, dintel y, en la principal, el cuerpo alto entre las dos torres.
@@ -145,7 +189,7 @@ function arco(c, A, H, G, E, principal) {
   if (principal) { // cuerpo de la puerta entre las torres, con almenas
     c.caja(A + 1.2, H + 1 - hp - A * 0.27, G, 0, (H + 1 + hp + A * 0.27) / 2, 0, E.piedra, { tor: 0.05, varia: 0.12 });
     for (let u = -A / 2; u <= A / 2; u += 1.7) c.caja(0.95, 1.05, 0.55, u, H + 1.5, G / 2 - 0.12, E.piedra, { tor: 0.05 });
-    c.caja(A * 0.5, 0.6, 0.3, 0, hp + A * 0.3 + 0.9, G / 2 + 0.05, E.bandera, { varia: 0.05 }); // escudo de armas
+    conLogo(c, A * 0.5, 0.6, 0.3, 0, hp + A * 0.3 + 0.9, G / 2 + 0.05, E.bandera, { varia: 0.05 }, 0.95); // escudo de armas
   } else {
     c.caja(A + 1.8, 1.0, G + 0.2, 0, hp + A * 0.3 + 0.6, 0, E.piedra, { tor: 0.05 });
   }
@@ -241,7 +285,7 @@ function torreon(c, W, D, H, E) {
   for (let k = 0; k < 4; k++) c.caja(6.4 - k * 0.6, 0.48, 1.4, 0, 0.24 + k * 0.48, zf + 1.1 + (3 - k) * 0.9 + 0.3, E.piedraO, { tor: 0.03 });
   for (const s of [-1, 1]) {
     c.prisma(6, 0.45, 0.3, 1.6, s * 3.4, 0.8, zf + 3.6, E.piedraO); c.prisma(6, 0.6, 0.35, 0.5, s * 3.4, 1.8, zf + 3.6, HIERRO); c.bola(0.45, s * 3.4, 2.3, zf + 3.6, [1, 0.6, 0.2], { sy: 1.4 }); // braseros
-    c.caja(1.4, 5.2, 0.1, s * 3.6, y0 + hc * 0.55, zf + 0.95, E.bandera, { varia: 0.06 }); c.caja(1.6, 0.18, 0.18, s * 3.6, y0 + hc * 0.55 + 2.65, zf + 0.98, E.remate || MAD); // estandartes
+    conLogo(c, 1.4, 5.2, 0.1, s * 3.6, y0 + hc * 0.55, zf + 0.95, E.bandera, { varia: 0.06 }, 0.78, 1.95); c.caja(1.6, 0.18, 0.18, s * 3.6, y0 + hc * 0.55 + 2.65, zf + 0.98, E.remate || MAD); // estandartes
     c.prisma(3, 0.8, 0.8, 0.1, s * 3.6, y0 + hc * 0.55 - 2.6, zf + 0.95, E.bandera, { rx: PI / 2, rz: PI / 2 });
     c.bola(0.35, s * 3.6, y0 + hc * 0.55 + 0.9, zf + 1.02, E.remate || HUESO, { sz: 0.4 });
   }
@@ -267,7 +311,7 @@ function torreon(c, W, D, H, E) {
   for (let u = -w2 / 2; u <= w2 / 2 + 0.01; u += 1.4) for (const s of [-1, 1]) c.caja(0.8, 0.9, 0.4, u, yb + h2 + 0.95, -D * 0.08 + s * (d2 / 2 + 0.25), E.piedra);
   for (let u = -d2 / 2 + 1.4; u < d2 / 2 - 0.2; u += 1.4) for (const s of [-1, 1]) c.caja(0.4, 0.9, 0.8, s * (w2 / 2 + 0.25), yb + h2 + 0.95, -D * 0.08 + u, E.piedra);
   const yt = yb + h2 + 0.5;
-  if (E.forma === 'cono' || E.forma === 'aguja') { const alto = E.forma === 'aguja' ? 10 : 6.5; c.prisma(4, 0.05, Math.min(w2, d2) * 0.75, alto, 0, yt + alto / 2, -D * 0.08, E.techo, { ry: PI / 4, tor: 0.05, varia: 0.18 }); if (E.remate) c.bola(0.4, 0, yt + alto + 0.1, -D * 0.08, E.remate); bandera(c, 0, yt + alto - 0.2, -D * 0.08, E); c.caja(2.4, 1.3, 0.06, 1.25, yt + alto + 1.5, -D * 0.08, E.bandera, { varia: 0.08 }); }
+  if (E.forma === 'cono' || E.forma === 'aguja') { const alto = E.forma === 'aguja' ? 10 : 6.5; c.prisma(4, 0.05, Math.min(w2, d2) * 0.75, alto, 0, yt + alto / 2, -D * 0.08, E.techo, { ry: PI / 4, tor: 0.05, varia: 0.18 }); if (E.remate) c.bola(0.4, 0, yt + alto + 0.1, -D * 0.08, E.remate); bandera(c, 0, yt + alto - 0.2, -D * 0.08, E); conLogo(c, 2.4, 1.3, 0.06, 1.25, yt + alto + 1.5, -D * 0.08, E.bandera, { varia: 0.08 }); }
   else if (E.forma === 'cupula') { const R = Math.min(w2, d2) * 0.5; c.prisma(10, R, R, 1.2, 0, yt + 0.6, -D * 0.08, E.piedra); c.bola(R + 0.1, 0, yt + 1.2, -D * 0.08, E.techo, { det: 1, sy: 0.85 }); c.prisma(6, 0.1, 0.35, 2.6, 0, yt + R * 0.85 + 2.4, -D * 0.08, E.remate); c.aro(0.6, 0.1, 0, yt + R * 0.85 + 2.2, -D * 0.08, E.remate, { n: 8 }); bandera(c, 0, yt + R * 0.85 + 2.6, -D * 0.08, E); }
   else { c.prisma(8, 1.6, 2.0, 1.4, 0, yt + 0.7, -D * 0.08, E.remate); c.bola(1.3, 0, yt + 1.9, -D * 0.08, [1, 0.5, 0.12], { sy: 0.9 }); c.bola(0.7, 0, yt + 2.7, -D * 0.08, [1, 0.8, 0.35]); for (const s of [-1, 1]) bandera(c, s * (w2 / 2 - 0.4), yt, -D * 0.08 + d2 / 2 - 0.4, E); } // forja-faro enana
 }
@@ -307,7 +351,7 @@ function torreonEmpalizada(c, W, D, H, E) {
   c.bola(0.65, 0, y0 + 5.4, zf + 0.6, HUESO, { sy: 0.9 }); c.caja(0.5, 0.18, 0.1, 0, y0 + 5.35, zf + 1.2, HUECO);
   for (let k = 0; k < 3; k++) c.caja(5.6 - k * 0.8, 0.5, 1.2, 0, 2.45 + k * 0.5 - 1.5 + 1.5, zf + 1.6 - k * 0.6 + 0.6, MAD_C, { tor: 0.05 });
   // pieles y estandartes colgados
-  for (const s of [-1, 1]) for (const u of [W * 0.32]) { c.caja(1.6, 3.4, 0.08, s * u, y0 + hc * 0.55, zf + 0.15, s > 0 ? E.bandera : tono(E.techo, 1.3), { varia: 0.1 }); c.caja(1.9, 0.18, 0.18, s * u, y0 + hc * 0.55 + 1.75, zf + 0.2, MAD); }
+  for (const s of [-1, 1]) for (const u of [W * 0.32]) { conLogo(c, 1.6, 3.4, 0.08, s * u, y0 + hc * 0.55, zf + 0.15, s > 0 ? E.bandera : tono(E.techo, 1.3), { varia: 0.1 }, 0.72, 0.6); c.caja(1.9, 0.18, 0.18, s * u, y0 + hc * 0.55 + 1.75, zf + 0.2, MAD); }
   // torres de troncos en las esquinas, unidas al adarve
   const Rt = 2.0, Ht = H + 3.2;
   for (const [x, z] of [[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]]) {
@@ -326,7 +370,7 @@ function torreonEmpalizada(c, W, D, H, E) {
   for (let u = -2.1; u <= 2.1; u += 0.6) for (const s of [-1, 1]) { c.prisma(5, 0.02, 0.15, 1.3, u, yb + ha + 0.8, s * 2.2, tono(E.madera, 1.05)); c.prisma(5, 0.02, 0.15, 1.3, s * 2.2, yb + ha + 0.8, u, tono(E.madera, 1.05)); }
   if (orco) { c.prisma(4, 0.05, 3.4, 3, 0, yb + ha + 2.6, 0, E.techo, { ry: PI / 4, tor: 0.08, varia: 0.2 }); for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + PI / 4; c.prisma(5, 0.02, 0.16, 2.2, Math.cos(a) * 2.6, yb + ha + 2.2, Math.sin(a) * 2.6, HUESO, { rz: Math.cos(a) * 1.1, rx: -Math.sin(a) * 1.1 }); } c.bola(0.6, 0, yb + ha + 4.4, 0, HUESO); }
   else { c.prisma(6, 0.1, 3.2, 4.2, 0, yb + ha + 2.6, 0, E.techo, { tor: 0.1, varia: 0.25 }); for (const s of [-1, 1]) c.prisma(5, 0.03, 0.25, 2.6, s * 0.7, yb + ha + 5.2, 0, HUESO, { rz: -s * 0.7 }); }
-  c.caja(0.14, 4.4, 0.14, 0, yb + ha + 4.6 + 1.2, 0, MAD); c.caja(2.8, 1.6, 0.06, 1.45, yb + ha + 6.6 + 1.2, 0, E.bandera, { varia: 0.08 });
+  c.caja(0.14, 4.4, 0.14, 0, yb + ha + 4.6 + 1.2, 0, MAD); conLogo(c, 2.8, 1.6, 0.06, 1.45, yb + ha + 6.6 + 1.2, 0, E.bandera, { varia: 0.08 });
 }
 // Hojas largas en corona (se cierran hacia arriba en punta, como los tejados de las moradas silvanas)
 function coronaHojas(c, E, x, y, z, R, alto, n) {
@@ -407,7 +451,9 @@ function escombros(c, L, G, E, relleno = 0, alto = 1.8) {
 
 function malla(c, sombra = true) {
   const [p] = c.partes(); const m = new THREE.Mesh(p.geo, p.mat);
-  m.castShadow = sombra; m.receiveShadow = true; return m;
+  m.castShadow = sombra; m.receiveShadow = true;
+  if (c.logos && logoActual) m.add(mallaLogos(c.logos)); // emblemas sobre los paños
+  return m;
 }
 
 // ---------- la vista de la fortaleza en la batalla ----------
@@ -415,6 +461,7 @@ export class VistaFortaleza {
   constructor(escena, mundo) {
     this.E = escena; this.mundo = mundo; this.F = mundo.mapa.fortaleza;
     const F = this.F, E = this.est = ESTILO[F.raza] || ESTILO.humanos, T = escena.terreno;
+    logoActual = logoRaza(ESTILO[F.raza] ? F.raza : 'humanos');
     this.grupo = new THREE.Group(); escena.escena.add(this.grupo);
     const suelo = (x, z) => (T.alturaDibujo ? T.alturaDibujo(x, z, 0) : mundo.mapa.altura(x, z)) - 0.25;
     let sem = 900;
@@ -516,7 +563,7 @@ function torreMunon(c, R, E) {
 
 // Pieza suelta para la miniatura del icono del modo (torre con su lienzo de muralla)
 export function maquetaFortaleza(raza = 'humanos') {
-  const E = ESTILO[raza], g = new THREE.Group();
+  const E = ESTILO[raza], g = new THREE.Group(); logoActual = logoRaza(raza);
   const a = new Casa(5); pano(a, 12, 7, 3, E); const m1 = malla(a); m1.position.set(-7, 0, 0); g.add(m1);
   const b = new Casa(6); torre(b, 3.3, 10.5, E); g.add(malla(b));
   const c = new Casa(7); pano(c, 12, 7, 3, E); const m2 = malla(c); m2.position.set(7, 0, 0); g.add(m2);

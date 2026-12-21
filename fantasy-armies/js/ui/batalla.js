@@ -13,7 +13,7 @@ import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, march
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
-import { VistaFortaleza } from '../render/fortaleza.js';
+import { VistaFortaleza, logoRaza } from '../render/fortaleza.js';
 import { distEstructura } from '../fortaleza.js';
 import { TIEMPO_TOMA } from '../modos/sistemasFortaleza.js';
 import { GEMA, GEMAS, usarGema, claseGema, motivoGemaInutil } from '../gemas.js';
@@ -1643,6 +1643,7 @@ export class Batalla {
       x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(0, 52, 128, 28);
       x.strokeStyle = '#ffd36a'; x.lineWidth = 6; x.strokeRect(3, 3, 122, 74);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      logoRaza(r.id)?.listo.then(L => { x.drawImage(L.canvas, 36, 12, 56, 56); tex.needsUpdate = true; }); // emblema de la raza
       const geo = new THREE.PlaneGeometry(3, 1.9, 10, 2); geo.translate(1.5 + 0.12, -0.95, 0);
       const me = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
       me.userData.x0 = Float32Array.from(geo.attributes.position.array); g.add(me); return me;
