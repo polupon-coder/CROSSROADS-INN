@@ -7,11 +7,14 @@ import { modeloDe, alturaModelo, RAZA, EQUIPO_GOBLINS, COLORES_EQUIPO } from '..
 import { animarMallas, angulos } from './animacion.js';
 import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 import { analizarPiezas, ART_PIEZAS } from './piezas.js';
+import { listoLOD, geometriaLigera } from './lod.js';
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
 const _frustum = new THREE.Frustum(), _mProy = new THREE.Matrix4(), _esfera = new THREE.Sphere(); // recorte de tropas fuera de la vista
 const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
+// tropas ligeras: por debajo de esta altura en pantalla (píxeles reales) se dibujan con ~¼ de los triángulos
+const LOD_FRACCION = 0.25, LOD_PX = 56;
 const EJE_Z = new THREE.Vector3(0, 0, 1), tmpQ2 = new THREE.Quaternion(), tmpE2 = new THREE.Vector3(), tmpEu = new THREE.Euler();
 
 // Polígono facetado dibujado en un lienzo: abanico de triángulos con alfas escalonados (aspecto low-poly)
@@ -91,6 +94,10 @@ export class Escena {
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 400 });
     sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6;
     r.shadowMap.autoUpdate = false; // el mapa de sombras se redibuja en cuadros alternos (ver render)
+    { // en el mapa de sombras las tropas van siempre en versión ligera: su resolución no da para más detalle
+      const SM = r.shadowMap, pase = SM.render.bind(SM);
+      SM.render = (...a) => { if (!SM.needsUpdate) return pase(...a); this.lodSombra(true); pase(...a); this.lodSombra(false); };
+    }
     e.add(sol); e.add(sol.target);
     // luz ambiental para las tropas (como en el visor de Tripo): cielo claro, horizonte cálido y suelo oscuro
     {
@@ -150,7 +157,7 @@ export class Escena {
       const mallas = mod.partes.map(p => {
         if (this.entornoTropas && !p.mat.envMap) { p.mat.envMap = this.entornoTropas; p.mat.envMapIntensity = 0.55 * (this.envK ?? 1); p.mat.roughness = 0.7; p.mat.needsUpdate = true; }
         const im = new THREE.InstancedMesh(p.geo, p.mat, g.soldados.length);
-        im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false;
+        im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; // reciben la sombra de árboles, casas y de otras tropas
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.grupoUnidades.add(im);
         return im;
@@ -161,6 +168,7 @@ export class Escena {
       const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
+    this.prepararLOD();
     // anillos bajo cada soldado (color del equipo)
     const total = mundo.formaciones.reduce((s, f) => s + f.miembros.length, 0);
     const anillo = new THREE.RingGeometry(0.72, 1, 24); anillo.rotateX(-Math.PI / 2);
@@ -198,6 +206,20 @@ export class Escena {
     const { w, h } = this.tamLienzo;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara); return r.ray;
   }
+  // versiones ligeras de cada tropa, a ratos cortos para no frenar el arranque
+  async prepararLOD() {
+    if (!(await listoLOD)) return;
+    let t0 = performance.now();
+    for (const g of this.tropas) for (const im of g.mallas) {
+      if (performance.now() - t0 > 6) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+      const lig = geometriaLigera(im.geometry, LOD_FRACCION); if (!lig) continue;
+      im.userData.geoCompleta = im.userData.geoVista = im.geometry; im.userData.geoLigera = lig;
+    }
+    this.lodListo = true;
+  }
+  lodSombra(ligera) {
+    for (const g of this.tropas || []) for (const im of g.mallas) { const u = im.userData; if (u.geoLigera) im.geometry = ligera ? u.geoLigera : u.geoVista; }
+  }
   rayoTerreno(px, py) {
     const { w, h } = this.tamLienzo;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara);
@@ -221,6 +243,7 @@ export class Escena {
     // recorte por grupo: un grupo sin ningún soldado cerca de la vista (ni su sombra) no se dibuja; con margen amplio, la imagen no cambia
     this.camara.updateMatrixWorld(); _frustum.setFromProjectionMatrix(_mProy.multiplyMatrices(this.camara.projectionMatrix, this.camara.matrixWorldInverse));
     let reaparece = false;
+    const altoPx = this.tamLienzo.h * this.renderer.getPixelRatio(), tanFov = 2 * Math.tan(this.camara.fov * Math.PI / 360);
     for (const g of this.tropas) {
       let k = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       const caja = () => { if (tmpP.x < x0) x0 = tmpP.x; if (tmpP.x > x1) x1 = tmpP.x; if (tmpP.y < y0) y0 = tmpP.y; if (tmpP.y > y1) y1 = tmpP.y; if (tmpP.z < z0) z0 = tmpP.z; if (tmpP.z > z1) z1 = tmpP.z; };
@@ -330,7 +353,15 @@ export class Escena {
         ia++; k++;
       }
       let ver = x0 <= x1;
-      if (ver) { _esfera.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); _esfera.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + (g.alto || 2) * 2 + 30; ver = _frustum.intersectsSphere(_esfera); }
+      let lejos = false;
+      if (ver) {
+        const rad = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2;
+        _esfera.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); _esfera.radius = rad + (g.alto || 2) * 2 + 30; ver = _frustum.intersectsSphere(_esfera);
+        // altura en pantalla del soldado más cercano posible del grupo
+        const d = Math.max(1, _esfera.center.distanceTo(this.camara.position) - rad);
+        lejos = (g.alto || 2) * altoPx / (d * tanFov) < LOD_PX;
+      }
+      for (const im of g.mallas) { const u = im.userData; if (u.geoLigera) im.geometry = u.geoVista = lejos ? u.geoLigera : u.geoCompleta; }
       for (const im of g.mallas) { if (ver && !im.visible) reaparece = true; im.visible = ver; }
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
       if (g.animada) g.animada.at.needsUpdate = true;
@@ -812,7 +843,7 @@ function contrasteTropa(mat) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.16; reflectedLight.indirectDiffuse *= 0.8; reflectedLight.indirectSpecular *= 0.5;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.4; reflectedLight.indirectDiffuse *= 0.58; reflectedLight.indirectSpecular *= 0.5;')
       .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.08 + 0.18, 0.0) * 1.04;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
