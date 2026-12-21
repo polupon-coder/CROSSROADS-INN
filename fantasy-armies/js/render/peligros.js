@@ -68,9 +68,9 @@ export class PeligrosVisual {
     const M = this.M, y = M.alturaPaso(p.x, p.z), o = { ...p, y, tipo };
     if (tipo === 'geiser') {
       const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
-      g.add(discoSuelo(M, 0 + p.x, p.z, 3.4, 0.06, lambert(0x2a1712, { polygonOffset: true, polygonOffsetFactor: -2 }), 0.2, 16, 3, 0.25));
+      g.add(discoSuelo(M, 0 + p.x, p.z, 3.4, 0.06, lambert(0x2a1712, { transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.2, 16, 3, 0.25));
       g.children[0].position.set(0, 0, 0);
-      const brillo = discoSuelo(M, p.x, p.z, 1.7, 0.16, new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }), 0.25, 12, 2);
+      const brillo = discoSuelo(M, p.x, p.z, 1.7, 0.16, new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }), 0.25, 12, 2);
       brillo.position.set(0, 0, 0); brillo.renderOrder = 4; g.add(brillo);
       // columna de lava (conos abiertos que crecen al reventar)
       const cono = (r, c, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, 1, 7, 3, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.y = y; m.visible = false; m.renderOrder = 6; g.add(m); return m; };
@@ -82,7 +82,7 @@ export class PeligrosVisual {
       }
       facetar(g); this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
     } else if (tipo === 'ent') {
-      o.g = facetar(this.ent(p)); this.S.add(o.g);
+      o.g = facetar(this.ent(p), 0.55); this.S.add(o.g);
     } else if (tipo === 'hielo') {
       const r = HIELO.radio;
       o.hielo = discoSuelo(M, p.x, p.z, r, 0.09, lambert(0xc6e4ef, { transparent: true, opacity: 0.62, emissive: 0x061620, polygonOffset: true, polygonOffsetFactor: -2 }), 0.18, 11, 3, 0.35);
@@ -90,7 +90,8 @@ export class PeligrosVisual {
       // para romperse en pedazos: cada triángulo gira y se hunde por su cuenta
       { const P = o.hielo.geometry.attributes.position; o.base = Float32Array.from(P.array); o.piezas = [];
         for (let i = 0; i < P.count; i += 3) { const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, cz = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3;
-          o.piezas.push({ c: new THREE.Vector3(cx, cy, cz), eje: new THREE.Vector3(azar(-1, 1), 0, azar(-1, 1)).normalize(), giro: azar(0.5, 1.4) * (Math.random() < 0.5 ? -1 : 1), baja: azar(0.6, 1.6), ret: Math.random() * 0.35 }); }
+          const flota = Math.random() < 0.4; // unas flotan (algunas de canto, hacia arriba) y el resto se hunde
+          o.piezas.push({ c: new THREE.Vector3(cx, cy, cz), eje: new THREE.Vector3(azar(-1, 1), 0, azar(-1, 1)).normalize(), giro: azar(0.5, 1.4) * (Math.random() < 0.5 ? -1 : 1), baja: azar(0.6, 1.6), ret: Math.random() * 0.35, flota, inc: flota ? (Math.random() < 0.5 ? azar(0.55, 0.95) : azar(0.12, 0.3)) : 0, ph: Math.random() * 6.28 }); }
         o.hielo.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage); }
       o.agua.visible = false;
       o.borde = this.E.mallaFx('anillo', 0x3f7f9f, 0, true); o.borde.position.set(p.x, y + 0.2, p.z); o.borde.scale.setScalar(r * 1.02);
@@ -103,10 +104,11 @@ export class PeligrosVisual {
         m.renderOrder = 3; m.visible = false; this.S.add(m); return m;
       });
       // trozos de hielo que flotan cuando se rompe
-      o.trozos = Array.from({ length: 6 }, () => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.25, 3 + Math.floor(Math.random() * 3)), lambert(0xd8eef6, { transparent: true, opacity: 0.9 }));
-        facetar(m, 0.8); const a = Math.random() * 6.28, d = r * azar(0.2, 0.75); m.position.set(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); m.scale.set(azar(0.6, 1.3), 1, azar(0.5, 1.1)); m.rotation.y = Math.random() * 6.28; m.visible = false; this.S.add(m);
-        return { m, ph: Math.random() * 6.28 };
+      o.trozos = Array.from({ length: 12 }, (_, k) => {
+        const m = new THREE.Mesh(rugoso(new THREE.CylinderGeometry(1, 1, 0.32, 3 + Math.floor(Math.random() * 4), 1), 0.22), lambert(k % 3 ? 0xd8eef6 : 0xc2e2ee, { transparent: true, opacity: 0.9 }));
+        facetar(m, 0.72); const a = k / 12 * 6.28 + azar(-0.3, 0.3), d = r * azar(0.15, 0.78); m.position.set(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d);
+        const tam = k < 5 ? azar(1.4, 2) : azar(0.7, 1.3); m.scale.set(tam * azar(0.8, 1.2), 1, tam * azar(0.6, 0.9)); m.rotation.order = 'YXZ'; m.rotation.y = Math.random() * 6.28; m.visible = false; this.S.add(m);
+        return { m, ph: Math.random() * 6.28, inc: k % 3 === 0 ? azar(0.6, 1.05) : azar(0.05, 0.25), lado: Math.random() < 0.5 ? -1 : 1 };
       });
       this.S.add(o.hielo, o.agua); o.etapa = 0; o.tEtapa = -9; o.roto = -1; o.helado = -99;
     }
@@ -116,28 +118,31 @@ export class PeligrosVisual {
   // brazos de rama largos y quebrados (uno más largo que el otro), raíces por piernas y ojos que brillan
   ent(p) {
     const tono = this.M.tono, hoja = tono === 'otono' ? 0xb4652c : tono === 'selva' ? 0x4a7a32 : 0x5a8434, hoja2 = tono === 'otono' ? 0x8e4a22 : tono === 'selva' ? 0x3a6428 : 0x486a2a, hoja3 = tono === 'otono' ? 0xc98a3a : tono === 'selva' ? 0x5c8a3a : 0x709640;
-    const corteza = lambert(0x5a4030), corteza2 = lambert(0x47321f);
+    const corteza = lambert(0x5a4030), corteza2 = lambert(0x47321f), corteza3 = lambert(0x6c4e36);
     const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
     const m = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, padre = cuerpo) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; padre.add(o); return o; };
-    const tramo = (r0, r1, h, lados = 6) => rugoso(new THREE.CylinderGeometry(r1, r0, h, lados, 2).translate(0, h / 2, 0), r0 * 0.25);
+    const tramo = (r0, r1, h, lados = 9) => rugoso(new THREE.CylinderGeometry(r1, r0, h, lados, 5).translate(0, h / 2, 0), r0 * 0.32);
+    // vetas de la corteza: tiras finas y rugosas pegadas al tronco
+    const vetas = (r0, r1, h, padre, n = 6) => { for (let k = 0; k < n; k++) { const a = k / n * 6.28 + azar(-0.3, 0.3), rr = (r0 + r1) / 2 * 0.96, L = h * azar(0.6, 0.95);
+      m(rugoso(new THREE.BoxGeometry(0.13, L, 0.12, 1, 3, 1), 0.07), k % 2 ? corteza2 : corteza3, Math.sin(a) * rr, h * 0.5, Math.cos(a) * rr, (r0 - r1) / h * Math.cos(a) * -1, a, (r0 - r1) / h * Math.sin(a), padre); } };
     // piernas-raíz, distintas
     [[-1, 2.6, 0.14], [1, 2.2, -0.2]].forEach(([s, h, rz]) => {
-      m(tramo(0.62, 0.4, h), corteza2, s * 0.55, 0, 0, 0, 0, rz);
-      for (let k = 0; k < 3; k++) { const a = (k - 1) * 0.8 + (s > 0 ? 0.3 : Math.PI - 0.3); m(rugoso(new THREE.ConeGeometry(0.24, azar(1.4, 2.4), 4), 0.06), corteza2, s * 0.7 + Math.cos(a) * 0.6, 0.15, Math.sin(a) * 0.6, Math.PI / 2 - 0.25, -a + Math.PI / 2, 0); }
+      m(tramo(0.42, 0.27, h, 7), corteza2, s * 0.4, 0, 0, 0, 0, rz);
+      for (let k = 0; k < 3; k++) { const a = (k - 1) * 0.8 + (s > 0 ? 0.3 : Math.PI - 0.3); m(rugoso(new THREE.ConeGeometry(0.17, azar(1.4, 2.4), 4), 0.05), corteza2, s * 0.5 + Math.cos(a) * 0.45, 0.15, Math.sin(a) * 0.45, Math.PI / 2 - 0.25, -a + Math.PI / 2, 0); }
     });
     // tronco torcido en tres tramos
     const t1 = new THREE.Group(); t1.position.set(0, 2.3, 0); t1.rotation.z = 0.08; cuerpo.add(t1);
-    m(tramo(1.15, 0.92, 2.6, 7), corteza, 0, 0, 0, 0, 0, 0, t1);
+    m(tramo(0.8, 0.64, 2.6), corteza, 0, 0, 0, 0, 0, 0, t1); vetas(0.8, 0.64, 2.6, t1, 7);
     const t2 = new THREE.Group(); t2.position.set(0, 2.5, 0); t2.rotation.set(0.06, 0, -0.16); t1.add(t2);
-    m(tramo(0.92, 0.72, 2.4, 7), corteza, 0, 0, 0, 0, 0, 0, t2);
+    m(tramo(0.64, 0.5, 2.4), corteza, 0, 0, 0, 0, 0, 0, t2); vetas(0.64, 0.5, 2.4, t2, 5);
     const t3 = new THREE.Group(); t3.position.set(0, 2.3, 0); t3.rotation.set(-0.12, 0, 0.22); t2.add(t3);
-    m(tramo(0.72, 0.42, 2.2, 6), corteza, 0, 0, 0, 0, 0, 0, t3);
+    m(tramo(0.5, 0.28, 2.2, 8), corteza, 0, 0, 0, 0, 0, 0, t3); vetas(0.5, 0.28, 2.2, t3, 5);
     // cara en el tramo medio
-    m(new THREE.BoxGeometry(1.15, 0.2, 0.35), corteza2, 0.05, 1.55, 0.72, 0.3, 0, -0.12, t2);
+    m(new THREE.BoxGeometry(0.85, 0.18, 0.3), corteza2, 0.04, 1.55, 0.52, 0.3, 0, -0.12, t2);
     const ojoMat = new THREE.MeshBasicMaterial({ color: 0xd8f05a, transparent: true, opacity: 0.5 });
-    const ojos = [[-0.28, 1.3], [0.3, 1.36]].map(([x, y]) => m(new THREE.IcosahedronGeometry(0.17, 0), ojoMat, x, y, 0.8, 0, 0, 0, t2));
-    m(new THREE.ConeGeometry(0.17, 0.8, 4), corteza2, 0.04, 0.85, 0.85, 1.35, 0, 0, t2); // nariz de rama
-    m(new THREE.BoxGeometry(0.6, 0.12, 0.3), corteza2, 0, 0.35, 0.72, -0.15, 0, 0.1, t2); // boca
+    const ojos = [[-0.22, 1.3], [0.24, 1.36]].map(([x, y]) => m(new THREE.IcosahedronGeometry(0.15, 0), ojoMat, x, y, 0.6, 0, 0, 0, t2));
+    m(new THREE.ConeGeometry(0.14, 0.8, 4), corteza2, 0.03, 0.85, 0.64, 1.35, 0, 0, t2); // nariz de rama
+    m(new THREE.BoxGeometry(0.45, 0.1, 0.26), corteza2, 0, 0.35, 0.54, -0.15, 0, 0.1, t2); // boca
     // copa grande y ladeada: muchos bloques de hojas de tamaños distintos, más cargada hacia un lado
     const copa = new THREE.Group(); copa.position.set(0, 2.0, -1.0); t3.add(copa); // algo echada hacia atrás: deja ver la cara
     [[0.3, 0.9, -0.2, 2.6, hoja], [-1.9, 0.2, 0.3, 1.9, hoja2], [2.2, 0.6, -0.5, 2.2, hoja3], [1.0, 2.4, -0.4, 1.8, hoja2], [-0.9, 2.0, -0.8, 1.6, hoja],
@@ -146,11 +151,11 @@ export class PeligrosVisual {
     for (const [x, rz] of [[-0.3, 0.8], [0.5, -0.5], [0.1, 0.2]]) m(rugoso(new THREE.ConeGeometry(0.16, 2.6, 4), 0.05), corteza2, x, 0.6, 0.2, 0.2, 0, rz, copa); // ramas que asoman
     // brazos: cadena de tramos quebrados que cuelga del hombro; el izquierdo más largo y fino, el derecho más corto y grueso
     const brazo = (s, largos, grueso, y) => {
-      const hombro = new THREE.Group(); hombro.position.set(s * 0.85, y, 0.1); t2.add(hombro);
+      const hombro = new THREE.Group(); hombro.position.set(s * 0.6, y, 0.05); t2.add(hombro);
       let padre = hombro, r = grueso;
       largos.forEach((L, k) => {
         const tr = new THREE.Group(); if (k) { tr.position.y = -largos[k - 1]; tr.rotation.set(azar(0.05, 0.35), 0, s * azar(-0.35, 0.2)); } padre.add(tr);
-        m(rugoso(new THREE.CylinderGeometry(r, r * 0.72, L, 5, 2).translate(0, -L / 2, 0), r * 0.3), corteza, 0, 0, 0, 0, 0, 0, tr);
+        m(rugoso(new THREE.CylinderGeometry(r, r * 0.72, L, 6, 4).translate(0, -L / 2, 0), r * 0.4), k % 2 ? corteza3 : corteza, 0, 0, 0, 0, 0, 0, tr);
         if (k === 0) m(rugoso(new THREE.IcosahedronGeometry(0.7, 0), 0.15), lambert(hoja2), s * 0.3, -L * 0.6, 0.2, 0, 0, 0, tr); // mata de hojas en el brazo
         if (k === 1) m(rugoso(new THREE.ConeGeometry(0.1, 1.2, 4), 0.04), corteza2, s * 0.15, -L * 0.5, 0, 0, 0, s * 1.1, tr); // ramita
         r *= 0.72; padre = tr;
@@ -160,7 +165,7 @@ export class PeligrosVisual {
       for (let k = 0; k < 4; k++) m(rugoso(new THREE.ConeGeometry(0.1, azar(0.9, 1.7), 4), 0.04), corteza2, (k - 1.5) * 0.18, -fin - 0.5, 0.1, Math.PI + azar(-0.3, 0.4), 0, (k - 1.5) * 0.45, padre);
       hombro.rotation.z = s * 0.3; return hombro;
     };
-    const brazos = [brazo(-1, [2.8, 2.6, 2.2], 0.34, 1.9), brazo(1, [2.4, 2.0, 1.6], 0.44, 1.6)];
+    const brazos = [brazo(-1, [2.8, 2.6, 2.2], 0.25, 1.9), brazo(1, [2.4, 2.0, 1.6], 0.31, 1.6)];
     g.scale.setScalar(1.55);
     g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.15, p.z); g.rotation.y = p.ang;
     g.userData = { cuerpo, brazos, ojos, ojoMat, rot: p.ang };
@@ -174,7 +179,7 @@ export class PeligrosVisual {
     anillo.position.set(d.x, y + 0.05, d.z); disco.position.set(d.x, y, d.z); anillo.scale.setScalar(d.r); disco.scale.setScalar(d.r);
     return { anillo, disco, y };
   }
-  geiserAviso(d) { this.golpes.push({ ...d, tipo: 'geiser', ...this.marca(d, 0xff6a2a), t1: d.t0 - GEISER.aviso, k: 0.5 }); } // marca más suave que la del dragón
+  geiserAviso(d) { this.golpes.push({ ...d, tipo: 'geiser', ...this.marca(d, 0xff6a2a), t1: d.t0 - GEISER.aviso, k: 0.22 }); } // marca mucho más suave que la del dragón
   geiserAtaque(d) {
     const E = this.E, y = this.M.alturaPaso(d.x, d.z), v = this.golpes.find(o => o.tipo === 'geiser' && o.t0 === d.t0 && o.i === d.i); if (v) v.golpe = true;
     E.onda(d.x, y, d.z, d.r * 1.5, 0xff7a20, 0.7);
@@ -182,7 +187,7 @@ export class PeligrosVisual {
     E.luzImpacto(d.x, y + 3, d.z, 0xff7a20, 90, 0.9);
     E.humoOscuro(d.x, y, d.z, 1.5, 0x2a2420, 12, 2.4);
     E.temblor(0.35, 0.5);
-    if (E.terreno?.mancha) E.terreno.mancha(d.x, d.z, d.r * 0.85, 'fuego');
+    if (E.terreno?.mancha) E.terreno.mancha(d.x, d.z, d.r * 0.5, 'fuego');
     const it = this.items[d.i]; if (it) it.erupcion = d.t0;
   }
   entAviso(d) {
@@ -229,12 +234,12 @@ export class PeligrosVisual {
 
   // ---------- gusano ----------
   modeloGusano() {
-    const g = new THREE.Group(), N = 32, piel = lambert(0xb08c5c), piel2 = lambert(0x8c6a42), placa = lambert(0x6e5234);
+    const g = new THREE.Group(), N = 32, piel = lambert(0xb08c5c), piel2 = lambert(0x8c6a42), placa = lambert(0x9a7a50);
     const segs = [];
     for (let k = 0; k < N; k++) { // cuerpo largo que se afina hasta una cola en punta
       const r = 3.1 * (1 - Math.pow(k / N, 1.3) * 0.82), s = new THREE.Group();
-      const geo = new THREE.CylinderGeometry(r, r * 0.97, 2.9, 12, 2, k === 0).rotateX(Math.PI / 2), geoA = new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.6, 12, 1, k === 0).rotateX(Math.PI / 2);
-      if (k) { rugoso(geo, r * 0.12); rugoso(geoA, r * 0.1); }
+      const geo = new THREE.CylinderGeometry(r, r * 0.97, 2.9, 12, 2, k === 0).rotateX(Math.PI / 2), geoA = new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.4, 12, 1, k === 0).rotateX(Math.PI / 2);
+      if (k) { rugoso(geo, r * 0.12); rugoso(geoA, r * 0.04); }
       const c = new THREE.Mesh(geo, k === 0 ? lambert(0x8c6a42, { side: THREE.DoubleSide }) : k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
       const anillo = new THREE.Mesh(geoA, placa); anillo.position.z = 1.3; s.add(anillo);
       if (k === N - 1) { const cola = new THREE.Mesh(rugoso(new THREE.ConeGeometry(r, 4.5, 10, 2).rotateX(-Math.PI / 2), r * 0.1), piel2); cola.position.z = -3.6; s.add(cola); }
@@ -272,7 +277,7 @@ export class PeligrosVisual {
     return { g, segs, petalos };
   }
   posGusano(w, u) {
-    const A = { x: w.x - w.dx * w.r * 0.15, z: w.z - w.dz * w.r * 0.15 }, L = w.r * 3, y0 = w.y - 12, H = 20;
+    const A = { x: w.x - w.dx * w.r * 0.15, z: w.z - w.dz * w.r * 0.15 }, L = w.r * 3, y0 = w.y - 12, H = 13; // arco más bajo: la cabeza no se sale del encuadre
     if (u <= 0) return new THREE.Vector3(A.x, y0 + u * 40, A.z);
     const h = Math.pow(Math.min(u, 1), 1.7) * L + Math.max(0, u - 1) * L * 1.7;
     const y = u < 1 ? y0 + (H + 12) * Math.pow(Math.sin(Math.PI * u), 0.75) : y0 - (u - 1) * 40;
@@ -294,11 +299,16 @@ export class PeligrosVisual {
       if (w.v) {
         const u = (s + ANT) / DUR, segs = w.v.segs, du = 0.03;
         let prev = this.posGusano(w, u + 0.02);
+        // la cabeza se echa hacia arriba: la boca abierta, con su agujero de dientes, mira siempre al cielo (y a la cámara)
+        const alza = 0.75 * (1 - Math.min(1, Math.max(0, (u - 0.72) / 0.25))), dir = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
         segs.forEach((sg, k) => {
-          const p = this.posGusano(w, u - k * du); sg.position.copy(p); sg.lookAt(prev); prev = p;
+          const p = this.posGusano(w, u - k * du); sg.position.copy(p);
+          const wk = k < 4 ? alza * (1 - k / 4) : 0;
+          if (wk > 0) { dir.subVectors(prev, p).normalize().lerp(up, wk).normalize(); sg.lookAt(p.x + dir.x, p.y + dir.y, p.z + dir.z); } else sg.lookAt(prev);
+          prev = p;
         });
         segs[0].rotateZ(t * 0.6);
-        const ab = Math.min(1, Math.max(0, u * 4)) * (u < 0.85 ? 1 : Math.max(0, (1 - u) / 0.15));
+        const ab = 0.8 + 0.2 * Math.sin(t * 2.2); // boca siempre abierta
         for (const pt of w.v.petalos) pt.children[0].rotation.x = 0.15 + ab * 0.95 + Math.sin(t * 9) * 0.05 * ab;
         if (!w.buceo && u > 0.97) { w.buceo = true; const p = this.posGusano(w, 1); const y = this.M.alturaPaso(p.x, p.z); E.humoOscuro(p.x, y, p.z, 4, 0x8a6a48, 22, 2.4); E.escombros(p.x, y, p.z, 16, 0x8a6a42); E.temblor(0.6, 0.5); }
         if (u - (segs.length - 1) * du > 1.15) { w.v.g.visible = false; (this.libre ||= []).push(w.v); w.v = null; }
@@ -330,7 +340,7 @@ export class PeligrosVisual {
     for (const o of this.items) {
       if (o.tipo === 'geiser') {
         const er = o.erupcion != null ? t - o.erupcion : 99, pre = this.golpes.find(v => v.tipo === 'geiser' && v.i === o.i && t < v.t0);
-        o.brillo.material.opacity = er < 2 ? 0.9 : pre ? 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(t * 10)) : 0.25 + 0.08 * Math.sin(t * 2 + o.i);
+        o.brillo.material.opacity = er < 2 ? 0.6 : pre ? 0.25 + 0.15 * (0.5 + 0.5 * Math.sin(t * 10)) : 0.1 + 0.04 * Math.sin(t * 2 + o.i);
         // vapor de siempre; antes de reventar, borbotea
         o.humo -= dtv;
         if (o.humo <= 0) { o.humo = pre ? 0.08 : 0.45; E.particula(o.x + azar(-0.6, 0.6), o.y + 0.5, o.z + azar(-0.6, 0.6), pre ? 0x6a5040 : 0x8a8580, azar(-0.3, 0.3), azar(1.2, 2.4), azar(-0.3, 0.3), azar(1, 1.8), 2.2, 0, true, 1.4);
@@ -376,10 +386,13 @@ export class PeligrosVisual {
         const P = o.hielo.geometry.attributes.position;
         if (rot) { // se rompe en pedazos: cada triángulo se inclina y se hunde en el agua
           const u = t - o.roto; o.agua.visible = true; o.agua.material.opacity = 0.92;
-          o.hielo.visible = u < 2.6; o.hielo.material.opacity = 0.62 * Math.max(0, Math.min(1, (2.6 - u) / 1.2));
-          if (u < 2.6) {
+          o.hielo.visible = true; o.hielo.material.opacity = 0.7;
+          {
             const q = new THREE.Quaternion(), v = new THREE.Vector3();
-            o.piezas.forEach((pz, j) => { const w = Math.max(0, u - pz.ret), ang = Math.min(1.2, w * pz.giro * 1.4), baja = w * w * pz.baja * 0.6 + w * 0.15;
+            o.piezas.forEach((pz, j) => { const w = Math.max(0, u - pz.ret);
+              let ang, baja;
+              if (pz.flota) { const k = Math.min(1, w / 0.5); ang = pz.inc * (1 - (1 - k) * (1 - k)) * Math.sign(pz.giro) + Math.sin(t * 1.3 + pz.ph) * 0.04; baja = -0.06 + Math.sin(t * 1.6 + pz.ph) * 0.04; }
+              else { ang = Math.min(1.2, w * pz.giro * 1.4); baja = Math.min(3, w * w * pz.baja * 0.6 + w * 0.15); }
               q.setFromAxisAngle(pz.eje, ang);
               for (let n = 0; n < 3; n++) { const i = (j * 3 + n) * 3; v.set(o.base[i] - pz.c.x, o.base[i + 1] - pz.c.y, o.base[i + 2] - pz.c.z).applyQuaternion(q); P.setXYZ(j * 3 + n, pz.c.x + v.x, pz.c.y + v.y - baja, pz.c.z + v.z); } });
             P.needsUpdate = true;
@@ -389,10 +402,11 @@ export class PeligrosVisual {
           const h = Math.min(1, (t - o.helado) / 2.5); // vuelve a helarse poco a poco
           o.hielo.visible = true; o.hielo.material.opacity = 0.62 * h; o.agua.visible = h < 1; o.agua.material.opacity = 0.92 * (1 - h);
         }
-        const hund = rot ? Math.min(1, (t - o.roto) * 2) : 0;
+        const hund = rot ? Math.min(1, (t - o.roto) * 2) : 0, sube = rot ? 1 - Math.pow(1 - Math.min(1, (t - o.roto) / 0.6), 2) : Math.max(0, 1 - (t - o.helado) / 2.5);
         for (const q of o.trozos) {
           q.m.visible = rot || (t - o.helado < 2.5);
-          q.m.position.y = this.M.alturaPaso(q.m.position.x, q.m.position.z) + 0.1 + Math.sin(t * 1.5 + q.ph) * 0.05 - (rot ? 0.05 * hund : 0.3 * Math.min(1, (t - o.helado) / 2.5));
+          q.m.position.y = this.M.alturaPaso(q.m.position.x, q.m.position.z) + 0.1 + q.inc * 0.5 * sube + Math.sin(t * 1.5 + q.ph) * 0.05 - (rot ? 0.05 * hund : 0.3 * Math.min(1, (t - o.helado) / 2.5));
+          q.m.rotation.x = q.inc * sube * q.lado + Math.sin(t * 1.3 + q.ph) * 0.04; // algunos quedan de canto, hacia arriba
           q.m.rotation.z = Math.sin(t * 1.1 + q.ph) * 0.08;
           q.m.material.opacity = rot ? 0.9 : 0.9 * Math.max(0, 1 - (t - o.helado) / 2.5);
         }
