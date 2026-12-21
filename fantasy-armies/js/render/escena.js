@@ -10,6 +10,7 @@ import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
+const _frustum = new THREE.Frustum(), _mProy = new THREE.Matrix4(), _esfera = new THREE.Sphere(); // recorte de tropas fuera de la vista
 const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const EJE_Z = new THREE.Vector3(0, 0, 1), tmpQ2 = new THREE.Quaternion(), tmpE2 = new THREE.Vector3(), tmpEu = new THREE.Euler();
 
@@ -120,6 +121,7 @@ export class Escena {
     const pr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (w * h))) * this.calidad;
     this.renderer.setPixelRatio(Math.max(0.6, pr));
     this.renderer.setSize(w, h); this.camara.aspect = w / h; this.camara.updateProjectionMatrix();
+    this.tamLienzo = { w, h }; // tamaño del lienzo en la página (solo cambia aquí): leerlo en cada proyección forzaba a recalcular la página
   }
   // Mide la fluidez y baja la resolución (o la sube) para mantener unos 45 fps o más
   ajustarCalidad(dt) {
@@ -188,16 +190,16 @@ export class Escena {
   // Posición en pantalla (px) de un punto del mundo.
   proyectar(x, y, z) {
     tmpP.set(x, y, z).project(this.camara);
-    const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight;
+    const { w, h } = this.tamLienzo;
     return { x: (tmpP.x + 1) / 2 * w, y: (1 - tmpP.y) / 2 * h, visible: tmpP.z < 1 && tmpP.z > -1 };
   }
   // Punto del terreno bajo el ratón.
   rayo(px, py) { // rayo de la cámara por un punto de la pantalla
-    const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight;
+    const { w, h } = this.tamLienzo;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara); return r.ray;
   }
   rayoTerreno(px, py) {
-    const w = this.lienzo.clientWidth, h = this.lienzo.clientHeight;
+    const { w, h } = this.tamLienzo;
     const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(px / w * 2 - 1, -(py / h) * 2 + 1), this.camara);
     const hit = r.intersectObject(this.terreno.malla, false)[0];
     if (hit) return { x: hit.point.x, z: hit.point.z, y: hit.point.y };
@@ -216,8 +218,12 @@ export class Escena {
     const t = this.reloj;
     // soldados
     let ia = 0;
+    // recorte por grupo: un grupo sin ningún soldado cerca de la vista (ni su sombra) no se dibuja; con margen amplio, la imagen no cambia
+    this.camara.updateMatrixWorld(); _frustum.setFromProjectionMatrix(_mProy.multiplyMatrices(this.camara.projectionMatrix, this.camara.matrixWorldInverse));
+    let reaparece = false;
     for (const g of this.tropas) {
-      let k = 0;
+      let k = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      const caja = () => { if (tmpP.x < x0) x0 = tmpP.x; if (tmpP.x > x1) x1 = tmpP.x; if (tmpP.y < y0) y0 = tmpP.y; if (tmpP.y > y1) y1 = tmpP.y; if (tmpP.z < z0) z0 = tmpP.z; if (tmpP.z > z1) z1 = tmpP.z; };
       const giro = 0;
       for (const m of g.soldados) {
         const f = m.f;
@@ -235,7 +241,7 @@ export class Escena {
           tmpQ.multiply(qx);
           tmpP.set(m.x, y + c * 0.25 - Math.min(1, m.muerteT * 4) * 0.08, m.z);
           tmpE.set(1, 1, 1);
-          tmpM.compose(tmpP, tmpQ, tmpE);
+          tmpM.compose(tmpP, tmpQ, tmpE); caja();
           for (const im of g.mallas) im.setMatrixAt(k, tmpM);
           this.anillos.setMatrixAt(ia++, CERO);
           k++; continue;
@@ -311,7 +317,7 @@ export class Escena {
         const pitch = inclAvance + cabeceo + (m.golpe > 0 && !g.animada ? m.golpe * (g.cat === 'artilleria' ? -0.05 : 0.06) : 0) - m.tocado * 0.14 + incl, roll = balanceo + alabeo;
         if (pitch || roll) { tmpE2.set(pitch, 0, roll); tmpQ.multiply(tmpQ2.setFromEuler(tmpEu.setFromVector3(tmpE2))); }
         tmpE.set(1, esc, 1);
-        tmpM.compose(tmpP, tmpQ, tmpE);
+        tmpM.compose(tmpP, tmpQ, tmpE); caja();
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
         // anillo
         const r = Math.min(f.s.radio * 1.4 + 0.2, f.s.sep * 0.5 + 0.1); // sin pisar los anillos vecinos
@@ -323,11 +329,15 @@ export class Escena {
         this.anillos.setColorAt(ia, herido ? ROJO_DANO : sel ? new THREE.Color(1, 1, 0.6) : c);
         ia++; k++;
       }
+      let ver = x0 <= x1;
+      if (ver) { _esfera.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); _esfera.radius = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + (g.alto || 2) * 2 + 30; ver = _frustum.intersectsSphere(_esfera); }
+      for (const im of g.mallas) { if (ver && !im.visible) reaparece = true; im.visible = ver; }
       for (const im of g.mallas) im.instanceMatrix.needsUpdate = true;
       if (g.animada) g.animada.at.needsUpdate = true;
       if (g.vat) g.vat.at.needsUpdate = true;
       if (g.mov) { g.mov.at.needsUpdate = true; g.mov.at2.needsUpdate = true; }
     }
+    if (reaparece) this.renderer.shadowMap.needsUpdate = true; // un grupo vuelve a la vista: su sombra, en este mismo cuadro
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);
     this.actualizarEfectos(dt);

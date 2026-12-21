@@ -228,7 +228,7 @@ export class Terreno3D {
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
           let ye = this.alturaEntorno(o.x, o.z); if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
           m4.compose(new THREE.Vector3(o.x, ye - (/^roca/.test(t) ? mod.tam.y * 0.34 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
-        this.grupo.add(im);
+        for (const c of trocear(im, 60)) this.grupo.add(c); // por trozos: fuera de la vista no se dibujan
       }
     }));
   }
@@ -841,6 +841,7 @@ if (uCuadricula > 0.0) {
         }
       }
     }));
+    for (const im of [...nuevo.children]) { if (!im.isInstancedMesh) continue; const t = trocear(im, 48); if (t[0] !== im) { nuevo.remove(im); for (const c of t) nuevo.add(c); } } // por trozos: fuera de la vista no se dibujan
     this.grupo.remove(this.objetos);
     this.objetos.traverse(o => { if (o.isInstancedMesh) o.dispose(); });
     this.objetos = nuevo; this.grupo.add(nuevo); this._lodLejos = undefined;
@@ -880,7 +881,7 @@ if (uCuadricula > 0.0) {
       m.compose(p, q, e); c.im.setMatrixAt(c.k, m); tocados.add(c.im);
       return u < 1;
     });
-    for (const im of tocados) im.instanceMatrix.needsUpdate = true;
+    for (const im of tocados) { im.instanceMatrix.needsUpdate = true; im.boundingSphere = null; } // al caer asoman fuera de su trozo: se recalcula el volumen para no recortarlas
   }
 }
 
@@ -896,6 +897,30 @@ const tintados = new Set();
 export const VIENTO = { value: 0 };
 // Estilo común con los modelos hechos por código: la textura pintada se lee con menos detalle
 // (mipmap más bajo), como manchas de color por cara, en lugar del pincelado fino del asset.
+// Parte una malla instanciada grande en trozos por zonas del mapa (mismas instancias, geometría y material).
+// Así la cámara deja de dibujar los trozos que quedan fuera de la vista; la imagen es idéntica.
+// Cada trozo lleva su parte de la lista de objetos (userData.lista), con los mismos índices que sus instancias.
+function trocear(im, lado) {
+  const g = im.geometry, tri = (g.index ? g.index.count : g.attributes.position.count) / 3;
+  if (im.count < 6 || tri * im.count < 15000 || (im.material && im.material.transparent)) return [im];
+  const m4 = new THREE.Matrix4(), cubos = new Map();
+  for (let k = 0; k < im.count; k++) {
+    im.getMatrixAt(k, m4);
+    const clave = Math.floor(m4.elements[12] / lado) + ',' + Math.floor(m4.elements[14] / lado);
+    if (!cubos.has(clave)) cubos.set(clave, []); cubos.get(clave).push(k);
+  }
+  if (cubos.size < 2) return [im];
+  const lista = im.userData.lista;
+  return [...cubos.values()].map(idx => {
+    const c = new THREE.InstancedMesh(g, im.material, idx.length);
+    idx.forEach((k, j) => { im.getMatrixAt(k, m4); c.setMatrixAt(j, m4); if (im.instanceColor) { const col = new THREE.Color(); im.getColorAt(k, col); c.setColorAt(j, col); } });
+    c.castShadow = im.castShadow; c.receiveShadow = im.receiveShadow; c.visible = im.visible; c.renderOrder = im.renderOrder; c.frustumCulled = im.frustumCulled;
+    c.name = im.name; c.userData = { ...im.userData, ...(lista ? { lista: idx.map(k => lista[k]) } : {}) };
+    c.computeBoundingSphere();
+    return c;
+  });
+}
+
 function suavizarTextura(mat, bias) {
   if (!mat.map || mat.userData.estilo) return; mat.userData.estilo = true;
   const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';

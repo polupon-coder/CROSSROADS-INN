@@ -39,7 +39,9 @@ export class Mapa {
   alturaPaso(x, z) {
     const h = this.altura(x, z);
     if (this.puentes) for (const p of this.puentes) {
-      const dx = x - p.x, dz = z - p.z, c = Math.cos(p.r), s = Math.sin(p.r);
+      const dx = x - p.x, dz = z - p.z;
+      if (Math.abs(dx) > p.largo / 2 + p.ancho / 2 + 1 || Math.abs(dz) > p.largo / 2 + p.ancho / 2 + 1) continue; // lejos de este puente
+      const c = p.cos ??= Math.cos(p.r), s = p.sin ??= Math.sin(p.r);
       const lx = dx * c - dz * s, lz = dx * s + dz * c; // a coordenadas locales del puente (largo en X)
       if (Math.abs(lx) < p.largo / 2 && Math.abs(lz) < p.ancho / 2) {
         const t = 1 - Math.pow(Math.abs(lx) / (p.largo / 2), 2);

@@ -10,6 +10,7 @@ const ALC_ADARVE = 1.6; // alcance de los arqueros de la muralla (por la altura)
 
 export const PASO = 1 / 20; // segundos por paso de simulación
 const VISION = 34, VISION_BOSQUE = 17;
+const LEJOS = 1 + 1e-9; // margen del filtro por distancia al cuadrado: solo descarta lo que sin duda queda fuera
 const ES_CASA = /^(casa|choza|tienda|granero|molino|forja|hogar_silvano|torre|cabana|cabaña)/;
 
 let SIG_ID = 1;
@@ -283,13 +284,15 @@ export class Mundo {
     }
   }
   calcularCercanias() {
+    // vivas y anchuras, una vez (aquí no muere nadie ni cambia ninguna formación): antes se recalculaban para cada pareja
+    for (const f of this.formaciones) { f._viva = f.viva; f._ancho = f._viva ? f.anchura() : 0; }
     for (const f of this.formaciones) {
-      if (!f.viva) continue;
+      if (!f._viva) continue;
       this.vistaDe(f);
-      const r = (f.esDistancia ? f.s.alc + 8 : 16) + f.anchura() / 2;
-      f.enemigosCerca = this.formaciones.filter(g => g.viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g.anchura() / 2) ** 2 && this.esVisible(f.equipo, g) && (!this.mapa.fortaleza || this.alcanzable(f, g)))
+      const r = (f.esDistancia ? f.s.alc + 8 : 16) + f._ancho / 2;
+      f.enemigosCerca = this.formaciones.filter(g => g._viva && g.equipo !== f.equipo && dist2(g.centro, f.centro) < (r + g._ancho / 2) ** 2 && this.esVisible(f.equipo, g) && (!this.mapa.fortaleza || this.alcanzable(f, g)))
         .sort((a, b) => dist2(a.centro, f.centro) - dist2(b.centro, f.centro));
-      f.enCombate = this.t - f.ultimoDanio < 3 || f.enemigosCerca.some(g => dist2(g.centro, f.centro) < (6 + f.anchura() / 2 + g.anchura() / 2) ** 2);
+      f.enCombate = this.t - f.ultimoDanio < 3 || f.enemigosCerca.some(g => dist2(g.centro, f.centro) < (6 + f._ancho / 2 + g._ancho / 2) ** 2);
     }
   }
 
@@ -453,7 +456,9 @@ export class Mundo {
     const R = s.radio;
     this.rejilla.cerca(m.x, m.z, R + 1.7, o2 => {
       if (o2 === m || o2.f.fija) return;
-      const rx = m.x - o2.x, rz = m.z - o2.z, dd = Math.hypot(rx, rz), min = R + o2.f.s.radio;
+      const rx = m.x - o2.x, rz = m.z - o2.z, min = R + o2.f.s.radio;
+      if (rx * rx + rz * rz > min * min * LEJOS) return; // claramente fuera de alcance: no hace falta la raíz (mismo resultado)
+      const dd = Math.hypot(rx, rz);
       if (dd < min && dd > 0.0001) {
         const empuje = (min - dd) / min * (o2.f.equipo !== f.equipo ? 6 : 4) * (o2.f.s.masa || 1) / (s.masa || 1);
         vx += rx / dd * empuje; vz += rz / dd * empuje;
@@ -544,7 +549,9 @@ export class Mundo {
       this.vistaDe(f);
       this.rejilla.cerca(m.x, m.z, R + 1.7, o => {
         if (o === m || !o.vivo || o.id < m.id || !!o.f.fija !== !!f.fija) return;
-        const dx = m.x - o.x, dz = m.z - o.z, d = Math.hypot(dx, dz), min = R + o.f.s.radio;
+        const dx = m.x - o.x, dz = m.z - o.z, min = R + o.f.s.radio;
+        if (dx * dx + dz * dz > min * min * LEJOS) return; // claramente sin solape: no hace falta la raíz (mismo resultado)
+        const d = Math.hypot(dx, dz);
         if (d >= min) return;
         const ux = d > 1e-4 ? dx / d : Math.cos(m.id), uz = d > 1e-4 ? dz / d : Math.sin(m.id);
         const ma = f.s.masa || 1, mb = o.f.s.masa || 1, sol = min - d;
