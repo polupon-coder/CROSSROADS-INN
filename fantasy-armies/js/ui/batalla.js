@@ -205,6 +205,9 @@ export class Batalla {
   cuadro() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
     this.cam.actualizar(dt);
+    if (this.meridianos && this.yawEsfera !== this.cam.yaw) { // la esfera del botón de giro sigue a la cámara
+      const y = this.yawEsfera = this.cam.yaw; this.meridianos[0].setAttribute('rx', (9.6 * Math.abs(Math.cos(y))).toFixed(2)); this.meridianos[1].setAttribute('rx', (9.6 * Math.abs(Math.sin(y))).toFixed(2));
+    }
     this.escena.terreno.ajustarLOD(this.cam.dist);
     this.ajustarDesenfoque();
     // historial de fuerza de cada ejército para la gráfica final
@@ -359,11 +362,16 @@ export class Batalla {
   // Botón grande de giro en la esquina: tocar gira 90°, arrastrar el dedo encima gira libremente.
   crearRotador() {
     const b = h('div', { class: 'rotador', title: 'Girar la vista (arrastra para girar libremente)' });
-    b.innerHTML = '<svg width="55%" height="55%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+    // esfera de giro hecha de circunferencias: el ecuador fijo y dos meridianos que giran con la cámara
+    b.innerHTML = '<svg width="86%" height="86%" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" style="display:block">'
+      + '<circle cx="12" cy="12" r="9.6"/><ellipse cx="12" cy="12" rx="9.6" ry="3.3"/>'
+      + '<ellipse class="meridiano" cx="12" cy="12" rx="9.6" ry="9.6" opacity=".95"/><ellipse class="meridiano" cx="12" cy="12" rx="0.1" ry="9.6" opacity=".55"/>'
+      + '<circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>';
+    this.meridianos = [...b.querySelectorAll('.meridiano')]; this.yawEsfera = null;
     let ini = null;
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); ini = { x: e.clientX, yaw: this.cam.yaw, movido: false }; b.classList.add('activo'); });
-    b.addEventListener('pointermove', e => { if (!ini) return; const dx = e.clientX - ini.x; if (Math.abs(dx) > 4) ini.movido = true; this.cam.yaw = ini.yaw - dx * 0.012; b.style.transform = `rotate(${-dx * 0.7}deg)`; });
-    const fin = () => { if (!ini) return; if (!ini.movido) this.rotarVista(); ini = null; b.classList.remove('activo'); b.style.transform = ''; };
+    b.addEventListener('pointermove', e => { if (!ini) return; const dx = e.clientX - ini.x; if (Math.abs(dx) > 4) ini.movido = true; this.cam.yaw = ini.yaw - dx * 0.012; });
+    const fin = () => { if (!ini) return; if (!ini.movido) this.rotarVista(); ini = null; b.classList.remove('activo'); };
     b.addEventListener('pointerup', fin); b.addEventListener('pointercancel', fin);
     this.capa.append(b);
   }
