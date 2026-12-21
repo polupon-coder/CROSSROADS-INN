@@ -21,7 +21,8 @@ const ang = (dx, dz) => Math.atan2(dx, dz); // ángulo con adelante = (sin, cos)
 const normAng = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 // Generador aleatorio con semilla para que las partidas sean reproducibles.
-export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+// .estado() y .fijar(v) leen y restauran su posición (repeticiones)
+export function rng(seed) { let s = seed >>> 0 || 1; const f = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; f.estado = () => s; f.fijar = v => { s = v >>> 0 || 1; }; return f; }
 
 // --------- rejilla espacial ---------
 class Rejilla {
@@ -50,7 +51,7 @@ export class Formacion {
     this.velMult = 1; // lo modifican sistemas (p. ej. portador de bandera)
     this.miembros = [];
     for (let k = 0; k < this.s.n; k++) {
-      this.miembros.push({ id: SIG_ID++, f: this, k, x, z, y: 0, ang: dir, vx: 0, vz: 0, hp: this.s.hp, vivo: true, cd: Math.random() * this.s.cad,
+      this.miembros.push({ id: SIG_ID++, f: this, k, x, z, y: 0, ang: dir, vx: 0, vz: 0, hp: this.s.hp, vivo: true, cd: mundo.randAux() * this.s.cad,
         objetivo: null, reobj: 0, golpe: 0, muerteT: 0, cargaT: 0, rapidez: 0, carga: null });
     }
     this.hpTotal = this.s.hp * this.s.n;
@@ -108,6 +109,7 @@ export class Mundo {
     this.equipos = opciones.equipos || [{ raza: 'humanos' }, { raza: 'orcos' }];
     this.semilla = opciones.semilla || 12345;
     this.rand = rng(this.semilla);
+    this.randAux = rng((this.semilla ^ 0x5bd1e995) >>> 0); // detalles al crear tropas y estructuras: no altera la secuencia de la batalla
     this.rejilla = new Rejilla(4);
     this.oyentes = {};
     this.sistemas = []; // sistemas extra (modos) con alPaso(dt) / antesDelPaso(dt)

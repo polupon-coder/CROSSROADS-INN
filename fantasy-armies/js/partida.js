@@ -6,6 +6,7 @@ import { VictoryConditionSystem } from './modos/VictoryConditionSystem.js';
 import { IA } from './ia/IA.js';
 import { repartirGemas, usarGema, GEMA } from './gemas.js';
 import { prepararGoblins } from './goblins.js';
+import { usarEspecial } from './especiales.js';
 
 export class Partida {
   // config: { modo, razas: [jugador, rival, …], mapa, dificultad, presupuesto, duracion, ejercitos: [[{cat,n}], …], humanos: [equipos con jugador] }
@@ -19,7 +20,8 @@ export class Partida {
     this.fase = 'despliegue';
     for (let e = 0; e < config.razas.length; e++) this.desplegar(e, config.ejercitos[e], (config.despliegues || [])[e]);
     this.modo.preparar();
-    repartirGemas(this.mundo, (config.semilla || 99) + 3);
+    this.semillaGemas = config.repeticion ? config.repeticion.semillaGemas : (config.semilla || 99) + 3;
+    repartirGemas(this.mundo, this.semillaGemas);
     prepararGoblins(this.mundo);
   }
 
@@ -98,6 +100,10 @@ export class Partida {
 
   iniciar() {
     this.fase = 'batalla';
+    const rep = this.config.repeticion;
+    if (rep) { this.restaurarInicio(rep.inicio); this._ir = 0; }
+    this.grabacion = { inicio: this.fotoInicio(), comandos: [] };
+    this.mundo.on('fin', () => { this.grabacion.fin = { pasos: this.mundo.pasos, huella: this.huella() }; });
     for (const f of this.mundo.formaciones) { f.puesto = { x: f.pos.x, z: f.pos.z, dir: f.dir }; f.orden = null; f.cola = []; }
     this.vcs = new VictoryConditionSystem(this.mundo, this.config.duracion);
     this.modo.configurarVictoria(this.vcs);
@@ -122,13 +128,81 @@ export class Partida {
     this.mundo.fuerza ||= new Array(this.mundo.equipos.length).fill(1); this.mundo.fuerza[e] = ia.dif.fuerza ?? 1;
   }
 
+  // ---------- repeticiones ----------
+  // Lo que hacen los jugadores pasa por aquí: se graba con el paso de la simulación en que ocurre. Con el mismo
+  // despliegue, la misma semilla y estos comandos en los mismos pasos, la batalla se repite igual (los bots también).
+  comando(c) {
+    if (this.config.repeticion) return; // en la repetición solo manda la grabación
+    const g = c.c === 'orden' ? { c: 'orden', fi: this.mundo.formaciones.indexOf(c.f), o: this.codificarOrden(c.o), e: !!c.e } : { ...c };
+    if (g.c === 'orden' && g.fi < 0) return;
+    if (this.fase === 'batalla' && this.grabacion) this.grabacion.comandos.push({ k: this.mundo.pasos, ...g });
+    this.ejecutar(g);
+  }
+  ejecutar(c) {
+    const m = this.mundo;
+    if (c.c === 'orden') { const f = m.formaciones[c.fi]; if (f) m.ordenar(f, this.descodificarOrden(c.o), c.e); }
+    else if (c.c === 'gema') usarGema(m, c.eq, c.i, c.x, c.z);
+    else if (c.c === 'esp') usarEspecial(m, c.eq, c.cat, c.x, c.z);
+    else if (c.c === 'bot') this.cederABot(c.eq);
+  }
+  codificarOrden(o) {
+    const r = {};
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'ruta') continue;
+      if (k === 'objetivo') r.objetivo = v ? this.mundo.formaciones.indexOf(v) : -1;
+      else if (k === 'est') r.est = v ? v.id : null;
+      else if (v === null || typeof v !== 'object') r[k] = v;
+    }
+    return r;
+  }
+  descodificarOrden(r) {
+    const o = { ...r }, E = this.mundo.mapa.fortaleza?.estructuras || [];
+    if ('objetivo' in r) o.objetivo = r.objetivo >= 0 ? this.mundo.formaciones[r.objetivo] : null;
+    if ('est' in r) o.est = E.find(e => e.id === r.est) || null;
+    return o;
+  }
+  // estado al empezar la batalla: posición de cada tropa (tal y como quedó el despliegue) y del azar
+  fotoInicio() {
+    const m = this.mundo;
+    return { azar: [m.rand.estado(), m.randAux.estado()], pasos: m.pasos, t: m.t, humanos: [...(m.humanos || [])],
+      f: m.formaciones.map(f => ({ x: f.pos.x, z: f.pos.z, d: f.dir, c: f.cols, fo: f.forma, po: f.postura, co: f.colocada, pm: f.puestoMuro ?? null,
+        s: f.miembros.map(q => [q.x, q.z, q.y, q.ang]) })) };
+  }
+  restaurarInicio(ini) {
+    const m = this.mundo, A = m.adarve, E = m.mapa.fortaleza?.estructuras || [];
+    ini.f.forEach((d, i) => {
+      const f = m.formaciones[i]; if (!f) return;
+      if (A) { if (f.fija && d.pm == null) A.bajar(f); else if (d.pm != null && f.puestoMuro !== d.pm) { if (f.fija) A.bajar(f); const e = E.find(q => q.id === d.pm); if (e) A.subir(f, e); } }
+      f.cols = d.c; f.forma = d.fo; f.postura = d.po; f.colocada = d.co;
+      f.colocar(d.x, d.z, d.d);
+      f.miembros.forEach((q, k) => { const s = d.s[k]; if (s) { q.x = s[0]; q.z = s[1]; q.y = s[2]; q.ang = s[3]; q.tx = q.x; q.tz = q.z; } });
+    });
+    m.rand.fijar(ini.azar[0]); m.randAux.fijar(ini.azar[1]); m.pasos = ini.pasos; m.t = ini.t;
+    if (ini.humanos) m.humanos = [...ini.humanos];
+  }
+  // resumen del estado (para comprobar que una repetición acaba igual que la batalla)
+  huella() {
+    let h = 0;
+    for (const f of this.mundo.formaciones) for (const q of f.miembros) h = (h * 31 + Math.round(q.x * 100) * 7 + Math.round(q.z * 100) * 13 + Math.round(q.hp * 10) + (q.vivo ? 1 : 0)) | 0;
+    return h;
+  }
+  // todo lo necesario para volver a ver esta batalla
+  repeticion(equipo) {
+    const R = this.config.repeticion; if (R) return R;
+    if (!this.grabacion) return null;
+    return { inicio: this.grabacion.inicio, comandos: this.grabacion.comandos.slice(), fin: this.grabacion.fin, semilla: this.mundo.semilla, semillaGemas: this.semillaGemas, equipo,
+      ejercitos: this.config.ejercitos, despliegues: this.config.despliegues };
+  }
+
   // Avanza la simulación con pasos fijos. Devuelve los pasos dados.
   avanzar(dt) {
     if (this.fase !== 'batalla' || this.mundo.terminado || this.config.tipo === 'invitado') return 0;
     this.acumulado += Math.min(dt, 0.25);
     let n = 0;
+    const rep = this.config.repeticion;
     while (this.acumulado >= PASO && !this.mundo.terminado) {
       this.acumulado -= PASO;
+      if (rep) while (this._ir < rep.comandos.length && rep.comandos[this._ir].k <= this.mundo.pasos) this.ejecutar(rep.comandos[this._ir++]);
       this.mundo.paso(); n++;
       for (const ia of this.ias || []) ia.actualizar(PASO);
       if (this.iaJugador) this.iaJugador.actualizar(PASO);

@@ -16,7 +16,7 @@ export class FortalezaSystem {
     mundo.defensor = this.defensor; mundo.adarve = this; // la guarnición cruza sus propias puertas
     for (const e of this.F.estructuras) {
       e.hpMax = Math.round((e.tipo === 'puerta' && e.principal ? VIDA.principal : VIDA[e.tipo]) * nivel.vida * (e.avanzada ? 0.4 : 1));
-      e.hp = e.hpMax; e.roto = false; e.cd = Math.random() * CADENCIA_TORRE; e.tocada = -99;
+      e.hp = e.hpMax; e.roto = false; e.cd = mundo.randAux() * CADENCIA_TORRE; e.tocada = -99;
     }
     this.toma = 0; this.disputa = false;
     mundo.on('explosion', d => this.bombardeo(d));

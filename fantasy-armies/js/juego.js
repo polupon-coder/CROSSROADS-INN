@@ -39,10 +39,12 @@ async function iniciar(cfg) {
     if (nEj > 2) prepararZonas(mapa, nEj); // zonas de despliegue repartidas según el número de ejércitos
     const M = MODOS.clase(cfg.modo);
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];
-    const tipo = cfg.tipo || 'ia';
+    const R = cfg.repeticion; // ver de nuevo una batalla: mismos ejércitos, semilla, despliegue y órdenes
+    const tipo = R ? 'ia' : cfg.tipo || 'ia';
     let ejercitos, despliegues;
     const defiende = M.asalto && tipo === 'ia' && cfg.bando === 'defender';
-    if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
+    if (R) { ejercitos = R.ejercitos; despliegues = R.despliegues; }
+    else if (tipo === 'local') ejercitos = [cfg.ejercito, cfg.ejercito2];
     else if (tipo === 'anfitrion' || tipo === 'invitado') ejercitos = cfg.ejercitos;
     else if (M.asalto) { // asalto: la guarnición depende de la dificultad; se despliega dentro de la fortaleza
       const nivel = NIVELES_ASALTO[dif.id] || NIVELES_ASALTO.normal;
@@ -55,9 +57,12 @@ async function iniciar(cfg) {
         ejercitos.push(r.ejercito); despliegues.push(nEj > 2 ? null : r.despliegue);
       }
     }
-    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla, equipoJugador: defiende ? 1 : 0, humanos: cfg.humanos, plazas: cfg.plazas });
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: R ? R.semilla : cfg.semilla, equipoJugador: defiende ? 1 : 0, humanos: R ? R.inicio.humanos : cfg.humanos, plazas: cfg.plazas, repeticion: R || undefined });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
-    batalla = new Batalla(raiz, partida, { equipo: defiende ? 1 : tipo === 'invitado' ? cfg.equipo ?? 1 : undefined, red: cfg.red, alSalir: () => { batalla = null; menu.red = null; menu.portada(); }, alRepetir: enLinea ? null : () => iniciar(cfg) });
+    const base = { ...cfg, repeticion: undefined };
+    batalla = new Batalla(raiz, partida, { equipo: R ? R.equipo : defiende ? 1 : tipo === 'invitado' ? cfg.equipo ?? 1 : undefined, red: R ? null : cfg.red, repeticion: !!R, alSalir: () => { batalla = null; menu.red = null; menu.portada(); },
+      alRepetir: enLinea || (R && (cfg.tipo === 'anfitrion' || cfg.tipo === 'invitado')) ? null : () => iniciar(base),
+      alVerRepeticion: tipo === 'invitado' ? null : g => iniciar({ ...base, red: null, repeticion: g }) });
     window.__fa = { partida, batalla };
     await batalla.iniciar();
     for (const c of raiz.querySelectorAll(':scope > .cargando')) c.remove();

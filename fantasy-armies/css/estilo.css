@@ -884,3 +884,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .caja-sala.sala-varios { margin: 12px auto; padding: 14px 20px; gap: 8px; }
 .caja-sala.sala-varios .nota { margin: 0; }
 @media (max-height: 520px) { .caja-sala.sala-varios { margin: 4px auto; padding: 8px 16px; gap: 6px; } .caja-sala .codigo-sala { font-size: 32px; } }
+
+/* repetición de una batalla: solo se mira */
+.en-repeticion .panel-sel, .en-repeticion .barra-especiales, .en-repeticion .barra-gemas, .en-repeticion .col-ordenes, .en-repeticion .rotador, .en-repeticion .aviso-pausa { display: none !important; }
+.en-repeticion .modo-hud span { display: inline !important; }

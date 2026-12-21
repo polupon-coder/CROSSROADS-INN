@@ -75,7 +75,7 @@ const EN = {
   'Selecciona unidades con el clic izquierdo · Espacio: pausa táctica': 'Select units with left click · Space: tactical pause',
   'Selecciona tus unidades y recolócalas con clic derecho dentro de tu zona azul.': 'Select your units and move them with right click inside your blue zone.',
   'Controles': 'Controls', 'Cerrar': 'Close', '¿Abandonar la batalla?': 'Leave the battle?', 'La partida se dará por perdida.': 'The game will count as lost.',
-  'Seguir luchando': 'Keep fighting', 'Abandonar': 'Leave', '¡VICTORIA!': 'VICTORY!', 'DERROTA': 'DEFEAT', 'EMPATE': 'DRAW', 'Ver el campo': 'View the field', 'Repetir': 'Play again', 'Menú principal': 'Main menu',
+  'Seguir luchando': 'Keep fighting', 'Abandonar': 'Leave', '¡VICTORIA!': 'VICTORY!', 'DERROTA': 'DEFEAT', 'EMPATE': 'DRAW', 'Ver el campo': 'View the field', 'Repetir': 'Play again', 'Repetición': 'Replay', 'Menú principal': 'Main menu',
   'Bajas sufridas': 'Casualties', 'Valor superviviente': 'Surviving value', 'Duración': 'Duration', 'valor': 'value', 'banderas': 'flags', 'contra': 'vs',
   'en base': 'at base', 'ROBADA': 'STOLEN', '¡Tu general está en peligro!': 'Your general is in danger!', 'Rival': 'Rival',
   'Conexión perdida': 'Connection lost', 'El otro jugador ha abandonado la partida.': 'The other player has left the game.',

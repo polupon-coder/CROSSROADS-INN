@@ -68,6 +68,7 @@ export class Batalla {
     this.tipo = partida.config.tipo || 'ia'; // 'ia' | 'local' | 'anfitrion' | 'invitado'
     this.equipo = opciones.equipo ?? (this.tipo === 'invitado' ? 1 : 0);
     this.red = opciones.red || null;
+    this.repeticion = !!opciones.repeticion; // viendo una batalla ya jugada: sin órdenes
     this.eventosRed = [];
     this.seleccion = new Set();
     this.pausa = false; this.velocidad = 1;
@@ -105,7 +106,8 @@ export class Batalla {
   ordenar(f, orden, encolar = false) {
     if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonidoTropa(f.cat, true);
     if (this.tipo === 'invitado') { if (this.red) this.red.enviar(codificarOrden(this.mundo, f, orden, encolar)); if (orden.tipo === 'formacion' || orden.tipo === 'postura') this.mundo.ordenar(f, orden); return; }
-    this.mundo.ordenar(f, orden, encolar);
+    if (this.repeticion) return;
+    this.partida.comando({ c: 'orden', f, o: orden, e: encolar });
   }
 
   async iniciar() {
@@ -113,6 +115,7 @@ export class Batalla {
     const cargaPrevia = this.raiz.querySelector(':scope > .cargando'); // se conserva la pantalla de carga (p. ej. el duelo)
     this.raiz.innerHTML = '';
     this.raiz.classList.add('batalla');
+    this.raiz.classList.toggle('en-repeticion', this.repeticion);
     const vista = this.vista = h('div', { class: 'vista3d' });
     this.raiz.append(vista);
     // pantalla de carga con el logo mientras se preparan el terreno y las tropas (juego.js la retira)
@@ -172,6 +175,7 @@ export class Batalla {
     this.conectarEventos();
     this.entrarDespliegue();
     if (this.red) this.conectarRed();
+    if (this.repeticion) { this.arrancar(); this.alternarPausa(false); }
     this.ultimo = performance.now();
     this.vivo = true;
     const bucle = () => { if (!this.vivo) return; this.cuadro(); this.raf = requestAnimationFrame(bucle); };
@@ -182,7 +186,7 @@ export class Batalla {
     this.vivo = false; cancelAnimationFrame(this.raf); ambiente(false);
     removeEventListener('keydown', this._tecla);
     this.escena.renderer.dispose();
-    this.raiz.innerHTML = ''; this.raiz.classList.remove('batalla');
+    this.raiz.innerHTML = ''; this.raiz.classList.remove('batalla', 'en-repeticion');
   }
 
   // Desenfoque y oscurecido progresivos fuera del campo: una capa con backdrop-filter cuya máscara
@@ -277,7 +281,7 @@ export class Batalla {
     const btnSalir = h('button', { class: 'btn-icono', title: 'Abandonar la batalla', onclick: () => this.confirmarSalida() }, '✕');
     capa.append(h('button', { class: 'btn-atras volver-batalla', title: 'Volver al menú', onclick: () => this.confirmarSalida() }, '‹'));
     capa.append(h('div', { class: 'barra-sup' },
-      h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
+      h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, this.repeticion ? 'Repetición' : M.nombre)),
       this.elReloj, this.elMarcador,
       this.btnJugador, h('div', { class: 'controles-tiempo' }, this.sinPausa ? null : this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
@@ -799,10 +803,10 @@ export class Batalla {
         if (conectado) return;
         const e = plazas[plaza]; if (e == null || !this.mundo.humanos.includes(e)) return;
         this.aviso(`${RAZA[this.mundo.equipos[e].raza].nombre}: ${tr('jugador desconectado')}`, 'malo', 'ico_alerta');
-        this.partida.cederABot(e); // un bot sigue con su ejército
+        this.partida.comando({ c: 'bot', eq: e }); // un bot sigue con su ejército
         this.listosRed.delete(e); this.comprobarListos();
       });
-      r.on('orden', msg => aplicarOrden(this.mundo, msg, eqDe(msg)));
+      r.on('orden', msg => { const e = eqDe(msg), f = this.mundo.formaciones[msg.fi]; if (!f || f.equipo !== e) return; const o = { ...msg.o }; if (o.objetivo != null) o.objetivo = this.mundo.formaciones[o.objetivo]; this.partida.comando({ c: 'orden', f, o, e: msg.e }); });
       r.on('colocar', msg => {
         const e = eqDe(msg), f = this.mundo.formaciones[msg.fi];
         if (!f || f.equipo !== e || this.partida.fase !== 'despliegue') return;
@@ -812,8 +816,8 @@ export class Batalla {
         for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
       });
       r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
-      r.on('gema', msg => { const e = eqDe(msg); if (e >= 0) usarGema(this.mundo, e, msg.i, msg.x, msg.z); });
-      r.on('esp', msg => { const e = eqDe(msg); if (e >= 0) usarEspecial(this.mundo, e, msg.cat, msg.x || 0, msg.z || 0); });
+      r.on('gema', msg => { const e = eqDe(msg); if (e >= 0) this.partida.comando({ c: 'gema', eq: e, i: msg.i, x: msg.x, z: msg.z }); });
+      r.on('esp', msg => { const e = eqDe(msg); if (e >= 0) this.partida.comando({ c: 'esp', eq: e, cat: msg.cat, x: msg.x || 0, z: msg.z || 0 }); });
       r.on('vel', msg => this.cambiarVelocidad(+msg.v || 1));
       r.on('listo', msg => {
         const e = eqDe(msg); if (e < 0) return;
@@ -904,6 +908,7 @@ export class Batalla {
         h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : gano ? '¡VICTORIA!' : 'DERROTA'),
         h('div', { class: 'botones' },
           h('button', { class: 'btn btn-secundario', onclick: () => this.mostrarGrafica() }, 'Gráfica'),
+          this.opciones.alVerRepeticion && this.partida.repeticion() ? h('button', { class: 'btn btn-secundario', onclick: () => { const g = this.partida.repeticion(this.equipo); this.destruir(); this.opciones.alVerRepeticion(g); } }, 'Repetición') : null,
           this.opciones.alRepetir ? h('button', { class: 'btn btn-secundario', onclick: () => { this.destruir(); this.opciones.alRepetir(); } }, 'Repetir') : null,
           h('button', { class: 'btn btn-principal', onclick: () => this.salir() }, 'Menú principal')),
         h('button', { class: 'cerrar-panel cerrar-res', title: 'Ver el campo', onclick: () => fondo.remove() }, '✕')));
@@ -1378,7 +1383,7 @@ export class Batalla {
           if (e.modo === 'objetivo') { this.espSel = this.espSel === e.cat ? null : e.cat; this.gemaSel = null; this.firmaEsp = ''; return; }
           const mot = motivoEspecialInutil(this.mundo, this.equipo, e.cat, 0, 0); if (mot) return this.avisoInutil(mot);
           if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat: e.cat }); return; }
-          usarEspecial(this.mundo, this.equipo, e.cat, 0, 0);
+          this.partida.comando({ c: 'esp', eq: this.equipo, cat: e.cat, x: 0, z: 0 });
         } },
         h('img', { src: ui('especial/' + e.cat), alt: '' }),
         listo ? null : h('span', { class: 'recarga-esp', style: `--p:${(1 - e.falta / e.recarga) * 100}%` }));
@@ -1390,7 +1395,7 @@ export class Batalla {
     if (!p || !cat) return;
     const mot = motivoEspecialInutil(this.mundo, this.equipo, cat, p.x, p.z); if (mot) return this.avisoInutil(mot);
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'esp', cat, x: p.x, z: p.z }); return; }
-    usarEspecial(this.mundo, this.equipo, cat, p.x, p.z);
+    this.partida.comando({ c: 'esp', eq: this.equipo, cat, x: p.x, z: p.z });
   }
   // Números que suben y se desvanecen sobre las tropas afectadas (+ beneficio, − daño)
   numerosFlotantes(cambios) {
@@ -1568,7 +1573,7 @@ export class Batalla {
     if (!p || i == null) return;
     const mot = motivoGemaInutil(this.mundo, this.equipo, i, p.x, p.z); if (mot) return this.avisoInutil(mot);
     if (this.tipo === 'invitado') { this.red && this.red.enviar({ t: 'gema', i, x: p.x, z: p.z }); return; }
-    usarGema(this.mundo, this.equipo, i, p.x, p.z);
+    this.partida.comando({ c: 'gema', eq: this.equipo, i, x: p.x, z: p.z });
   }
   efectoGema({ id, x, z, radio, cambios, equipo }, mudo = false) {
     if (!mudo) (this.usos ||= []).push({ t: this.mundo.t, equipo, gema: id });

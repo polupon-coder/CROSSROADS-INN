@@ -5,12 +5,14 @@ import { EstrategiaAniquilacion } from './estrategias.js';
 import { usarGema, GEMA } from '../gemas.js';
 import { especialesDe, usarEspecial, motivoEspecialInutil } from '../especiales.js';
 import { motivoGemaInutil } from '../gemas.js';
+import { rng } from '../nucleo/mundo.js';
 
 export class IA {
   constructor(partida, equipo, dificultad = 'normal') {
     this.partida = partida; this.mundo = partida.mundo; this.equipo = equipo;
     this.dif = DIFICULTADES.find(d => d.id === dificultad) || DIFICULTADES[1];
     this.t = 0.5;
+    this.rand = rng((this.mundo.semilla * 2654435761 + (equipo + 1) * 40503) >>> 0); // azar propio y con semilla: la misma partida se puede repetir
     this.estrategia = partida.modo.crearEstrategiaIA(this) || new EstrategiaAniquilacion(this);
   }
   actualizar(dt) {
@@ -18,7 +20,7 @@ export class IA {
     if (this.mundo.equipos.length > 2 && (this.mundo.eliminados || []).includes(this.equipo)) return; // su ejército ya ha caído
     this.t -= dt;
     if (this.t > 0) return;
-    this.t = this.dif.reaccion * (0.8 + Math.random() * 0.4);
+    this.t = this.dif.reaccion * (0.8 + this.rand() * 0.4);
     this.estrategia.pensar();
     this.pensarGemas();
     this.pensarEspeciales();
@@ -30,9 +32,9 @@ export class IA {
     const libres = m.gemas.filter(g => !g.cogida);
     for (const g of libres) {
       const cerca = this.tropas.filter(f => !f.enCombate && f.cat !== 'artilleria').sort((a, b) => this.dist(a.centro, g) - this.dist(b.centro, g))[0];
-      if (cerca && this.dist(cerca.centro, g) < 28 && Math.random() < 0.5) { this.mover(cerca, g.x, g.z); break; }
+      if (cerca && this.dist(cerca.centro, g) < 28 && this.rand() < 0.5) { this.mover(cerca, g.x, g.z); break; }
     }
-    const inv = m.inventario[this.equipo]; if (!inv.length || Math.random() < 0.4) return;
+    const inv = m.inventario[this.equipo]; if (!inv.length || this.rand() < 0.4) return;
     const id = inv[0], g = GEMA[id];
     if (g.tipo === 'cura' || g.tipo === 'escudo') {
       const herida = this.tropas.filter(f => (g.tipo === 'cura' ? f.fraccion < 0.6 : f.enCombate)).sort((a, b) => a.fraccion - b.fraccion)[0];
@@ -45,7 +47,7 @@ export class IA {
 
   // Ataques especiales: los de tropa cuando esa tropa combate; los de zona sobre el grupo enemigo más grande a tiro
   pensarEspeciales() {
-    const m = this.mundo; if (Math.random() < 0.35) return;
+    const m = this.mundo; if (this.rand() < 0.35) return;
     for (const e of especialesDe(m, this.equipo)) {
       if (e.falta > 0) continue;
       const mias = this.tropas.filter(f => f.cat === e.cat);
