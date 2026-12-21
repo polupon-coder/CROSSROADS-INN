@@ -43,6 +43,30 @@ export function geoFacetada(geo, min = 0.72) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
 }
 
+// Anillo bajo cada soldado: se apoya en el relieve dibujado (el terreno ya no lo corta); en puentes y murallas queda plano.
+// Además se acerca un poco a la cámara a lo largo del rayo de visión (no cambia su sitio en pantalla).
+function materialAnillo(terreno) {
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthWrite: false, fog: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uAlt = terreno.uAlturas; sh.uniforms.uAltInfo = terreno.uAltInfo;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform sampler2D uAlt; uniform vec4 uAltInfo;
+float hAlt(vec2 p) {
+  vec2 q = clamp(p / uAltInfo.x, vec2(0.0), uAltInfo.yz - 1.001); ivec2 i = ivec2(floor(q)); vec2 f = q - vec2(i);
+  float a = texelFetch(uAlt, i, 0).r, b = texelFetch(uAlt, i + ivec2(1, 0), 0).r, c = texelFetch(uAlt, i + ivec2(0, 1), 0).r, d = texelFetch(uAlt, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}`).replace('#include <project_vertex>', `vec4 wp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+if (uAltInfo.w > 0.5) {
+  vec3 cen = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  if (abs(cen.y - hAlt(cen.xz)) < 0.8) wp.y = max(hAlt(wp.xz), hAlt(mix(wp.xz, cen.xz, 0.14))) + 0.1;
+}
+vec4 mvPosition = viewMatrix * wp;
+mvPosition.xyz *= 1.0 - min(0.35, 0.3 / max(1.0, length(mvPosition.xyz)));
+gl_Position = projectionMatrix * mvPosition;`);
+  };
+  return mat;
+}
+
 export class Escena {
   constructor(contenedor, mapa) {
     this.mapa = mapa;
@@ -138,7 +162,7 @@ export class Escena {
     // anillos bajo cada soldado (color del equipo)
     const total = mundo.formaciones.reduce((s, f) => s + f.miembros.length, 0);
     const anillo = new THREE.RingGeometry(0.72, 1, 24); anillo.rotateX(-Math.PI / 2);
-    this.anillos = new THREE.InstancedMesh(anillo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthWrite: false, fog: false }), total);
+    this.anillos = new THREE.InstancedMesh(anillo, materialAnillo(this.terreno), total);
     this.anillos.frustumCulled = false; this.anillos.renderOrder = 3;
     this.anillos.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3);
     this.grupoUnidades.add(this.anillos);

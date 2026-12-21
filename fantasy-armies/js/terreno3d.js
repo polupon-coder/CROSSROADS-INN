@@ -359,6 +359,7 @@ if (uCuadricula > 0.0) {
 `);
       this.shader = sh;
     };
+    this.uAlturas = { value: null }; this.uAltInfo = { value: new THREE.Vector4(1, 1, 1, 0) }; // relieve dibujado (lo usan los anillos de las tropas)
     this.malla = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.malla.receiveShadow = true;
     this.malla.name = 'terreno';
@@ -477,11 +478,27 @@ if (uCuadricula > 0.0) {
       const dn = t !== 7 && t !== 8 && M.danoEn(cx + Math.sin(cz * 1.3 + cx * 0.4) * 0.9, cz + Math.cos(cx * 1.1 - cz * 0.3) * 0.9) ? 0.55 + 0.45 * Math.abs(azar) : 0; // terreno dañino
       for (const v of [a, b, c]) { dan[k] = dn; pos[k * 3] = v[0]; pos[k * 3 + 1] = altN[v[2]]; pos[k * 3 + 2] = v[1]; tip[k] = tv; mat[k] = m; luz[k] = l; cen[k * 2] = cx; cen[k * 2 + 1] = cz; k++; }
     };
+    // altura dibujada en una rejilla regular de medio paso (para que los anillos de las tropas se apoyen en el relieve)
+    const sp = paso / 2, ax = 2 * nx + 1, az = 2 * nz + 1, hR = new Float32Array(ax * az).fill(NaN);
+    const rast = (a, b, c) => {
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-9) return;
+      const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) / sp - 1e-6)), x1 = Math.min(ax - 1, Math.floor(Math.max(a[0], b[0], c[0]) / sp + 1e-6));
+      const z0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) / sp - 1e-6)), z1 = Math.min(az - 1, Math.floor(Math.max(a[1], b[1], c[1]) / sp + 1e-6));
+      for (let zj = z0; zj <= z1; zj++) for (let xi = x0; xi <= x1; xi++) {
+        const x = xi * sp, z = zj * sp;
+        const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / d, w = 1 - u - v;
+        if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+        hR[zj * ax + xi] = u * altN[a[2]] + v * altN[b[2]] + w * altN[c[2]];
+      }
+    };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const A = nodo(i, j), B = nodo(i + 1, j), C = nodo(i, j + 1), D = nodo(i + 1, j + 1);
       // diagonal alterna para que el facetado no sea monótono
-      if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); } else { tri(A, C, D); tri(A, D, B); }
+      if ((i + j) % 2) { tri(A, C, B); tri(B, C, D); rast(A, C, B); rast(B, C, D); } else { tri(A, C, D); tri(A, D, B); rast(A, C, D); rast(A, D, B); }
     }
+    for (let zj = 0; zj < az; zj++) for (let xi = 0; xi < ax; xi++) if (Number.isNaN(hR[zj * ax + xi])) hR[zj * ax + xi] = altN[Math.min(nz, Math.round(zj / 2)) * (nx + 1) + Math.min(nx, Math.round(xi / 2))];
+    const tAlt = new THREE.DataTexture(hR, ax, az, THREE.RedFormat, THREE.FloatType); tAlt.needsUpdate = true;
+    this.uAlturas.value?.dispose(); this.uAlturas.value = tAlt; this.uAltInfo.value.set(sp, ax, az, 1);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.BufferAttribute(tip, 1));
