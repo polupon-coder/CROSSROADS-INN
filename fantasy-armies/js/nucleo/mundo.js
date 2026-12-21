@@ -742,7 +742,7 @@ export class Mundo {
         this.derribarCasas(p.x1, p.z1, p.area * 1.3);
         this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza, equipo: p.equipo, danio: p.danio });
       }
-      if (p.tipo === 'flecha') this.emit('impacto', { x: p.x1, z: p.z1, acierto: !!p.obj });
+      if (p.tipo === 'flecha') this.emit('impacto', { x: p.x1, z: p.z1, acierto: !!p.obj, x0: p.x0, z0: p.z0 });
     }
     this.proyectiles = quedan;
   }

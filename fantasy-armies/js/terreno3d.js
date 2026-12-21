@@ -5,10 +5,11 @@ import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
 import './casas.js';
-import { puentesPropios } from './render/puentes.js';
+import { puentesPropios, manchar } from './render/puentes.js';
 import './pueblos.js';
 import './arcano.js';
 import { CELDA } from './mapa.js';
+import { listoLOD, geometriaLejana } from './render/lod.js';
 
 // ---------- mapas de desplazamiento (relieve fino) ----------
 const DESPL = {};
@@ -46,7 +47,7 @@ export class Terreno3D {
   // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
   crearEntorno() {
     // el suelo exterior llega lejos y se funde con el fondo; en los mapas ampliados (más ejércitos) el exterior crece con ellos
-    const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 22 * kE + 10 * (kE - 1), BOSQUE = Math.round(52 * kE), B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
+    const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 60 * kE + 10 * (kE - 1), BOSQUE = Math.round(100 * kE), B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
@@ -191,11 +192,15 @@ export class Terreno3D {
     }
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
-      const d = fuera(px, pz);
+      const d = fuera(px, pz), dq = Math.max(0, -px, px - M.ancho, -pz, pz - M.alto); // dq: hasta las esquinas (el bosque llega a cubrirlas)
+      const lejano = dq > 50 * kE; if (lejano && rnd() < 0.6) continue; // lejos, menos copas pero más grandes: cubren igual con menos objetos
       if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
       else if (d < 1.5 && rnd() < 0.4) continue;
-      else if (d > BOSQUE - 18 && rnd() < (d - BOSQUE + 18) / 18) continue; // el bosque se aclara hacia lo lejos
+      else if (dq > BOSQUE - 18 && rnd() < (dq - BOSQUE + 18) / 18) continue; // el bosque se aclara hacia lo lejos
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
+      { const rc = lejano ? 6.5 : 3.8; let moja = false; // ni copas que tapen el agua: se mira alrededor del tronco
+        for (let a = 0; a < 6 && !moja; a++) { const qx = px + Math.cos(a * 1.047) * rc, qz = pz + Math.sin(a * 1.047) * rc; moja = fuera(qx, qz) > 0 ? cauce(qx, qz) > 0.1 : !!M.tipoSuelo(qx, qz).agua && !M.tipoSuelo(qx, qz).lava; }
+        if (moja) continue; }
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (cristales.length && rnd() < frC) { const k = Math.floor(rnd() * cristales.length), base = escC[k]; // cristales como los del mapa
         lista.push({ t: cristales[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.8 + rnd() * 0.5) : 0.8 + rnd() * 0.5 }); continue; }
@@ -209,7 +214,7 @@ export class Terreno3D {
       else if (/roto/.test(tiposA[0]) && rnd() < 0.85) { const k = Math.floor(rnd() * rocas.length), base = escR[k]; // tocones: solo unos pocos fuera; el resto, rocas
         lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.85 + rnd() * 0.4) : 0.7 + rnd() * 0.6 }); }
       else { const k = Math.floor(rnd() * arboles.length), base = escA[k];
-        lista.push({ t: arboles[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.9 + rnd() * 0.45) : 1.1 + rnd() * 0.6 }); }
+        lista.push({ t: arboles[k] + (lejano ? '|lejos' : ''), x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.9 + rnd() * 0.45) : 1.1 + rnd() * 0.6) * (lejano ? 1.55 : 1) }); }
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
     this.decorado = lista;
@@ -219,10 +224,11 @@ export class Terreno3D {
     for (const o of this.decorado) { if (!porTipo.has(o.t)) porTipo.set(o.t, []); porTipo.get(o.t).push(o); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     await Promise.all([...porTipo].map(async ([t, l]) => {
-      const mod = await modeloObjeto(t);
+      const lejos = t.endsWith('|lejos'); t = t.replace('|lejos', ''); // banda más alejada del exterior: aún más ligera
+      const mod = await modeloObjeto(t), fr = /^roca/.test(t) && !/_lod$/.test(t) ? 0.2 : lejos ? 0.4 : 0, ligera = fr && await listoLOD; // rocas sin versión ligera: simplificadas (solo se ven de lejos)
       for (const p of mod.partes) {
         const matT = matPorTono(this.mapa, t, p.mat);
-        const im = new THREE.InstancedMesh(p.geo, matT, l.length);
+        const im = new THREE.InstancedMesh((ligera && geometriaLejana(p.geo, fr, lejos ? 0.12 : 0.05)) || p.geo, matT, l.length);
         im.castShadow = false; im.receiveShadow = false; im.userData.tipo = t + ' (exterior)';
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r);
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
@@ -990,27 +996,37 @@ function matOtono(mat) { // copas y hojas en ocres, naranjas y rojos (cada árbo
   m.customProgramCacheKey = () => 'otono' + clave; OTONO.set(mat, m); return m;
 }
 const COPAS = new WeakMap();
-function matCopa(mat) { // copas con matices: cada árbol con su verde y cada faceta de hojas con su tono
-  let m = COPAS.get(mat); if (m) return m;
+function matCopa(mat, alto = 9) { // copas con matices: cada árbol con su verde, cada faceta con su tono, manchas de luz y la copa más oscura por debajo
+  const k = COPAS.get(mat) || {}; COPAS.set(mat, k); let m = k[alto]; if (m) return m;
   m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCop;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCop; varying float vAltC; varying vec3 vWPC;').replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
-  vec3 ipC = instanceMatrix[3].xyz;
+  vec3 ipC = instanceMatrix[3].xyz; float escC = length(instanceMatrix[1].xyz);
+  vWPC = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
-  vec3 ipC = modelMatrix[3].xyz;
+  vec3 ipC = modelMatrix[3].xyz; float escC = 1.0;
+  vWPC = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif
+  vAltC = transformed.y / ${alto.toFixed(2)}; // 0 al pie … 1 en lo alto de la copa
   vCop = fract(sin(dot(ipC.xz, vec2(39.346, 11.135))) * 24634.6345);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCop;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCop; varying float vAltC; varying vec3 vWPC;').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { vec3 c = diffuseColor.rgb; float verde = smoothstep(0.0, 0.06, c.g - max(c.r, c.b) * 0.95);
     vec3 nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
-    float f = fract(sin(dot(floor(nw * 10.0 + 0.5), vec3(12.989, 78.233, 37.719))) * 43758.545) * 2.0 - 1.0; // tono por faceta
+    float f = fract(sin(dot(floor(nw * 10.0 + 0.5), vec3(12.989, 78.233, 37.719))) * 43758.545) * 2.0 - 1.0; f *= ${mat.userData.copaLisa ? '0.45' : '1.0'}; // tono por faceta
     vec3 arbol = mix(vec3(0.86, 1.0, 1.08), vec3(1.14, 1.04, 0.78), vCop); // verde azulado … verde amarillento
     vec3 faceta = f < 0.0 ? mix(vec3(1.0), vec3(0.66, 0.8, 0.74), -f) : mix(vec3(1.0), vec3(1.28, 1.22, 0.8), f);
-    diffuseColor.rgb = mix(c, c * arbol * faceta, verde); }`);
+    // manchas de unos 3 m: hojas nuevas más amarillas o zonas más hondas y azuladas (como las del terreno)
+    vec3 cel = floor(vWPC * 0.34 + vec3(vCop * 7.0));
+    float mch = fract(sin(dot(cel, vec3(27.17, 61.73, 13.91))) * 15731.743);
+    vec3 mancha = mch > 0.66 ? vec3(1.22, 1.16, 0.68) : mch < 0.3 ? vec3(0.74, 0.9, 0.92) : vec3(1.0);
+    // volumen: el interior y la parte baja de la copa, en sombra; la cima, más clara; las caras que miran al suelo, más oscuras
+    float alt = smoothstep(0.28, 1.0, vAltC), abajo = smoothstep(0.1, -0.6, nw.y);
+    vec3 vol = vec3(mix(0.64, 1.12, alt) * (1.0 - 0.25 * abajo));
+    diffuseColor.rgb = mix(c, c * arbol * faceta * mancha * vol, verde); }`);
   };
-  m.customProgramCacheKey = () => 'copa' + clave; COPAS.set(mat, m); return m;
+  m.customProgramCacheKey = () => 'copa' + alto + clave; k[alto] = m; return m;
 }
 const SUAVES = new Map();
 function matSuave(mat, k) { // menos contraste: el color final se acerca a un verde medio
@@ -1025,7 +1041,7 @@ function matPorTono(M, t, mat) {
   return matPorTono0(M, t, mat);
 }
 function matPorTono0(M, t, mat) {
-  if (/^(arbol|casa_arbol)/.test(t) && M.tono !== 'otono') return matCopa(matPorTono2(M, t, mat));
+  if (/^(arbol|casa_arbol)/.test(t) && M.tono !== 'otono') return matCopa(matPorTono2(M, t, mat), (OBJETO[t.replace(/_(lod|mid)$/, '')] || {}).alto || 9);
   return matPorTono2(M, t, mat);
 }
 function matPorTono2(M, t, mat) {
@@ -1069,6 +1085,17 @@ export async function modeloObjeto(t) {
   if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
   if (/^(roca|rocas|arbol|planta)/.test(t)) for (const p of mod.partes) suavizarTextura(p.mat, /^(arbol|planta)/.test(t) ? 1.6 : 0.9); // mismo estilo que los modelos propios
+  if (/^arbol_diferente(_lod|_mid)?$/.test(t)) for (const p of mod.partes) if (p.mat.map && !p.mat.userData.copaLisa) { // copa lisa, como la del árbol hogar (sin el moteado de hojas)
+    p.mat.userData.copaLisa = true; const prev = p.mat.onBeforeCompile, k0 = p.mat.customProgramCacheKey ? p.mat.customProgramCacheKey() : '';
+    p.mat.onBeforeCompile = (sh, rr) => { if (prev) prev.call(p.mat, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+#ifdef USE_MAP
+  { vec3 bl = texture(map, vMapUv, 5.0).rgb; float copa = smoothstep(0.0, 0.05, bl.g - max(bl.r, bl.b) * 0.95);
+    float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(0.001, dot(diffuse, vec3(0.3, 0.59, 0.11)));
+    vec3 liso = vec3(0.118, 0.226, 0.026) * diffuse * (0.92 + 0.16 * smoothstep(0.08, 0.4, l));
+    diffuseColor.rgb = mix(diffuseColor.rgb, liso, copa); }
+#endif`); };
+    p.mat.customProgramCacheKey = () => k0 + '|lisa'; p.mat.needsUpdate = true;
+  }
   if (/^planta_(base|01)/.test(t)) for (const p of mod.partes) { if (p.mat.userData.apagado) continue; p.mat.color.multiplyScalar(0.62); p.mat.color.lerp(new THREE.Color(0.3, 0.38, 0.22), 0.25); if (p.mat.emissive) p.mat.emissive.setRGB(0, 0, 0); p.mat.roughness = 1; p.mat.needsUpdate = true;
     if (!p.mat.userData.apagado) { p.mat.userData.apagado = true; const prev = p.mat.onBeforeCompile, k0 = p.mat.customProgramCacheKey ? p.mat.customProgramCacheKey() : '';
       p.mat.onBeforeCompile = (sh, rr) => { if (prev) prev.call(p.mat, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.24, 0.3, 0.17), mix(vec3(l), c, 0.6), 0.5); }'); };
@@ -1143,7 +1170,7 @@ function puentesDePiedra(M) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
+  g.computeVertexNormals(); manchar(g, M);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, side: THREE.DoubleSide }));
   m.castShadow = true; m.receiveShadow = true; return m;
 }

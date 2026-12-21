@@ -49,3 +49,32 @@ export function geometriaLigera(geo, fraccion) {
   g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
   return g;
 }
+
+// Para objetos lejanos con sombreado facetado (rocas del exterior): se sueldan solo las posiciones, porque la
+// normal sale de la propia cara y un uv algo corrido no se nota a esa distancia. Así el simplificador puede
+// juntar caras y quitar muchos más triángulos que respetando las aristas del facetado.
+export function geometriaLejana(geo, fraccion, error = 0.05) {
+  const cache = (geo.userData.lodPos ||= {}), clave = fraccion + '|' + error;
+  if (!(clave in cache)) {
+    let res = null;
+    try {
+      const pos = geo.attributes.position, n = pos.count, P = new Float32Array(n * 3), mapa = new Map(), rep = new Uint32Array(n);
+      for (let i = 0; i < n; i++) {
+        P[i * 3] = pos.getX(i); P[i * 3 + 1] = pos.getY(i); P[i * 3 + 2] = pos.getZ(i);
+        const k = Math.round(P[i * 3] * 1e4) + ',' + Math.round(P[i * 3 + 1] * 1e4) + ',' + Math.round(P[i * 3 + 2] * 1e4);
+        let r = mapa.get(k); if (r === undefined) { r = i; mapa.set(k, i); } rep[i] = r;
+      }
+      const idx = geo.index ? geo.index.array : null, m = idx ? idx.length : n, base = new Uint32Array(m);
+      for (let t = 0; t < m; t++) base[t] = rep[idx ? idx[t] : t];
+      const objetivo = Math.max(3, Math.floor(m / 3 * fraccion)) * 3;
+      const [ind] = MS.simplify(base, P, 3, objetivo, error);
+      if (ind.length < m * 0.8) res = new THREE.BufferAttribute(n > 65535 ? ind : new Uint16Array(ind), 1);
+    } catch (e) { res = null; }
+    cache[clave] = res;
+  }
+  const ind = cache[clave]; if (!ind) return null;
+  const g = new THREE.BufferGeometry();
+  for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a);
+  g.setIndex(ind); g.boundingBox = geo.boundingBox; g.boundingSphere = geo.boundingSphere;
+  return g;
+}

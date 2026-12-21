@@ -58,6 +58,7 @@ export class Clima {
     const sol = E.sol, hemi = E.escena.children.find(o => o.isHemisphereLight);
     sol.color.setHex(H.sol[0]); sol.intensity = H.sol[1] * nublado;
     if (tiempo === 'ceniza') sol.color.lerp(new THREE.Color(0xff9a6a), 0.35);
+    if (tiempo === 'lluvia') { sol.intensity = H.sol[1] * 0.16; sol.color.lerp(new THREE.Color(0xc4ccd6), 0.75); } // cielo cubierto: sin sol, apenas una luz gris que no marca sombras
     // dirección: el sol bajo del atardecer da sombras largas
     const alt = H.sol[2], cx = M.ancho / 2, cz = M.alto / 2;
     const az = hora === 'atardecer' ? -2.3 : hora === 'manana' ? 2.6 : -2.1;
@@ -66,7 +67,7 @@ export class Clima {
     sol.target.position.set(cx, 0, cz);
     if (hemi) {
       hemi.color.setHex(H.hemi[0]); hemi.groundColor.setHex(H.hemi[1]);
-      hemi.intensity = H.hemi[2] * (nublado < 1 ? 1.08 : 1);
+      hemi.intensity = H.hemi[2] * (tiempo === 'lluvia' ? 1.55 : nublado < 1 ? 1.08 : 1); // con lluvia, toda la luz llega difusa del cielo
       if (tiempo === 'lluvia') hemi.color.lerp(new THREE.Color(0xb0bccb), 0.5);
       this.hemi = hemi; this.hemiBase = hemi.intensity;
     }

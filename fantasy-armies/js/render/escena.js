@@ -8,6 +8,7 @@ import { animarMallas, angulos } from './animacion.js';
 import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 import { listoLOD, geometriaLigera } from './lod.js';
+import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -16,6 +17,21 @@ const CERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // tropas ligeras: por debajo de esta altura en pantalla (píxeles reales) se dibujan con ~¼ de los triángulos
 const LOD_FRACCION = 0.25, LOD_PX = 56;
 const EJE_Z = new THREE.Vector3(0, 0, 1), tmpQ2 = new THREE.Quaternion(), tmpE2 = new THREE.Vector3(), tmpEu = new THREE.Euler();
+const tmpC = new THREE.Color(), BLANCO = new THREE.Color(1, 1, 1);
+const _rotZ = new THREE.Matrix4();
+// Flecha a lo largo de +z: astil de madera, punta de hierro y tres plumas.
+function geoFlecha() {
+  const pinta = (g, c) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+  const astil = new THREE.CylinderGeometry(0.03, 0.03, 1.0, 4); astil.rotateX(Math.PI / 2);
+  const punta = new THREE.ConeGeometry(0.075, 0.2, 4); punta.rotateX(Math.PI / 2); punta.translate(0, 0, 0.6);
+  const partes = [pinta(astil, 0x6b4a2a), pinta(punta, 0x9aa0a8)];
+  for (let k = 0; k < 3; k++) {
+    const pl = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.025, -0.5), new THREE.Vector3(0, 0.13, -0.44), new THREE.Vector3(0, 0.025, -0.24),
+      new THREE.Vector3(0, 0.025, -0.5), new THREE.Vector3(0, 0.025, -0.24), new THREE.Vector3(0, 0.13, -0.44)]);
+    pl.rotateZ(k * 2.094); pl.computeVertexNormals(); partes.push(pinta(pl, k ? 0xe8e0cc : 0xb8302a));
+  }
+  return mergeGeometries(partes);
+}
 
 // Polígono facetado dibujado en un lienzo: abanico de triángulos con alfas escalonados (aspecto low-poly)
 export function texFacetada(tam, lados, alfas, interior = 0.5, borde = 1) {
@@ -181,13 +197,46 @@ export class Escena {
   }
 
   prepararProyectiles() {
-    const flecha = new THREE.CylinderGeometry(0.06, 0.06, 1.3, 3); flecha.rotateX(Math.PI / 2);
-    this.flechas = new THREE.InstancedMesh(flecha, new THREE.MeshBasicMaterial({ color: 0x3b2a1a }), 1500);
+    const flecha = geoFlecha(), matFlecha = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.flechas = new THREE.InstancedMesh(flecha, matFlecha, 1500);
+    // flechas falladas que se quedan clavadas en el suelo un rato
+    this.clavadas = new THREE.InstancedMesh(flecha, matFlecha, 400); this.clavadas.frustumCulled = false; this.clavadas.count = 0;
+    this.datosClavadas = []; this.iClavada = 0; this.escena.add(this.clavadas);
     const esfera = new THREE.SphereGeometry(1, 10, 8);
     this.balas = new THREE.InstancedMesh(esfera, new THREE.MeshStandardMaterial({ color: 0x3a1a08, emissive: 0xff6a10, emissiveIntensity: 2.2, roughness: 0.4 }), 100); // bolas de fuego
     this.magias = new THREE.InstancedMesh(esfera, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 }), 300);
     this.magias.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(300 * 3), 3);
-    for (const im of [this.flechas, this.balas, this.magias]) { im.frustumCulled = false; im.count = 0; this.escena.add(im); }
+    // hechizo: núcleo claro, halo del color de la raza y tres esquirlas de cristal que giran alrededor
+    const aditivo = op => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    this.magiasHalo = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), aditivo(0.4), 300);
+    this.magiasHalo.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(300 * 3), 3);
+    this.magiasFrag = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), aditivo(0.95), 900);
+    this.magiasFrag.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(900 * 3), 3);
+    for (const im of [this.flechas, this.balas, this.magias, this.magiasHalo, this.magiasFrag]) { im.frustumCulled = false; im.count = 0; this.escena.add(im); }
+  }
+
+  flechaClavada(x, z, x0, z0) {
+    if (this.mapa.tipoSuelo(x, z).agua || this.mapa.enPuente(x, z)) { this.chispas(x, this.mapa.alturaPaso(x, z) + 0.1, z, 0xcfe6f0, 3, 2, 0.25, 0.35); return; }
+    const l = Math.hypot(x - x0, z - z0) || 1, inc = 0.5 + Math.random() * 0.45, c = Math.cos(inc);
+    tmpE.set((x - x0) / l * c, -Math.sin(inc), (z - z0) / l * c); // hacia dónde apunta (hacia abajo)
+    const k = 0.15 + Math.random() * 0.2 - 0.7, y = this.mapa.altura(x, z); // la punta queda hundida
+    const d = { x: x + tmpE.x * k, y: y + tmpE.y * k, z: z + tmpE.z * k, dx: tmpE.x, dy: tmpE.y, dz: tmpE.z, t: 0, giro: Math.random() * 6.28 };
+    const i = this.iClavada; this.datosClavadas[i] = d; this.iClavada = (i + 1) % 400;
+    this.clavadas.count = Math.max(this.clavadas.count, i + 1);
+    this.colocarClavada(i, 1);
+  }
+  colocarClavada(i, s) {
+    const d = this.datosClavadas[i];
+    if (s <= 0) { this.clavadas.setMatrixAt(i, CERO); this.clavadas.instanceMatrix.needsUpdate = true; return; }
+    tmpM.lookAt(tmpP.set(d.dx, d.dy, d.dz), tmpE2.set(0, 0, 0), EJE_Y); tmpM.multiply(_rotZ.makeRotationZ(d.giro));
+    const b = (1 - s) * 0.9; tmpM.setPosition(d.x + d.dx * b, d.y + d.dy * b, d.z + d.dz * b); // al final se hunde
+    this.clavadas.setMatrixAt(i, tmpM); this.clavadas.instanceMatrix.needsUpdate = true;
+  }
+  animarClavadas(dt) {
+    for (let i = 0; i < this.clavadas.count; i++) {
+      const d = this.datosClavadas[i]; if (!d || d.t > 10) continue;
+      d.t += dt; if (d.t > 8) this.colocarClavada(i, d.t > 10 ? 0 : (10 - d.t) / 2);
+    }
   }
 
   prepararMarcas() {
@@ -372,6 +421,7 @@ export class Escena {
     this.anillos.instanceMatrix.needsUpdate = true; this.anillos.instanceColor.needsUpdate = true;
     this.actualizarProyectiles(mundo);
     this.actualizarEfectos(dt);
+    this.animarClavadas(dt);
     this.animarFlechas(this.reloj);
     this.animarDestellos(dt);
     this.animarParticulas(dt);
@@ -381,7 +431,7 @@ export class Escena {
   }
 
   actualizarProyectiles(mundo) {
-    let nf = 0, nb = 0, nm = 0;
+    let nf = 0, nb = 0, nm = 0, nmf = 0;
     const col = new THREE.Color();
     for (const p of mundo.proyectiles) {
       const u = p.t / p.dur;
@@ -395,19 +445,29 @@ export class Escena {
         const sb = 0.6 + 0.08 * Math.sin(this.reloj * 30 + p.x0); tmpM.makeScale(sb, sb, sb).setPosition(x, y, z); this.balas.setMatrixAt(nb++, tmpM);
         if (Math.random() < 0.8) this.particula(x, y, z, Math.random() < 0.5 ? 0xffb040 : 0xff5a10, 0, 0.6, 0, 1.4, 0.5, -0.5); // estela de fuego
       } else if ((p.tipo === 'magia' || p.tipo === 'cura') && nm < 300) {
-        const s = 0.35 + 0.08 * Math.sin(this.reloj * 20 + p.x0);
-        tmpM.makeScale(s, s, s).setPosition(x, y, z); this.magias.setMatrixAt(nm, tmpM);
-        this.magias.setColorAt(nm++, p.tipo === 'cura' ? col.set('#7dff8a') : col.set(RAZA[p.raza] ? RAZA[p.raza].color : '#88ccff').offsetHSL(0, 0, 0.25));
+        const ph = this.reloj * 9 + p.x0 * 3.1 + p.z0, s = 0.36 + 0.08 * Math.sin(this.reloj * 20 + p.x0);
+        col.set(p.tipo === 'cura' ? '#5dff7a' : RAZA[p.raza] ? RAZA[p.raza].color : '#88ccff').offsetHSL(0, 0.15, 0.08);
+        const hex = col.getHex();
+        tmpM.makeScale(s, s, s).setPosition(x, y, z); this.magias.setMatrixAt(nm, tmpM); this.magias.setColorAt(nm, tmpC.copy(col).lerp(BLANCO, 0.7));
+        const sh = s * (2.3 + 0.4 * Math.sin(ph * 1.7)); tmpM.makeRotationY(ph * 0.5).scale(tmpP.set(sh, sh, sh)).setPosition(x, y, z); this.magiasHalo.setMatrixAt(nm, tmpM); this.magiasHalo.setColorAt(nm++, col);
+        for (let k = 0; k < 3 && nmf < 900; k++) { // esquirlas en órbita
+          const a = ph + k * 2.094, r = 0.75 + 0.15 * Math.sin(ph * 2 + k);
+          tmpM.makeRotationFromEuler(tmpEu.set(a, a * 1.3, 0)).scale(tmpP.set(0.09, 0.22, 0.09)).setPosition(x + Math.cos(a) * r, y + Math.sin(a * 1.4) * 0.45, z + Math.sin(a) * r);
+          this.magiasFrag.setMatrixAt(nmf, tmpM); this.magiasFrag.setColorAt(nmf++, k ? col : BLANCO);
+        }
+        if (Math.random() < 0.9) this.particula(x + (Math.random() - 0.5) * 0.4, y + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.4, hex, 0, 0.4, 0, 0.75, 0.4, 0); // estela
+        if (Math.random() < 0.45) this.particula(x, y, z, 0xffffff, (Math.random() - 0.5) * 2, Math.random() * 1.5, (Math.random() - 0.5) * 2, 0.28, 0.3, 0);
       }
     }
-    this.flechas.count = nf; this.balas.count = nb; this.magias.count = nm;
-    this.flechas.instanceMatrix.needsUpdate = true; this.balas.instanceMatrix.needsUpdate = true; this.magias.instanceMatrix.needsUpdate = true;
-    if (nm) this.magias.instanceColor.needsUpdate = true;
+    this.flechas.count = nf; this.balas.count = nb; this.magias.count = nm; this.magiasHalo.count = nm; this.magiasFrag.count = nmf;
+    for (const im of [this.flechas, this.balas, this.magias, this.magiasHalo, this.magiasFrag]) im.instanceMatrix.needsUpdate = true;
+    if (nm) { this.magias.instanceColor.needsUpdate = true; this.magiasHalo.instanceColor.needsUpdate = true; this.magiasFrag.instanceColor.needsUpdate = true; }
   }
 
   // ---------- efectos ----------
   // ---------- partículas (chispas, fuego, escombros) ----------
   matParticula(color, oscuro = false) {
+    if (color && color.isColor) color = color.getHex(); // la caché va por color: un THREE.Color se pasa a número
     this._mp ||= {}; this._tb ||= [0, 1, 2, 3].map(() => texTriangulos(64, 3 + Math.floor(Math.random() * 3)));
     const v = Math.floor(Math.random() * 4), k = color + '_' + v + (oscuro ? 'o' : ''); // cuatro formas facetadas distintas, cada una girada
     if (!this._mp[k]) { this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color, transparent: true, opacity: oscuro ? 0.5 : 1, blending: oscuro ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.3; }
@@ -471,7 +531,12 @@ export class Escena {
       this.chispas(x, y + 0.6, z, 0xffc060, 22, 11, 0.7, 0.8);
       this.chispas(x, y + 0.4, z, 0xff4a10, 14, 7, 1.1, 0.6);
       for (let k = 0; k < 10; k++) { const a = Math.random() * 6.28, v = 3 + Math.random() * 6; this.particula(x, y + 0.5, z, 0x6b5a48, Math.cos(a) * v, 6 + Math.random() * 6, Math.sin(a) * v, 0.5, 1.1, 14); }
-    } else { this.onda(x, y, z, area * 1.6, cl, 0.5); this.chispas(x, y + 0.8, z, cl, 12, 6, 0.55, 0.6); }
+    } else { // estallido arcano: dos ondas, chispas en dos tonos y una columna de luz que sube
+      const T = this.tonos(cl);
+      this.onda(x, y, z, area * 1.6, cl, 0.5); this.onda(x, y, z, area * 2.6, T.claro, 0.8);
+      this.chispas(x, y + 0.8, z, T.claro, 16, 8, 0.55, 0.7); this.chispas(x, y + 0.5, z, cl, 12, 5, 0.9, 0.6);
+      for (let k = 0; k < 9; k++) { const a = Math.random() * 6.28, d = Math.random() * area * 0.35; this.particula(x + Math.cos(a) * d, y + 0.3, z + Math.sin(a) * d, k % 3 ? cl : T.claro, 0, 5 + Math.random() * 5, 0, 0.8 + Math.random() * 0.5, 0.55, -3); }
+    }
   }
   actualizarEfectos(dt) {
     this.efectos = this.efectos.filter(e => {

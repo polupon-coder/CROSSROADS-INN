@@ -363,7 +363,7 @@ def('hogar_silvano', 1201, (c, r) => {
 // Morada silvana (antes casa seta): un tronco vivo y hueco que se abre en dos estancias ovaladas a distinta altura,
 // raíces que la sujetan al suelo, cubiertas de hojas largas que se curvan hacia arriba en punta, puerta ojival
 // de madera clara, rendijas de luz y una enredadera en espiral; un farol cuelga de una rama.
-const MADV = [0.4, 0.29, 0.19], MADV_C = [0.56, 0.42, 0.26], HOJA_S = [0.36, 0.55, 0.26], HOJA_O = [0.22, 0.4, 0.18], ORO_S = [0.86, 0.72, 0.34];
+const MADV = [0.4, 0.29, 0.19], MADV_C = [0.56, 0.42, 0.26], HOJA_S = [0.095, 0.19, 0.045], HOJA_O = [0.07, 0.15, 0.035], ORO_S = [0.86, 0.72, 0.34];
 function copaHojas(c, r, x, y, z, R, alto, n, curva) { // corona de hojas alargadas alrededor de un eje: forman un tejado que se cierra en punta
   for (let k = 0; k < n; k++) {
     const a = k / n * TAU + r() * 0.2, col = tono3(k % 2 ? HOJA_S : HOJA_O, 0.85 + r() * 0.3);

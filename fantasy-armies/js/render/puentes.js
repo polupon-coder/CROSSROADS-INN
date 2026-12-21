@@ -18,9 +18,28 @@ export function puentesPropios(M) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
+  g.computeVertexNormals(); manchar(g, M);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }));
   m.castShadow = true; m.receiveShadow = true; return m;
+}
+
+// Manchas del uso y la intemperie (por triángulo, en coordenadas del mundo): suciedad oscura, musgo
+// y, junto al agua, la piedra o la madera húmeda. Así el puente no se ve de un solo tono plano.
+export function manchar(g, M) {
+  const P = g.attributes.position.array, C = g.attributes.color.array, nieve = M.tono === 'nieve', agua = M.nivelAgua ?? -99;
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < P.length; i += 9) {
+    if (C[i] > 1.5) continue; // nieve: limpia
+    const x = (P[i] + P[i + 3] + P[i + 6]) / 3, y = (P[i + 1] + P[i + 4] + P[i + 7]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3;
+    const n = Math.sin(x * 0.83 + Math.sin(z * 0.61) * 1.4) * Math.cos(z * 0.77 - x * 0.29) + 0.45 * Math.sin(x * 2.3 + z * 1.9) + 0.2 * Math.sin(x * 5.1 - z * 4.7);
+    const sucio = ss(0.45, 0.95, n), musgo = nieve ? 0 : ss(-0.55, -1.0, n), humedo = ss(1.6, 0, y - agua);
+    const az = 0.94 + ((Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1 + 1) % 1 * 0.12; // matiz propio de cada triángulo
+    const k = [
+      az * (1 - 0.3 * sucio) * (1 - 0.2 * musgo) * (1 - 0.32 * humedo),
+      az * (1 - 0.33 * sucio) * (1 - 0.06 * musgo) * (1 - 0.24 * humedo),
+      az * (1 - 0.36 * sucio) * (1 - 0.3 * musgo) * (1 - 0.3 * humedo)];
+    for (let v = 0; v < 9; v += 3) { C[i + v] *= k[0]; C[i + v + 1] *= k[1]; C[i + v + 2] *= k[2]; }
+  }
 }
 
 // Herramientas de un puente, en coordenadas locales [lx (a lo largo), y, lz (a lo ancho)]

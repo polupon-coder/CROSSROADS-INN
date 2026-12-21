@@ -33,7 +33,7 @@ export const ART_PIEZAS = {
     S(0.15, 0.62, 0.44, 0.95, 0.72), S(-0.62, -0.17, -0.95, -0.58), S(-0.36, 0.08, -0.62, -0.18)] },
   orcos: { tipo: 'trebuchet', piezas: [
     { p: 'ARMA', c: [-0.02, 0.24, 0.47, 1.08, -0.76, 0.8], fuera: [[-0.1, 0.03, 0, 2, -0.25, 0.35], [0.185, 0.3, 0, 2, -0.25, 0.35]], piv: [0.1, 0.71, 0.03] },
-    S(0.28, 0.76, -0.76, -0.33), S(-0.7, -0.15, -0.22, 0.3), S(-0.56, -0.12, 0.31, 0.8)] },
+    S(0.28, 0.76, -0.76, -0.33), S(-0.7, -0.15, -0.22, 0.3), { ...S(-0.56, -0.12, 0.31, 0.8), giro: Math.PI, escala: 0.93 }] }, // el de brazos cruzados: mirando al frente y algo más bajo
   bestiales: { tipo: 'cuerno', eje: [0, 0, 1], piezas: [
     { p: 'ARMA', c: [-0.27, 0.27, 0.4, 1.06, -0.96, 0.56], fuera: [[0.09, 0.3, 0, 0.53, -0.76, -0.6], [-0.3, -0.09, 0, 0.53, -0.76, -0.6], [0.09, 0.3, 0, 0.53, -0.17, 0.05], [-0.3, -0.09, 0, 0.53, -0.17, 0.05]], piv: [0, 0.55, -0.1] },
     { p: 'CUERDA', c: [-0.6, 0.4, 0.2, 0.6, 0.3, 0.75], piv: [0, 0, 0], grad: [0, 1, 0.35, 0.35], voto: false },
@@ -719,9 +719,26 @@ export function analizarPiezas(geo, H, cat, mapa, raza) {
   }
   geo.setIndex(m > 65535 ? new THREE.Uint32BufferAttribute(idx2, 1) : new THREE.Uint16BufferAttribute(idx2, 1));
   info.duplicados = m - n;
+  if (cat === 'artilleria' && ART_PIEZAS[raza]) for (const o of ART_PIEZAS[raza].piezas) if (o.giro || o.escala) recolocarServidor(geo, aPz, aPv, PZ[o.p], o.piv.map(v => v * H), o.giro || 0, o.escala || 1);
   const r = { aPieza: aPz, aPiv: aPv, info };
   geo.userData.piezas = r;
   return r;
+}
+
+// Un servidor de la máquina girado sobre su propio eje vertical y escalado desde los pies (sus vértices: pieza P con pivote piv)
+function recolocarServidor(geo, aPz, aPv, P, piv, giro, escala) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal, sel = [];
+  let cx = 0, cz = 0, y0 = Infinity;
+  for (let j = 0; j < pos.count; j++) if (aPz[j * 2] === P && Math.abs(aPv[j * 4] - piv[0]) < 1e-3 && Math.abs(aPv[j * 4 + 2] - piv[2]) < 1e-3) { sel.push(j); cx += pos.getX(j); cz += pos.getZ(j); y0 = Math.min(y0, pos.getY(j)); }
+  if (!sel.length) return;
+  cx /= sel.length; cz /= sel.length;
+  const c = Math.cos(giro), s = Math.sin(giro);
+  for (const j of sel) {
+    const x = pos.getX(j) - cx, z = pos.getZ(j) - cz;
+    pos.setXYZ(j, cx + (x * c + z * s) * escala, y0 + (pos.getY(j) - y0) * escala, cz + (-x * s + z * c) * escala);
+    if (nor) { const nx = nor.getX(j), nz = nor.getZ(j); nor.setXYZ(j, nx * c + nz * s, nor.getY(j), -nx * s + nz * c); }
+  }
+  pos.needsUpdate = true; if (nor) nor.needsUpdate = true; geo.computeBoundingBox(); geo.computeBoundingSphere();
 }
 
 // Píxeles de la textura (reducida) para leer el color de cada triángulo
