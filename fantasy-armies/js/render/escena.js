@@ -182,7 +182,7 @@ export class Escena {
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       for (const p of mod.partes) contrasteTropa(p.mat);
       const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
-      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
+      this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov, cadera: mov ? alturaCadera(mod.partes) : 0 });
     }));
     this.prepararLOD();
     // anillos bajo cada soldado (color del equipo)
@@ -299,19 +299,21 @@ export class Escena {
       const giro = 0;
       for (const m of g.soldados) {
         const f = m.f;
-        const visible = f.colocada === false ? false : estado.despliegue ? true : (mundo.esVisible(equipoJugador, f) || !m.vivo && m.muerteT < 0.1);
+        // la caída sigue su propio reloj: aunque la batalla haya terminado (o esté en pausa), el último en caer no se queda de pie
+        const mt = m.vivo ? (m.muerteR = 0) : m.muerteT > 0 ? (m.muerteR = Math.max(m.muerteT, (m.muerteR || 0) + dt)) : 0;
+        const visible = f.colocada === false ? false : estado.despliegue ? true : (mundo.esVisible(equipoJugador, f) || !m.vivo && mt < 0.1);
         let y = m.y;
         if (!m.vivo && m.muerteT === 0 && f.equipo === EQUIPO_GOBLINS) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; } // goblins aún por salir
         if (!m.vivo) {
-          if (m.muerteT > 2.2 || !visible && m.muerteT === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
+          if (mt > 2.2 || !visible && mt === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
           // caída: acelera hacia el suelo, rebota un poco y se queda; cada uno cae hacia un lado distinto
-          const tc = m.muerteT / (g.cat === 'colosos' ? 0.9 : 0.6), c = Math.min(1, tc * tc), reb = tc > 1 ? Math.sin(Math.min(1, (tc - 1) * 2.2) * Math.PI) * 0.06 * Math.max(0, 1.6 - tc) : 0;
+          const tc = mt / (g.cat === 'colosos' ? 0.9 : 0.6), c = Math.min(1, tc * tc), reb = tc > 1 ? Math.sin(Math.min(1, (tc - 1) * 2.2) * Math.PI) * 0.06 * Math.max(0, 1.6 - tc) : 0;
           const lado = m.id % 4, giroC = (c - reb) * Math.PI / 2 * 0.9;
-          y -= Math.max(0, m.muerteT - 0.9) * 1.4; // los caídos se hunden y desaparecen
+          y -= Math.max(0, mt - 0.9) * 1.4; // los caídos se hunden y desaparecen
           tmpQ.setFromAxisAngle(EJE_Y, (m.angV ?? m.ang) + giro);
           const qx = lado < 2 ? new THREE.Quaternion().setFromAxisAngle(EJE_X, lado ? giroC : -giroC) : new THREE.Quaternion().setFromAxisAngle(EJE_Z, lado === 2 ? giroC : -giroC);
           tmpQ.multiply(qx);
-          tmpP.set(m.x, y + c * 0.25 - Math.min(1, m.muerteT * 4) * 0.08, m.z);
+          tmpP.set(m.x, y + c * 0.25 - Math.min(1, mt * 4) * 0.08, m.z);
           tmpE.set(1, 1, 1);
           tmpM.compose(tmpP, tmpQ, tmpE); caja();
           for (const im of g.mallas) im.setMatrixAt(k, tmpM);
@@ -322,7 +324,9 @@ export class Escena {
         // ---- paso: la zancada avanza con la distancia recorrida (sin patinar); parado, se asienta en el pie más cercano
         const anda = Math.min(1, m.rapidez / 2);
         const cab = g.cat === 'caballeria', col = g.cat === 'colosos', alto = g.alto || 2;
-        const zancada = alto * (cab ? 1.7 : col ? 1.15 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
+        // el coloso: la zancada sale del largo real de sus piernas y de cuánto las abre (sin deslizarse por el suelo)
+        const zancada = col && g.cadera ? 4 * g.cadera * Math.sin(AMP_PIERNA.colosos * Math.max(0.35, m.anima ?? anda)) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
+          : alto * (cab ? 1.7 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
         if (m.paso === undefined) { m.paso = (m.id * 2.39) % 6.283; m.angV = m.ang; m.rapV = 0; m.acel = 0; m.hpV = m.hp; m.tocado = 0; }
         if (m.rapidez > 0.05) m.paso += dt * m.rapidez / zancada * 6.283;
         else { const obj = Math.round(m.paso / Math.PI) * Math.PI; m.paso += (obj - m.paso) * Math.min(1, dt * 5); }
@@ -898,6 +902,17 @@ export class Escena {
 }
 
 const ROJO_DANO = new THREE.Color(1, 0.08, 0.05);
+const AMP_PIERNA = { colosos: 0.65 }; // giro máximo de las piernas al andar (rad); el coloso abre más el paso
+// Altura media de la articulación de la cadera (piezas 1 y 2: piernas), medida desde la planta del modelo
+function alturaCadera(partes) {
+  let s = 0, n = 0, y0 = Infinity;
+  for (const p of partes) { const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) y0 = Math.min(y0, P.getY(i)); }
+  for (const p of partes) {
+    const A = p.geo.attributes.aPieza, V = p.geo.attributes.aPiv; if (!A || !V) continue;
+    for (let i = 0; i < A.count; i++) { const id = A.getX(i); if (id > 0.5 && id < 2.5 && A.getY(i) > 0.5) { s += V.getY(i); n++; } }
+  }
+  return n ? s / n - y0 : 0;
+}
 // tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
 function contrasteTropa(mat) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
@@ -947,7 +962,7 @@ void pzPieza(out mat3 R, out vec3 T) {
   R = mat3(1.0); T = vec3(0.0);
   float idp = aPieza.x; if (idp < 0.5) return;
   float an = aMov.y, fa = aMov.x, sw = sin(fa) * an, al = aAtq.x, tj = aAtq.y, gu = aAtq.z, ang = 0.0;
-  if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * 0.5; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
+  if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * ${f(AMP_PIERNA[cat] || 0.5)}; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
   else if (idp < 3.5) { ${BR[arma].A} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
   else if (idp < 4.5) { ${BR[arma].E} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
   else if (idp < 8.5) { float ph = idp < 5.5 ? 0.0 : idp < 6.5 ? 0.6 : idp < 7.5 ? 3.1416 : 3.74; ang = -sin(fa + ph) * 0.6 * an; T.y = max(0.0, cos(fa + ph)) * an * ${h(0.03)}; R = pzRotX(ang); }
