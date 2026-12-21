@@ -898,7 +898,7 @@ export class Escena {
 }
 
 const ROJO_DANO = new THREE.Color(1, 0.08, 0.05);
-// tropas: más sol y sombra (menos luz ambiente), algo menos de brillo, más contraste y facetas planas
+// tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
 function contrasteTropa(mat) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
   const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
@@ -908,8 +908,8 @@ function contrasteTropa(mat) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.4; reflectedLight.indirectDiffuse *= 0.58; reflectedLight.indirectSpecular *= 0.5;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.18) * 1.08 + 0.18, 0.0) * 1.04;\n#include <opaque_fragment>');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
+      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;
