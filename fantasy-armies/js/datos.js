@@ -92,7 +92,7 @@ export const GENERALES = {
 
 // Radio del cuerpo de cada modelo (m, medido sobre el modelo a su tamaño, entre el percentil 70 y el 90 de su silueta con armas): evita que los soldados se solapen.
 // Solo se anotan los que superan el radio de su categoría; la artillería, como mucho 3 m.
-export const RADIO_CUERPO = { humanos_infanteria: 0.61, humanos_artilleria: 2.35, humanos_golem: 2.19, elfos_infanteria: 0.54, elfos_artilleria: 1.95, elfos_golem: 2.04, enanos_infanteria: 0.58, enanos_arquero: 0.57, enanos_artilleria: 2.05, enanos_golem: 1.87, orcos_infanteria: 0.94, orcos_lancero: 0.67, orcos_arquero: 0.71, orcos_mago: 0.8, orcos_artilleria: 2.85, orcos_golem: 1.86, gnomos_artilleria: 1.85, gnomos_golem: 1.92, bestiales_infanteria: 0.78, bestiales_lancero: 0.56, bestiales_arquero: 0.66, bestiales_mago: 0.7, bestiales_artilleria: 3.0, silvanos_infanteria: 0.51, silvanos_lancero: 0.5, silvanos_arquero: 0.52, silvanos_mago: 0.65, silvanos_artilleria: 2.8, silvanos_golem: 1.74 };
+export const RADIO_CUERPO = { humanos_infanteria: 0.61, humanos_artilleria: 2.35, humanos_golem: 2.19, elfos_infanteria: 0.54, elfos_artilleria: 1.95, elfos_golem: 2.04, enanos_infanteria: 0.58, enanos_arquero: 0.57, enanos_artilleria: 2.05, enanos_golem: 1.87, orcos_infanteria: 0.94, orcos_lancero: 0.67, orcos_arquero: 0.71, orcos_mago: 0.8, orcos_artilleria: 2.85, orcos_caballeria: 2.2, bestiales_caballeria: 1.8, orcos_golem: 1.86, gnomos_artilleria: 1.85, gnomos_golem: 1.92, bestiales_infanteria: 0.78, bestiales_lancero: 0.56, bestiales_arquero: 0.66, bestiales_mago: 0.7, bestiales_artilleria: 3.0, silvanos_infanteria: 0.51, silvanos_lancero: 0.5, silvanos_arquero: 0.52, silvanos_mago: 0.65, silvanos_artilleria: 2.8, silvanos_golem: 1.74 };
 
 // Estadísticas finales de un integrante de una categoría para una raza.
 export const RITMO_MARCHA = 0.65; // las tropas se mueven más despacio
@@ -135,6 +135,8 @@ export const ANCHO_PUENTE = 1.3; // los puentes son algo más anchos que el mode
 // Tamaño en el mundo (metros) de cada modelo, en proporción con la infantería:
 // el jinete de la caballería y la dotación de la artillería tienen la talla de un soldado de a pie.
 // Ajuste por modelo (cada artillería y cada arcanista tienen proporciones distintas en su archivo)
+// caballería: la altura total incluye la montura; ajustado modelo a modelo para que el jinete tenga la talla de su infantería
+const CAB_ESCALA = { humanos: 1.47, orcos: 1.9, elfos: 1.32, enanos: 1.6, gnomos: 1.45, bestiales: 1.38, silvanos: 1.55 };
 const ART_ESCALA = { humanos: 0.96, elfos: 0.92, enanos: 1.04, orcos: 1.6, gnomos: 1.26, bestiales: 1.65, silvanos: 1.23 };
 const ARC_ESCALA = { humanos: 1.16, elfos: 1.1, enanos: 1.3, orcos: 1.1, gnomos: 1.43, bestiales: 1.0, silvanos: 0.99 };
 // general: misma talla que sus soldados (el silvano va montado)
@@ -142,7 +144,7 @@ const GEN_ESCALA = { humanos: 1.06, elfos: 0.96, enanos: 0.97, orcos: 1.12, gnom
 export function alturaModelo(razaId, catId) {
   const h = RAZA[razaId].altura * ESCALA_TROPAS;
   switch (catId) {
-    case 'caballeria': return h * 1.15;
+    case 'caballeria': return h * (CAB_ESCALA[razaId] || 1.15);
     case 'colosos': return 3.6 * ESCALA_TROPAS;
     case 'artilleria': return h * (ART_ESCALA[razaId] || 1.2); // ajustado modelo a modelo: la dotación con la talla de la infantería
     case 'arcanistas': return h * (ARC_ESCALA[razaId] || 1.1); // figura con la talla de la infantería
