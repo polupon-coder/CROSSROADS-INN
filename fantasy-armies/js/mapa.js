@@ -127,6 +127,7 @@ export class Mapa {
       const h1 = A[j * w + i], h2 = A[j * w + i + 1], h3 = A[(j + 1) * w + i], h4 = A[(j + 1) * w + i + 1];
       if (Math.max(h1, h2, h3, h4) - Math.min(h1, h2, h3, h4) > PENDIENTE_MAX) b[j * gw + i] = 1;
       if ((h1 + h2 + h3 + h4) / 4 < this.nivelAgua) b[j * gw + i] = 1; // bajo el agua: nadie entra
+      if (this.abismo != null && (h1 + h2 + h3 + h4) / 4 < this.abismo - 1) b[j * gw + i] = 1; // fondo de una grieta sin fondo a la vista: tampoco
     }
     this.puentes = [];
     for (const o of this.objetos) {
@@ -268,7 +269,7 @@ export class Mapa {
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
-      rocasExt: this.rocasExt ?? null, ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
+      rocasExt: this.rocasExt ?? null, ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.abismo != null ? { abismo: this.abismo } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
       ...(this.exterior ? { exterior: this.exterior } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
@@ -297,7 +298,9 @@ export class Mapa {
     m.roca = d.roca || 'roca_alta';
     m.tono = d.tono || 'normal';
     m.goblins = !!d.goblins; // salen bandas de goblins ladrones
-    m.rocasExt = d.rocasExt ?? null; m.matices = d.matices ?? (d.tono === 'volcanico' ? 0.4 : false); m.complejidad = d.complejidad ?? null; // lo volcánico, con matices a media intensidad salvo que el mapa diga otra cosa m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null;
+    m.rocasExt = d.rocasExt ?? null; m.matices = d.matices ?? (d.tono === 'volcanico' ? 0.4 : false); m.complejidad = d.complejidad ?? null; // lo volcánico, con matices a media intensidad salvo que el mapa diga otra cosa
+    m.abismo = d.abismo ?? null; // por debajo de esta altura el terreno se oscurece (grietas sin fondo a la vista)
+    m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null;
     m.exterior = d.exterior || null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;

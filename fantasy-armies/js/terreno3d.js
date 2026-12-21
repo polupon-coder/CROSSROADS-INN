@@ -250,6 +250,7 @@ export class Terreno3D {
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
       sh.uniforms.uMatices = { value: this.mapa.matices === true ? 1 : +this.mapa.matices || 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
       sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
+      sh.uniforms.uAbismo = { value: this.mapa.abismo ?? -1e4 }; // grietas profundas: el fondo se pierde en la oscuridad
       sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -265,7 +266,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) 
 flat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uComplejo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
+uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
 float lavaNivel(vec2 c) {
@@ -390,6 +391,7 @@ if (t != 7 && t != 8 && uComplejo > 0.0) {
     diffuseColor.rgb *= mix(vec3(1.0), ti, roca > 0.5 ? 0.6 : 1.0);
   }
 }
+if (vWPos.y < uAbismo + 0.3) { float k = smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y); diffuseColor.rgb *= mix(0.012, 1.0, k * k * k); } // el fondo de la grieta se pierde en la oscuridad
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
   vec2 jit = fract(sin(vec2(dot(vCentro, vec2(12.99, 78.23)), dot(vCentro, vec2(39.35, 11.13)))) * 43758.5) - 0.5;

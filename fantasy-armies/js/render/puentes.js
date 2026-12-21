@@ -13,7 +13,7 @@ export function puentesPropios(M) {
     ESTILOS[est](K);
     if (M.tono === 'nieve') for (let lx = -K.L / 2 + 0.8; lx < K.L / 2 - 0.5; lx += 0.9 + rnd() * 0.6) for (const sd of [-1, 1]) { // ventisqueros junto a los pretiles
       const lz = sd * (K.W / 2 - 0.55 - rnd() * 0.3), y0 = K.y(lx) + 0.02, r = 0.45 + rnd() * 0.35;
-      K.poste(lx, lz, y0, y0 + 0.14 + rnd() * 0.12, r, r * 0.45, [1.5, 1.55, 1.65], 6);
+      K.poste(lx, lz, y0, y0 + 0.14 + rnd() * 0.12, r, r * 0.45, [2.1, 1.96, 1.8], 6);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -37,7 +37,7 @@ function kit(M, p, pos, col, rnd) {
   const y = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return cotas[i] * (1 - t) + cotas[i + 1] * t; };
   const sueloEn = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return suelo[i] * (1 - t) + suelo[i + 1] * t - 0.6; };
   // en los mapas nevados, la nieve se posa en las caras que miran arriba
-  const nieve = M.tono === 'nieve', NIEVE = [1.55, 1.6, 1.7]; // más de 1: el material del puente se ilumina menos que el suelo y así iguala su nieve
+  const nieve = M.tono === 'nieve', NIEVE = [2.2, 2.04, 1.84]; // más de 1: el material del puente se ilumina menos que el suelo y así iguala su nieve
   const tri = (a, b, d, rgb, v = 0.9 + rnd() * 0.2) => {
     if (nieve) {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = cruz(u, w), l = Math.hypot(...n) || 1;
