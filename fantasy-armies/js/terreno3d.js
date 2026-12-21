@@ -119,7 +119,7 @@ export class Terreno3D {
     };
     const H = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = altura(x0 + i * paso, z0 + j * paso);
-    const pos = [], tip = [], osc = [];
+    const pos = [], tip = [], osc = [], hnd = [];
     const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - OSC) / (40 * kE))); // se funde con el fondo oscuro al alejarse
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
@@ -129,13 +129,15 @@ export class Terreno3D {
       for (const tr of tris) {
         const cx = (v[tr[0]][0] + v[tr[1]][0] + v[tr[2]][0]) / 3, cz = (v[tr[0]][1] + v[tr[1]][1] + v[tr[2]][1]) / 3;
         const t = sueloFuera(cx, cz);
-        for (const q of tr) { pos.push(v[q][0], v[q][2], v[q][1]); tip.push(t); osc.push(oscuro(v[q][0], v[q][1])); }
+        const hl = t === 8 ? Math.min(1, Math.max(0, (cauce(cx, cz) - 0.45) / 0.5)) : 0; // lava exterior: costra en las orillas del cauce
+        for (const q of tr) { pos.push(v[q][0], v[q][2], v[q][1]); tip.push(t); osc.push(oscuro(v[q][0], v[q][1])); hnd.push(hl); }
       }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1));
     g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
+    g.setAttribute('aMatiz', new THREE.Float32BufferAttribute(hnd, 1));
     g.setAttribute('aFuera', new THREE.Float32BufferAttribute(new Float32Array(osc.length).fill(1), 1)); // exterior: textura algo más fina
     g.computeVertexNormals();
     const malla = new THREE.Mesh(g, this.malla.material);
@@ -262,8 +264,8 @@ export class Terreno3D {
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vWPos.y < uAbismo + 0.3) reflectedLight.directDiffuse *= mix(0.1, 1.0, smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y)); // dentro de la grieta no da el sol: sin columnas de luz');
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
-  float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro);
-  totalEmissiveRadiance += vec3(0.62, 0.15, 0.02) * (lv * lv * 0.9 + 0.03); // brillo contenido: lava oscura con vetas encendidas
+  vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lk = lavaK(lc, vMatiz);
+  totalEmissiveRadiance += lavaColor(lc, lk) * (0.1 + 0.4 * lk * lk); // brilla más en el corazón; la costra apenas
 }
 if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.9, 0.24, 0.035) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
@@ -275,10 +277,15 @@ uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
 uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
-// lava facetada: cada triángulo con su nivel de brillo, que fluye despacio (escalonado, sin degradado)
-float lavaNivel(vec2 c) {
-  float h = azarC(c, 0.0), fl = sin(uViento * 0.22 + c.x * 0.35 + c.y * 0.25 + h * 3.0);
-  return clamp(floor((h * 0.55 + 0.35 + 0.28 * fl) * 4.0) / 4.0, 0.0, 1.0);
+// lava facetada como el agua: tono según la distancia a la orilla (costra oscura → corazón encendido), en escalones
+// suaves y con un matiz propio por triángulo que respira despacio
+float lavaK(vec2 c, float hond) {
+  float h = azarC(c, 0.0), fl = sin(uViento * 0.2 + c.x * 0.3 + c.y * 0.22 + h * 6.0);
+  return clamp(floor(hond * 7.0 + 0.5) / 7.0 + (h - 0.5) * 0.2 + fl * 0.05, 0.0, 1.0);
+}
+vec3 lavaColor(vec2 c, float k) {
+  vec3 col = k < 0.5 ? mix(vec3(0.26, 0.065, 0.03), vec3(0.6, 0.17, 0.035), k * 2.0) : mix(vec3(0.6, 0.17, 0.035), vec3(0.86, 0.36, 0.05), k * 2.0 - 1.0);
+  return col * (0.93 + 0.14 * azarC(c, 2.3));
 }
 // brasas del terreno dañino volcánico: oscuras, y solo algunos triángulos se encienden a ratos
 float brasa(vec2 c) {
@@ -375,7 +382,7 @@ if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0
     bv = mix(bv0 * (1.0 + vMatiz * 0.6), bv, uMatices);
   }
   diffuseColor.rgb = bv * (0.6 + l * 0.8) * (0.9 + 0.2 * roca) * uLuzSuelo; } // rojizo como la roca orca // marrón negro de la roca orca
-if (t == 8) { float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro); diffuseColor.rgb = mix(vec3(0.1, 0.016, 0.006), vec3(0.62, 0.2, 0.035), lv * lv); }
+if (t == 8) { vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lt = dot(cs, vec3(0.5, 0.35, 0.15)); diffuseColor.rgb = lavaColor(lc, lavaK(lc, vMatiz)) * mix(1.0, clamp(lt * 2.2, 0.75, 1.2), 0.35); } // matices suaves de la textura
 // terreno dañino: espinos y tierra maldita (hielo cortante en la nieve, brasas en lo volcánico), facetado en dos tonos
 if (vDan > 0.1) {
   vec3 dc = uTono == 4 ? vec3(0.2, 0.36, 0.62) : uVolcan > 0.5 ? vec3(0.12, 0.03, 0.015) * (0.7 + 0.8 * azarC(vCentro, 5.0)) : vec3(0.3, 0.13, 0.24);
@@ -546,6 +553,21 @@ if (uCuadricula > 0.0) {
           if (v > somb[j * nx + i]) somb[j * nx + i] = v;
         }
     }
+    // lava: distancia a la orilla de cada celda (costra en el borde, encendida hacia el centro, como la hondura del agua)
+    const dLava = new Float32Array(M.gw * M.gh).fill(0), colaL = [];
+    for (let q = 0; q < M.gw * M.gh; q++) if (M.suelo[q] === 8) dLava[q] = 99; else colaL.push(q);
+    for (let h = 0; h < colaL.length; h++) {
+      const q = colaL[h], i = q % M.gw, j = (q - i) / M.gw, d = dLava[q] + CELDA;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a < M.gw && b < M.gh && dLava[b * M.gw + a] > d) { dLava[b * M.gw + a] = d; colaL.push(b * M.gw + a); }
+    }
+    for (let q = 0; q < M.gw * M.gh; q++) if (dLava[q] === 99) dLava[q] = 12; // lava que toca el borde del mapa: sigue fuera
+    const hondLava = (x, z) => { // 0 orilla → 1 corazón; interpolado entre celdas y con vetas, como el agua
+      const u = Math.min(M.gw - 1.001, Math.max(0, x / CELDA - 0.5)), v = Math.min(M.gh - 1.001, Math.max(0, z / CELDA - 0.5)), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+      const g = (a, b) => dLava[Math.min(M.gh - 1, b) * M.gw + Math.min(M.gw - 1, a)];
+      const d = (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) + (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv - CELDA * 0.5;
+      const veta = 0.16 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04) + 0.07 * Math.sin(x * 0.31 - z * 0.27);
+      return Math.min(1, Math.max(0, d / 7 + veta * Math.min(1, d / 3)));
+    };
     const baseMatiz = M.fortaleza ? 0.6 : 0.16; // las fortalezas tienen campos llanos y abiertos: el facetado tiene que venir de aquí
     const luz = new Float32Array(ntri * 3), cen = new Float32Array(ntri * 6), dan = new Float32Array(ntri * 3);
     const mat = new Float32Array(ntri * 3);
@@ -559,7 +581,7 @@ if (uCuadricula > 0.0) {
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, bx = Math.floor(cx / 2.5), bz = Math.floor(cz / 2.5), hb = Math.sin(bx * 91.3 + bz * 47.9) * 43758.5453;
       const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((h - Math.floor(h)) * 2 - 1) * 0.3; // tono por bloques de ~2,5 m (como el exterior) y algo por triángulo
       const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
-      const m = t === 7 || t === 8 ? 0 : Math.min(1, Math.max(baseMatiz, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
+      const m = t === 8 ? hondLava(cx, cz) : t === 7 ? 0 : Math.min(1, Math.max(baseMatiz, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
       // manchas grandes más claras u oscuras por el campo (zonas intermedias) y sombra bajo árboles y objetos
       const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
       const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 - somb[cj * nx + ci] * 0.85));
