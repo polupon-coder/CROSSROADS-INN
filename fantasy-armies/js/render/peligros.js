@@ -2,9 +2,16 @@
 // Todo sigue el reloj de la batalla (mundo.t), así que se detiene con la pausa.
 import * as THREE from 'three';
 import { peligrosDe, GEISER, HIELO } from '../peligros.js';
+import { geoFacetada } from './escena.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 const azar = (a, b) => a + Math.random() * (b - a);
+// Acabado triangulado como el del terreno: cada triángulo con su propio tono
+function facetar(obj, min = 0.74) {
+  obj.traverse(o => { if (!o.isMesh || !o.material.isMeshLambertMaterial || o.userData.facetado) return;
+    o.geometry = geoFacetada(o.geometry, min); o.material.vertexColors = true; o.material.needsUpdate = true; o.userData.facetado = true; });
+  return obj;
+}
 
 // Disco que se pega al suelo (sigue las alturas del terreno), con el borde algo irregular
 function discoSuelo(M, x, z, r, dy, mat, irr = 0.12, segs = 22, anillos = 4) {
@@ -12,7 +19,7 @@ function discoSuelo(M, x, z, r, dy, mat, irr = 0.12, segs = 22, anillos = 4) {
   pos.push(0, M.alturaPaso(x, z) + dy, 0);
   for (let k = 1; k <= anillos; k++) for (let a = 0; a < segs; a++) {
     const an = a / segs * Math.PI * 2, f = k === anillos ? 1 + irr * Math.sin(an * 3 + ph) * Math.sin(an * 2 - ph * 0.7) : 1;
-    const rr = r * k / anillos * f * (k < anillos ? 1 + (Math.random() - 0.5) * 0.08 : 1), px = Math.cos(an) * rr, pz = Math.sin(an) * rr;
+    const ja = k < anillos ? (Math.random() - 0.5) * 0.9 / segs * 6.28 : 0, rr = r * k / anillos * f * (k < anillos ? 1 + (Math.random() - 0.5) * 0.3 / k : 1), px = Math.cos(an + ja) * rr, pz = Math.sin(an + ja) * rr;
     pos.push(px, M.alturaPaso(x + px, z + pz) + dy, pz);
   }
   for (let a = 0; a < segs; a++) idx.push(0, 1 + (a + 1) % segs, 1 + a);
@@ -22,7 +29,7 @@ function discoSuelo(M, x, z, r, dy, mat, irr = 0.12, segs = 22, anillos = 4) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const ng = g.toNonIndexed(); ng.computeVertexNormals();
-  const m = new THREE.Mesh(ng, mat); m.position.set(x, 0, z); m.receiveShadow = true; return m;
+  const m = new THREE.Mesh(ng, mat); m.position.set(x, 0, z); m.receiveShadow = true; return facetar(m, 0.8);
 }
 // Grieta: tira de triángulos sobre el suelo que se estrecha hacia la punta
 function grieta(M, x, z, a0, largo, ancho, dy) {
@@ -63,9 +70,9 @@ export class PeligrosVisual {
         const roca = new THREE.Mesh(new THREE.DodecahedronGeometry(azar(0.35, 0.6), 0), lambert(k % 3 ? 0x3a2a24 : 0x4a362c));
         roca.position.set(px, M.alturaPaso(p.x + px, p.z + pz) + 0.1, pz); roca.rotation.set(Math.random() * 3, Math.random() * 3, 0); roca.scale.y = 0.6; roca.castShadow = true; g.add(roca);
       }
-      this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
+      facetar(g); this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
     } else if (tipo === 'ent') {
-      o.g = this.ent(p); this.S.add(o.g);
+      o.g = facetar(this.ent(p)); this.S.add(o.g);
     } else if (tipo === 'hielo') {
       const r = HIELO.radio;
       o.hielo = discoSuelo(M, p.x, p.z, r, 0.09, lambert(0x9fd2ea, { transparent: true, opacity: 0.9, emissive: 0x0a2230, polygonOffset: true, polygonOffsetFactor: -2 }), 0.14, 26, 5);
@@ -83,7 +90,7 @@ export class PeligrosVisual {
       // trozos de hielo que flotan cuando se rompe
       o.trozos = Array.from({ length: 9 }, () => {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.25, 3 + Math.floor(Math.random() * 3)), lambert(0xd8eef6, { transparent: true, opacity: 0.9 }));
-        const a = Math.random() * 6.28, d = r * azar(0.2, 0.75); m.position.set(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); m.scale.set(azar(0.6, 1.3), 1, azar(0.5, 1.1)); m.rotation.y = Math.random() * 6.28; m.visible = false; this.S.add(m);
+        facetar(m, 0.8); const a = Math.random() * 6.28, d = r * azar(0.2, 0.75); m.position.set(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); m.scale.set(azar(0.6, 1.3), 1, azar(0.5, 1.1)); m.rotation.y = Math.random() * 6.28; m.visible = false; this.S.add(m);
         return { m, ph: Math.random() * 6.28 };
       });
       this.S.add(o.hielo, o.agua); o.etapa = 0; o.tEtapa = -9; o.roto = -1; o.helado = -99;
@@ -164,7 +171,7 @@ export class PeligrosVisual {
     for (let k = 0; k < 9; k++) {
       const a = Math.random() * 6.28, r = d.r * Math.sqrt(Math.random()) * 0.85, px = d.x + Math.cos(a) * r, pz = d.z + Math.sin(a) * r;
       const m = new THREE.Mesh(new THREE.ConeGeometry(azar(0.25, 0.45), azar(2, 3.4), 5), lambert(k % 2 ? 0x5a4030 : 0x47321f));
-      m.position.set(px, this.M.alturaPaso(px, pz), pz); m.rotation.set(azar(-0.4, 0.4), 0, azar(-0.4, 0.4)); m.castShadow = true; m.scale.setScalar(0.01); this.S.add(m); raices.push(m);
+      m.position.set(px, this.M.alturaPaso(px, pz), pz); m.rotation.set(azar(-0.4, 0.4), 0, azar(-0.4, 0.4)); m.castShadow = true; m.scale.setScalar(0.01); facetar(m); this.S.add(m); raices.push(m);
     }
     this.golpes.push({ tipo: 'raices', t0: d.t0, raices });
   }
@@ -196,26 +203,39 @@ export class PeligrosVisual {
     const segs = [];
     for (let k = 0; k < N; k++) {
       const r = 3.1 * (1 - k / N * 0.45), s = new THREE.Group();
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.97, 2.9, 10, 1).rotateX(Math.PI / 2), k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
-      const anillo = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.6, 10, 1).rotateX(Math.PI / 2), placa); anillo.position.z = 1.3; s.add(anillo);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.97, 2.9, 10, 1, k === 0).rotateX(Math.PI / 2), k === 0 ? lambert(0x8c6a42, { side: THREE.DoubleSide }) : k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
+      const anillo = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.6, 10, 1, k === 0).rotateX(Math.PI / 2), placa); anillo.position.z = 1.3; s.add(anillo);
       g.add(s); segs.push(s);
     }
     // cabeza: boca abierta con tres pétalos y una corona de dientes
     const cab = segs[0], r = 3.1;
-    const gar = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, 0.3, 10, 1, true).rotateX(Math.PI / 2), lambert(0x4a0c0c, { side: THREE.DoubleSide })); gar.position.z = 1.4; cab.add(gar);
-    const fondo = new THREE.Mesh(new THREE.CircleGeometry(r * 0.9, 10), new THREE.MeshBasicMaterial({ color: 0x1a0404 })); fondo.position.z = 1.0; cab.add(fondo);
-    const diente = lambert(0xe6dcc2);
-    for (let a = 0; a < 16; a++) { // dientes hacia dentro
-      const an = a / 16 * Math.PI * 2, d = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 4), diente);
-      d.position.set(Math.cos(an) * r * 0.82, Math.sin(an) * r * 0.82, 1.45); d.rotation.z = an + Math.PI / 2; d.rotateX(0.5); cab.add(d);
+    // garganta: un embudo que se hunde en el cuerpo, cada vez más oscuro, con hileras de dientes hasta el fondo
+    const HG = 2.9, rG = r * 0.9, rF = 0.9;
+    const gg = new THREE.CylinderGeometry(rG, rF, HG, 14, 6, true).rotateX(Math.PI / 2).translate(0, 0, 1.45 - HG / 2).toNonIndexed();
+    { const P = gg.attributes.position, C = [], c0 = new THREE.Color(0x4a0d0c), c1 = new THREE.Color(0x020000), c = new THREE.Color();
+      for (let i = 0; i < P.count; i++) { const k = Math.min(1, Math.max(0, (1.45 - P.getZ(i)) / HG)); c.copy(c0).lerp(c1, Math.pow(k, 0.45)); C.push(c.r, c.g, c.b); }
+      gg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); }
+    cab.add(new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    const fondo = new THREE.Mesh(new THREE.CircleGeometry(rF * 1.15, 10), new THREE.MeshBasicMaterial({ color: 0x000000 })); fondo.position.z = 1.45 - HG; cab.add(fondo);
+    const arriba = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+    const dienteDe = (x, y, z, rad, alto, dx, dy, dz, mat) => { const d = new THREE.Mesh(new THREE.ConeGeometry(rad, alto, 4).translate(0, alto / 2, 0), mat); d.position.set(x, y, z); d.quaternion.setFromUnitVectors(arriba, dir.set(dx, dy, dz).normalize()); cab.add(d); };
+    const diente = lambert(0xdcd0b4), dientes = [lambert(0xb4a68a), lambert(0x6e6452), lambert(0x3a332a), lambert(0x1c1814)];
+    for (let a = 0; a < 22; a++) { // corona del labio: dientes grandes hacia dentro
+      const an = a / 22 * Math.PI * 2, c = Math.cos(an), sn = Math.sin(an);
+      dienteDe(c * r * 0.88, sn * r * 0.88, 1.5, 0.24, 1.4 + (a % 2) * 0.4, -c, -sn, -0.35, diente);
     }
+    [0.45, 1.05, 1.65, 2.25].forEach((dd, h) => { // hileras en la garganta, más pequeñas y en sombra cuanto más hondas
+      const n = 18 - h * 2, rr = rG + (rF - rG) * dd / HG, tam = 1 - dd / 4.2;
+      for (let a = 0; a < n; a++) { const an = (a + (h % 2) * 0.5) / n * Math.PI * 2, c = Math.cos(an), sn = Math.sin(an);
+        dienteDe(c * rr, sn * rr, 1.45 - dd, 0.2 * tam, 1.2 * tam, -c, -sn, -0.7, dientes[h]); }
+    });
     const petalos = [0, 1, 2].map(k => {
       const piv = new THREE.Group(), an = k / 3 * Math.PI * 2 + Math.PI / 2; piv.position.set(Math.cos(an) * r * 0.95, Math.sin(an) * r * 0.95, 1.4); piv.rotation.z = an - Math.PI / 2;
       const p = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4, 4).translate(0, 2, 0), piel2); p.scale.z = 0.28; p.rotation.x = 0; piv.add(p);
       for (let j = 0; j < 4; j++) { const dt = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 4), diente); dt.position.set((j - 1.5) * 0.4, 0.6 + j * 0.35 % 1, 0.25); dt.rotation.x = Math.PI / 2; p.add(dt); }
       cab.add(piv); return piv;
     });
-    g.visible = false; this.S.add(g);
+    facetar(g); g.visible = false; this.S.add(g);
     return { g, segs, petalos };
   }
   posGusano(w, u) {
