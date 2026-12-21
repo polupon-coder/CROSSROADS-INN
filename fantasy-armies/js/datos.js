@@ -136,7 +136,7 @@ export const ANCHO_PUENTE = 1.3; // los puentes son algo más anchos que el mode
 // el jinete de la caballería y la dotación de la artillería tienen la talla de un soldado de a pie.
 // Ajuste por modelo (cada artillería y cada arcanista tienen proporciones distintas en su archivo)
 // caballería: la altura total incluye la montura; ajustado modelo a modelo para que el jinete tenga la talla de su infantería
-const CAB_ESCALA = { humanos: 1.47, orcos: 1.9, elfos: 1.32, enanos: 1.6, gnomos: 1.45, bestiales: 1.38, silvanos: 1.55 };
+const CAB_ESCALA = { humanos: 1.3, orcos: 1.9, elfos: 1.32, enanos: 1.38, gnomos: 1.45, bestiales: 1.38, silvanos: 1.55 };
 const ART_ESCALA = { humanos: 0.96, elfos: 0.92, enanos: 1.04, orcos: 1.6, gnomos: 1.26, bestiales: 1.65, silvanos: 1.23 };
 const ARC_ESCALA = { humanos: 1.16, elfos: 1.1, enanos: 1.3, orcos: 1.1, gnomos: 1.43, bestiales: 1.0, silvanos: 0.99 };
 // general: misma talla que sus soldados (el silvano va montado)
