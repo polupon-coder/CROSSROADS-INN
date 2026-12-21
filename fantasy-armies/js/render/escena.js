@@ -6,7 +6,7 @@ import { modelo, textura } from '../activos.js';
 import { modeloDe, alturaModelo, RAZA, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
 import { animarMallas, angulos } from './animacion.js';
 import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
-import { analizarPiezas } from './piezas.js';
+import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -132,7 +132,7 @@ export class Escena {
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       for (const p of mod.partes) contrasteTropa(p.mat);
-      const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat) : null;
+      const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
     // anillos bajo cada soldado (color del equipo)
@@ -256,13 +256,16 @@ export class Escena {
           // ataque: alza el arma mientras recarga y la descarga en el golpe; en combate, en guardia
           const s = f.s || {}, cad = s.cad || 1.2, pr = Number.isFinite(m.cd) ? 1 - Math.min(1, Math.max(0, m.cd / cad)) : 0;
           m.guardia = (m.guardia || 0) + ((f.enCombate ? 1 : 0) - (m.guardia || 0)) * Math.min(1, dt * 3);
-          const enAtaque = f.enCombate || m.golpe > 0, gp = m.golpe || 0;
+          const art = g.cat === 'artilleria', recarga = art && Number.isFinite(m.cd) && m.cd > 0;
+          const enAtaque = f.enCombate || m.golpe > 0 || recarga, gp = m.golpe || 0;
           if (gp > (m.golpeV || 0) + 0.3) m.brazoG = 1 - (m.brazoG || 0); m.golpeV = gp; // el coloso alterna los puños
           const al = enAtaque ? (pr < 0.15 ? 0 : pr > 0.8 ? 1 : ((pr - 0.15) / 0.65) ** 2 * (3 - 2 * (pr - 0.15) / 0.65)) : 0;
-          if (g.cat === 'artilleria') m.dist = (m.dist || 0) + dt * m.rapidez;
+          if (art) m.dist = (m.dist || 0) + dt * m.rapidez;
           const a = g.mov.datos, b = g.mov.atq;
           a[k * 4] = g.cat === 'artilleria' ? (m.dist || 0) - gp * gp * 0.5 : fase; a[k * 4 + 1] = an; a[k * 4 + 2] = gp; a[k * 4 + 3] = t + m.id * 0.73;
-          b[k * 4] = al; b[k * 4 + 1] = Math.pow(gp, 0.6); b[k * 4 + 2] = m.guardia; b[k * 4 + 3] = m.brazoG || 0;
+          // en la artillería, el último canal es la carga: 0 recién disparada, 1 lista (o fuera de combate)
+          const carga = recarga ? Math.min(1, Math.max(0, (pr - 0.05) / 0.8)) : 1;
+          b[k * 4] = al; b[k * 4 + 1] = Math.pow(gp, 0.6); b[k * 4 + 2] = m.guardia; b[k * 4 + 3] = art ? carga : m.brazoG || 0;
         }
         // fin de la batalla: los vencedores saltan y alzan las armas; los vencidos hincan la rodilla
         let incl = 0, esc = 1;
@@ -788,7 +791,7 @@ function contrasteTropa(mat) {
 // el bastón se eleva, el escudo se adelanta, el coloso alterna puñetazos); en las monturas, cada pata con
 // su fase de galope, la cabeza cabecea y la cola se agita; las ruedas giran según la distancia recorrida.
 // Por instancia: aMov (fase o distancia, cuánto anda, golpe, tiempo) y aAtq (alzado, tajo, guardia, brazo).
-export function movimientoTropa(partes, mallas, H, n, cat) {
+export function movimientoTropa(partes, mallas, H, n, cat, raza) {
   const datos = new Float32Array(n * 4), at = new THREE.InstancedBufferAttribute(datos, 4); at.setUsage(THREE.DynamicDrawUsage);
   const atq = new Float32Array(n * 4), at2 = new THREE.InstancedBufferAttribute(atq, 4); at2.setUsage(THREE.DynamicDrawUsage);
   const h = x => (x * H).toFixed(4), f = x => x.toFixed(3);
@@ -804,10 +807,12 @@ export function movimientoTropa(partes, mallas, H, n, cat) {
             E: `float pE = step(0.5, aAtq.w); ang = -sw * 0.4 + mix(-0.3 * gu, 0.35 * al * (1.0 - tj) - 0.95 * tj, pE); T.z = pE * tj * ${h(0.04)};` },
   };
   const arma = { lanceros: 'lanza', arqueros: 'arco', arcanistas: 'baston', colosos: 'puno', general: 'mando' }[cat] || 'espada';
+  const art = cat === 'artilleria' ? ART_PIEZAS[raza] : null;
   const glsl = `
 attribute vec2 aPieza; attribute vec4 aPiv; attribute vec4 aMov; attribute vec4 aAtq;
 mat3 pzRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
 mat3 pzRotY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
+${glslArtilleria(art, h)}
 void pzPieza(out mat3 R, out vec3 T) {
   R = mat3(1.0); T = vec3(0.0);
   float idp = aPieza.x; if (idp < 0.5) return;
@@ -818,10 +823,11 @@ void pzPieza(out mat3 R, out vec3 T) {
   else if (idp < 8.5) { float ph = idp < 5.5 ? 0.0 : idp < 6.5 ? 0.6 : idp < 7.5 ? 3.1416 : 3.74; ang = -sin(fa + ph) * 0.6 * an; T.y = max(0.0, cos(fa + ph)) * an * ${h(0.03)}; R = pzRotX(ang); }
   else if (idp < 9.5) { R = pzRotX(sin(fa + 1.2) * 0.12 * an + (1.0 - an) * (0.05 + sin(aMov.w * 0.5) * 0.06) + tj * 0.15); }
   else if (idp < 10.5) { R = pzRotY(sin(aMov.w * 2.3) * 0.35 * (1.0 - an * 0.5) + sin(fa * 2.0) * 0.15 * an) * pzRotX(0.3 * an); }
-  else { R = pzRotX(fa / max(aPiv.w, 0.01)); }
+  else if (idp < 11.5) { R = pzRotX(fa / max(aPiv.w, 0.01)); }
+  else { pzArt(idp, R, T); }
 }`;
   partes.forEach((p, i) => {
-    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
+    if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map, raza); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
     p.geo.setAttribute('aMov', at); p.geo.setAttribute('aAtq', at2); mallas[i].geometry = p.geo;
     if (p.mat.userData.mov) return; p.mat.userData.mov = true; // material compartido entre partidas: se prepara una sola vez
     const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
@@ -836,8 +842,51 @@ void pzPieza(out mat3 R, out vec3 T) {
   transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.008)} * step(aPieza.x, 0.5);
 }`);
     };
-    mat.customProgramCacheKey = () => 'pz4' + arma + '|' + k0;
+    mat.customProgramCacheKey = () => 'pz5' + arma + (art ? raza : '') + '|' + k0;
     mat.needsUpdate = true;
   });
   return { datos, at, atq, at2 };
+}
+
+// Artillería pieza a pieza (cajas en piezas.js). Entradas: aMov = (distancia recorrida con el retroceso, cuánto
+// avanza, golpe del disparo, tiempo); aAtq = (puntería, golpe suavizado, en combate, carga: 0 recién disparada → 1 lista).
+// La máquina entera retrocede al disparar (matriz de la instancia) y las ruedas ruedan hacia atrás; los servidores
+// no: se quedan donde están, empujan inclinados al avanzar, trabajan mientras recargan y se apartan del estampido.
+function glslArtilleria(art, h) {
+  const tipo = art ? art.tipo : '', e = art && art.eje ? art.eje : [0, 0, 1];
+  const arma = {
+    // cañón: el ánima retrocede sobre la cureña y los servidores la vuelven a poner en batería durante la recarga;
+    // la boca se alza al apuntar y da un respingo con el disparo
+    canon: `float re = max(tj, (1.0 - ca) * 0.55) * ${h(0.09)};
+      T = -vec3(${e.map(v => v.toFixed(3)).join(', ')}) * re;
+      R = pzRotX(-0.06 * al - 0.13 * tj + sin(aMov.x * 3.0) * 0.012 * an);`,
+    // cuerno de guerra: además retumba al bramar
+    cuerno: `float re = max(tj, (1.0 - ca) * 0.4) * ${h(0.06)};
+      T = vec3(sin(aMov.w * 71.0) * tj * ${h(0.012)}, sin(aMov.w * 53.0) * tj * ${h(0.008)}, -re);
+      R = pzRotX(-0.05 * al - 0.09 * tj + sin(aMov.x * 3.0) * 0.015 * an);`,
+    // fundíbulo: el contrapeso cae, el brazo largo barre hacia delante y arriba, rebota, y se recoge con el torno
+    trebuchet: `float u = clamp((1.0 - gp) * 6.0, 0.0, 1.0);
+      R = pzRotX(-1.15 * u * (1.0 - ca) - 0.16 * sin((1.0 - gp) * 19.0) * gp + sin(aMov.x * 3.0) * 0.02 * an);`,
+    // árbol lanzador: se tensa hacia atrás al apuntar y latiguea hacia delante al soltar
+    arbol: `float u = 1.0 - gp;
+      R = pzRotX(-0.2 * al * max(ca, gp * gp * gp * gp) + 0.42 * sin(u * 9.0) * exp(-u * 3.0) * step(0.001, gp) + sin(aMov.w * 0.8) * 0.02);`,
+  }[tipo] || '';
+  // palas del arco: tensas hacia atrás mientras está cargado y apuntando; al disparar saltan hacia delante y vibran
+  const pala = `float u = 1.0 - gp, f = -0.2 * al * max(ca, gp * gp * gp * gp) + 0.2 * sin(u * 16.0) * exp(-u * 4.0) * step(0.001, gp);`;
+  return `
+void pzArt(float idp, out mat3 R, out vec3 T) {
+  R = mat3(1.0); T = vec3(0.0);
+  float an = aMov.y, gp = aMov.z, al = aAtq.x, tj = aAtq.y, gu = aAtq.z, ca = aAtq.w;
+  if (idp < 12.5) { ${arma} }
+  else if (idp < 13.5) { ${pala} R = pzRotY(-f); }
+  else if (idp < 14.5) { ${pala} R = pzRotY(f); }
+  else if (idp < 15.5) { float s = smoothstep(0.55, 0.95, ca); R = mat3(max(s, 0.001)); T.z = -(1.0 - s) * ${h(0.12)}; }
+  else if (idp < 16.5) { R = pzRotX(al * 4.0 + (1.0 - ca) * 9.0); }
+  else if (idp < 17.5) {
+    float ph = aPiv.x * 7.0 + aPiv.z * 5.0;
+    R = pzRotX(0.17 * an + sin(aMov.w * 2.7 + ph) * 0.08 * gu * (1.0 - ca) - 0.13 * tj);
+    T = vec3(0.0, abs(sin(aMov.x * 2.2 + ph)) * an * ${h(0.025)}, 0.5 * gp * gp);
+  }
+  else { T.z = 0.5 * gp * gp; }
+}`;
 }

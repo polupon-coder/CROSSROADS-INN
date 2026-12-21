@@ -5,13 +5,59 @@
 //    con todo lo que empuña (la lanza entera hasta el suelo, la espada, el escudo, el arco o el bastón)
 //  · cabeza y cola de la montura: delante de las patas delanteras y detrás de las traseras
 //  · ruedas de las máquinas: discos verticales en los costados que tocan el suelo
+//  · resto de la artillería (cañón, brazo, palas, virote, servidores): cajas por raza (ART_PIEZAS)
 // Cada triángulo acaba entero en una pieza rígida (bloques por cambio de material, cortes cerrados con tapas)
 // y cada vértice lleva el pivote sobre el que gira (cadera, hombro, cuello, eje de la rueda).
 import * as THREE from 'three';
 
-export const PZ = { CUERPO: 0, PIERNA_I: 1, PIERNA_D: 2, BRAZO_A: 3, BRAZO_E: 4, PATA_DI: 5, PATA_DD: 6, PATA_TI: 7, PATA_TD: 8, CABEZA: 9, COLA: 10, RUEDA: 11 };
+export const PZ = { CUERPO: 0, PIERNA_I: 1, PIERNA_D: 2, BRAZO_A: 3, BRAZO_E: 4, PATA_DI: 5, PATA_DD: 6, PATA_TI: 7, PATA_TD: 8, CABEZA: 9, COLA: 10, RUEDA: 11,
+  ARMA: 12, PALA_I: 13, PALA_D: 14, PROYECTIL: 15, MANIVELA: 16, DOTACION: 17, CUERDA: 18 };
 
-export function analizarPiezas(geo, H, cat, mapa) {
+// Artillería: cada máquina entendida pieza a pieza, en coordenadas del modelo normalizadas por su altura
+// (delante +z, arriba +y). Cada caja c = [x0, x1, y0, y1, z0, z1] reclama los triángulos cuyo centro cae
+// dentro (la primera que coincide); luego cada cáscara de la malla (una pieza modelada aparte) va entera con
+// la caja que tiene la mayor parte de su área, o se queda en el armazón. piv: articulación de la pieza.
+//  plano [a, b]: solo por encima de y = a + b·z (un cañón inclinado);  fuera: cajas excluidas;  col: filtro de color;
+//  grad [ux, uz, d0, L]: pieza flexible (palas del arco y su cuerda) con peso creciente desde el pivote
+//  a lo largo de (ux, uz): se dobla en vez de girar rígida. Los servidores (DOTACION) pivotan en los pies.
+// tipo: cómo se mueve el arma (ver movimientoTropa); eje: dirección del ánima (hacia la boca).
+const S = (x0, x1, z0, z1, y1 = 1.1) => ({ p: 'DOTACION', c: [x0, x1, -0.05, y1, z0, z1], piv: [(x0 + x1) / 2, 0, (z0 + z1) / 2] });
+export const ART_PIEZAS = {
+  enanos: { tipo: 'canon', eje: [0, 0.08, 1], piezas: [
+    { p: 'ARMA', c: [-0.15, 0.34, 0.44, 0.92, -0.38, 0.76], piv: [0.09, 0.53, 0.08] },
+    { ...S(-1.2, -0.62, -0.7, -0.1), c: [-0.78, -0.58, 0.3, 1.05, -0.42, -0.12] }, // el atacador, con quien lo empuña
+    S(0.38, 1.2, -0.3, 0.45), S(-0.64, -0.13, -0.62, -0.05), S(-1.2, -0.62, -0.7, -0.1)] },
+  gnomos: { tipo: 'canon', eje: [0, 0.46, 0.89], piezas: [
+    { p: 'MANIVELA', c: [-0.12, 0.02, 0.47, 0.74, -0.14, 0.16], piv: [-0.04, 0.59, 0] },
+    { p: 'ARMA', c: [-0.12, 0.42, 0.53, 1.1, -0.26, 0.92], plano: [0.31, 0.52], fuera: [[0.26, 0.6, 0, 0.72, 0.44, 0.95]], piv: [0.18, 0.6, 0] },
+    S(0.15, 0.62, 0.44, 0.95, 0.72), S(-0.62, -0.17, -0.95, -0.58), S(-0.36, 0.08, -0.62, -0.18)] },
+  orcos: { tipo: 'trebuchet', piezas: [
+    { p: 'ARMA', c: [-0.02, 0.24, 0.47, 1.08, -0.76, 0.8], fuera: [[-0.1, 0.03, 0, 2, -0.25, 0.35], [0.185, 0.3, 0, 2, -0.25, 0.35]], piv: [0.1, 0.71, 0.03] },
+    S(0.28, 0.76, -0.76, -0.33), S(-0.7, -0.15, -0.22, 0.3), S(-0.56, -0.12, 0.31, 0.8)] },
+  bestiales: { tipo: 'cuerno', eje: [0, 0, 1], piezas: [
+    { p: 'ARMA', c: [-0.27, 0.27, 0.4, 1.06, -0.96, 0.56], fuera: [[0.09, 0.3, 0, 0.53, -0.76, -0.6], [-0.3, -0.09, 0, 0.53, -0.76, -0.6], [0.09, 0.3, 0, 0.53, -0.17, 0.05], [-0.3, -0.09, 0, 0.53, -0.17, 0.05]], piv: [0, 0.55, -0.1] },
+    { p: 'CUERDA', c: [-0.6, 0.4, 0.2, 0.6, 0.3, 0.75], piv: [0, 0, 0], grad: [0, 1, 0.35, 0.35], voto: false },
+    S(-0.1, 0.32, 0.6, 1.25), S(-0.55, -0.1, 0.6, 1.25), S(0.15, 0.62, -1.3, -0.68), S(-0.62, -0.15, -1.3, -0.68)] },
+  silvanos: { tipo: 'arbol', piezas: [
+    { p: 'ARMA', c: [-0.23, 0.43, 0.28, 1.12, -0.33, 0.35], piv: [0.1, 0.22, 0] },
+    S(-0.86, -0.42, -0.46, 0.02), S(0.42, 0.84, -0.32, 0.1), S(-0.63, -0.24, 0, 0.36)] },
+  humanos: { tipo: 'ballesta', piezas: [
+    { p: 'PROYECTIL', c: [-0.35, -0.13, 0.5, 0.72, -0.4, 0.62], plano: [0.552, 0.155], piv: [-0.2, 0.6, 0.25] },
+    { p: 'PROYECTIL', c: [-0.3, -0.1, 0.56, 0.76, 0.62, 0.98], piv: [-0.2, 0.6, 0.25] }, // la punta del virote
+    { p: 'PALA_I', c: [-0.16, 0.46, 0.45, 0.8, 0.12, 0.64], col: 'pala', piv: [-0.19, 0.6, 0.49], grad: [1, 0, 0.05, 0.5], voto: false },
+    { p: 'PALA_D', c: [-0.86, -0.22, 0.45, 0.8, 0.12, 0.64], col: 'pala', piv: [-0.19, 0.6, 0.49], grad: [-1, 0, 0.05, 0.55], voto: false },
+    S(0.55, 0.86, -0.66, -0.08), S(0.1, 0.58, -0.3, 0.16), S(-0.42, 0.04, -0.96, -0.5)] },
+  elfos: { tipo: 'ballesta', piezas: [
+    { p: 'PALA_I', c: [0.3, 0.9, 0.45, 0.82, -0.42, 0.3], piv: [0.5, 0.62, 0.31], grad: [0.33, -0.94, 0.05, 0.6], voto: false },
+    { p: 'PALA_D', c: [0.1, 0.8, 0.45, 0.82, 0.3, 1.0], piv: [0.5, 0.62, 0.31], grad: [-0.33, 0.94, 0.05, 0.6], voto: false },
+    S(-0.48, 0.02, -1.0, -0.55), S(-0.2, 0.22, -0.5, -0.05), S(-0.82, -0.46, -0.46, 0.08)] },
+};
+const COLOR_ART = { // palas azules del arco y su cuerda clara (no la madera de la cureña)
+  pala: (r, g, b) => b > r + 0.05 || (r > 0.7 && g > 0.62 && b > 0.45 && r - b < 0.35),
+};
+
+
+export function analizarPiezas(geo, H, cat, mapa, raza) {
   if (geo.userData.piezas) return geo.userData.piezas;
   const pos = geo.attributes.position, n = pos.count;
   geo.computeBoundingBox();
@@ -367,9 +413,55 @@ export function analizarPiezas(geo, H, cat, mapa) {
     for (let k = 0; k < 3; k++) colT[t * 3 + k] /= 4;
     lumT[t] = (colT[t * 3] + colT[t * 3 + 1] + colT[t * 3 + 2]) / 3;
   }
+  // ---- artillería: piezas por cajas de su raza, repartidas por cáscaras enteras
+  const suave = new Uint8Array(n), cfgA = info.tipo === 'maquina' && ART_PIEZAS[raza];
+  if (cfgA) {
+    const L = cfgA.piezas, bp = new Int16Array(NT).fill(-1), cen = [0, 0, 0];
+    const dentro = (o, t) => { const c = o.c, [x, y, z] = cen;
+      if (x < c[0] || x > c[1] || y < c[2] || y > c[3] || z < c[4] || z > c[5]) return false;
+      if (o.plano && y < o.plano[0] + o.plano[1] * z) return false;
+      if (o.fuera && o.fuera.some(f => x >= f[0] && x <= f[1] && y >= f[2] && y <= f[3] && z >= f[4] && z <= f[5])) return false;
+      if (o.col && tex && uvA && !COLOR_ART[o.col](colT[t * 3], colT[t * 3 + 1], colT[t * 3 + 2])) return false;
+      return true; };
+    // un disco en manos de un servidor (sus piernas vistas de lado, una rueda de repuesto) no es una rueda de la máquina
+    const enServidor = (x, z) => L.some(o => o.p === 'DOTACION' && x >= o.c[0] && x <= o.c[1] && z >= o.c[4] && z <= o.c[5]);
+    for (let t = 0; t < NT; t++) {
+      if (dueno[t] === PZ.RUEDA) { const i = iArr[t * 3]; if (!enServidor(aPiv[i * 4] / H, aPiv[i * 4 + 2] / H)) continue; dueno[t] = 0; forz[t] = -1; }
+      for (let k = 0; k < 3; k++) cen[k] = 0;
+      for (let e = 0; e < 3; e++) { const i = iArr[t * 3 + e]; cen[0] += pos.getX(i) / H / 3; cen[1] += pos.getY(i) / H / 3; cen[2] += pos.getZ(i) / H / 3; }
+      for (let j = 0; j < L.length; j++) if (dentro(L[j], t)) { bp[t] = j; break; }
+    }
+    // voto por cáscara: la pieza modelada aparte va entera con quien tenga más de la mitad de su área
+    const casc = new Int32Array(NT).fill(-1); let areaTot = 0; for (let t = 0; t < NT; t++) areaTot += areaT[t];
+    for (let t0 = 0; t0 < NT; t0++) {
+      if (casc[t0] >= 0) continue; const lista = [t0]; casc[t0] = t0;
+      for (let h = 0; h < lista.length; h++) for (const u of vec[lista[h]]) if (casc[u] < 0) { casc[u] = t0; lista.push(u); }
+      if (lista.some(t => dueno[t] === PZ.RUEDA)) continue;
+      const area = new Map(); let tot = 0; // (una malla soldada entera, máquina y servidores juntos, se reparte triángulo a triángulo)
+      for (const t of lista) { const j = bp[t] >= 0 && L[bp[t]].voto === false ? -2 : bp[t]; area.set(j, (area.get(j) || 0) + areaT[t]); tot += areaT[t]; }
+      let mj = -1, ma = -1; for (const [j, a] of area) if (j !== -2 && a > ma) { ma = a; mj = j; }
+      if (ma < tot * 0.5 || tot > areaTot * 0.3) continue;
+      for (const t of lista) if (!(bp[t] >= 0 && L[bp[t]].voto === false)) bp[t] = mj;
+    }
+    const refV = L.map(() => -1), piv = L.map(o => pivotes.push(o.piv) - 1);
+    for (let t = 0; t < NT; t++) {
+      const j = bp[t]; if (j < 0) continue; const o = L[j], P = PZ[o.p], pv = pivotes[piv[j]];
+      for (let e = 0; e < 3; e++) {
+        const i = iArr[t * 3 + e];
+        let w = 1;
+        if (o.grad) { const g = o.grad, d = (pos.getX(i) / H - pv[0]) * g[0] + (pos.getZ(i) / H - pv[2]) * g[1]; w = Math.min(1, Math.max(0, (d - g[2]) / g[3])); suave[i] = 1; }
+        aPieza[i * 2] = P; aPieza[i * 2 + 1] = w; for (let c = 0; c < 3; c++) aPiv[i * 4 + c] = pv[c] * H; aPiv[i * 4 + 3] = 0;
+        if (refV[j] < 0 && !o.grad) refV[j] = i;
+      }
+      if (o.grad) { dueno[t] = 0; forz[t] = -1; } else { dueno[t] = P; forz[t] = P; }
+    }
+    L.forEach((o, j) => { const i = refV[j]; if (i < 0) return; aPieza[i * 2] = PZ[o.p]; aPieza[i * 2 + 1] = 1; const pv = pivotes[piv[j]]; for (let c = 0; c < 3; c++) aPiv[i * 4 + c] = pv[c] * H; });
+    for (let t = 0; t < NT; t++) if (bp[t] >= 0 && !L[bp[t]].grad) refF[t] = refV[bp[t]];
+    info.piezasArt = L.map((o, j) => o.p + ':' + bp.reduce((s, b) => s + (b === j ? 1 : 0), 0)).join(' ');
+  }
   // pieza rígida de cada triángulo (cada pata y cada rueda, la suya) y el vértice de referencia de su pivote.
   // La cabeza y la cola de las monturas son carne: siguen doblándose con suavidad (van con el cuerpo).
-  const blando = i => (aPieza[i * 2] === PZ.CABEZA || aPieza[i * 2] === PZ.COLA) && aPieza[i * 2 + 1] > 0;
+  const blando = i => ((aPieza[i * 2] === PZ.CABEZA || aPieza[i * 2] === PZ.COLA) && aPieza[i * 2 + 1] > 0) || suave[i];
   const refT = new Int32Array(NT).fill(-1), gid = new Int32Array(NT), claves = new Map(), grP = [], grRef = [];
   const grupoDe = (P, ref) => { if (!P || ref < 0) return 0; const k = P + '|' + aPiv[ref * 4] + '|' + aPiv[ref * 4 + 1] + '|' + aPiv[ref * 4 + 2]; let g = claves.get(k); if (g === undefined) { g = grP.length; claves.set(k, g); grP.push(P); grRef.push(ref); } return g; };
   claves.set('0', 0); grP.push(0); grRef.push(-1); // el grupo 0 es el cuerpo
@@ -394,7 +486,7 @@ export function analizarPiezas(geo, H, cat, mapa) {
   // de su propia pieza (la manga del mismo paño que el pecho sigue con el brazo)
   const areaG = new Float64Array(grP.length); for (let t = 0; t < NT; t++) areaG[gid[t]] += areaT[t];
   let nReas = 0;
-  if (tex) for (const lista of parches) {
+  if (tex && !cfgA) for (const lista of parches) {
     const porG = new Map(); let tot = 0; for (const t of lista) { porG.set(gid[t], (porG.get(gid[t]) || 0) + areaT[t]); tot += areaT[t]; }
     if (porG.size < 2) continue;
     if ([...porG.keys()].some(g => grP[g] === PZ.RUEDA)) continue;
