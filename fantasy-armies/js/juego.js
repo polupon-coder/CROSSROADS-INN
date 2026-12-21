@@ -26,9 +26,9 @@ async function iniciar(cfg) {
   // carga de la batalla: los dos campeones frente a frente (el rival volteado) con el logo encima
   const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
   const [ra, rb] = cfg.razas || [], rivales = (cfg.razas || []).slice(1);
-  const kDuelo = rivales.length > 3 ? 0.5 : rivales.length > 1 ? 0.7 : 1; // con varios rivales, todos (también el tuyo) a la misma escala
+  const kDuelo = [1, 1, 0.72, 0.6, 0.54, 0.5, 0.46][rivales.length] || 0.46; // con varios rivales, todos (también el tuyo) a la misma escala, menor cuantos más hay
   raiz.innerHTML = rivales.length > 1 && DUELO.includes(ra) && rivales.every(r => DUELO.includes(r))
-    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${Math.round(TALLA[ra] * kDuelo * 1.15)}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c varios">${rivales.map(r => `<img class="duelista volteado" style="--h:${Math.round(TALLA[r] * kDuelo)}" src="assets/ui/duelo/${r}.webp" alt="">`).join('')}</span></div><p class="parpadeo">Cargando…</p></div>`
+    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${Math.round(TALLA[ra] * kDuelo)}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c varios">${rivales.map(r => `<img class="duelista volteado" style="--h:${Math.round(TALLA[r] * kDuelo)}" src="assets/ui/duelo/${r}.webp" alt="">`).join('')}</span></div><p class="parpadeo">Cargando…</p></div>`
     : DUELO.includes(ra) && DUELO.includes(rb)
     ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c"><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></span></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
