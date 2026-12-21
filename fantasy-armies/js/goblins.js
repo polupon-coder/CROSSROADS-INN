@@ -5,7 +5,8 @@ import { dentroRecinto, distEstructura } from './fortaleza.js';
 
 import { EQUIPO_GOBLINS } from './datos.js';
 export { EQUIPO_GOBLINS };
-export const GOBLINS = { bandas: 2, aparece: [[45, 75], [140, 190]], tam: 8 };
+// una banda por ejército (mínimo dos); las que pasan de dos salen en otros momentos
+export const GOBLINS = { bandas: 2, aparece: [[45, 75], [140, 190], [95, 125], [70, 100], [120, 150], [55, 85], [160, 190]], tam: 8 };
 
 export function hayGoblins(mapa) { return !!mapa.goblins; }
 
@@ -14,7 +15,8 @@ export function prepararGoblins(mundo) {
   if (!hayGoblins(M) || mundo.sinGoblins) return;
   const R = mundo.rand;
   mundo.bandasGoblin = [];
-  for (let b = 0; b < GOBLINS.bandas; b++) {
+  const bandas = Math.min(GOBLINS.aparece.length, Math.max(GOBLINS.bandas, mundo.equipos.length));
+  for (let b = 0; b < bandas; b++) {
     const f = mundo.crearFormacion(EQUIPO_GOBLINS, 'goblins', 'infanteria', M.ancho / 2, M.alto / 2, 0);
     f.nombre = 'Goblins ladrones'; f.forma = 'dispersa';
     for (const m of f.miembros) { m.vivo = false; m.muerteT = 0; m.hp = 0; }
