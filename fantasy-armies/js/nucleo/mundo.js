@@ -4,6 +4,7 @@ import { stats, CATEGORIA, DEBILIDADES, OBJETO } from '../datos.js';
 import { buscarRuta } from './ruta.js';
 import { pasoGemas } from '../gemas.js';
 import { pasoDragon } from '../dragon.js';
+import { pasoPeligros } from '../peligros.js';
 import { pasoGoblins } from '../goblins.js';
 import { distEstructura as distEst } from '../fortaleza.js';
 const ALC_ADARVE = 1.6; // alcance de los arqueros de la muralla (por la altura), para llegar a la artillería que asedia
@@ -262,6 +263,7 @@ export class Mundo {
     for (const f of this.formaciones) for (const m of f.miembros) if (!m.vivo && m.muerteT > 0) m.muerteT += dt;
     pasoGemas(this, dt);
     pasoDragon(this);
+    pasoPeligros(this, dt);
     pasoGoblins(this);
     for (const s of this.sistemas) s.alPaso && s.alPaso(dt);
   }

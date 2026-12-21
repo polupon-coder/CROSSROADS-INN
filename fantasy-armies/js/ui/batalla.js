@@ -4,6 +4,8 @@ import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
 import { Escena } from '../render/escena.js';
 import { DragonVisual } from '../render/dragon.js';
+import { PeligrosVisual } from '../render/peligros.js';
+import { conGusano } from '../peligros.js';
 import { Fauna } from '../render/fauna.js';
 import { Niebla } from '../render/niebla.js';
 import { Clima } from '../render/clima.js';
@@ -234,6 +236,7 @@ export class Batalla {
     }
     for (const f of [...this.seleccion]) if (!f.viva) this.seleccion.delete(f);
     if (this.dragon) this.dragon.actualizar(this.mundo.t);
+    (this.peligros ||= new PeligrosVisual(this.escena)).actualizar(this.mundo.t); // ents, géiseres y hielo se ven ya en el despliegue
     (this.fauna ||= new Fauna(this.escena)).actualizar(dt, this.mundo);
     (this.niebla ||= new Niebla(this.escena)).actualizar(dt);
     if (this.clima && this.cam) this.clima.actualizar(dt, this.cam.obj, this.cam.dist);
@@ -856,9 +859,16 @@ export class Batalla {
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
     m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
     m.on('gemaUsada', d => this.efectoGema(d));
-    this.dragon ||= new DragonVisual(this.escena);
-    m.on('dragonAviso', d => this.dragon.aviso(d));
-    m.on('dragonAtaque', d => { this.dragon.ataque(d); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.7); });
+    if (!conGusano(m.mapa)) this.dragon ||= new DragonVisual(this.escena);
+    const P = this.peligros ||= new PeligrosVisual(this.escena);
+    m.on('dragonAviso', d => d.gusano ? P.gusanoAviso(d) : (this.dragon ||= new DragonVisual(this.escena)).aviso(d));
+    m.on('dragonAtaque', d => { if (d.gusano) P.gusanoAtaque(d); else this.dragon?.ataque(d); sonido('explosion', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * (d.gusano ? 1 : 0.7)); });
+    // peligros del terreno: géiseres, ents y hielo
+    m.on('geiserAviso', d => { P.geiserAviso(d); sonido('sismo', vol(d.x, d.z) * 0.35); });
+    m.on('geiserAtaque', d => { P.geiserAtaque(d); sonido('explosion', vol(d.x, d.z) * 0.8); });
+    m.on('entAviso', d => P.entAviso(d));
+    m.on('entGolpe', d => { P.entGolpe(d); sonido('caida', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.5); });
+    m.on('hielo', d => { P.hielo(d); const o = P.items[d.i]; if (o && d.e) sonido(d.e === 4 ? 'caida' : 'hielo', vol(o.x, o.z) * (d.e === 4 ? 1 : 0.5)); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });

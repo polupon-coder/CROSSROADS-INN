@@ -1,0 +1,338 @@
+// Peligros del terreno, lo que se ve: gusano gigante de la arena, géiseres de lava, ents y placas de hielo.
+// Todo sigue el reloj de la batalla (mundo.t), así que se detiene con la pausa.
+import * as THREE from 'three';
+import { peligrosDe, GEISER, HIELO } from '../peligros.js';
+
+const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
+const azar = (a, b) => a + Math.random() * (b - a);
+
+// Disco que se pega al suelo (sigue las alturas del terreno), con el borde algo irregular
+function discoSuelo(M, x, z, r, dy, mat, irr = 0.12, segs = 22, anillos = 4) {
+  const pos = [], idx = [], ph = Math.random() * 6.28;
+  pos.push(0, M.alturaPaso(x, z) + dy, 0);
+  for (let k = 1; k <= anillos; k++) for (let a = 0; a < segs; a++) {
+    const an = a / segs * Math.PI * 2, f = k === anillos ? 1 + irr * Math.sin(an * 3 + ph) * Math.sin(an * 2 - ph * 0.7) : 1;
+    const rr = r * k / anillos * f * (k < anillos ? 1 + (Math.random() - 0.5) * 0.08 : 1), px = Math.cos(an) * rr, pz = Math.sin(an) * rr;
+    pos.push(px, M.alturaPaso(x + px, z + pz) + dy, pz);
+  }
+  for (let a = 0; a < segs; a++) idx.push(0, 1 + (a + 1) % segs, 1 + a);
+  for (let k = 1; k < anillos; k++) for (let a = 0; a < segs; a++) {
+    const i0 = 1 + (k - 1) * segs + a, i1 = 1 + (k - 1) * segs + (a + 1) % segs, j0 = i0 + segs, j1 = i1 + segs;
+    idx.push(i0, i1, j1, i0, j1, j0);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  const ng = g.toNonIndexed(); ng.computeVertexNormals();
+  const m = new THREE.Mesh(ng, mat); m.position.set(x, 0, z); m.receiveShadow = true; return m;
+}
+// Grieta: tira de triángulos sobre el suelo que se estrecha hacia la punta
+function grieta(M, x, z, a0, largo, ancho, dy) {
+  const pos = [], n = 5; let a = a0, px = x, pz = z;
+  const pts = [[px, pz]];
+  for (let k = 0; k < n; k++) { a += (Math.random() - 0.5) * 0.9; px += Math.cos(a) * largo / n; pz += Math.sin(a) * largo / n; pts.push([px, pz]); }
+  for (let k = 0; k < n; k++) {
+    const [x0, z0] = pts[k], [x1, z1] = pts[k + 1], d = Math.atan2(z1 - z0, x1 - x0) + Math.PI / 2;
+    const w0 = ancho * (1 - k / n), w1 = ancho * (1 - (k + 1) / n);
+    const P = (xx, zz, w, s) => [xx + Math.cos(d) * w * s, M.alturaPaso(xx, zz) + dy, zz + Math.sin(d) * w * s];
+    const A = P(x0, z0, w0, 1), B = P(x0, z0, w0, -1), C = P(x1, z1, w1, 1), D = P(x1, z1, w1, -1);
+    pos.push(...A, ...C, ...B, ...B, ...C, ...D);
+  }
+  return pos;
+}
+
+export class PeligrosVisual {
+  constructor(escena) {
+    this.E = escena; this.M = escena.mapa; this.S = escena.escena;
+    this.gusanos = []; this.golpes = []; this.t = 0;
+    const P = peligrosDe(this.M);
+    this.tipo = P ? P.tipo : null;
+    this.items = P ? P.lista.map(p => this.crear(P.tipo, p)) : [];
+  }
+  crear(tipo, p) {
+    const M = this.M, y = M.alturaPaso(p.x, p.z), o = { ...p, y, tipo };
+    if (tipo === 'geiser') {
+      const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
+      g.add(discoSuelo(M, 0 + p.x, p.z, 2.0, 0.06, lambert(0x2a1712, { polygonOffset: true, polygonOffsetFactor: -2 }), 0.2));
+      g.children[0].position.set(0, 0, 0);
+      const brillo = discoSuelo(M, p.x, p.z, 1.05, 0.16, new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }), 0.25, 12, 2);
+      brillo.position.set(0, 0, 0); brillo.renderOrder = 4; g.add(brillo);
+      // columna de lava (conos abiertos que crecen al reventar)
+      const cono = (r, c, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, 1, 7, 3, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.y = y; m.visible = false; m.renderOrder = 6; g.add(m); return m; };
+      o.columna = [cono(1.5, 0xff6a1a, 0.55), cono(0.8, 0xffc860, 0.7)];
+      for (let k = 0; k < 9; k++) { // borde de rocas del respiradero
+        const a = k / 9 * 6.28 + Math.random() * 0.4, r = 1.5 + Math.random() * 0.5, px = Math.cos(a) * r, pz = Math.sin(a) * r;
+        const roca = new THREE.Mesh(new THREE.DodecahedronGeometry(azar(0.35, 0.6), 0), lambert(k % 3 ? 0x3a2a24 : 0x4a362c));
+        roca.position.set(px, M.alturaPaso(p.x + px, p.z + pz) + 0.1, pz); roca.rotation.set(Math.random() * 3, Math.random() * 3, 0); roca.scale.y = 0.6; roca.castShadow = true; g.add(roca);
+      }
+      this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
+    } else if (tipo === 'ent') {
+      o.g = this.ent(p); this.S.add(o.g);
+    } else if (tipo === 'hielo') {
+      const r = HIELO.radio;
+      o.hielo = discoSuelo(M, p.x, p.z, r, 0.09, lambert(0x9fd2ea, { transparent: true, opacity: 0.9, emissive: 0x0a2230, polygonOffset: true, polygonOffsetFactor: -2 }), 0.14, 26, 5);
+      o.agua = discoSuelo(M, p.x, p.z, r * 0.92, 0.07, new THREE.MeshLambertMaterial({ color: 0x1d4f6a, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.16, 24, 4);
+      o.agua.visible = false;
+      o.borde = this.E.mallaFx('anillo', 0x3f7f9f, 0, true); o.borde.position.set(p.x, y + 0.2, p.z); o.borde.scale.setScalar(r * 1.02);
+      // grietas por etapas (1, 2, 3): cada vez más largas y numerosas
+      o.grietas = [1, 2, 3].map(e => {
+        const pos = [];
+        for (let k = 0; k < 2 + e; k++) pos.push(...grieta(M, p.x + azar(-1, 1), p.z + azar(-1, 1), Math.random() * 6.28, r * (0.35 + e * 0.18) * azar(0.8, 1.1), 0.16 + e * 0.04, 0.15));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x1c4a64, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8 }));
+        m.renderOrder = 3; m.visible = false; this.S.add(m); return m;
+      });
+      // trozos de hielo que flotan cuando se rompe
+      o.trozos = Array.from({ length: 9 }, () => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.25, 3 + Math.floor(Math.random() * 3)), lambert(0xd8eef6, { transparent: true, opacity: 0.9 }));
+        const a = Math.random() * 6.28, d = r * azar(0.2, 0.75); m.position.set(p.x + Math.cos(a) * d, y, p.z + Math.sin(a) * d); m.scale.set(azar(0.6, 1.3), 1, azar(0.5, 1.1)); m.rotation.y = Math.random() * 6.28; m.visible = false; this.S.add(m);
+        return { m, ph: Math.random() * 6.28 };
+      });
+      this.S.add(o.hielo, o.agua); o.etapa = 0; o.tEtapa = -9; o.roto = -1; o.helado = -99;
+    }
+    return o;
+  }
+  // Ent: árbol que camina, con raíces por piernas, ramas por brazos y ojos que brillan
+  ent(p) {
+    const tono = this.M.tono, hoja = tono === 'otono' ? 0xb4652c : tono === 'selva' ? 0x3d6a2c : 0x52782f, hoja2 = tono === 'otono' ? 0x8e4a22 : tono === 'selva' ? 0x2f5524 : 0x405f25;
+    const corteza = lambert(0x5a4030), corteza2 = lambert(0x47321f);
+    const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
+    const m = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, padre = cuerpo) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; padre.add(o); return o; };
+    // piernas-raíz
+    for (const s of [-1, 1]) {
+      m(new THREE.CylinderGeometry(0.42, 0.62, 2.4, 6), corteza2, s * 0.6, 1.15, 0, 0, 0, s * 0.12);
+      for (let k = 0; k < 3; k++) { const a = (k - 1) * 0.9 + (s > 0 ? 0 : Math.PI); m(new THREE.ConeGeometry(0.22, 1.5, 4), corteza2, s * 0.75 + Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5, Math.PI / 2 - 0.2, -a + Math.PI / 2, 0); }
+    }
+    // tronco
+    const tronco = m(new THREE.CylinderGeometry(0.85, 1.15, 4.4, 7), corteza, 0, 4.4, 0, 0.06, 0, 0);
+    tronco.geometry.translate(0, 0, 0);
+    m(new THREE.CylinderGeometry(0.55, 0.85, 1.6, 7), corteza, 0, 7.2, -0.1, -0.1, 0, 0);
+    // cara: ceño de corteza y ojos
+    m(new THREE.BoxGeometry(1.2, 0.22, 0.35), corteza2, 0, 6.05, 0.78, 0.25, 0, 0);
+    const ojoMat = new THREE.MeshBasicMaterial({ color: 0xd8f05a, transparent: true, opacity: 0.5 });
+    const ojos = [-0.3, 0.3].map(x => m(new THREE.IcosahedronGeometry(0.17, 0), ojoMat, x, 5.8, 0.86));
+    m(new THREE.ConeGeometry(0.18, 0.7, 4), corteza2, 0, 5.3, 0.95, 1.4, 0, 0); // nariz de rama
+    // copa
+    for (const [x, y, z, r, c] of [[0, 8.5, -0.5, 1.6, hoja], [-1.0, 8.0, -0.2, 1.1, hoja2], [1.1, 8.2, -0.6, 1.2, hoja], [0.2, 9.4, -0.7, 1.0, hoja2]]) {
+      const c2 = m(new THREE.IcosahedronGeometry(r, 0), lambert(c), x, y, z, Math.random(), Math.random(), 0); c2.scale.y = 0.8;
+    }
+    for (const sx of [-1, 1]) m(new THREE.ConeGeometry(0.16, 2.2, 4), corteza2, sx * 0.7, 8.0, 0.3, 0.3, 0, -sx * 0.7);
+    // brazos: el pivote está en el hombro; el brazo cuelga hacia -y
+    const brazos = [-1, 1].map(s => {
+      const hombro = new THREE.Group(); hombro.position.set(s * 1.0, 6.2, 0); cuerpo.add(hombro);
+      m(new THREE.CylinderGeometry(0.28, 0.4, 2.6, 5), corteza, 0, -1.3, 0, 0, 0, 0, hombro);
+      m(new THREE.CylinderGeometry(0.2, 0.28, 2.2, 5), corteza, 0, -3.5, 0.15, 0.12, 0, 0, hombro);
+      for (let k = 0; k < 3; k++) m(new THREE.ConeGeometry(0.12, 1.0, 4), corteza2, (k - 1) * 0.22, -4.9, 0.25, Math.PI + 0.2, 0, (k - 1) * 0.35, hombro);
+      m(new THREE.IcosahedronGeometry(0.55, 0), lambert(hoja2), s * 0.2, -1.0, 0.2, 0, 0, 0, hombro);
+      hombro.rotation.z = s * 0.32; return hombro;
+    });
+    g.scale.setScalar(1.55);
+    g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.15, p.z); g.rotation.y = p.ang;
+    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: p.ang };
+    return g;
+  }
+
+  // ---------- eventos ----------
+  marca(d, color, oscuro = false) {
+    const E = this.E, y = this.M.alturaPaso(d.x, d.z) + 0.25;
+    const anillo = E.mallaFx('anillo', color, 0, oscuro), disco = E.mallaFx('disco', color, 0, oscuro);
+    anillo.position.set(d.x, y + 0.05, d.z); disco.position.set(d.x, y, d.z); anillo.scale.setScalar(d.r); disco.scale.setScalar(d.r);
+    return { anillo, disco, y };
+  }
+  geiserAviso(d) { this.golpes.push({ ...d, tipo: 'geiser', ...this.marca(d, 0xff6a2a), t1: d.t0 - GEISER.aviso }); }
+  geiserAtaque(d) {
+    const E = this.E, y = this.M.alturaPaso(d.x, d.z), v = this.golpes.find(o => o.tipo === 'geiser' && o.t0 === d.t0 && o.i === d.i); if (v) v.golpe = true;
+    E.onda(d.x, y, d.z, d.r * 1.5, 0xff7a20, 0.7);
+    E.chispas(d.x, y + 0.6, d.z, 0xffb040, 24, 9, 0.8, 1.1);
+    E.luzImpacto(d.x, y + 3, d.z, 0xff7a20, 90, 0.9);
+    E.humoOscuro(d.x, y, d.z, 1.5, 0x2a2420, 12, 2.4);
+    E.temblor(0.35, 0.5);
+    if (E.terreno?.mancha) E.terreno.mancha(d.x, d.z, d.r * 0.85, 'fuego');
+    const it = this.items[d.i]; if (it) it.erupcion = d.t0;
+  }
+  entAviso(d) {
+    this.golpes.push({ ...d, tipo: 'ent', ...this.marca(d, 0xb8e05a), t1: d.t0 - 1.6 });
+    const it = this.items[d.i]; if (it) { it.ataque = d; it.g.userData.rot = Math.atan2(d.x - it.x, d.z - it.z); }
+  }
+  entGolpe(d) {
+    const E = this.E, y = this.M.alturaPaso(d.x, d.z), v = this.golpes.find(o => o.tipo === 'ent' && o.t0 === d.t0 && o.i === d.i); if (v) v.golpe = true;
+    E.onda(d.x, y, d.z, d.r * 1.4, 0xc8e070, 0.6);
+    E.escombros(d.x, y, d.z, 14, 0x5a4030);
+    E.humoOscuro(d.x, y, d.z, d.r * 0.6, 0x6a5a40, 10, 1.4);
+    E.temblor(0.45, 0.4);
+    E.grietas(d.x, y, d.z, d.r * 0.8, 0x6a4a28, 7, 1.8);
+    // raíces que salen del suelo en la zona golpeada
+    const raices = [];
+    for (let k = 0; k < 9; k++) {
+      const a = Math.random() * 6.28, r = d.r * Math.sqrt(Math.random()) * 0.85, px = d.x + Math.cos(a) * r, pz = d.z + Math.sin(a) * r;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(azar(0.25, 0.45), azar(2, 3.4), 5), lambert(k % 2 ? 0x5a4030 : 0x47321f));
+      m.position.set(px, this.M.alturaPaso(px, pz), pz); m.rotation.set(azar(-0.4, 0.4), 0, azar(-0.4, 0.4)); m.castShadow = true; m.scale.setScalar(0.01); this.S.add(m); raices.push(m);
+    }
+    this.golpes.push({ tipo: 'raices', t0: d.t0, raices });
+  }
+  hielo(d) {
+    const o = this.items[d.i]; if (!o) return;
+    const E = this.E, prev = o.etapa; o.etapa = d.e; o.tEtapa = this.t;
+    if (d.e === 4) { // se hunde
+      o.roto = this.t; o.agua.visible = true; o.agua.material.opacity = 0.92;
+      for (const q of o.trozos) q.m.visible = true;
+      for (let k = 0; k < 40; k++) { const a = Math.random() * 6.28, r = Math.random() * HIELO.radio; E.particula(o.x + Math.cos(a) * r, o.y + 0.3, o.z + Math.sin(a) * r, k % 3 ? 0xdff4ff : 0x9fd0ea, Math.cos(a) * 2, azar(4, 9), Math.sin(a) * 2, azar(0.4, 0.9), 0.9, 14, true); }
+      E.onda(o.x, o.y, o.z, HIELO.radio * 1.4, 0xbfeaff, 0.6);
+      E.temblor(0.3, 0.4);
+    } else if (d.e === 0 && prev === 4) { o.helado = this.t; o.roto = -1; }
+    else if (d.e > prev) E.chispas(o.x, o.y + 0.3, o.z, 0xe8f8ff, 6 + d.e * 4, 4, 0.35, 0.5);
+  }
+  gusanoAviso(d) { this.gusanos.push({ ...d, ...this.marca(d, 0x6a4222, true), polvo: 0 }); } // en la arena clara, marca oscura (arena removida)
+  gusanoAtaque(d) {
+    const E = this.E, y = this.M.alturaPaso(d.x, d.z);
+    E.humoOscuro(d.x, y, d.z, d.r * 0.7, 0x8a6a48, 30, 2.8);
+    E.escombros(d.x, y, d.z, 26, 0x8a6a42);
+    E.grietas(d.x, y, d.z, d.r * 0.9, 0x8a6a3e, 10, 2.4);
+    E.onda(d.x, y, d.z, d.r * 1.6, 0xe0b070, 0.9);
+    E.temblor(1, 0.9);
+  }
+
+  // ---------- gusano ----------
+  modeloGusano() {
+    const g = new THREE.Group(), N = 20, piel = lambert(0xb08c5c), piel2 = lambert(0x8c6a42), placa = lambert(0x6e5234);
+    const segs = [];
+    for (let k = 0; k < N; k++) {
+      const r = 3.1 * (1 - k / N * 0.45), s = new THREE.Group();
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.97, 2.9, 10, 1).rotateX(Math.PI / 2), k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
+      const anillo = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.06, r * 1.06, 0.6, 10, 1).rotateX(Math.PI / 2), placa); anillo.position.z = 1.3; s.add(anillo);
+      g.add(s); segs.push(s);
+    }
+    // cabeza: boca abierta con tres pétalos y una corona de dientes
+    const cab = segs[0], r = 3.1;
+    const gar = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.9, 0.3, 10, 1, true).rotateX(Math.PI / 2), lambert(0x4a0c0c, { side: THREE.DoubleSide })); gar.position.z = 1.4; cab.add(gar);
+    const fondo = new THREE.Mesh(new THREE.CircleGeometry(r * 0.9, 10), new THREE.MeshBasicMaterial({ color: 0x1a0404 })); fondo.position.z = 1.0; cab.add(fondo);
+    const diente = lambert(0xe6dcc2);
+    for (let a = 0; a < 16; a++) { // dientes hacia dentro
+      const an = a / 16 * Math.PI * 2, d = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.1, 4), diente);
+      d.position.set(Math.cos(an) * r * 0.82, Math.sin(an) * r * 0.82, 1.45); d.rotation.z = an + Math.PI / 2; d.rotateX(0.5); cab.add(d);
+    }
+    const petalos = [0, 1, 2].map(k => {
+      const piv = new THREE.Group(), an = k / 3 * Math.PI * 2 + Math.PI / 2; piv.position.set(Math.cos(an) * r * 0.95, Math.sin(an) * r * 0.95, 1.4); piv.rotation.z = an - Math.PI / 2;
+      const p = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4, 4).translate(0, 2, 0), piel2); p.scale.z = 0.28; p.rotation.x = 0; piv.add(p);
+      for (let j = 0; j < 4; j++) { const dt = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 4), diente); dt.position.set((j - 1.5) * 0.4, 0.6 + j * 0.35 % 1, 0.25); dt.rotation.x = Math.PI / 2; p.add(dt); }
+      cab.add(piv); return piv;
+    });
+    g.visible = false; this.S.add(g);
+    return { g, segs, petalos };
+  }
+  posGusano(w, u) {
+    const A = { x: w.x - w.dx * w.r * 0.15, z: w.z - w.dz * w.r * 0.15 }, L = w.r * 3, y0 = w.y - 12, H = 20;
+    if (u <= 0) return new THREE.Vector3(A.x, y0 + u * 40, A.z);
+    const h = Math.pow(Math.min(u, 1), 1.7) * L + Math.max(0, u - 1) * L * 1.7;
+    const y = u < 1 ? y0 + (H + 12) * Math.pow(Math.sin(Math.PI * u), 0.75) : y0 - (u - 1) * 40;
+    return new THREE.Vector3(A.x + w.dx * h, y, A.z + w.dz * h);
+  }
+  actualizarGusanos(t) {
+    const DUR = 3.6, ANT = 0.32;
+    this.gusanos = this.gusanos.filter(w => {
+      const s = t - w.t0, E = this.E;
+      // marca del suelo y la arena que tiembla antes de salir
+      const lat = 0.5 + 0.5 * Math.sin(t * 5), vis = s < 0 ? Math.min(1, (s + 5) / 1.5) : Math.max(0, 1 - s * 2);
+      w.anillo.material.opacity = (0.3 + 0.2 * lat) * vis; w.disco.material.opacity = 0.12 * vis;
+      if (s < 0 && s > -5 && t - w.polvo > 0.12 + Math.max(0, -s) * 0.06) {
+        w.polvo = t; const a = Math.random() * 6.28, r = Math.random() * w.r;
+        E.particula(w.x + Math.cos(a) * r, w.y + 0.3, w.z + Math.sin(a) * r, 0xc8a878, 0, azar(0.6, 1.6), 0, azar(1.2, 2.2), 1.4, 0, true, 1.2);
+        if (s > -1.5) E.temblor(0.25, 0.2);
+      }
+      if (!w.v && s > -ANT) { w.v = this.libre?.pop() || this.modeloGusano(); w.v.g.visible = true; w.salida = false; w.buceo = false; }
+      if (w.v) {
+        const u = (s + ANT) / DUR, segs = w.v.segs, du = 0.036;
+        let prev = this.posGusano(w, u + 0.02);
+        segs.forEach((sg, k) => {
+          const p = this.posGusano(w, u - k * du); sg.position.copy(p); sg.lookAt(prev); prev = p;
+        });
+        segs[0].rotateZ(t * 0.6);
+        const ab = Math.min(1, Math.max(0, u * 4)) * (u < 0.85 ? 1 : Math.max(0, (1 - u) / 0.15));
+        for (const pt of w.v.petalos) pt.children[0].rotation.x = 0.15 + ab * 0.95 + Math.sin(t * 9) * 0.05 * ab;
+        if (!w.buceo && u > 0.97) { w.buceo = true; const p = this.posGusano(w, 1); const y = this.M.alturaPaso(p.x, p.z); E.humoOscuro(p.x, y, p.z, 4, 0x8a6a48, 22, 2.4); E.escombros(p.x, y, p.z, 16, 0x8a6a42); E.temblor(0.6, 0.5); }
+        if (u - (segs.length - 1) * du > 1.15) { w.v.g.visible = false; (this.libre ||= []).push(w.v); w.v = null; }
+      }
+      if (s > 7 && !w.v) { E.quitarFx(w.anillo); E.quitarFx(w.disco); return false; }
+      return true;
+    });
+  }
+
+  // ---------- cada fotograma ----------
+  actualizar(t) {
+    const dtv = Math.max(0, Math.min(0.1, t - this.t)); this.t = t;
+    const E = this.E;
+    this.actualizarGusanos(t);
+    // zonas marcadas (géiser y ent) y raíces
+    this.golpes = this.golpes.filter(v => {
+      const s = t - v.t0;
+      if (v.tipo === 'raices') {
+        const k = s < 0.15 ? s / 0.15 : s < 1.6 ? 1 : Math.max(0, 1 - (s - 1.6) / 0.6);
+        for (const m of v.raices) m.scale.setScalar(Math.max(0.01, k));
+        if (s > 2.3) { for (const m of v.raices) { this.S.remove(m); m.geometry.dispose(); } return false; }
+        return true;
+      }
+      if (s > 2) { E.quitarFx(v.anillo); E.quitarFx(v.disco); return false; }
+      const lat = 0.5 + 0.5 * Math.sin(t * 6), dur = v.t0 - v.t1, vis = s < 0 ? Math.min(1, (t - v.t1) / Math.min(1, dur * 0.5)) : Math.max(0, 1 - s * 2);
+      v.anillo.material.opacity = (0.12 + 0.12 * lat) * vis; v.disco.material.opacity = 0.05 * vis;
+      return true;
+    });
+    for (const o of this.items) {
+      if (o.tipo === 'geiser') {
+        const er = o.erupcion != null ? t - o.erupcion : 99, pre = this.golpes.find(v => v.tipo === 'geiser' && v.i === o.i && t < v.t0);
+        o.brillo.material.opacity = er < 2 ? 0.95 : pre ? 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(t * 10)) : 0.35 + 0.1 * Math.sin(t * 2 + o.i);
+        // vapor de siempre; antes de reventar, borbotea
+        o.humo -= dtv;
+        if (o.humo <= 0) { o.humo = pre ? 0.08 : 0.45; E.particula(o.x + azar(-0.6, 0.6), o.y + 0.5, o.z + azar(-0.6, 0.6), pre ? 0x6a5040 : 0x8a8580, azar(-0.3, 0.3), azar(1.2, 2.4), azar(-0.3, 0.3), azar(1, 1.8), 2.2, 0, true, 1.4);
+          if (pre) E.particula(o.x, o.y + 0.4, o.z, 0xff8a2a, azar(-1, 1), azar(3, 6), azar(-1, 1), 0.35, 0.6, 9); }
+        // columna de lava
+        const vivo = er >= 0 && er < 1.9;
+        o.columna.forEach((c, k) => {
+          c.visible = vivo; if (!vivo) return;
+          const h = (k ? 9 : 12) * Math.min(1, er / 0.22) * (er < 1.1 ? 1 : Math.max(0.05, 1 - (er - 1.1) / 0.8));
+          c.scale.set(1 + 0.12 * Math.sin(t * 30 + k), Math.max(0.01, h), 1 + 0.12 * Math.cos(t * 27 + k)); c.rotation.y = t * 2;
+          c.material.opacity = (k ? 0.75 : 0.55) * (er < 1.3 ? 1 : Math.max(0, 1 - (er - 1.3) / 0.6));
+        });
+        o.acum = (o.acum || 0) + (er >= 0 && er < 1.6 ? dtv * 90 : 0);
+        if (er >= 0 && er < 1.6) for (; o.acum >= 1; o.acum--) {
+          const a = Math.random() * 6.28, v = azar(1, 4.5), up = azar(13, 21) * (1 - er / 2.2);
+          const k = Math.floor(Math.random() * 3); E.particula(o.x + azar(-0.5, 0.5), o.y + azar(0.5, 6), o.z + azar(-0.5, 0.5), k === 0 ? 0xffd060 : k === 1 ? 0xff7a1a : 0xd0400e, Math.cos(a) * v, up * 0.8, Math.sin(a) * v, azar(0.8, 1.7), azar(1.2, 1.8), 13);
+        }
+      } else if (o.tipo === 'ent') {
+        const u = o.g.userData, at = o.ataque, s = at ? t - at.t0 : 99;
+        // gira hacia su objetivo
+        let dr = u.rot - o.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.g.rotation.y += dr * Math.min(1, dtv * 3);
+        u.cuerpo.rotation.z = Math.sin(t * 0.7 + o.i) * 0.03;
+        const [bi, bd] = u.brazos;
+        if (at && s < 1.2) {
+          const prep = s < 0 ? Math.min(1, (s + 1.6) / 1.2) : 0, gol = s >= 0 ? Math.max(0, 1 - s / 1.2) : 0;
+          // los brazos suben por encima de la copa (hacia atrás) y bajan de golpe hacia delante, contra el suelo
+          const rx = s < 0 ? 2.7 * prep : s < 0.12 ? 2.7 - 3.95 * s / 0.12 : -1.25 * Math.min(1, gol * 1.4);
+          bi.rotation.x = bd.rotation.x = rx;
+          u.cuerpo.rotation.x = s < 0 ? -0.12 * prep : 0.28 * gol;
+          u.ojoMat.opacity = 1; u.ojoMat.color.setHex(0xf2ff70);
+        } else {
+          if (at && s >= 1.2) o.ataque = null;
+          bi.rotation.x = Math.sin(t * 0.9 + o.i) * 0.08; bd.rotation.x = -Math.sin(t * 0.9 + o.i) * 0.08;
+          u.cuerpo.rotation.x *= 0.9;
+          u.ojoMat.opacity = 0.35 + 0.15 * Math.sin(t * 1.3 + o.i); u.ojoMat.color.setHex(0xc8e050);
+        }
+      } else if (o.tipo === 'hielo') {
+        const rot = o.roto >= 0, se = t - o.tEtapa;
+        o.grietas.forEach((g, k) => { const on = !rot && o.etapa > k; g.visible = on; if (on) g.material.opacity = Math.min(0.85, (k === o.etapa - 1 ? se * 3 : 1) * 0.85); });
+        const avisa = !rot && o.etapa >= 2;
+        o.borde.material.opacity = rot ? 0 : avisa ? (o.etapa === 3 ? 0.5 + 0.35 * Math.sin(t * 12) : 0.4 + 0.15 * Math.sin(t * 6)) : 0.28;
+        o.borde.material.color.setHex(o.etapa === 3 ? 0xb04a34 : 0x3f7f9f);
+        if (rot) { o.hielo.visible = false; o.agua.visible = true; o.agua.material.opacity = 0.92; }
+        else {
+          const h = Math.min(1, (t - o.helado) / 2.5); // vuelve a helarse poco a poco
+          o.hielo.visible = true; o.hielo.material.opacity = 0.9 * h; o.agua.visible = h < 1; o.agua.material.opacity = 0.92 * (1 - h);
+        }
+        const hund = rot ? Math.min(1, (t - o.roto) * 2) : 0;
+        for (const q of o.trozos) {
+          q.m.visible = rot || (t - o.helado < 2.5);
+          q.m.position.y = this.M.alturaPaso(q.m.position.x, q.m.position.z) + 0.1 + Math.sin(t * 1.5 + q.ph) * 0.05 - (rot ? 0.05 * hund : 0.3 * Math.min(1, (t - o.helado) / 2.5));
+          q.m.rotation.z = Math.sin(t * 1.1 + q.ph) * 0.08;
+          q.m.material.opacity = rot ? 0.9 : 0.9 * Math.max(0, 1 - (t - o.helado) / 2.5);
+        }
+      }
+    }
+  }
+}

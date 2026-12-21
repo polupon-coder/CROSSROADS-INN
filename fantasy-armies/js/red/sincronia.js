@@ -2,6 +2,7 @@
 // El anfitrión simula la batalla y envía instantáneas del estado ~10 veces por segundo;
 // cada invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
 const FORMAS = ['linea', 'bloque', 'columna', 'dispersa'], POSTURAS = ['agresiva', 'defensiva', 'mantener'], ORDENES = ['mover', 'atacar'];
+const PELIGROS = ['geiserAviso', 'geiserAtaque', 'entAviso', 'entGolpe', 'hielo'];
 const PROY = ['flecha', 'magia', 'bala', 'cura'];
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
@@ -35,6 +36,7 @@ export function grabarEventos(mundo, buffer) {
   mundo.on('gemaUsada', d => buffer.push(['gemaUsada', d]));
   mundo.on('dragonAviso', d => buffer.push(['dragonAviso', d]));
   mundo.on('dragonAtaque', d => buffer.push(['dragonAtaque', d]));
+  for (const n of PELIGROS) mundo.on(n, d => buffer.push([n, d]));
   mundo.on('especial', d => buffer.push(['especial', d]));
   mundo.on('goblins', d => buffer.push(['goblins', { fi: fi.get(d.f), x: r1(d.x), z: r1(d.z), contra: d.contra }]));
   mundo.on('gemaRobada', d => buffer.push(['gemaRobada', { i: d.gema.i }]));
@@ -52,7 +54,7 @@ function reproducirEventos(mundo, eventos, modo) {
     if (tipo === 'explosion') mundo.emit('explosion', d);
     else if (tipo === 'curacion') mundo.emit('curacion', d);
     else if (tipo === 'gemaUsada') mundo.emit('gemaUsada', d);
-    else if (tipo === 'dragonAviso' || tipo === 'dragonAtaque') mundo.emit(tipo, d);
+    else if (tipo === 'dragonAviso' || tipo === 'dragonAtaque' || PELIGROS.includes(tipo)) mundo.emit(tipo, d);
     else if (tipo === 'especial') mundo.emit('especial', d);
     else if (tipo === 'goblins' && F[d.fi]) mundo.emit('goblins', { f: F[d.fi], x: d.x, z: d.z, contra: d.contra });
     else if (tipo === 'gemaRobada' && mundo.gemas) mundo.emit('gemaRobada', { gema: mundo.gemas[d.i] });

@@ -1,4 +1,5 @@
 import { dentroRecinto, distEstructura } from './fortaleza.js';
+import { conGusano } from './peligros.js';
 // Dragón: sobrevuela el campo en espiral. Empieza atacando con fuego las zonas alejadas del centro
 // y va cerrando el círculo hasta golpear el centro a los 4 minutos; luego vuelve a empezar desde fuera.
 // La zona se marca unos segundos antes. Daña a todas las tropas que haya allí, de los dos ejércitos.
@@ -39,6 +40,7 @@ export function pasoDragon(mundo) {
     x = Math.min(Math.max(x, 8), M.ancho - 8); z = Math.min(Math.max(z, 8), M.alto - 8);
     if (M.fortaleza) [x, z] = fueraDeMurallas(M, x, z, DRAGON.radio);
     d.ataque = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: DRAGON.radio, t0: d.prox, dx: Math.round(dx / l * 1000) / 1000, dz: Math.round(dz / l * 1000) / 1000 };
+    if (conGusano(M)) d.ataque.gusano = 1; // en el desierto no hay dragón: un gusano gigante sale de la arena
     mundo.emit('dragonAviso', { ...d.ataque });
   }
   if (d.ataque && mundo.t >= d.ataque.t0) {
