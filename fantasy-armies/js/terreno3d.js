@@ -253,6 +253,7 @@ export class Terreno3D {
       sh.uniforms.uAbismo = { value: this.mapa.abismo ?? -1e4 }; // grietas profundas: el fondo se pierde en la oscuridad
       sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vWPos.y < uAbismo + 0.3) reflectedLight.directDiffuse *= mix(0.1, 1.0, smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y)); // dentro de la grieta no da el sol: sin columnas de luz');
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
   float lv = lavaNivel(vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro);
@@ -391,7 +392,12 @@ if (t != 7 && t != 8 && uComplejo > 0.0) {
     diffuseColor.rgb *= mix(vec3(1.0), ti, roca > 0.5 ? 0.6 : 1.0);
   }
 }
-if (vWPos.y < uAbismo + 0.3) { float k = smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y); diffuseColor.rgb *= mix(0.012, 1.0, k * k * k); } // el fondo de la grieta se pierde en la oscuridad
+if (vWPos.y < uAbismo + 0.3) { // grieta honda: roca continua en estratos (sin columnas por faceta) y, hacia el fondo, sombra fría que se va apagando
+  float capa = floor(vWPos.y * 0.75 + sin(vWPos.x * 0.23 + vWPos.z * 0.17) * 0.9 + sin(vWPos.z * 0.61 - vWPos.x * 0.43) * 0.25), est = fract(sin(capa * 12.9898 + 3.1) * 43758.5453);
+  vec3 roc = vec3(0.4, 0.43, 0.48) * (0.84 + 0.2 * est);
+  diffuseColor.rgb = mix(roc, diffuseColor.rgb, smoothstep(uAbismo - 1.2, uAbismo + 0.3, vWPos.y));
+  float k = smoothstep(uAbismo - 16.0, uAbismo + 0.3, vWPos.y); diffuseColor.rgb *= mix(vec3(0.34, 0.42, 0.56), vec3(1.0), k * k);
+}
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
   vec2 jit = fract(sin(vec2(dot(vCentro, vec2(12.99, 78.23)), dot(vCentro, vec2(39.35, 11.13)))) * 43758.5) - 0.5;
