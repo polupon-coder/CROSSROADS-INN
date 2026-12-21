@@ -112,9 +112,23 @@ function costados(K, arco, piedra, bajo, b, esp, n = K.N) {
     K.quad([l0, a0, -b], [l0, a0, b], [l1, a1, b], [l1, a1, -b], bajo);
   });
 }
-// tablero de una pieza entre lz0 y lz1 (grosor g)
+// tablero de una pieza entre lz0 y lz1 (grosor g): una sola rejilla continua de punta a punta, con diagonales
+// al azar, sin juntas entre tramos (las tapas interiores se colaban como líneas oscuras)
 function tablero(K, lz0, lz1, rgb, g = 0.12, n = K.N) {
-  tramos(K, n, (l0, l1) => K.caja(l0, l1, lz0, lz1, K.y(l0) - g, K.y(l0), K.y(l1) - g, K.y(l1), rgb));
+  const nu = Math.max(n, Math.round(K.L / 0.7)), nv = Math.min(8, Math.max(1, Math.round((lz1 - lz0) / 0.7)));
+  const X = i => -K.L / 2 + K.L * i / nu, Z = j => lz0 + (lz1 - lz0) * j / nv, P = (i, j) => [X(i), K.y(X(i)), Z(j)];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const A = P(i, j), B = P(i + 1, j), C = P(i + 1, j + 1), D = P(i, j + 1), v = () => 0.95 + K.rnd() * 0.1;
+    if (K.rnd() < 0.5) { K.tri(A, B, C, rgb, v()); K.tri(A, C, D, rgb, v()); } else { K.tri(A, B, D, rgb, v()); K.tri(B, C, D, rgb, v()); }
+  }
+  const bajo = tono(rgb, 0.7);
+  for (let i = 0; i < nu; i++) {
+    const x0 = X(i), x1 = X(i + 1), y0 = K.y(x0), y1 = K.y(x1);
+    K.quad([x0, y0 - g, lz0], [x1, y1 - g, lz0], [x1, y1 - g, lz1], [x0, y0 - g, lz1], bajo);
+    K.quad([x0, y0 - g, lz0], [x1, y1 - g, lz0], [x1, y1, lz0], [x0, y0, lz0], rgb);
+    K.quad([x0, y0 - g, lz1], [x1, y1 - g, lz1], [x1, y1, lz1], [x0, y0, lz1], rgb);
+  }
+  for (const x of [-K.L / 2, K.L / 2]) K.quad([x, K.y(x) - g, lz0], [x, K.y(x) - g, lz1], [x, K.y(x), lz1], [x, K.y(x), lz0], rgb);
 }
 
 const ESTILOS = {
