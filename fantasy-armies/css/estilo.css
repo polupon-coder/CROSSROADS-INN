@@ -854,3 +854,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .segmentos-iguales.num-rivales { grid-template-columns: repeat(6, minmax(0, 104px)); }
 .segmentos-iguales.num-rivales button { min-width: 0; padding-left: 4px; padding-right: 4px; }
 @media (max-width: 900px), (max-height: 600px) { .segmentos-iguales.num-rivales { grid-template-columns: repeat(6, minmax(0, 84px)); gap: 5px; } }
+/* filas de rivales (compactas): el general elegido se ve entero, con su proporción, no recortado en franja */
+.fila-razas.compacta .tarjeta-raza .retrato-raza { height: 40px; width: auto; }
+.fila-razas.compacta .tarjeta-raza .retrato-raza.general { height: 64px; width: 51px; object-fit: cover; object-position: top; border-radius: 8px; }
+@media (max-height: 600px) { .fila-razas.compacta .tarjeta-raza .retrato-raza.general { height: 54px; width: 43px; } }
