@@ -850,3 +850,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .portada-fondo .portada-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .portada .logo-video { aspect-ratio: 760 / 378; animation: none; }
 .resultado video.general-vencedor { object-fit: cover; object-position: top; background: #2a2433; }
+/* número de rivales: los seis botones en una sola línea */
+.segmentos-iguales.num-rivales { grid-template-columns: repeat(6, minmax(0, 104px)); }
+.segmentos-iguales.num-rivales button { min-width: 0; padding-left: 4px; padding-right: 4px; }
+@media (max-width: 900px), (max-height: 600px) { .segmentos-iguales.num-rivales { grid-template-columns: repeat(6, minmax(0, 84px)); gap: 5px; } }
