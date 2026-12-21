@@ -8,7 +8,7 @@ import { DIFICULTADES } from './datos.js';
 import { ejercitoRival } from './ia/ejercitoIA.js';
 import { NIVELES_ASALTO, PUNTOS_ASALTO } from './modos/AsaltoFortaleza.js';
 import { subirMapasPropios } from './nube.js';
-import { prepararZonas } from './zonas.js';
+import { prepararZonas, ampliarDatos } from './zonas.js';
 setTimeout(subirMapasPropios, 1500);
 
 const raiz = document.getElementById('app');
@@ -32,8 +32,8 @@ async function iniciar(cfg) {
     ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c"><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></span></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
   try {
-    const mapa = Mapa.desdeJSON(cfg.datosMapa);
     const nEj = cfg.razas.length;
+    const mapa = Mapa.desdeJSON(nEj > 2 && !MODOS.clase(cfg.modo).asalto ? ampliarDatos(cfg.datosMapa, nEj) : cfg.datosMapa); // más ejércitos, mapa más grande
     if (nEj > 2) prepararZonas(mapa, nEj); // zonas de despliegue repartidas según el número de ejércitos
     const M = MODOS.clase(cfg.modo);
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];

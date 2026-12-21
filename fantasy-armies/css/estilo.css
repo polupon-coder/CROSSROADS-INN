@@ -860,3 +860,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 @media (max-height: 600px) { .fila-razas.compacta .tarjeta-raza .retrato-raza.general { height: 54px; width: 43px; } }
 /* varios rivales: una fila de tamaño normal por cada uno, una debajo de otra */
 .fila-razas + .fila-razas { margin-top: 12px; }
+/* carga contra varios: los rivales muy solapados, en piña */
+.duelista-c.varios .duelista { margin-left: -7vw; }
+.duelista-c.varios .duelista:first-child { margin-left: 0; }

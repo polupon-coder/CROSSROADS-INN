@@ -46,3 +46,47 @@ export function prepararZonas(mapa, n) {
   const zs = zonasParaEjercitos(mapa, n);
   mapa.zonas = { ...mapa.zonas, despliegue: zs, base: zs.map(z => ({ x: z.x + z.w / 2, z: z.z + z.h / 2 })) };
 }
+
+// Mapa más grande cuantos más ejércitos: el área crece con el número de rivales
+// (2 → tal cual · 3 → ×1,25 · 4 → ×1,5 … 7 → ×2,25 de superficie).
+export function factorMapa(n) { return n <= 2 ? 1 : Math.sqrt((n + 2) / 4); }
+
+// Devuelve una copia de los datos del mapa ampliada: relieve y suelos reescalados (las colinas y los ríos se ensanchan),
+// objetos recolocados, puentes más largos para cruzar los ríos más anchos y algo más de vegetación y rocas para que no quede vacío.
+export function ampliarDatos(d, n) {
+  const f = factorMapa(n);
+  if (f <= 1 || d.fortaleza || !d.alturas) return d;
+  const gw = Math.round(d.ancho / CELDA), gh = Math.round(d.alto / CELDA);
+  const GW = Math.round(gw * f), GH = Math.round(gh * f), fx = GW / gw, fz = GH / gh;
+  const A = (i, j) => d.alturas[Math.min(gh, Math.max(0, j)) * (gw + 1) + Math.min(gw, Math.max(0, i))];
+  const alturas = new Array((GW + 1) * (GH + 1));
+  for (let j = 0; j <= GH; j++) for (let i = 0; i <= GW; i++) {
+    const u = i / fx, v = j / fz, i0 = Math.floor(u), j0 = Math.floor(v), a = u - i0, b = v - j0;
+    alturas[j * (GW + 1) + i] = +((A(i0, j0) * (1 - a) + A(i0 + 1, j0) * a) * (1 - b) + (A(i0, j0 + 1) * (1 - a) + A(i0 + 1, j0 + 1) * a) * b).toFixed(3);
+  }
+  const s0 = String(d.suelo || ''), sueloEn = (i, j) => s0[Math.min(gh - 1, Math.max(0, j)) * gw + Math.min(gw - 1, Math.max(0, i))] || '0';
+  let suelo = '';
+  for (let J = 0; J < GH; J++) for (let I = 0; I < GW; I++) suelo += sueloEn(Math.floor((I + 0.5) / fx), Math.floor((J + 0.5) / fz));
+  const objetos = (d.objetos || []).map(o => {
+    const p = { ...o, x: +(o.x * fx).toFixed(2), z: +(o.z * fz).toFixed(2) };
+    if (/puente/.test(o.t)) { const k = Math.max(fx, fz); p.s = +((o.s || 1) * k).toFixed(3); p.a = +((o.a || 1) / k).toFixed(3); } // más largo, igual de ancho
+    return p;
+  });
+  // relleno: copias de árboles, plantas y rocas sueltas cerca de las suyas, sobre el mismo suelo
+  let sem = 0; for (const c of (d.nombre || '') + n) sem = (sem * 31 + c.charCodeAt(0)) >>> 0;
+  const rnd = () => { sem = (sem + 0x6D2B79F5) >>> 0; let t = sem; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const deco = objetos.filter(o => /^(arbol_(normal|tipo|diferente)|seco_|planta_|piedra_|roca_tipo_b)/.test(o.t));
+  const extra = Math.round(deco.length * (f * f - 1)), nuevo = [];
+  const celdaN = (x, z) => suelo[Math.min(GH - 1, Math.max(0, Math.floor(z / CELDA))) * GW + Math.min(GW - 1, Math.max(0, Math.floor(x / CELDA)))];
+  const libre = (x, z) => ![...objetos, ...nuevo].some(o => Math.hypot(o.x - x, o.z - z) < (/puente/.test(o.t) ? 12 : 2.6));
+  for (let k = 0, intentos = 0; k < extra && intentos < extra * 8; intentos++) {
+    const o = deco[Math.floor(rnd() * deco.length)]; if (!o) break;
+    const ang = rnd() * Math.PI * 2, r = 3 + rnd() * 9 * f, x = o.x + Math.sin(ang) * r, z = o.z + Math.cos(ang) * r;
+    if (x < 4 || z < 4 || x > GW * CELDA - 4 || z > GH * CELDA - 4) continue;
+    const t = celdaN(x, z); if (t !== celdaN(o.x, o.z) || t === '7' || t === '8' || !libre(x, z)) continue;
+    nuevo.push({ ...o, x: +x.toFixed(2), z: +z.toFixed(2), r: +(rnd() * 6.28).toFixed(2), s: +((o.s || 1) * (0.85 + rnd() * 0.3)).toFixed(2) }); k++;
+  }
+  const esc = q => q && ({ ...q, x: q.x * fx, z: q.z * fz, ...(q.w != null ? { w: q.w * fx, h: q.h * fz } : {}) });
+  const zonas = d.zonas ? Object.fromEntries(Object.entries(d.zonas).map(([k, v]) => [k, Array.isArray(v) ? v.map(esc) : v && typeof v === 'object' && 'x' in v ? esc(v) : v])) : d.zonas;
+  return { ...d, ancho: GW * CELDA, alto: GH * CELDA, alturas, suelo, objetos: [...objetos, ...nuevo], zonas };
+}
