@@ -36,15 +36,13 @@ function kit(M, p, pos, col, rnd) {
   const gmin = Math.min(...suelo) - 0.8;
   const y = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return cotas[i] * (1 - t) + cotas[i + 1] * t; };
   const sueloEn = lx => { const f = Math.min(N, Math.max(0, (lx + L / 2) / L * N)), i = Math.min(N - 1, Math.floor(f)), t = f - i; return suelo[i] * (1 - t) + suelo[i + 1] * t - 0.6; };
-  // en los mapas nevados, la nieve se posa en las caras que miran arriba (menos en la rodada del centro del tablero)
+  // en los mapas nevados, la nieve se posa en las caras que miran arriba
   const nieve = M.tono === 'nieve', NIEVE = [0.9, 0.93, 0.98];
   const tri = (a, b, d, rgb, v = 0.9 + rnd() * 0.2) => {
     if (nieve) {
       const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = cruz(u, w), l = Math.hypot(...n) || 1;
       const cx = (a[0] + b[0] + d[0]) / 3, cy = (a[1] + b[1] + d[1]) / 3, cz = (a[2] + b[2] + d[2]) / 3;
-      const rodada = Math.abs(cz) < W * 0.12 && cy < y(cx) + 0.12;
-      if (Math.abs(n[1]) / l > 0.72 && !rodada) { const k = 0.8 + rnd() * 0.15; rgb = [rgb[0] + (NIEVE[0] - rgb[0]) * k, rgb[1] + (NIEVE[1] - rgb[1]) * k, rgb[2] + (NIEVE[2] - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; }
-      else if (Math.abs(n[1]) / l > 0.72) { const k = 0.5 + rnd() * 0.18; rgb = [rgb[0] + (NIEVE[0] * 0.86 - rgb[0]) * k, rgb[1] + (NIEVE[1] * 0.87 - rgb[1]) * k, rgb[2] + (NIEVE[2] * 0.9 - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; } // rodada: nieve pisada gris, sin huecos oscuros
+      if (Math.abs(n[1]) / l > 0.72) { const k = 0.74 + rnd() * 0.2; rgb = [rgb[0] + (NIEVE[0] - rgb[0]) * k, rgb[1] + (NIEVE[1] - rgb[1]) * k, rgb[2] + (NIEVE[2] - rgb[2]) * k]; v = 0.97 + rnd() * 0.06; } // nieve pareja, sin franja de rodada
     }
     for (const q of [a, b, d]) { const w = mundo(q[0], q[1], q[2]); pos.push(w[0], w[1], w[2]); col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }
   };
@@ -114,12 +112,13 @@ function costados(K, arco, piedra, bajo, b, esp, n = K.N) {
 }
 // tablero de una pieza entre lz0 y lz1 (grosor g): una sola rejilla continua de punta a punta, con diagonales
 // al azar, sin juntas entre tramos (las tapas interiores se colaban como líneas oscuras)
-function tablero(K, lz0, lz1, rgb, g = 0.12, n = K.N) {
+function tablero(K, lz0, lz1, rgb, g = 0.12, n = K.N, rgb2 = null) {
+  const c = () => { if (!rgb2) return rgb; const t = K.rnd() < 0.5 ? K.rnd() * 0.3 : 0.7 + K.rnd() * 0.3; return [0, 1, 2].map(k => rgb[k] + (rgb2[k] - rgb[k]) * t); };
   const nu = Math.max(n, Math.round(K.L / 0.7)), nv = Math.min(8, Math.max(1, Math.round((lz1 - lz0) / 0.7)));
   const X = i => -K.L / 2 + K.L * i / nu, Z = j => lz0 + (lz1 - lz0) * j / nv, P = (i, j) => [X(i), K.y(X(i)), Z(j)];
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
     const A = P(i, j), B = P(i + 1, j), C = P(i + 1, j + 1), D = P(i, j + 1), v = () => 0.95 + K.rnd() * 0.1;
-    if (K.rnd() < 0.5) { K.tri(A, B, C, rgb, v()); K.tri(A, C, D, rgb, v()); } else { K.tri(A, B, D, rgb, v()); K.tri(B, C, D, rgb, v()); }
+    if (K.rnd() < 0.5) { K.tri(A, B, C, c(), v()); K.tri(A, C, D, c(), v()); } else { K.tri(A, B, D, c(), v()); K.tri(B, C, D, c(), v()); }
   }
   const bajo = tono(rgb, 0.7);
   for (let i = 0; i < nu; i++) {
@@ -215,7 +214,7 @@ const ESTILOS = {
   gnomos(K) {
     const COBRE = [0.72, 0.44, 0.24], ACERO = [0.52, 0.54, 0.58], LATON = [0.84, 0.68, 0.32], ROJO = [0.68, 0.24, 0.18], AZUL = [0.26, 0.4, 0.62], LUZ = [1, 0.85, 0.45];
     const b = K.W / 2, n = 10;
-    tramos(K, n, (l0, l1, i) => { for (const [z0, z1, k] of [[-b + 0.25, 0, 0], [0, b - 0.25, 1]]) K.caja(l0 + 0.03, l1 - 0.03, z0 + (k ? 0 : 0.03), z1 - (k ? 0.03 : 0), K.y(l0) - 0.14, K.y(l0), K.y(l1) - 0.14, K.y(l1), (i + k) % 2 ? COBRE : ACERO); });
+    tablero(K, -b + 0.25, b - 0.25, ACERO, 0.14, n, COBRE); // chapa continua de acero y cobre mezclados, sin ranuras
     for (const sg of [-1, 1]) {
       const z = sg * (b - 0.12), alto = 1.5, P = [];
       for (let i = 0; i <= n; i++) { const lx = -K.L / 2 + K.L * i / n; P.push([lx, K.y(lx)]); }
