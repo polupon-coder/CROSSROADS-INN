@@ -868,7 +868,8 @@ export class Batalla {
     m.on('geiserAtaque', d => { P.geiserAtaque(d); sonido('explosion', vol(d.x, d.z) * 0.8); });
     m.on('entAviso', d => P.entAviso(d));
     m.on('entGolpe', d => { P.entGolpe(d); sonido('caida', vol(d.x, d.z)); sonido('sismo', vol(d.x, d.z) * 0.5); });
-    m.on('hielo', d => { P.hielo(d); const o = P.items[d.i]; if (o && d.e) sonido(d.e === 4 ? 'caida' : 'hielo', vol(o.x, o.z) * (d.e === 4 ? 1 : 0.5)); });
+    m.on('hielo', d => { P.hielo(d); const o = P.items[d.i]; if (o && d.e === 4) for (const f of m.formaciones) for (const q of f.miembros) if (!q.vivo && Math.hypot(q.x - o.x, q.z - o.z) < 6) q.ahogado = 1; // se ven hundirse (también en el invitado)
+      if (o && d.e) sonido(d.e === 4 ? 'caida' : 'hielo', vol(o.x, o.z) * (d.e === 4 ? 1 : 0.5)); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
     m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });

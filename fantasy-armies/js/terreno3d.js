@@ -821,8 +821,9 @@ if (uCuadricula > 0.0) {
     const nuevo = new THREE.Group();
     if (M.puentesPropios && M.puentes?.length) { const conEstilo = M.puentes.some(p => p.estilo); nuevo.add(conEstilo ? puentesPropios(M) : puentesDePiedra(M)); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const grande = (mod, t) => M.copasGrandes && /^arbol/.test(t) ? copaGrande(mod) : mod;
     await Promise.all([...porTipo].map(async ([t, lista]) => {
-      const mod = await modeloObjeto(t);
+      const mod = grande(await modeloObjeto(t), t);
       for (const p of mod.partes) {
         const matT = matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
@@ -855,7 +856,7 @@ if (uCuadricula > 0.0) {
       // árboles del campo: de cerca se ven con el modelo completo y de lejos con su versión ligera, que es también
       // la que proyecta la sombra siempre (de cerca, como silueta invisible: sin color ni profundidad)
       if (/^arbol/.test(t) && ARBOLES_LOD.has(t)) {
-        const lig = await modeloObjeto(t + '_lod'), base = nuevo.children.filter(c => c.userData.tipo === t);
+        const lig = grande(await modeloObjeto(t + '_lod'), t), base = nuevo.children.filter(c => c.userData.tipo === t);
         if (base.length) {
           for (const c of base) { c.castShadow = false; c.userData.lodCerca = true; }
           const m4b = new THREE.Matrix4(), soloSombra = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -1095,6 +1096,37 @@ async function copaDeArbol(mod) {
     p.mat.userData.comoArbol = 'arbol_tipo_c_01'; // mismo material que el árbol (mecido, luz de copa y tinte del mapa)
     mod.partes.push({ geo: ng, mat: p.mat });
   }
+}
+// Copa de facetas grandes (como la del árbol hogar, que es la misma copa ampliada): los vértices de la copa se agrupan
+// en celdas y cada grupo se junta en un solo punto; quedan menos triángulos y más grandes. El tronco no se toca.
+const COPAS_GRANDES = new WeakMap();
+function copaGrande(mod) {
+  let r = COPAS_GRANDES.get(mod); if (r) return r;
+  const H = mod.tam.y, celda = H / 7.5, y0 = H * 0.4;
+  const partes = mod.partes.map(p => {
+    const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone(), P = g.attributes.position, n = P.count;
+    const clave = new Array(n), suma = new Map();
+    for (let i = 0; i < n; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+      const k = y > y0 ? Math.floor(x / celda) + ',' + Math.floor(y / celda) + ',' + Math.floor(z / celda) : 'v' + i;
+      clave[i] = k; const a = suma.get(k) || [0, 0, 0, 0]; a[0] += x; a[1] += y; a[2] += z; a[3]++; suma.set(k, a);
+    }
+    const keep = [];
+    for (let i = 0; i < n; i += 3) if (clave[i] !== clave[i + 1] && clave[i] !== clave[i + 2] && clave[i + 1] !== clave[i + 2]) keep.push(i);
+    const ng = new THREE.BufferGeometry();
+    for (const [nom, at] of Object.entries(g.attributes)) {
+      if (nom === 'normal') continue;
+      const k = at.itemSize, arr = new Float32Array(keep.length * 3 * k);
+      keep.forEach((i, m) => { for (let v = 0; v < 3; v++) {
+        if (nom === 'position') { const a = suma.get(clave[i + v]); arr.set([a[0] / a[3], a[1] / a[3], a[2] / a[3]], (m * 3 + v) * 3); }
+        else if (nom === 'uv' && clave[i][0] !== 'v') for (let c = 0; c < k; c++) arr[(m * 3 + v) * k + c] = (at.getComponent(i, c) + at.getComponent(i + 1, c) + at.getComponent(i + 2, c)) / 3; // un solo tono por faceta (sin las rayas de la textura de hojas)
+        else for (let c = 0; c < k; c++) arr[(m * 3 + v) * k + c] = at.getComponent(i + v, c); } });
+      ng.setAttribute(nom, new THREE.BufferAttribute(arr, k));
+    }
+    ng.computeVertexNormals(); ng.computeBoundingBox(); ng.computeBoundingSphere();
+    return { ...p, geo: ng };
+  });
+  r = { ...mod, partes }; COPAS_GRANDES.set(mod, r); return r;
 }
 export async function modeloObjeto(t) {
   const def = OBJETO[t] || OBJETO[t.replace(/_(lod|mid)$/, '')];

@@ -5,9 +5,9 @@ import { dentroRecinto, distEstructura } from './fortaleza.js';
 //  · nieve: placas de hielo que se agrietan si hay tropas encima y acaban hundiéndose
 // (en la arena, el dragón se cambia por un gusano gigante: ver dragon.js)
 // Las posiciones salen solo del mapa (iguales en anfitrión e invitado), por parejas simétricas para que sea justo.
-export const GEISER = { radio: 4.2, dano: 60, aviso: 3, periodo: 17 };
+export const GEISER = { radio: 6, dano: 60, aviso: 3, periodo: 17 };
 export const ENT = { alcance: 9, radio: 4.2, dano: 55, aviso: 1.6, espera: 6 };
-export const HIELO = { radio: 6, aguante: 8, dano: 80, frio: 18, deshielo: 22 };
+export const HIELO = { radio: 6, aguante: 8, frio: 18, deshielo: 22 };
 
 export function tipoPeligro(M) {
   if (M.tono === 'volcanico') return 'geiser';
@@ -96,7 +96,7 @@ export function pasoPeligros(mundo, dt) {
     e.carga = n ? e.carga + dt * (0.6 + 0.6 * Math.min(n, 40) / 40) : Math.max(0, e.carga - dt * 0.5); // más tropas encima, antes se rompe (entre ~7 y ~13 s)
     const et = Math.min(3, Math.floor(e.carga / HIELO.aguante * 4));
     if (e.carga >= HIELO.aguante) {
-      mundo.rejilla.cerca(p.x, p.z, HIELO.radio, s => { if (tierra(s) && Math.hypot(s.x - p.x, s.z - p.z) < HIELO.radio) mundo.aplicarDanio(s, HIELO.dano, null); });
+      mundo.rejilla.cerca(p.x, p.z, HIELO.radio, s => { if (tierra(s) && Math.hypot(s.x - p.x, s.z - p.z) < HIELO.radio * 0.95) { s.ahogado = 1; mundo.aplicarDanio(s, 1e9, null); } }); // todos los que estén encima caen al agua
       e.roto = t; e.etapa = 4; mundo.emit('hielo', { i, e: 4 });
     } else if (et !== e.etapa) { e.etapa = et; mundo.emit('hielo', { i, e: et }); }
   });

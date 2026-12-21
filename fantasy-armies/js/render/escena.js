@@ -308,8 +308,8 @@ export class Escena {
           if (mt > 2.2 || !visible && mt === 0) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
           // caída: acelera hacia el suelo, rebota un poco y se queda; cada uno cae hacia un lado distinto
           const tc = mt / (g.cat === 'colosos' ? 0.9 : 0.6), c = Math.min(1, tc * tc), reb = tc > 1 ? Math.sin(Math.min(1, (tc - 1) * 2.2) * Math.PI) * 0.06 * Math.max(0, 1.6 - tc) : 0;
-          const lado = m.id % 4, giroC = (c - reb) * Math.PI / 2 * 0.9;
-          y -= Math.max(0, mt - 0.9) * 1.4; // los caídos se hunden y desaparecen
+          const lado = m.id % 4, giroC = m.ahogado ? Math.min(0.4, mt * 0.6) : (c - reb) * Math.PI / 2 * 0.9;
+          y -= m.ahogado ? mt * mt * 0.9 + mt * 0.6 : Math.max(0, mt - 0.9) * 1.4; // los caídos se hunden y desaparecen; los que caen al agua, de pie y enseguida
           tmpQ.setFromAxisAngle(EJE_Y, (m.angV ?? m.ang) + giro);
           const qx = lado < 2 ? new THREE.Quaternion().setFromAxisAngle(EJE_X, lado ? giroC : -giroC) : new THREE.Quaternion().setFromAxisAngle(EJE_Z, lado === 2 ? giroC : -giroC);
           tmpQ.multiply(qx);
