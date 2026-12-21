@@ -904,3 +904,6 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
   .barra-sup .btn-icono, .barra-sup .btn-vel { width: 24px; min-width: 24px; height: 24px; }
   .panel-sel:not(.modo-colocar) .barra-ejercito .tarjeta { width: 38px; height: 38px; }
 }
+/* aro de los ataques especiales más fino */
+.boton-esp { border-width: 1px; }
+.boton-esp.listo { box-shadow: 0 0 6px rgba(240,181,69,.3); }
