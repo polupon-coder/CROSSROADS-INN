@@ -14,7 +14,7 @@ export const ESPECIAL = Object.fromEntries(ESPECIALES.map(e => [e.cat, e]));
 
 // Especiales que puede usar un equipo (los tipos de tropa vivos que tiene) y su recarga restante
 export function especialesDe(mundo, equipo) {
-  mundo.recargaEsp ||= [{}, {}];
+  mundo.recargaEsp ||= mundo.equipos.map(() => ({}));
   const cats = new Set(mundo.formaciones.filter(f => f.equipo === equipo && f.viva && !f.esGeneral).map(f => f.cat));
   return ESPECIALES.filter(e => cats.has(e.cat)).map(e => ({ ...e, falta: Math.max(0, (mundo.recargaEsp[equipo][e.cat] || 0) - mundo.t) }));
 }
@@ -59,7 +59,7 @@ export function motivoEspecialInutil(mundo, equipo, cat, x, z) {
 export function usarEspecial(mundo, equipo, cat, x, z) {
   if (motivoEspecialInutil(mundo, equipo, cat, x, z)) return false;
   const e = ESPECIAL[cat]; if (!e) return false;
-  mundo.recargaEsp ||= [{}, {}];
+  mundo.recargaEsp ||= mundo.equipos.map(() => ({}));
   if ((mundo.recargaEsp[equipo][cat] || 0) > mundo.t) return false;
   let mias = mundo.formaciones.filter(f => f.equipo === equipo && f.viva && f.cat === cat);
   if (e.sobre === 'tropa') mias = tropasEnZona(mias, x, z, e.sel);

@@ -10,7 +10,7 @@ import { Clima } from '../render/clima.js';
 import { Humo } from '../render/humo.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
-import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO } from '../datos.js';
+import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
 import { urlActivo, miniatura, textura } from '../activos.js';
 import { modeloDe } from '../datos.js';
 import { VistaFortaleza } from '../render/fortaleza.js';
@@ -67,8 +67,32 @@ export class Batalla {
   }
 
   // 0 = azul, 1 = rojo. En el mismo dispositivo cada jugador conserva su color; si no, el propio es azul.
-  colorDe(e) { return e > 1 ? 2 : this.tipo === 'local' ? e : (e === this.equipo ? 0 : 1); }
-  get rival() { return 1 - this.equipo; }
+  // Con varios ejércitos cada rival tiene su color (1…6); los goblins, el último.
+  colorDe(e) {
+    if (e === EQUIPO_GOBLINS) return COLORES_EQUIPO.length - 1;
+    if (this.tipo === 'local') return e;
+    if (e === this.equipo) return 0;
+    return this.mundo.equipos.length > 2 ? (e < this.equipo ? e + 1 : e) : 1;
+  }
+  hexDe(e) { return '#' + COLORES_EQUIPO[this.colorDe(e)].toString(16).padStart(6, '0'); }
+  get nEquipos() { return this.mundo.equipos.length; }
+  // rival principal: con varios ejércitos, el más cercano que siga en pie
+  get rival() {
+    if (this.nEquipos === 2) return 1 - this.equipo;
+    const m = this.mundo;
+    if (this._rival != null && m.t < (this._rivalHasta || 0) && m.formaciones.some(f => f.equipo === this._rival && f.viva)) return this._rival;
+    const mias = m.formaciones.filter(f => f.equipo === this.equipo && f.viva);
+    const c = mias.length ? { x: mias.reduce((s, f) => s + f.centro.x, 0) / mias.length, z: mias.reduce((s, f) => s + f.centro.z, 0) / mias.length } : { x: this.mapa.ancho / 2, z: this.mapa.alto / 2 };
+    let mejor = null, md = Infinity;
+    for (let e = 0; e < this.nEquipos; e++) {
+      if (e === this.equipo) continue;
+      const suyas = m.formaciones.filter(f => f.equipo === e && f.viva && !f.esGeneral); if (!suyas.length) continue;
+      const d = Math.min(...suyas.map(f => Math.hypot(f.centro.x - c.x, f.centro.z - c.z)));
+      if (d < md) { md = d; mejor = e; }
+    }
+    this._rival = mejor ?? (this.equipo ? 0 : 1); this._rivalHasta = m.t + 3;
+    return this._rival;
+  }
   ordenar(f, orden, encolar = false) {
     if ((orden.tipo === 'mover' || orden.tipo === 'atacar') && this.partida.fase === 'batalla') sonidoTropa(f.cat, true);
     if (this.tipo === 'invitado') { if (this.red) this.red.enviar(codificarOrden(this.mundo, f, orden, encolar)); if (orden.tipo === 'formacion' || orden.tipo === 'postura') this.mundo.ordenar(f, orden); return; }
@@ -174,7 +198,7 @@ export class Batalla {
     if (this.partida.fase === 'batalla' && !this.mundo.terminado) {
       this.historia ||= [];
       const t = this.mundo.t, u = this.historia[this.historia.length - 1];
-      if (!u || t - u[0] >= 2) this.historia.push([t, this.mundo.valorSuperviviente(0), this.mundo.valorSuperviviente(1)]);
+      if (!u || t - u[0] >= 2) this.historia.push([t, ...this.mundo.equipos.map((_, e) => this.mundo.valorSuperviviente(e))]);
     }
     if (this.tipo === 'invitado') suavizar(this.mundo, dt);
     else if (!this.pausa && this.partida.fase === 'batalla') this.partida.avanzar(dt * this.velocidad);
@@ -245,7 +269,7 @@ export class Batalla {
     capa.append(h('div', { class: 'barra-sup' },
       h('div', { class: 'modo-hud' }, h('img', { src: ui(M.icono) }), h('span', {}, M.nombre)),
       this.elReloj, this.elMarcador,
-      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
+      this.btnJugador, h('div', { class: 'controles-tiempo' }, this.sinPausa ? null : this.btnPausa, ...velos, btnRotar, this.btnSonido, this.btnUnidades, this.btnMulti, btnPantalla, btnAyuda, btnSalir)));
     // aviso de pausa
     this.elPausa = h('div', { class: 'aviso-pausa oculto' }, 'Da las órdenes');
     capa.append(this.elPausa);
@@ -344,8 +368,11 @@ export class Batalla {
     this.velocidad = v;
     for (const b of this.velos) b.classList.toggle('activo', +b.dataset.v === v);
   }
+  // con más de un jugador humano la batalla no se puede parar
+  get sinPausa() { return (this.mundo.humanos || [0]).length > 1; }
   alternarPausa(v = !this.pausa, remoto = false) {
     if (this.partida.fase !== 'batalla' || this.mundo.terminado) return;
+    if (v && this.sinPausa) return;
     if (this.tipo === 'invitado' && !remoto) { this.red && this.red.enviar({ t: 'pausa', v }); return; }
     this.pausa = v;
     if (!v) this.elPausa.classList.remove('inicio');
@@ -377,7 +404,14 @@ export class Batalla {
       const mk = this.elMarcador; mk.innerHTML = '';
       const A = this.equipo, B = this.rival, r0 = RAZA[m.equipos[A].raza], r1 = RAZA[m.equipos[B].raza];
       const lado = (r, txt, cls) => h('div', { class: 'lado ' + cls }, h('img', { src: ui(r.estandarte) }), h('span', {}, txt));
-      if (est.valor) {
+      if (this.nEquipos > 2 && !est.fortaleza) { // varios ejércitos: el tuyo y una ficha por rival (su color; tachado si ha caído)
+        const dato = e => est.valor ? est.valor[e].toFixed(0) : (g => g && g.viva ? Math.round(g.fraccion * 100) + '%' : '†')(est.generales[e]);
+        mk.append(lado(r0, dato(A), 'propio'), h('span', { class: 'vs' }, 'contra'));
+        for (let e = 0; e < this.nEquipos; e++) if (e !== A) {
+          const caido = (m.eliminados || []).includes(e);
+          mk.append(h('div', { class: 'lado rival mini' + (caido ? ' caido' : ''), style: `--c:${this.hexDe(e)}` }, h('img', { src: ui(RAZA[m.equipos[e].raza].estandarte) }), h('span', {}, caido ? '†' : dato(e))));
+        }
+      } else if (est.valor) {
         mk.append(lado(r0, est.valor[A].toFixed(0), 'propio'), h('span', { class: 'vs' }, 'valor'), lado(r1, est.valor[B].toFixed(0), 'rival'));
       } else if (est.fortaleza) {
         const F = est.fortaleza, pr = F.puertas.find(p => p.principal) || F.puertas[0];
@@ -390,7 +424,8 @@ export class Batalla {
         const vis = est.generales[B] && m.esVisible(A, est.generales[B]);
         mk.append(lado(r0, 'General ' + p(est.generales[A]), 'propio'), h('span', { class: 'vs' }, 'contra'), lado(r1, 'General ' + (vis ? p(est.generales[B]) : '?'), 'rival'));
       }
-      mk.append(h('div', { class: 'bajas', title: 'Bajas propias / enemigas' }, h('img', { src: ui('ico_calavera') }), `${m.bajas[A]} / ${m.bajas[B]}`));
+      const bajasEnem = this.nEquipos > 2 ? m.equipos.reduce((s, _, e) => s + (e === A ? 0 : m.bajas[e]), 0) : m.bajas[B];
+      mk.append(h('div', { class: 'bajas', title: 'Bajas propias / enemigas' }, h('img', { src: ui('ico_calavera') }), `${m.bajas[A]} / ${bajasEnem}`));
       this.actualizarPanelSeleccion();
     }
     // general
@@ -567,9 +602,10 @@ export class Batalla {
     }
     const zs = this.mapa.zonas.despliegue;
     this.zonasDespliegue = new THREE.Group();
-    this.zonasSuelo = [0, 1].map(e => this.escena.zonaSuelo(zs[e], this.colorDe(e) ? 0xff3d3d : 0x3d8bff, 0.16));
+    const todos = this.mundo.equipos.map((_, e) => e);
+    this.zonasSuelo = todos.map(e => this.escena.zonaSuelo(zs[e], COLORES_EQUIPO[this.colorDe(e)], 0.16));
     // borde discontinuo parpadeante de tu zona de colocación
-    this.bordesZona = [0, 1].map(e => { const z = zs[e]; return this.escena.lineaSuelo([{ x: z.x, z: z.z }, { x: z.x + z.w, z: z.z }, { x: z.x + z.w, z: z.z + z.h }, { x: z.x, z: z.z + z.h }, { x: z.x, z: z.z }], 0xffd34d, 1, true); });
+    this.bordesZona = todos.map(e => { const z = zs[e]; return this.escena.lineaSuelo([{ x: z.x, z: z.z }, { x: z.x + z.w, z: z.z }, { x: z.x + z.w, z: z.z + z.h }, { x: z.x, z: z.z + z.h }, { x: z.x, z: z.z }], 0xffd34d, 1, true); });
     for (const b of this.bordesZona) { b.material.dashSize = 2; b.material.gapSize = 1.2; }
     this.zonasDespliegue.add(...this.zonasSuelo, ...this.bordesZona);
     this.guiaColocar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -690,7 +726,7 @@ export class Batalla {
     svg.querySelector('.trazo').setAttribute('d', `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`);
   }
   colocarRestoAuto() {
-    for (const e of [0, 1]) {
+    for (const e of this.mundo.equipos.map((_, i) => i)) {
       const ant = this.equipo; this.equipo = e;
       for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); }
       this.equipo = ant;
@@ -731,7 +767,7 @@ export class Batalla {
     if ('ontouchstart' in window && matchMedia('(max-width: 1000px)').matches) pantallaCompleta(true);
     sonido('cuerno');
     this.firmaSel = null;
-    if (this.tipo !== 'invitado') { this.elPausa.classList.add('inicio'); this.alternarPausa(true); } // la batalla empieza en pausa
+    if (this.tipo !== 'invitado' && !this.sinPausa) { this.elPausa.classList.add('inicio'); this.alternarPausa(true); } // la batalla empieza en pausa (solo contra bots)
   }
 
   // =================== red ===================
@@ -796,8 +832,9 @@ export class Batalla {
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a'), true); sonido('magia', vol(x, z) * 0.5); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('goblins', ({ x, z, contra }) => { this.aviso(contra === this.equipo ? '¡Goblins ladrones van a por tus tropas!' : contra >= 0 ? '¡Goblins ladrones atacan al rival!' : '¡Goblins ladrones!', contra === this.equipo ? 'malo' : 'info', 'ico_alerta'); sonido('alerta'); this.escena.chispas(x, this.mapa.alturaPaso(x, z) + 1, z, 0x9ad63a, 14, 5, 0.5, 0.8); });
+    m.on('ejercitoEliminado', ({ equipo }) => { if (equipo === this.equipo) return; this.aviso(`${tr('Ejército eliminado')}: ${RAZA[m.equipos[equipo].raza].nombre}`, 'bueno', 'ico_calavera'); sonido('bandera'); });
     m.on('gemaRobada', ({ gema }) => { if (!gema) return; const g = GEMA[gema.id]; this.aviso(`Los goblins roban ${g.nombre}`, 'info', 'ico_diamante'); });
-    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; if (f.equipo > 1) { this.aviso('Goblins ladrones derrotados', 'bueno', 'ico_calavera'); return; } this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
+    m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; if (f.equipo === EQUIPO_GOBLINS) { this.aviso('Goblins ladrones derrotados', 'bueno', 'ico_calavera'); return; } this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
     });
@@ -830,9 +867,9 @@ export class Batalla {
     sonido(gano ? 'fanfarria' : empate ? 'bandera' : 'derrota');
     const m = this.mundo;
     const M = this.partida.modo.constructor;
-    const val = [m.valorSuperviviente(0), m.valorSuperviviente(1)];
+    const val = m.equipos.map((_, e) => m.valorSuperviviente(e));
     setTimeout(() => {
-      this.historia ||= []; this.historia.push([m.t, val[0], val[1]]);
+      this.historia ||= []; this.historia.push([m.t, ...val]);
       const fondo = h('div', { class: 'modal resultado' }, h('div', { class: 'caja-modal' },
         empate ? h('img', { class: 'emblema-res', src: ui('ico_escudo') }) : h('img', { class: 'general-vencedor', src: ui('general_' + m.equipos[r.ganador].raza), alt: '' }), // el general vencedor, de brazos cruzados
         h('h1', { class: gano ? 'victoria' : empate ? 'empate' : 'derrota' }, empate ? 'EMPATE' : gano ? '¡VICTORIA!' : 'DERROTA'),
@@ -1447,13 +1484,13 @@ export class Batalla {
   // Gráfica de la batalla: fuerza de cada ejército a lo largo del tiempo
   mostrarGrafica() {
     const H = this.historia || [], m = this.mundo; if (!H.length) return;
-    const W = 520, AL = 240, pad = 34, tmax = Math.max(1, H[H.length - 1][0]), vmax = Math.max(1, ...H.map(q => Math.max(q[1], q[2])));
+    const W = 520, AL = 240, pad = 34, tmax = Math.max(1, H[H.length - 1][0]), vmax = Math.max(1, ...H.map(q => Math.max(...q.slice(1)))), EQ = m.equipos.map((_, e) => e);
     const X = t => pad + (W - pad - 10) * t / tmax, Y = v => AL - pad + -(AL - pad - 12) * v / vmax;
-    const col = e => RAZA[m.equipos[e].raza].color;
+    const col = e => this.nEquipos > 2 ? this.hexDe(e) : RAZA[m.equipos[e].raza].color;
     const linea = e => H.map((q, k) => (k ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[e + 1]).toFixed(1)).join(' ');
     // usos de ataques especiales (icono de la tropa) y de diamantes (rombo de su color) sobre la línea de cada ejército
     const valorEn = (e, t) => { let k = 0; while (k < H.length - 1 && H[k + 1][0] <= t) k++; const a = H[k], b = H[k + 1]; if (!b) return a[e + 1]; const u = (t - a[0]) / Math.max(1e-6, b[0] - a[0]); return a[e + 1] + (b[e + 1] - a[e + 1]) * Math.min(1, Math.max(0, u)); };
-    const marcas = (this.usos || []).filter(u => u.equipo === 0 || u.equipo === 1).map(u => {
+    const marcas = (this.usos || []).filter(u => u.equipo >= 0 && u.equipo < this.nEquipos).map(u => {
       const x = X(Math.min(u.t, tmax)), y = Y(valorEn(u.equipo, u.t)), c = col(u.equipo);
       if (u.gema) { const g = GEMA[u.gema], gc = g ? g.color : '#fff'; return `<path d="M${x.toFixed(1)} ${(y - 9).toFixed(1)}l6 9l-6 9l-6-9z" fill="${gc}" stroke="#fff" stroke-width="1.2"/>`; }
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="10" fill="#1a1d2b" stroke="${c}" stroke-width="2"/><image href="${ui('especial/' + u.cat)}" x="${(x - 8).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="16" height="16"/>`;
@@ -1461,10 +1498,10 @@ export class Batalla {
     const svg = `<svg viewBox="0 0 ${W} ${AL}" width="100%" style="max-width:${W}px">
       <line x1="${pad}" y1="${AL - pad}" x2="${W - 10}" y2="${AL - pad}" stroke="#8a7a5a"/><line x1="${pad}" y1="12" x2="${pad}" y2="${AL - pad}" stroke="#8a7a5a"/>
       <text x="${W - 10}" y="${AL - 12}" fill="#cbb98d" font-size="12" text-anchor="end">${fmtT(tmax)}</text><text x="${pad - 6}" y="20" fill="#cbb98d" font-size="12" text-anchor="end">${Math.round(vmax)}</text>
-      ${[0, 1].map(e => `<path d="${linea(e)}" fill="none" stroke="${col(e)}" stroke-width="3" stroke-linejoin="round"/>`).join('')}${marcas}</svg>`;
+      ${EQ.map(e => `<path d="${linea(e)}" fill="none" stroke="${col(e)}" stroke-width="3" stroke-linejoin="round"/>`).join('')}${marcas}</svg>`;
     const caja = h('div', { class: 'caja-modal grafica' }, h('h2', {}, 'Fuerza de los ejércitos'));
     const c = document.createElement('div'); c.innerHTML = svg; caja.append(c,
-      h('div', { class: 'leyenda' }, ...[0, 1].map(e => h('span', {}, h('i', { style: `background:${col(e)}` }), RAZA[m.equipos[e].raza].nombre + (e === this.equipo ? ' (tú)' : '')))),
+      h('div', { class: 'leyenda' }, ...EQ.map(e => h('span', {}, h('i', { style: `background:${col(e)}` }), RAZA[m.equipos[e].raza].nombre + (e === this.equipo ? ' (tú)' : '')))),
       h('div', { class: 'botones' }, h('button', { class: 'btn btn-principal', onclick: () => fondo.remove() }, 'Cerrar')));
     const fondo = h('div', { class: 'modal' }, caja); this.capa.append(fondo);
   }
@@ -1642,7 +1679,7 @@ export class Batalla {
     const sx = w / M.ancho, sz = hh / M.alto;
     x.drawImage(this.fondoMini, 0, 0);
     if (this.partida.fase === 'despliegue') {
-      const z = M.zonas.despliegue[this.equipo]; x.strokeStyle = this.colorDe(this.equipo) ? '#ff4a3d' : '#4aa3ff'; x.lineWidth = 1.5; x.strokeRect(z.x * sx, z.z * sz, z.w * sx, z.h * sz);
+      const z = M.zonas.despliegue[this.equipo]; x.strokeStyle = this.hexDe(this.equipo); x.lineWidth = 1.5; x.strokeRect(z.x * sx, z.z * sz, z.w * sx, z.h * sz);
     }
     const modo = this.partida.modo;
     if (M.fortaleza) {
@@ -1655,7 +1692,7 @@ export class Batalla {
     for (const f of this.mundo.formaciones) {
       if (!f.viva || !this.mundo.esVisible(this.equipo, f)) continue;
       const propia = f.equipo === this.equipo;
-      x.fillStyle = this.seleccion.has(f) ? '#fff6a0' : f.equipo > 1 ? '#9ad63a' : propia ? '#4aa3ff' : '#ff4a3d';
+      x.fillStyle = this.seleccion.has(f) ? '#fff6a0' : this.hexDe(f.equipo);
       if (f.esGeneral) {
         x.save(); x.translate(f.centro.x * sx, f.centro.z * sz); x.fillStyle = propia ? '#ffd75a' : '#ff9a3d'; x.strokeStyle = '#000'; x.lineWidth = 1;
         x.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.5 : 6, a = k / 10 * Math.PI * 2 - Math.PI / 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); x.restore();

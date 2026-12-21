@@ -126,6 +126,10 @@ export function modeloDe(razaId, catId) {
   return `${razaId}_${base.modelo}`;
 }
 
+export const EQUIPO_GOBLINS = 9; // bandas neutrales: fuera del rango de los ejércitos (0…6)
+export const MAX_EJERCITOS = 7; // tú y hasta 6 rivales
+// color de cada ejército en pantalla: tú (azul), rivales (rojo, naranja, violeta, amarillo, rosa, blanco) y goblins (verde, el último)
+export const COLORES_EQUIPO = [0x4aa3ff, 0xff4a3d, 0xff9a2e, 0xb06bff, 0xf2d43a, 0xff5fb8, 0xe8e8e8, 0x9ad63a];
 export const ESCALA_TROPAS = 1.2; // tamaño visual de las tropas (no cambia el juego)
 export const ANCHO_PUENTE = 1.3; // los puentes son algo más anchos que el modelo original (paso y dibujo)
 // Tamaño en el mundo (metros) de cada modelo, en proporción con la infantería:

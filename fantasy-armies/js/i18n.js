@@ -30,6 +30,8 @@ const EN = {
   'Comparte un código de sala con tu rival.': 'Share a room code with your rival.',
   'Elige el modo de juego': 'Choose the game mode', 'Modo de juego': 'Game mode', 'Elige los ejércitos': 'Choose the armies', 'Escenario y opciones': 'Map and options', 'Composición del ejército': 'Army composition',
   'Modo': 'Mode', 'Ejércitos': 'Armies', 'Escenario': 'Map', 'Composición': 'Army',
+  'Ejércitos rivales (bots)': 'Rival armies (bots)', 'Ejército eliminado': 'Army eliminated', 'contra 1': 'vs 1', 'contra 2': 'vs 2', 'contra 3': 'vs 3', 'contra 4': 'vs 4', 'contra 5': 'vs 5', 'contra 6': 'vs 6',
+  'Último ejército en pie.': 'Last army standing.', 'Todos los ejércitos han sido aniquilados.': 'All armies have been wiped out.', 'Tiempo agotado. Empate en valor de tropas.': 'Time is up. Tie in troop value.',
   'Tu ejército': 'Your army', 'Ejército rival (bot)': 'Rival army (bot)', 'Ejército del Jugador 1': 'Player 1 army', 'Ejército del Jugador 2': 'Player 2 army',
   'Tu rival elegirá su ejército al unirse a la sala.': 'Your rival will choose their army when joining.',
   'Siguiente': 'Next', '¡A la batalla!': 'To battle!', 'Crear sala en línea': 'Create online room', 'Listo': 'Ready',

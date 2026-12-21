@@ -8,21 +8,25 @@ import { repartirGemas, usarGema, GEMA } from './gemas.js';
 import { prepararGoblins } from './goblins.js';
 
 export class Partida {
-  // config: { modo, razas: [jugador, rival], mapa, dificultad, presupuesto, duracion, ejercitos: [[{cat,n}], [{cat,n}]] }
+  // config: { modo, razas: [jugador, rival, …], mapa, dificultad, presupuesto, duracion, ejercitos: [[{cat,n}], …], humanos: [equipos con jugador] }
+  // Con más de dos razas es una batalla de todos contra todos (hasta 7 ejércitos).
   constructor(config) {
     this.config = config;
     this.mundo = new Mundo(config.mapa, { equipos: config.razas.map(r => ({ raza: r })), semilla: config.semilla || (Date.now() & 0xffff) });
+    this.mundo.humanos = config.humanos || (config.tipo === 'local' || config.tipo === 'anfitrion' || config.tipo === 'invitado' ? [0, 1] : [config.equipoJugador || 0]);
     this.modo = MODOS.crear(config.modo, this);
     this.acumulado = 0;
     this.fase = 'despliegue';
-    for (let e = 0; e < 2; e++) this.desplegar(e, config.ejercitos[e], (config.despliegues || [])[e]);
+    for (let e = 0; e < config.razas.length; e++) this.desplegar(e, config.ejercitos[e], (config.despliegues || [])[e]);
     this.modo.preparar();
     repartirGemas(this.mundo, (config.semilla || 99) + 3);
     prepararGoblins(this.mundo);
   }
 
   direccionEquipo(e) {
-    const z = this.mundo.mapa.zonas.despliegue, a = z[e], b = z[1 - e];
+    const M = this.mundo.mapa, z = M.zonas.despliegue, a = z[e];
+    if (this.mundo.equipos.length > 2) return Math.atan2(M.ancho / 2 - (a.x + a.w / 2), M.alto / 2 - (a.z + a.h / 2)); // mirando al centro
+    const b = z[1 - e];
     return Math.atan2((b.x + b.w / 2) - (a.x + a.w / 2), (b.z + b.h / 2) - (a.z + a.h / 2));
   }
 
@@ -99,9 +103,12 @@ export class Partida {
     this.modo.configurarVictoria(this.vcs);
     this.mundo.sistemas.push(this.vcs);
     const tipo = this.config.tipo || 'ia';
-    const eIA = this.config.equipoJugador === 1 ? 0 : 1; // el bot lleva el otro bando
-    if (tipo === 'ia') this.ia = new IA(this, eIA, this.config.dificultad);
-    if (tipo === 'ia') { this.mundo.fuerza = [1, 1]; this.mundo.fuerza[eIA] = this.ia.dif.fuerza ?? 1; }
+    // un bot por cada ejército sin jugador humano
+    const hum = this.mundo.humanos, n = this.mundo.equipos.length;
+    this.ias = [];
+    if (tipo === 'ia' || n > 2) for (let e = 0; e < n; e++) if (!hum.includes(e)) this.ias.push(new IA(this, e, this.config.dificultad));
+    this.ia = this.ias[0] || null;
+    if (this.ias.length) { this.mundo.fuerza = new Array(n).fill(1); for (const ia of this.ias) this.mundo.fuerza[ia.equipo] = ia.dif.fuerza ?? 1; }
     if (this.config.iaJugador) this.iaJugador = new IA(this, 0, this.config.dificultad);
   }
 
@@ -113,7 +120,7 @@ export class Partida {
     while (this.acumulado >= PASO && !this.mundo.terminado) {
       this.acumulado -= PASO;
       this.mundo.paso(); n++;
-      if (this.ia) this.ia.actualizar(PASO);
+      for (const ia of this.ias || []) ia.actualizar(PASO);
       if (this.iaJugador) this.iaJugador.actualizar(PASO);
     }
     return n;

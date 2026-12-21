@@ -18,7 +18,7 @@ export class TotalAnnihilation extends GameMode {
     vcs.agregarDesempate('valor', desempateValor(this.mundo));
   }
   estadoHUD() {
-    return { valor: [this.mundo.valorSuperviviente(0), this.mundo.valorSuperviviente(1)] };
+    return { valor: this.mundo.equipos.map((_, e) => this.mundo.valorSuperviviente(e)) };
   }
   crearEstrategiaIA(ia) { return new EstrategiaAniquilacion(ia); }
   plantillaEjercito() { return { infanteria: 3, lanceros: 3, arqueros: 3 }; }

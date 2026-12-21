@@ -1,5 +1,6 @@
 // Estrategias de la IA, una por modo de juego. Todas usan las mismas utilidades de IA.js.
 import { normalFuera } from '../fortaleza.js';
+import { EQUIPO_GOBLINS } from '../datos.js';
 const DISTANCIA = ['arqueros', 'arcanistas', 'artilleria'];
 
 // ================= DESTRUCCIÓN TOTAL =================
@@ -124,6 +125,7 @@ export class EstrategiaGeneral extends EstrategiaAniquilacion {
       if (amenaza) { const dx = g.centro.x - amenaza.centro.x, dz = g.centro.z - amenaza.centro.z, l = Math.hypot(dx, dz) || 1; const p = m.mapa.puntoLibre(g.centro.x + dx / l * 20, g.centro.z + dz / l * 20); ia.mover(g, p.x, p.z); }
       return;
     }
+    if (!tropas.length) return; // ejército caído
     const yo = ia.centroide(tropas);
     let ellos = ia.frenteEnemigo();
     // sin enemigos a la vista: batir el terreno hacia donde se oculta el general rival
@@ -272,7 +274,7 @@ export class EstrategiaFortaleza extends EstrategiaAniquilacion {
     // presa: artillería o tiradores fuera, cerca de una puerta, con poca escolta cuerpo a cuerpo
     let mejor = null, md = Infinity;
     for (const g of enem) {
-      if (g.fija || !g.esDistancia || g.equipo === 2 || this.modo.sistemas.fortaleza.dentro(g.centro.x, g.centro.z)) continue;
+      if (g.fija || !g.esDistancia || g.equipo === EQUIPO_GOBLINS || this.modo.sistemas.fortaleza.dentro(g.centro.x, g.centro.z)) continue;
       const p = puertas.find(p => ia.dist(p, g.centro) < 45); if (!p) continue;
       const escolta = enem.filter(h => cuerpo(h) && h.equipo !== 2 && ia.dist(h.centro, g.centro) < 14).length;
       if (escolta > 1) continue;

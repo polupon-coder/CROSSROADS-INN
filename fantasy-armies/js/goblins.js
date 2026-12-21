@@ -3,7 +3,8 @@
 // Se crean al empezar la partida, ocultas (soldados sin vida y sin caída), y aparecen a su hora.
 import { dentroRecinto, distEstructura } from './fortaleza.js';
 
-export const EQUIPO_GOBLINS = 2;
+import { EQUIPO_GOBLINS } from './datos.js';
+export { EQUIPO_GOBLINS };
 export const GOBLINS = { bandas: 2, aparece: [[45, 75], [140, 190]], tam: 8 };
 
 export function hayGoblins(mapa) { return !!mapa.goblins; }
@@ -25,7 +26,7 @@ export function prepararGoblins(mundo) {
 
 // Punto de salida: el borde del mapa más alejado de los dos ejércitos, a ser posible en bosque
 function puntoSalida(mundo) {
-  const M = mundo.mapa, R = mundo.rand, vivos = mundo.formaciones.filter(f => f.viva && f.equipo < 2);
+  const M = mundo.mapa, R = mundo.rand, vivos = mundo.formaciones.filter(f => f.viva && f.equipo !== EQUIPO_GOBLINS);
   let mejor = null, nota = -Infinity;
   const regs = new Set(vivos.filter(f => !f.fija).map(f => M.regionDe(f.centro.x, f.centro.z)).filter(r => r >= 0));
   for (let k = 0; k < 120; k++) {
@@ -44,9 +45,9 @@ function dentroCerca(M, x, z) { const F = M.fortaleza; return dentroRecinto(F, x
 
 function elegirPresa(mundo, f) {
   const R = mundo.rand;
-  let eq = R() < 0.5 ? 0 : 1;
-  let cand = mundo.formaciones.filter(g => g.viva && g.equipo === eq && !g.fija && mundo.alcanzable(f, g));
-  if (!cand.length) { eq = 1 - eq; cand = mundo.formaciones.filter(g => g.viva && g.equipo === eq && !g.fija && mundo.alcanzable(f, g)); }
+  const n = mundo.equipos.length, eq0 = Math.floor(R() * n);
+  let cand = [];
+  for (let k = 0; k < n && !cand.length; k++) { const eq = (eq0 + k) % n; cand = mundo.formaciones.filter(g => g.viva && g.equipo === eq && !g.fija && mundo.alcanzable(f, g)); }
   if (!cand.length) return null;
   cand.sort((a, b) => Math.hypot(a.centro.x - f.centro.x, a.centro.z - f.centro.z) - Math.hypot(b.centro.x - f.centro.x, b.centro.z - f.centro.z));
   return cand[0];

@@ -1,4 +1,4 @@
-import { OBJETO } from './datos.js';
+import { OBJETO, EQUIPO_GOBLINS } from './datos.js';
 import { buscarRuta } from './nucleo/ruta.js';
 import { fotoVida, aDistanciaDeAtaque, LEJOS } from './especiales.js';
 // Diamantes mágicos: 7 tipos repartidos por el mapa. La primera tropa que pasa por encima de uno
@@ -48,7 +48,7 @@ export function repartirGemas(mundo, semilla = 1) {
       const p = libreVisible(ze - dx, fila(t)); puntos.push(p, libreVisible(2 * ze - p.x, p.z));
     }
     mundo.gemas = puntos.map((p, k) => ({ i: k, id: orden[k], x: p.x, z: p.z, cogida: false }));
-    mundo.inventario = [[], []]; mundo.areas = [];
+    mundo.inventario = mundo.equipos.map(() => []); mundo.areas = [];
     return;
   }
   // diamante central: el punto libre cerca del centro con caminos más parecidos desde las dos bases
@@ -106,7 +106,7 @@ export function repartirGemas(mundo, semilla = 1) {
     if (par) puntos.push(...par);
   }
   mundo.gemas = puntos.slice(0, 7).map((p, k) => ({ i: k, id: orden[k], x: p.x, z: p.z, cogida: false }));
-  mundo.inventario = [[], []];
+  mundo.inventario = mundo.equipos.map(() => []);
   mundo.areas = [];
 }
 
@@ -117,7 +117,7 @@ export function pasoGemas(mundo, dt) {
     if (g.cogida) continue;
     let quien = null;
     mundo.rejilla.cerca(g.x, g.z, RADIO_RECOGIDA, s => { if (!quien && s.vivo && Math.hypot(s.x - g.x, s.z - g.z) < RADIO_RECOGIDA) quien = s; });
-    if (quien && quien.f.equipo > 1) { g.cogida = true; mundo.emit('gemaRobada', { gema: g }); } // los goblins se lo llevan
+    if (quien && quien.f.equipo === EQUIPO_GOBLINS) { g.cogida = true; mundo.emit('gemaRobada', { gema: g }); } // los goblins se lo llevan
     else if (quien) { g.cogida = true; mundo.inventario[quien.f.equipo].push(g.id); mundo.emit('gema', { gema: g, equipo: quien.f.equipo }); }
   }
   mundo.areas = (mundo.areas || []).filter(a => {

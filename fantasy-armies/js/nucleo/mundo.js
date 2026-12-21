@@ -110,9 +110,9 @@ export class Mundo {
     this.rejilla = new Rejilla(4);
     this.oyentes = {};
     this.sistemas = []; // sistemas extra (modos) con alPaso(dt) / antesDelPaso(dt)
-    this.visibles = [new Set(), new Set(), new Set()];
+    this.visibles = Array.from({ length: 10 }, () => new Set()); // por equipo (0…6 ejércitos, 9 goblins)
     this.tVision = 0; this.tCerca = 0;
-    this.bajas = [0, 0, 0];
+    this.bajas = new Array(10).fill(0);
     this.terminado = null;
     // casas intactas: cubren de flechas y hechizos hasta que una explosión las derriba
     this.casas = (mapa.objetos || []).filter(o => { const d = OBJETO[o.t]; return d && (d.grupo === 'Edificios' || ES_CASA.test(o.t)) && !/ruina/.test(o.t); })
@@ -264,7 +264,7 @@ export class Mundo {
   }
 
   calcularVision() {
-    for (let e = 0; e < 2; e++) {
+    for (let e = 0; e < this.equipos.length; e++) {
       const vis = new Set(), propios = this.formaciones.filter(f => f.equipo === e && f.viva);
       for (const f of this.formaciones) {
         if (f.equipo === e || !f.viva) continue;

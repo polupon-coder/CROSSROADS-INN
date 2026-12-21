@@ -5,9 +5,10 @@ import { GENERALES } from '../datos.js';
 export class GeneralSystem {
   constructor(mundo) {
     this.mundo = mundo;
-    this.generales = [null, null];
-    this.muertes = [null, null]; // paso de simulación en que murió cada general
-    this.ultimaAlerta = [-99, -99];
+    const n = mundo.equipos.length;
+    this.generales = new Array(n).fill(null);
+    this.muertes = new Array(n).fill(null); // paso de simulación en que murió cada general
+    this.ultimaAlerta = new Array(n).fill(-99);
     mundo.on('habilidad', ({ f }) => this.activar(f));
     mundo.on('danio', ({ obj, atacante }) => {
       const f = obj.f;

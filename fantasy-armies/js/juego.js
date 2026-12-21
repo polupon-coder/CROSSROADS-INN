@@ -8,6 +8,7 @@ import { DIFICULTADES } from './datos.js';
 import { ejercitoRival } from './ia/ejercitoIA.js';
 import { NIVELES_ASALTO, PUNTOS_ASALTO } from './modos/AsaltoFortaleza.js';
 import { subirMapasPropios } from './nube.js';
+import { prepararZonas } from './zonas.js';
 setTimeout(subirMapasPropios, 1500);
 
 const raiz = document.getElementById('app');
@@ -24,12 +25,16 @@ let batalla = null;
 async function iniciar(cfg) {
   // carga de la batalla: los dos campeones frente a frente (el rival volteado) con el logo encima
   const DUELO = ['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos'].filter(r => DUELO_LISTO.has(r));
-  const [ra, rb] = cfg.razas || [];
-  raiz.innerHTML = DUELO.includes(ra) && DUELO.includes(rb)
+  const [ra, rb] = cfg.razas || [], rivales = (cfg.razas || []).slice(1);
+  raiz.innerHTML = rivales.length > 1 && DUELO.includes(ra) && rivales.every(r => DUELO.includes(r))
+    ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c varios">${rivales.map(r => `<img class="duelista volteado" style="--h:${Math.round(TALLA[r] * (rivales.length > 3 ? 0.5 : 0.7))}" src="assets/ui/duelo/${r}.webp" alt="">`).join('')}</span></div><p class="parpadeo">Cargando…</p></div>`
+    : DUELO.includes(ra) && DUELO.includes(rb)
     ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c"><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></span></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
   try {
     const mapa = Mapa.desdeJSON(cfg.datosMapa);
+    const nEj = cfg.razas.length;
+    if (nEj > 2) prepararZonas(mapa, nEj); // zonas de despliegue repartidas según el número de ejércitos
     const M = MODOS.clase(cfg.modo);
     const dif = DIFICULTADES.find(d => d.id === cfg.dificultad) || DIFICULTADES[1];
     const tipo = cfg.tipo || 'ia';
@@ -42,8 +47,11 @@ async function iniciar(cfg) {
       ejercitos = defiende ? [componerEjercito(M.plantillaAtacante, Math.round(PUNTOS_ASALTO * dif.presupuesto), true), cfg.ejercito] // defiendes: el bot asalta
         : [cfg.ejercito, componerEjercito(M.prototype.plantillaEjercito(), nivel.defensa, true)];
     } else { // rival de la IA: ejército y despliegue variados según raza, mapa y dificultad
-      const r = ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza: cfg.razas[1], dificultad: dif.id, mapa, presupuesto: Math.round(cfg.presupuesto * dif.presupuesto), rival: cfg.ejercito });
-      ejercitos = [cfg.ejercito, r.ejercito]; despliegues = [null, r.despliegue];
+      ejercitos = [cfg.ejercito]; despliegues = [null];
+      for (let e = 1; e < nEj; e++) {
+        const r = ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza: cfg.razas[e], dificultad: dif.id, mapa, presupuesto: Math.round(cfg.presupuesto * dif.presupuesto), rival: cfg.ejercito });
+        ejercitos.push(r.ejercito); despliegues.push(nEj > 2 ? null : r.despliegue);
+      }
     }
     const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: cfg.semilla, equipoJugador: defiende ? 1 : 0 });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';

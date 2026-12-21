@@ -15,6 +15,7 @@ export class IA {
   }
   actualizar(dt) {
     if (this.mundo.terminado) return;
+    if (this.mundo.equipos.length > 2 && (this.mundo.eliminados || []).includes(this.equipo)) return; // su ejército ya ha caído
     this.t -= dt;
     if (this.t > 0) return;
     this.t = this.dif.reaccion * (0.8 + Math.random() * 0.4);
@@ -59,7 +60,25 @@ export class IA {
   get tropas() { return this.propias.filter(f => !f.esGeneral && !f.fija); }
   get enemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva && this.mundo.esVisible(this.equipo, f)); }
   get todasEnemigas() { return this.mundo.formaciones.filter(f => f.equipo !== this.equipo && f.viva); }
-  get rival() { return 1 - this.equipo; }
+  // Rival principal. Con varios ejércitos (todos contra todos): el más cercano que siga en pie,
+  // con algo de preferencia por los jugadores humanos; se revisa cada pocos segundos.
+  get rival() {
+    const m = this.mundo, n = m.equipos.length;
+    if (n === 2) return 1 - this.equipo;
+    if (this._rival != null && m.t < this._rivalHasta && m.formaciones.some(f => f.equipo === this._rival && f.viva)) return this._rival;
+    const yo = this.centroide(this.propias) || this.zonaCentro(this.equipo);
+    let mejor = null, md = Infinity;
+    for (let e = 0; e < n; e++) {
+      if (e === this.equipo) continue;
+      const suyas = m.formaciones.filter(f => f.equipo === e && f.viva && !f.esGeneral);
+      if (!suyas.length) continue;
+      const c = this.centroide(suyas), d = this.dist(yo, c) * ((m.humanos || []).includes(e) ? 0.85 : 1);
+      if (d < md) { md = d; mejor = e; }
+    }
+    this._rival = mejor ?? (this.equipo === 0 ? 1 : 0); this._rivalHasta = m.t + 6;
+    return this._rival;
+  }
+  zonaCentro(e) { const z = this.mundo.mapa.zonas.despliegue[e]; return { x: z.x + z.w / 2, z: z.z + z.h / 2 }; }
 
   centroide(lista) {
     if (!lista.length) return null;
@@ -104,7 +123,8 @@ export class IA {
 
   // Punto de referencia del enemigo: su centroide visible o, si no se ve, su zona de despliegue.
   frenteEnemigo() {
-    const vis = this.enemigas.filter(f => !f.esGeneral);
+    const varios = this.mundo.equipos.length > 2, r = varios ? this.rival : -1;
+    const vis = this.enemigas.filter(f => !f.esGeneral && (!varios || f.equipo === r));
     if (vis.length) return this.centroide(vis);
     const z = this.mundo.mapa.zonas.despliegue[this.rival];
     return { x: z.x + z.w / 2, z: z.z + z.h / 2 };
