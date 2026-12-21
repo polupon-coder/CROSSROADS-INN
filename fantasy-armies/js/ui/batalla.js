@@ -31,11 +31,9 @@ const h = (tag, attrs = {}, ...hijos) => {
 };
 const fmtT = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const ui = n => urlActivo(`ui/${n}.webp`);
-// vídeo corto del general al acabar (victoria: señala; derrota: se tapa la cara). Sin vídeo: su retrato fijo.
-const SIN_VIDEO = new Set(['victoria_enanos']);
+// vídeo corto del general al acabar (victoria: señala; derrota: se tapa la cara). Mientras carga: su retrato fijo.
 function videoFin(gano, raza) {
   const n = (gano ? 'victoria_' : 'derrota_') + raza;
-  if (SIN_VIDEO.has(n)) return h('img', { class: 'general-vencedor', src: ui('general_' + raza), alt: '' });
   const v = document.createElement('video');
   v.className = 'general-vencedor'; v.muted = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
   v.poster = ui('general_' + raza); v.src = urlActivo(`ui/video/${n}.mp4`);
