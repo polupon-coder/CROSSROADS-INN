@@ -23,21 +23,26 @@ export function zonasParaEjercitos(mapa, n) {
     }
     return tot ? mejor / tot : 0;
   };
-  const zonas = [];
-  for (let k = 0; k < n; k++) {
+  const elegir = (k, otras) => {
     let mejor = null, mv = -Infinity;
     // la zona no se reduce: si no cabe, primero se acerca al centro y solo al final se estrecha el hueco entre ejércitos
-    for (const [s, gap] of [[lado, HUECO], [lado, HUECO * 0.66], [lado, HUECO * 0.33], [lado * 0.85, 6]]) { if (mejor) break; for (const enc of [1, 0.9, 0.8, 0.68, 0.56]) for (const da of [0, 0.12, -0.12, 0.24, -0.24]) {
+    for (const [s, gap] of [[lado, HUECO], [lado, HUECO * 0.66], [lado, HUECO * 0.33], [lado * 0.85, 6]]) { if (mejor) break; for (const enc of [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52]) for (const da of [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.34, -0.34]) {
       const rx = (W / 2 - s / 2 - 5) * enc, rz = (H / 2 - s / 2 - 5) * enc;
       const a = anguloArco(rx, rz, a0, k / n + da / (Math.PI * 2)); // repartidas a la misma distancia por el contorno, no por ángulo
-      const x = Math.min(Math.max(cx + Math.sin(a) * rx - s / 2, 3), W - s - 3), z = Math.min(Math.max(cz + Math.cos(a) * rz - s / 2, 3), H - s - 3);
-      const choca = zonas.some(q => Math.hypot(Math.max(0, Math.max(x, q.x) - Math.min(x + s, q.x + q.w)), Math.max(0, Math.max(z, q.z) - Math.min(z + s, q.z + q.h))) < gap);
-      if (choca) continue;
-      const v = firme(x, z, s) * 4 + enc * 0.6 - Math.abs(da) * 1.5 + s / lado * 0.8;
-      if (v > mv) { mv = v; mejor = { x: Math.round(x), z: Math.round(z), w: Math.round(s), h: Math.round(s) }; }
+      for (const [ox, oz] of DESPLAZ) { // también algo corrida, para salir de una grieta, un río o un puente
+        const x = Math.min(Math.max(cx + Math.sin(a) * rx - s / 2 + ox * s, 3), W - s - 3), z = Math.min(Math.max(cz + Math.cos(a) * rz - s / 2 + oz * s, 3), H - s - 3);
+        const choca = otras.some(q => Math.hypot(Math.max(0, Math.max(x, q.x) - Math.min(x + s, q.x + q.w)), Math.max(0, Math.max(z, q.z) - Math.min(z + s, q.z + q.h))) < gap);
+        if (choca) continue;
+        const fi = firme(x, z, s), v = fi * 4 - Math.max(0, 0.93 - fi) * 30 + enc * 0.6 - Math.abs(da) * 1.5 - Math.hypot(ox, oz) * 0.6 + s / lado * 0.8; // sin grietas, ríos ni puentes dentro: pesa mucho más que la simetría
+        if (v > mv) { mv = v; mejor = { x: Math.round(x), z: Math.round(z), w: Math.round(s), h: Math.round(s) }; }
+      }
     } }
-    zonas.push(mejor || { ...orig[k % 2] });
-  }
+    return mejor || { ...orig[k % 2] };
+  };
+  const zonas = [];
+  for (let k = 0; k < n; k++) zonas.push(elegir(k, zonas));
+  // segunda y tercera pasada: cada zona se recoloca sabiendo dónde quedaron todas las demás (la última ya no se queda sin sitio)
+  for (let vuelta = 0; vuelta < 2; vuelta++) for (let k = 0; k < n; k++) zonas[k] = elegir(k, zonas.filter((_, q) => q !== k));
   return zonas;
 }
 
@@ -59,6 +64,7 @@ export function prepararZonas(mapa, n) {
 }
 
 // Lado de la zona cuadrada de cada ejército cuando hay más de dos: la misma superficie que la franja original (acotada).
+const DESPLAZ = [[0, 0], ...[-0.5, -0.25, 0.25, 0.5].flatMap(o => [[o, 0], [0, o]]), [0.25, 0.25], [-0.25, 0.25], [0.25, -0.25], [-0.25, -0.25]]; // corrimientos de prueba (en lados de zona)
 const HUECO = 36; // metros libres entre zonas de despliegue vecinas
 export function ladoEjercito(z) { return Math.round(Math.max(36, Math.min(52, Math.sqrt(z.w * z.h)))); }
 

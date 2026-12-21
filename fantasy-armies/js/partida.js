@@ -25,7 +25,7 @@ export class Partida {
 
   direccionEquipo(e) {
     const M = this.mundo.mapa, z = M.zonas.despliegue, a = z[e];
-    if (this.mundo.equipos.length > 2) return Math.atan2(M.ancho / 2 - (a.x + a.w / 2), M.alto / 2 - (a.z + a.h / 2)); // mirando al centro
+    if (this.mundo.equipos.length > 2) { const d = Math.atan2(M.ancho / 2 - (a.x + a.w / 2), M.alto / 2 - (a.z + a.h / 2)); return Math.round(d / (Math.PI / 2)) * (Math.PI / 2); } // hacia el centro, pero recto: filas paralelas a los bordes de la zona (cuadrada), sin diagonales
     const b = z[1 - e];
     return Math.atan2((b.x + b.w / 2) - (a.x + a.w / 2), (b.z + b.h / 2) - (a.z + a.h / 2));
   }
