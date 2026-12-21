@@ -37,6 +37,7 @@ export function peligrosDe(M) {
     if (lista.some(p => Math.hypot(p.x - x, p.z - z) < sep)) return false;
     if (tipo === 'ent') { // al borde de una arboleda: en un hueco transitable con árboles cerca
       if (!M.transitable(x, z) || !suelo(x, z)) return false;
+      if ((M.objetos || []).some(o => !/^(arbol|planta)/.test(o.t) && Math.hypot(o.x - x, o.z - z) < 12)) return false; // lejos de casas, rocas y ruinas
       let c = 0; for (const o of arboles) if (Math.hypot(o.x - x, o.z - z) < 14) c++;
       return c >= 5 && !arboles.some(o => Math.hypot(o.x - x, o.z - z) < claro) && libre(x, z, Math.min(2.5, claro - 1)); // en un claro, para que se le vea
     }
