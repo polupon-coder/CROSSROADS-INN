@@ -45,7 +45,8 @@ export class Terreno3D {
 
   // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
   crearEntorno() {
-    const M = this.mapa, B = 150, paso = 2.5, BOSQUE = 52; // el suelo exterior llega lejos y se funde con el fondo
+    // el suelo exterior llega lejos y se funde con el fondo; en los mapas ampliados (más ejércitos) el exterior crece con ellos
+    const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 22 * kE + 10 * (kE - 1), BOSQUE = Math.round(52 * kE), B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
@@ -118,7 +119,7 @@ export class Terreno3D {
     const H = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = altura(x0 + i * paso, z0 + j * paso);
     const pos = [], tip = [], osc = [];
-    const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - 22) / 40)); // se funde con el fondo oscuro al alejarse
+    const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - OSC) / (40 * kE))); // se funde con el fondo oscuro al alejarse
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * paso, za = z0 + j * paso;
       if (xa >= paso && za >= paso && xa + paso <= M.ancho - paso && za + paso <= M.alto - paso) continue; // hueco: el mapa
@@ -173,6 +174,9 @@ export class Terreno3D {
     const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;
     const densidad = (nR + nA) / (M.ancho * M.alto / (sep * sep)), conserva = Math.min(1, 0.22 + densidad * 4);
     const frMapa = nR + nA ? nR / (nR + nA) : null;
+    // cristales sueltos (no los grandes monumentos): fuera aparecen con la misma frecuencia que dentro
+    const tiposC = masUsados(/^cristal_(?!arcano)/), cristales = tiposC.map(t => versionLigera(t, 'lod')), escC = tiposC.map(t => escalaMedia(t));
+    const nC = M.objetos.filter(o => /^cristal_(?!arcano)/.test(o.t)).length, frC = Math.min(0.6, nC / (M.ancho * M.alto / (sep * sep)));
     if (ESP) { // copias reflejadas de los objetos del mapa
       for (const o of M.objetos) for (let sx = -1; sx <= 1; sx++) for (let sz = -1; sz <= 1; sz++) {
         if (!sx && !sz) continue;
@@ -190,9 +194,11 @@ export class Terreno3D {
       const d = fuera(px, pz);
       if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
       else if (d < 1.5 && rnd() < 0.4) continue;
-      else if (d > 34 && rnd() < (d - 34) / 18) continue; // el bosque se aclara hacia lo lejos
+      else if (d > BOSQUE - 18 && rnd() < (d - BOSQUE + 18) / 18) continue; // el bosque se aclara hacia lo lejos
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
+      if (cristales.length && rnd() < frC) { const k = Math.floor(rnd() * cristales.length), base = escC[k]; // cristales como los del mapa
+        lista.push({ t: cristales[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.8 + rnd() * 0.5) : 0.8 + rnd() * 0.5 }); continue; }
       if (rnd() > conserva) continue; // tan despejado como el propio mapa
       const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 1, bosque: 0.02, otono: 0.02, selva: 0 }[M.tono] ?? 0.07);
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas

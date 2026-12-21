@@ -405,8 +405,10 @@ export function dibujarMapa(lienzo, m) {
   const base = SUELOS.map(s => hex(s.color));
   const colorSuelo = t => {
     let c = base[t] || base[0];
+    if (t === 7 && m.agua === 'lila') return [190, 128, 196]; // lago lila
     if (t === 7 || t === 8) return c;
     const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11);
+    if (tono === 'ceniza') return [l * 0.42 + 34, l * 0.42 + 34, l * 0.45 + 40]; // suelo de ceniza gris oscuro
     if (tono === 'volcanico') return [l * 0.55 + 18, l * 0.22 + 6, l * 0.16 + 4];
     if (tono === 'piedra') return [l * 0.86, l * 0.87, l * 0.92];
     if (tono === 'nieve') return t === 4 || t === 5 ? [l * 0.8, l * 0.84, l * 0.92] : [214, 224, 238];
@@ -424,13 +426,14 @@ export function dibujarMapa(lienzo, m) {
   // árboles y rocas: tiñen los mismos triángulos del terreno que cubren (misma estética facetada)
   const cubre = [];
   for (const o of m.objetos) {
-    const def = OBJETO[o.t] || {}, arbol = /^arbol|casa_arbol|planta_palmera/.test(o.t), roca = /roca|ruina|muro|esquina|arco|columnata|piedra/.test(o.t);
-    if (!arbol && !roca && !/casa|edificio|monticulo/.test(o.t)) continue;
-    const r = (def.ancho ? def.ancho / 2 : arbol ? 3 : Math.max(1.6, (def.bloqueo || 1.5) + 0.6)) * (o.s || 1);
-    cubre.push({ x: o.x, z: o.z, r, tipo: arbol ? 'arbol' : 'roca' });
+    const def = OBJETO[o.t] || {}, arbol = /^arbol|casa_arbol|planta_palmera/.test(o.t), roca = /roca|ruina|muro|esquina|arco|columnata|piedra/.test(o.t), cristal = /^cristal/.test(o.t);
+    if (!arbol && !roca && !cristal && !/casa|edificio|monticulo/.test(o.t)) continue;
+    const r = (def.ancho ? def.ancho / 2 : arbol ? 3 : cristal ? 0.9 : Math.max(1.6, (def.bloqueo || 1.5) + 0.6)) * (o.s || 1);
+    cubre.push({ x: o.x, z: o.z, r, tipo: arbol ? 'arbol' : cristal ? 'cristal' : 'roca' });
   }
   const colObj = { arbol: tono === 'selva' ? [30, 62, 24] : tono === 'otono' ? [176, 92, 30] : tono === 'bosque' ? [52, 92, 34] : tono === 'volcanico' ? [70, 48, 30] : [72, 118, 40],
-    roca: tono === 'volcanico' ? [104, 60, 44] : tono === 'piedra' || tono === 'nieve' ? [150, 152, 160] : [196, 178, 146] };
+    cristal: [150, 104, 176],
+    roca: tono === 'ceniza' ? [52, 50, 58] : tono === 'volcanico' ? [104, 60, 44] : tono === 'piedra' || tono === 'nieve' ? [150, 152, 160] : [196, 178, 146] };
   const objetoEn = (px, pz) => { for (const c of cubre) if ((px - c.x) ** 2 + (pz - c.z) ** 2 < c.r * c.r) return c.tipo; return null; };
   const L = [-0.55, 0.75, -0.45], nl = Math.hypot(...L);
   const tri = (a, b, c) => {
