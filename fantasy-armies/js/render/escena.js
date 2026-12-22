@@ -352,7 +352,7 @@ export class Escena {
         const anda = Math.min(1, m.rapidez / 2);
         const cab = g.cat === 'caballeria', col = g.cat === 'colosos', alto = g.alto || 2;
         // a pie: la zancada sale del largo real de las piernas y de cuánto las abre (sin deslizarse por el suelo)
-        const zancada = !cab && g.mov && g.mov.cadera ? 4 * g.mov.cadera * Math.sin(g.mov.amp * Math.max(0.35, m.anima ?? anda)) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
+        const zancada = !cab && g.mov && g.mov.cadera ? g.mov.paso * Math.sin(g.mov.amp * Math.max(0.35, m.anima ?? anda)) / Math.sin(g.mov.amp) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
           : alto * (cab ? 1.7 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
         if (m.paso === undefined) { m.paso = (m.id * 2.39) % 6.283; m.angV = m.ang; m.rapV = 0; m.acel = 0; m.hpV = m.hp; m.tocado = 0; }
         if (m.rapidez > 0.05) m.paso += dt * m.rapidez / zancada * 6.283;
@@ -1054,7 +1054,10 @@ export function movimientoTropa(partes, mallas, H, n, cat, raza) {
   for (const p of partes) if (!p.geo.attributes.aPieza) { const r = analizarPiezas(p.geo, H, cat, p.mat.map, raza); p.geo.setAttribute('aPieza', new THREE.BufferAttribute(r.aPieza, 2)); p.geo.setAttribute('aPiv', new THREE.BufferAttribute(r.aPiv, 4)); }
   // giro de las piernas: lo bastante abierto para que el paso cubra lo que avanza la tropa (las piernas cortas abren más)
   const cadera = art ? 0 : alturaCadera(partes);
-  const amp = cat === 'colosos' ? AMP_PIERNA.colosos : cadera ? Math.min(0.85, Math.max(0.5, Math.asin(Math.min(1, 0.8 * H / (4 * cadera))))) : 0.5;
+  // si la pieza que se mueve es corta (modelos con túnica, faldón o armadura larga: el corte cae en la rodilla), gira poco:
+  // con el giro de una pierna entera, la espinilla sola se agitaba en exceso
+  const c = cadera / H, amp = cat === 'colosos' ? AMP_PIERNA.colosos : cadera ? Math.min(0.85, Math.max(0.3, 0.3 + 3 * (c - 0.12)), Math.max(0.5, Math.asin(Math.min(1, 0.8 * H / (4 * cadera))))) : 0.5;
+  const paso = cadera ? Math.max(4 * cadera * Math.sin(amp), 0.78 * H) : 0; // largo del ciclo de paso: el de una pierna entera, aunque solo se mueva la espinilla (sin pasitos rápidos)
   const glsl = `
 attribute vec2 aPieza; attribute vec4 aPiv; attribute vec4 aMov; attribute vec4 aAtq;
 mat3 pzRotX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c); }
@@ -1091,7 +1094,7 @@ void pzPieza(out mat3 R, out vec3 T) {
     mat.customProgramCacheKey = () => 'pz6' + arma + f(amp) + (art ? raza : '') + '|' + k0;
     mat.needsUpdate = true;
   });
-  return { datos, at, atq, at2, cadera, amp };
+  return { datos, at, atq, at2, cadera, amp, paso };
 }
 
 // Artillería pieza a pieza (cajas en piezas.js). Entradas: aMov = (distancia recorrida con el retroceso, cuánto

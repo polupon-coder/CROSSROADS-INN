@@ -413,13 +413,13 @@ export class PeligrosVisual {
 
   // ---------- gusano ----------
   modeloGusano() {
-    const g = new THREE.Group(), N = 32, piel = lambert(0xb08c5c), piel2 = lambert(0x8c6a42), placa = lambert(0x9a7a50);
+    const g = new THREE.Group(), N = 32, piel = lambert(0xc4a272), piel2 = lambert(0xa27e56), placa = lambert(0xb08f64); // algo más claro que la arena removida
     const segs = [];
     for (let k = 0; k < N; k++) { // cuerpo largo que se afina hasta una cola en punta
       const r = 3.1 * (1 - Math.pow(k / N, 1.3) * 0.82), s = new THREE.Group();
       const geo = new THREE.CylinderGeometry(r, r * 0.97, 2.9, 12, 2, k === 0).rotateX(Math.PI / 2), geoA = new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.4, 12, 1, k === 0).rotateX(Math.PI / 2);
       if (k) { rugoso(geo, r * 0.12); rugoso(geoA, r * 0.04); }
-      const c = new THREE.Mesh(geo, k === 0 ? lambert(0x8c6a42, { side: THREE.DoubleSide }) : k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
+      const c = new THREE.Mesh(geo, k === 0 ? lambert(0xa27e56, { side: THREE.DoubleSide }) : k % 2 ? piel : piel2); c.castShadow = true; s.add(c);
       const anillo = new THREE.Mesh(geoA, placa); anillo.position.z = 1.3; s.add(anillo);
       if (k === N - 1) { const cola = new THREE.Mesh(rugoso(new THREE.ConeGeometry(r, 4.5, 10, 2).rotateX(-Math.PI / 2), r * 0.1), piel2); cola.position.z = -3.6; s.add(cola); }
       g.add(s); segs.push(s);
