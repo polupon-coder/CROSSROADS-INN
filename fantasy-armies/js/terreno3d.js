@@ -49,26 +49,16 @@ export class Terreno3D {
   crearEntorno() {
     // el suelo exterior llega lejos y se funde con el fondo; en los mapas ampliados (más ejércitos) el exterior crece con ellos
     const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 60 * kE + 10 * (kE - 1), BOSQUE = Math.round(100 * kE);
-    // en espejo, malla más fina (los límites de caminos y orillas siguen viéndose como dentro) y algo menos extensa: se funde con el fondo antes
-    const ESP = M.exterior === 'espejo', B = Math.round((ESP ? 110 : 150) * kE), paso = (ESP ? 1.6 : 2.5) * Math.min(1.6, kE);
+    const B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
-    // exterior «en espejo»: el mapa se refleja en sus bordes (placas, grietas, islas y puentes siguen fuera)
-    const refl = (v, L) => { const P = 2 * L, u = ((v % P) + P) % P; return u <= L ? u : P - u; };
-    const sueloCrudo = (x, z) => { const rx = Math.min(refl(x, M.ancho), M.ancho - 0.01), rz = Math.min(refl(z, M.alto), M.alto - 0.01); return M.suelo[Math.floor(rz / CELDA) * M.gw + Math.floor(rx / CELDA)]; };
-    const sueloRefl = (x, z) => { // límites ondulados como los del campo (el agua conserva su borde)
-      const t0 = sueloCrudo(x, z); if (t0 === 7) return t0;
-      const wx = Math.sin(z * 0.55 + Math.sin(x * 0.21) * 2) * 1.3 + Math.sin(z * 1.7 + x * 0.9) * 0.55, wz = Math.cos(x * 0.5 + Math.cos(z * 0.23) * 2) * 1.3 + Math.cos(x * 1.6 - z * 0.8) * 0.55;
-      const t1 = sueloCrudo(x + wx, z + wz); return t1 === 7 ? t0 : t1;
-    };
     // ríos, lagos y lava que tocan el borde continúan fuera del mapa serpenteando
     const fluidoEn = (x, z) => { const bx = Math.min(Math.max(x, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z, 0.5), M.alto - 0.5); const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)]; return t === 7 || t === 8 ? t : 0; };
     const desvio = (x, z) => { const d = fuera(x, z), ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; const o = Math.sin(d * 0.07 + (ex ? z : x) * 0.013) * 11 * Math.min(1, d / 14); return [x - ex * o, z - ez * o]; };
     const fluidoDesv = (x, z) => { const [a, b] = desvio(x, z); return fluidoEn(a, b); };
     const cauce = (x, z) => { // 0..1: cuánto cauce hay en la proyección sobre el borde (orillas suaves)
-      if (ESP) return 0;
       if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
       const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; // dirección a lo largo del borde
       const [sx, sz] = desvio(x, z); // se desvía a un lado y a otro al alejarse
@@ -86,7 +76,6 @@ export class Terreno3D {
     let hm = 0, hm2 = 0; for (const v of M.alturas) { hm += v; hm2 += v * v; } hm /= M.alturas.length; const MONTES = 4 + Math.sqrt(Math.max(0, hm2 / M.alturas.length - hm * hm)) * 5;
     const altura = (x, z) => {
       const d = fuera(x, z);
-      if (ESP) return M.altura(refl(x, M.ancho), refl(z, M.alto)) + Math.max(0, d - 70) * 0.04;
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
       let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
       sube += Math.min(1, d / 8) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
@@ -97,7 +86,11 @@ export class Terreno3D {
         return lecho * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
       }
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
-      return M.altura(bx, bz) + sube - 0.3 * Math.min(1, d / 6); // en el borde, a ras del campo (sin escalón)
+      // al alejarse, la altura del borde se suaviza (los escalones y terraplenes no se alargan fuera en bandas rectas)
+      const k = Math.min(1, d / 22), ex = bx === x ? 1 : 0, ez = bz === z ? 1 : 0;
+      let hb = M.altura(bx, bz);
+      if (k > 0) { let sm = 0; for (let t = -4; t <= 4; t++) sm += M.altura(Math.min(Math.max(bx + ex * t * 3, 0), M.ancho), Math.min(Math.max(bz + ez * t * 3, 0), M.alto)); hb = hb * (1 - k) + sm / 9 * k; }
+      return hb + sube - 0.3 * Math.min(1, d / 6); // en el borde, a ras del campo (sin escalón)
     };
     this.alturaEntorno = altura;
     // El exterior continúa el suelo del mapa: cada triángulo toma el suelo del borde más cercano
@@ -117,7 +110,6 @@ export class Terreno3D {
     };
     const sueloFuera = (x, z) => {
       const d = fuera(x, z);
-      if (ESP) return sueloRefl(x, z);
       if (d > 0 && d < 90) { const fl = fluidoDesv(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
       const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
       if (d < 10) return sueloEnBorde(x, z);
@@ -154,7 +146,7 @@ export class Terreno3D {
       const ap = [];
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
-        if (fuera(cx, cz) === 0 || (ESP ? sueloRefl(cx, cz) !== 7 : cauceAgua(cx, cz) < 0.12)) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
+        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
         const y = M.nivelAgua;
         ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
       }
@@ -187,18 +179,6 @@ export class Terreno3D {
     // cristales sueltos (no los grandes monumentos): fuera aparecen con la misma frecuencia que dentro
     const tiposC = masUsados(/^cristal_(?!arcano)/), cristales = tiposC.map(t => versionLigera(t, 'lod')), escC = tiposC.map(t => escalaMedia(t));
     const nC = M.objetos.filter(o => /^cristal_(?!arcano)/.test(o.t)).length, frC = Math.min(0.6, nC / (M.ancho * M.alto / (sep * sep)));
-    if (ESP) { // copias reflejadas de los objetos del mapa
-      for (const o of M.objetos) for (let sx = -1; sx <= 1; sx++) for (let sz = -1; sz <= 1; sz++) {
-        if (!sx && !sz) continue;
-        const x = sx < 0 ? -o.x : sx > 0 ? 2 * M.ancho - o.x : o.x, z = sz < 0 ? -o.z : sz > 0 ? 2 * M.alto - o.z : o.z;
-        const d = fuera(x, z); if (d <= 0.5 || d > BOSQUE) continue;
-        const r0 = o.r || 0, r = sx && sz ? Math.PI + r0 : sx ? Math.PI - r0 : -r0;
-        if (M.puentesPropios && (OBJETO[o.t] || {}).puente) continue;
-        const def = OBJETO[o.t] || {}, pu = def.puente ? (M.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01) : null;
-        lista.push({ t: def.puente ? o.t : versionLigera(o.t, /^planta/.test(o.t) ? 'mid' : 'lod'), x, z, r, s: o.s || 1, pu });
-      }
-      this.decorado = lista; return;
-    }
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz), dq = Math.max(0, -px, px - M.ancho, -pz, pz - M.alto); // dq: hasta las esquinas (el bosque llega a cubrirlas)
