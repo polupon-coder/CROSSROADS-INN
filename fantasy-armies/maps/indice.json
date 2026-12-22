@@ -99,9 +99,9 @@
   "id": "ruinas-olvidadas",
   "archivo": "ruinas-olvidadas.json",
   "nombre": "Ruinas olvidadas",
-  "descripcion": "",
-  "ancho": 200,
-  "alto": 120
+  "descripcion": "Ruinas en el desierto: mesetas de roca con rampas, un cauce seco y una plaza hundida bajo el gran arco.",
+  "ancho": 130,
+  "alto": 96
  },
  {
   "id": "aldea-encrucijada",
