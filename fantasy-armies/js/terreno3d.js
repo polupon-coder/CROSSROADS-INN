@@ -68,6 +68,14 @@ export class Terreno3D {
       return n / 9; // orillas suaves pero sin ensanchar el cauce
     };
     this.cauceExterior = cauce;
+    // distancia (a lo largo del borde) al agua o lava más cercana: el valle del cauce se ensancha al alejarse (laderas suaves, sin paredes)
+    const aCauce = (x, z) => {
+      const d = fuera(x, z); if (d === 0 || d > 100) return 99;
+      const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1, [sx, sz] = desvio(x, z);
+      if (fluidoEn(sx, sz)) return 0;
+      for (let k = 1; k <= 12; k++) for (const sg of [-1, 1]) if (fluidoEn(sx + ex * sg * k * 3, sz + ez * sg * k * 3)) return k * 3 - 1.5;
+      return 99;
+    };
     const cauceAgua = (x, z) => { // como cauce, pero solo agua (no lava)
       if (fuera(x, z) === 0 || fuera(x, z) > 90) return 0;
       const ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1, [sx, sz] = desvio(x, z);
@@ -92,11 +100,12 @@ export class Terreno3D {
       let sube = Math.min(1, dr / 12) * (2 + dr * 0.12 + ruido(x, z) * 2.5);
       sube += Math.min(1, dr / 10) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
       sube += Math.min(1, d / 5) * (ruidoSuave(x * 0.16, z * 0.16) + 0.5 * ruidoSuave(x * 0.37 + 3, z * 0.37 - 7)) * RELIEVE * 1.6;
-      const cc = cauce(x, z); sube *= 1 - Math.min(1, cc * 1.3); // el cauce sigue llano, con orillas en rampa suave
+      const cc = cauce(x, z), aleja = Math.min(1, Math.max(0, (96 - d) / 30)); // lejos, el agua se acaba y el terreno sube poco a poco (sin pared)
+      { const t = Math.min(1, aCauce(x, z) / (5 + d * 0.32)); sube *= 1 - (1 - t * t * (3 - 2 * t)) * aleja; } // valle con laderas suaves
       if (cc > 0) { // el lecho toma la hondura del cauce desviado (no la del borde recto): sin playas sobre el agua
         const [sx, sz] = desvio(x, z), hc = M.altura(Math.min(Math.max(sx, 0), M.ancho), Math.min(Math.max(sz, 0), M.alto));
         const lecho = fluidoDesv(x, z) === 8 ? Math.min(hc, M.altura(bx, bz)) : Math.min(hc, M.nivelAgua - 1.2);
-        return lecho * Math.min(1, cc * 2) + (M.altura(bx, bz) + sube) * (1 - Math.min(1, cc * 2));
+        const w = Math.min(1, cc * 2) * aleja; return lecho * w + (M.altura(bx, bz) + sube) * (1 - w);
       }
       for (const p of M.pueblo || []) { const dp = Math.hypot(x - p.x, z - p.z); if (dp < p.r + 8) sube *= Math.min(1, Math.max(0, (dp - p.r) / 8)) * 0.8 + 0.2; }
       // al alejarse, la altura del borde se suaviza (los escalones y terraplenes no se alargan fuera en bandas rectas)
@@ -165,10 +174,11 @@ export class Terreno3D {
     const arboles = tiposA.map(t => CON_LOD.has(t) ? t + '_lod' : t);
     const rocas = tiposR.map(t => versionLigera(t, 'lod'));
     const escA = tiposA.map(t => escalaMedia(t)), escR = tiposR.map(t => escalaMedia(t));
+    const syMedia = t => { const l = M.objetos.filter(o => o.t === t && o.sy); return l.length ? l.reduce((a, o) => a + o.sy, 0) / l.length : null; }, syR = tiposR.map(syMedia); // agujas estiradas, también fuera
     const lista = [], sep = 5.5;
     // el exterior imita al mapa: misma proporción de rocas y árboles y densidad parecida
     const nR = M.objetos.filter(o => /^roca|^rocas|piedra/.test(o.t)).length, nA = M.objetos.filter(o => /^arbol/.test(o.t)).length;
-    const densidad = (nR + nA) / (M.ancho * M.alto / (sep * sep)), conserva = Math.min(1, 0.22 + densidad * 4);
+    const densidad = (nR + nA) / (M.ancho * M.alto / (sep * sep)), conserva = M.densidadExt ?? Math.min(1, 0.22 + densidad * 4), consR = M.densidadExt ?? Math.min(conserva, 0.2 + densidad * 1.6);
     const frMapa = nR + nA ? nR / (nR + nA) : null;
     // cristales sueltos (no los grandes monumentos): fuera aparecen con la misma frecuencia que dentro
     const tiposC = masUsados(/^cristal_(?!arcano)/), cristales = tiposC.map(t => versionLigera(t, 'lod')), escC = tiposC.map(t => escalaMedia(t));
@@ -190,7 +200,7 @@ export class Terreno3D {
       const ts = sueloFuera(px, pz); if (ts === 3 || ts === 4 || ts === 7 || ts === 8) continue;
       if (cerca.some(o => Math.hypot(o.x - px, o.z - pz) < 1.6)) continue;
       const o = plantilla[Math.floor(rnd() * plantilla.length)];
-      cerca.push({ t: o.t, x: px, z: pz, r: rnd() * 6.28, s: (o.s || 1) * (0.88 + rnd() * 0.24) });
+      cerca.push({ t: o.t, x: px, z: pz, r: rnd() * 6.28, s: (o.s || 1) * (0.88 + rnd() * 0.24), ...(o.sy ? { sy: o.sy * (0.9 + rnd() * 0.2) } : {}) });
     }
     lista.push(...cerca);
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
@@ -207,13 +217,15 @@ export class Terreno3D {
       if ((M.pueblo || []).some(p => Math.hypot(px - p.x, pz - p.z) < p.r || p.casas.some(c => Math.hypot(px - c.x, pz - c.z) < 9))) continue;
       if (cristales.length && rnd() < frC) { const k = Math.floor(rnd() * cristales.length), base = escC[k]; // cristales como los del mapa
         lista.push({ t: cristales[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.8 + rnd() * 0.5) : 0.8 + rnd() * 0.5 }); continue; }
-      if (rnd() > conserva) continue; // tan despejado como el propio mapa
       const fr = M.rocasExt ?? frMapa ?? ({ volcanico: 1, piedra: 1, arena: 1, nieve: 1, bosque: 0.02, otono: 0.02, selva: 0 }[M.tono] ?? 0.07);
+      const esRoca = rnd() < fr;
+      if (rnd() > (esRoca ? consR : conserva)) continue; // tan despejado como el propio mapa; las rocas, sin formar muralla
+      if (esRoca && rnd() > Math.min(1, Math.max(0, 0.45 + ruido(px * 0.06 + 11, pz * 0.06 - 5)))) continue; // rocas en grupos, con claros
       // en los mapas de agujas, las rocas exteriores crecen con la distancia hasta parecer montañas
-      const crece = M.tono === 'arena' && ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca) ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
+      const crece = M.montanasExt ? 1 + Math.min(2.6, Math.max(0, d - 3) / 9) : 1; // montañas solo en el valle del desierto
       const alta = ['roca_alta', 'roca_alta_02', 'rocas_pico'].includes(M.roca), grande = !alta && d > 14 && rnd() < 0.15;
-      if (rnd() < fr) { const k = Math.floor(rnd() * rocas.length), base = escR[k];
-        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) * (M.escalaRocasExt || 1) }); } // algunas rocas mucho mayores
+      if (esRoca) { const k = Math.floor(rnd() * rocas.length), base = escR[k];
+        lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: (base ? base * (0.85 + rnd() * 0.4) : (0.7 + rnd() * 0.6) * (alta && crece === 1 ? 0.65 : 1)) * crece * (grande ? 2.2 + rnd() * 1.2 : 1) * (M.escalaRocasExt || 1), ...(syR[k] ? { sy: syR[k] * (0.85 + rnd() * 0.3) } : {}) }); } // algunas rocas mucho mayores
       else if (/roto/.test(tiposA[0]) && rnd() < 0.85) { const k = Math.floor(rnd() * rocas.length), base = escR[k]; // tocones: solo unos pocos fuera; el resto, rocas
         lista.push({ t: rocas[k], x: px, z: pz, r: rnd() * 6.28, s: base ? base * (0.85 + rnd() * 0.4) : 0.7 + rnd() * 0.6 }); }
       else { const k = Math.floor(rnd() * arboles.length), base = escA[k];
@@ -341,7 +353,7 @@ export class Terreno3D {
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
           let ye = this.alturaEntorno(o.x, o.z); if (/^arbol/.test(t)) for (let a = 0; a < 6.28; a += 1.047) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * 1.6 * o.s, o.z + Math.sin(a) * 1.6 * o.s)); // en ladera: por el lado bajo, sin raíces al aire
           if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
-          m4.compose(new THREE.Vector3(o.x, ye - (/^roca/.test(t) ? mod.tam.y * 0.34 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
+          m4.compose(new THREE.Vector3(o.x, ye - (/^roca/.test(t) ? mod.tam.y * 0.34 * o.s * (o.sy || 1) : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s * (o.sy || 1), o.s)); im.setMatrixAt(k, m4); });
         for (const c of trocear(im, 60)) this.grupo.add(c); // por trozos: fuera de la vista no se dibujan
       }
     }));
