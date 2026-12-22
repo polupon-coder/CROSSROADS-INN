@@ -10,6 +10,7 @@ import './pueblos.js';
 import './ruinas_raza.js';
 import './arcano.js';
 import './palmeras.js';
+import './plantas.js';
 import { CELDA } from './mapa.js';
 import { listoLOD, geometriaLejana } from './render/lod.js';
 
