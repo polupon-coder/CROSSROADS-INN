@@ -1,6 +1,7 @@
 // Datos de un escenario (sin dependencias de dibujo): alturas, suelos, objetos y zonas.
 // Lo usan el juego, la IA, el buscador de rutas y el editor de mapas.
 import { SUELOS, OBJETO, ANCHO_PUENTE } from './datos.js';
+import { HUELLAS } from './huellas.js';
 import { prepararFortaleza, fortalezaAJSON, bloquearFortaleza, rellenarFosos } from './fortaleza.js';
 
 export const CELDA = 2; // metros por celda
@@ -163,8 +164,63 @@ export class Mapa {
     bloquearFortaleza(this, b); // murallas, torres y puertas en pie (después de los puentes: el foso se cruza, la puerta no)
     if (abierto) bloquearFortaleza(this, abierto, true); // la guarnición sí pasa por sus puertas: se le abren
     this.bloqueo = b; this.esPuente = pu; this._reg = null;
+    this.prepararObstaculos();
     this.bloqueoCerrado = b; this.bloqueoAbierto = abierto; this._regC = null; this._regA = null; this.vistaAbierta = false;
     return b;
+  }
+  // Rocas y troncos con su contorno real a ras de suelo (polígono convexo en el mundo), repartidos en cubos de
+  // 8 m para buscarlos rápido. Las casillas de 2 m del bloqueo sirven para las rutas; esto, para que ningún
+  // cuerpo se meta dentro de una roca o atraviese un tronco.
+  prepararObstaculos() {
+    const lista = [], cubos = new Map(), T = 8;
+    for (const o of this.objetos) {
+      const H = HUELLAS[o.t]; if (!H) continue;
+      const s = o.s || 1, c = Math.cos(o.r || 0), sn = Math.sin(o.r || 0);
+      const P = H.map(([x, z]) => [o.x + (x * c + z * sn) * s, o.z + (-x * sn + z * c) * s]); // mismo giro que el modelo (eje Y)
+      let ar = 0; for (let i = 0; i < P.length; i++) { const a = P[i], q = P[(i + 1) % P.length]; ar += a[0] * q[1] - q[0] * a[1]; }
+      if (ar < 0) P.reverse(); // antihorario: la normal exterior de cada lado es (dz, -dx)
+      const lados = P.map((a, i) => { const q = P[(i + 1) % P.length], dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz) || 1; return [a[0], a[1], dz / l, -dx / l]; });
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const ob = { lados, x0, x1, z0, z1 }; lista.push(ob);
+      for (let i = Math.floor((x0 - 1) / T); i <= Math.floor((x1 + 1) / T); i++) for (let j = Math.floor((z0 - 1) / T); j <= Math.floor((z1 + 1) / T); j++) { const k = i * 4096 + j; if (!cubos.has(k)) cubos.set(k, []); cubos.get(k).push(ob); }
+    }
+    this.obstaculos = lista; this.cubosObst = cubos;
+  }
+  // Saca un cuerpo de radio r fuera de las rocas y troncos que pise: lo lleva al borde más cercano. Devuelve null si no toca ninguno.
+  fueraDeObstaculos(x, z, r) {
+    const L = this.cubosObst && this.cubosObst.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)); if (!L) return null;
+    let mx = x, mz = z, toca = false;
+    for (let pasada = 0; pasada < 2; pasada++) for (const ob of L) {
+      if (mx < ob.x0 - r || mx > ob.x1 + r || mz < ob.z0 - r || mz > ob.z1 + r) continue;
+      let dmax = -1e9, n = null;
+      for (const l of ob.lados) { const d = (mx - l[0]) * l[2] + (mz - l[1]) * l[3]; if (d > dmax) { dmax = d; n = l; } }
+      if (dmax < r) { mx += n[2] * (r - dmax); mz += n[3] * (r - dmax); toca = true; }
+    }
+    return toca ? { x: mx, z: mz } : null;
+  }
+  // Junto a un puente, fuera del tablero y sobre el agua (las casillas del puente sobresalen del tablero): vuelve encima del tablero
+  sobrePuente(x, z) {
+    if (!this.puentes || !this.puentes.length) return null;
+    if (!this.tipoSuelo(x, z).agua && this.altura(x, z) >= (this.nivelAgua ?? -99)) return null; // en seco
+    for (const p of this.puentes) {
+      const dx = x - p.x, dz = z - p.z, c = p.cos ??= Math.cos(p.r), s = p.sin ??= Math.sin(p.r);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c, L = p.largo / 2, A = p.ancho / 2;
+      if (Math.abs(lx) > L + 1.5 || Math.abs(lz) > A + 2.5) continue;
+      if (Math.abs(lx) < L && Math.abs(lz) < A) return null; // encima del tablero
+      const qx = Math.max(-L + 0.1, Math.min(L - 0.1, lx)), qz = Math.max(-A + 0.3, Math.min(A - 0.3, lz));
+      return { x: p.x + qx * c + qz * s, z: p.z - qx * s + qz * c };
+    }
+    return null;
+  }
+  // Con los pies bajo el agua en la orilla (la casilla es transitable pero ese punto queda hundido): al punto seco más cercano
+  aSeco(x, z) {
+    const nv = this.nivelAgua; if (nv == null || this.altura(x, z) >= nv - 0.06) return null;
+    if (this.puentes && this.puentes.length && this.alturaPaso(x, z) > nv) return null; // sobre el tablero de un puente
+    for (const d of [0.4, 0.8, 1.3, 2]) for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (this.altura(px, pz) >= nv && this.transitable(px, pz)) return { x: px, z: pz };
+    }
+    return null;
   }
   // El paso tal como lo ve un ejército: con las puertas abiertas (la guarnición) o cerradas (los demás).
   vista(abierta) {

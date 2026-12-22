@@ -476,6 +476,8 @@ export class Mundo {
     else if (M.paso(m.x, m.z, nx, nz)) { m.x = nx; m.z = nz; }
     else if (M.paso(m.x, m.z, nx, m.z)) m.x = nx;
     else if (M.paso(m.x, m.z, m.x, nz)) m.z = nz;
+    // cuerpos fuera de rocas y troncos, y nadie fuera del tablero de un puente (sobre el agua)
+    this.ajustarCuerpo(m);
     if (M.transitable(m.x, m.z)) { m.ux = m.x; m.uz = m.z; }
     m.x = Math.min(Math.max(m.x, 0.5), this.mapa.ancho - 0.5); m.z = Math.min(Math.max(m.z, 0.5), this.mapa.alto - 0.5);
     const rap = Math.hypot(vx, vz);
@@ -539,10 +541,17 @@ export class Mundo {
     const sl = f.slots();
     // un puesto dentro de una roca o en un hueco cerrado entre obstáculos pasa al punto libre más cercano conectado con la formación
     const M = this.mapa, ref = f.pos && M.transitable(f.pos.x, f.pos.z) ? f.pos : f.centro, reg = M.regionDe(ref.x, ref.z);
-    for (const k in sl) { const q = sl[k]; if (!M.transitable(q.x, q.z) || (reg >= 0 && M.regionDe(q.x, q.z) !== reg)) sl[k] = M.puntoEnRegion(q.x, q.z, reg); }
+    for (const k in sl) { const q = sl[k]; if (!M.transitable(q.x, q.z) || (reg >= 0 && M.regionDe(q.x, q.z) !== reg)) sl[k] = M.puntoEnRegion(q.x, q.z, reg);
+      const fo = M.fueraDeObstaculos(sl[k].x, sl[k].z, 0.6); if (fo && M.transitable(fo.x, fo.z)) sl[k] = fo; } // ni dentro de una roca ni en un tronco
     return sl;
   }
 
+  // Cuerpo fuera de rocas y troncos (su contorno real) y nadie fuera del tablero de un puente, sobre el agua
+  ajustarCuerpo(m) {
+    if (m.f.s.vuela) return;
+    const M = this.mapa, rb = Math.min(1, Math.max(0.3, (m.f.s.radio || 0.5) * 0.6)), q = M.fueraDeObstaculos(m.x, m.z, rb) || M.sobrePuente(m.x, m.z) || M.aSeco(m.x, m.z);
+    if (q && M.transitable(q.x, q.z)) { m.x = q.x; m.z = q.z; }
+  }
   // Choques: ningún soldado puede solaparse con otro (se separan del todo, el más pesado empuja más)
   resolverChoques() {
     this.rejilla.limpiar();
@@ -567,6 +576,7 @@ export class Mundo {
         if (o.f.equipo !== f.equipo) this.vistaDe(f);
       });
     }
+    for (const f of this.formaciones) if (!f.fija) { this.vistaDe(f); for (const m of f.miembros) if (m.vivo) { this.ajustarCuerpo(m); m.y = this.mapa.alturaPaso(m.x, m.z); } } // los empujones tampoco meten a nadie en una roca ni lo sacan del puente
   }
 
   elegirObjetivo(m) {
@@ -739,7 +749,7 @@ export class Mundo {
           let caida = 1 - 0.6 * d / p.area * (e.f.forma === 'dispersa' ? 1.3 : 1);
           if (p.tipo === 'magia') { if (this.cubiertoPorCasa(p.x0, p.z0, e)) caida *= 0.6; if (this.mapa.tipoSuelo(e.x, e.z).clave === 'bosque') caida *= 0.8; } // los árboles frenan los hechizos
           this.aplicarDanio(e, this.danio(p.de, e, p.danio * Math.max(0.1, caida), { perfora: p.perfora }), p.de); n++;
-          if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1, ax = e.x + (e.x - p.x1) / l * 0.8, az = e.z + (e.z - p.z1) / l * 0.8; if (this.mapa.paso(e.x, e.z, ax, az)) { e.x = ax; e.z = az; } }
+          if (p.tipo === 'bala' && d < p.area * 0.6) { const l = d || 1, ax = e.x + (e.x - p.x1) / l * 0.8, az = e.z + (e.z - p.z1) / l * 0.8; if (this.mapa.paso(e.x, e.z, ax, az)) { e.x = ax; e.z = az; this.ajustarCuerpo(e); } }
         });
         this.derribarCasas(p.x1, p.z1, p.area * 1.3);
         this.emit('explosion', { x: p.x1, z: p.z1, tipo: p.tipo, area: p.area, raza: p.raza, equipo: p.equipo, danio: p.danio });
