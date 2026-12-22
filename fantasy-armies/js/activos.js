@@ -76,6 +76,7 @@ export async function modelo(clave, opciones = {}) {
     let esc = 1;
     if (opciones.ancho) esc = opciones.ancho / Math.max(tam.x, tam.z);
     else if (opciones.largo) esc = opciones.largo / tam.x;
+    else if (opciones.escala) esc = opciones.escala; // ya viene a la escala del juego (las ruinas de cada raza)
     else if (opciones.altura) {
       // tropas: si sobresale algo fino por arriba (lanza, bastón, estandarte), la altura se mide hasta
       // la cabeza (percentil alto de los vértices), para que no encoja el cuerpo

@@ -273,6 +273,7 @@ export class Mapa {
       tono: this.tono || 'normal',
       rocasExt: this.rocasExt ?? null, ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.abismo != null ? { abismo: this.abismo } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
       ...(this.exterior ? { exterior: this.exterior } : {}),
+      ...(this.puenteClaro ? { puenteClaro: this.puenteClaro } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
       ...(this.tinteArboles ? { tinteArboles: this.tinteArboles } : {}),
@@ -317,6 +318,7 @@ export class Mapa {
     m.contraste = d.contraste ?? null; // contraste de matices del suelo (1 = normal)
     m.agua = d.agua || null; // color del agua ('lila')
     m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla
+    m.puenteClaro = d.puenteClaro || null; // 0..1: puentes más claros y beige, como el camino
     m.estiloPuente = d.estiloPuente || null; m.puentesPropios = !!d.puentesPropios; // puentes de piedra en arco dibujados por el juego (sin modelo)
     m.daninoBorde = d.daninoBorde || null; // manchas dañinas solo a menos de estos metros del borde
     m.fortaleza = d.fortaleza ? prepararFortaleza(d.fortaleza) : null; // mapas de asalto

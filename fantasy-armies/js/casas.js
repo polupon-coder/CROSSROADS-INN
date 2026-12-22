@@ -170,8 +170,8 @@ export class Casa {
 
 // Casa de dos plantas: W (x) × D (z), zócalo, planta baja, piso volado y tejado.
 // o: { cumbreraX, teja, postigos, chimeneaLado, alto1, alto2, piedraBaja, voladizo }
-function casa(sem, W, D, o = {}) {
-  const c = new Casa(sem), z0 = 0.9, y1 = o.alto1 || 2.9, y2 = y1 + (o.alto2 || 2.3), vol = o.voladizo ?? 0.35;
+export function casa(sem, W, D, o = {}) {
+  const c = new (o.Clase || Casa)(sem), z0 = 0.9, y1 = o.alto1 || 2.9, y2 = y1 + (o.alto2 || 2.3), vol = o.voladizo ?? 0.35;
   const teja = o.teja || [0.56, 0.2, 0.11], post = o.postigos || [0.25, 0.36, 0.22];
   const hb = W / 2, hd = D / 2;
   // núcleo de la planta baja y del piso (revoco)
@@ -216,10 +216,14 @@ function casa(sem, W, D, o = {}) {
   return c.partes();
 }
 
-PROCEDURALES.casa_humana = () => casa(101, 6.4, 5.2, {});
-PROCEDURALES.casa_humana_01 = () => casa(202, 5, 5, { cumbreraX: false, alto2: 2.5, pendiente: 1.4, puertaX: 0.9, chimenea: [1.4, -1.6], postigos: [0.4, 0.22, 0.12] });
-PROCEDURALES.casa_humana_02 = () => casa(303, 7.4, 5, { teja: [0.5, 0.26, 0.16], piedraBaja: true, puertaRecta: true, alto1: 2.8, pendiente: 1.0, chimenea: [2.6, 0.4], postigos: [0.22, 0.3, 0.38] });
-PROCEDURALES.casa_humana_03 = () => casa(404, 5.6, 5.4, { teja: [0.68, 0.32, 0.17], voladizo: 0.5, alto2: 2.1, cumbreraX: false, pendiente: 1.25, puertaX: -0.8, chimenea: [-2.1, 1.0] });
+// medidas de cada casa humana (también las usan las ruinas)
+export const PLANOS_CASA = {
+  casa_humana: [101, 6.4, 5.2, {}],
+  casa_humana_01: [202, 5, 5, { cumbreraX: false, alto2: 2.5, pendiente: 1.4, puertaX: 0.9, chimenea: [1.4, -1.6], postigos: [0.4, 0.22, 0.12] }],
+  casa_humana_02: [303, 7.4, 5, { teja: [0.5, 0.26, 0.16], piedraBaja: true, puertaRecta: true, alto1: 2.8, pendiente: 1.0, chimenea: [2.6, 0.4], postigos: [0.22, 0.3, 0.38] }],
+  casa_humana_03: [404, 5.6, 5.4, { teja: [0.68, 0.32, 0.17], voladizo: 0.5, alto2: 2.1, cumbreraX: false, pendiente: 1.25, puertaX: -0.8, chimenea: [-2.1, 1.0] }],
+};
+for (const [k, [sem, W, D, o]] of Object.entries(PLANOS_CASA)) PROCEDURALES[k] = () => casa(sem, W, D, o);
 
 // Casa en ruinas: planta baja de piedra con la corona rota, restos del entramado y un trozo de tejado
 PROCEDURALES.casa_ruina = () => {

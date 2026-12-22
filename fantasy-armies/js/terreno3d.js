@@ -5,8 +5,9 @@ import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
 import './casas.js';
-import { puentesPropios, manchar } from './render/puentes.js';
+import { puentesPropios, manchar, aclarar } from './render/puentes.js';
 import './pueblos.js';
+import './ruinas_raza.js';
 import './arcano.js';
 import { CELDA } from './mapa.js';
 import { listoLOD, geometriaLejana } from './render/lod.js';
@@ -47,15 +48,21 @@ export class Terreno3D {
   // Exterior decorativo: colinas con bosque y rocas alrededor del campo de batalla (no se puede pisar).
   crearEntorno() {
     // el suelo exterior llega lejos y se funde con el fondo; en los mapas ampliados (más ejércitos) el exterior crece con ellos
-    const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 60 * kE + 10 * (kE - 1), BOSQUE = Math.round(100 * kE), B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
+    const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 60 * kE + 10 * (kE - 1), BOSQUE = Math.round(100 * kE);
+    // en espejo, malla más fina (los límites de caminos y orillas siguen viéndose como dentro) y algo menos extensa: se funde con el fondo antes
+    const ESP = M.exterior === 'espejo', B = Math.round((ESP ? 110 : 150) * kE), paso = (ESP ? 1.6 : 2.5) * Math.min(1.6, kE);
     const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
     // exterior «en espejo»: el mapa se refleja en sus bordes (placas, grietas, islas y puentes siguen fuera)
-    const ESP = M.exterior === 'espejo';
     const refl = (v, L) => { const P = 2 * L, u = ((v % P) + P) % P; return u <= L ? u : P - u; };
-    const sueloRefl = (x, z) => { const rx = Math.min(refl(x, M.ancho), M.ancho - 0.01), rz = Math.min(refl(z, M.alto), M.alto - 0.01); return M.suelo[Math.floor(rz / CELDA) * M.gw + Math.floor(rx / CELDA)]; };
+    const sueloCrudo = (x, z) => { const rx = Math.min(refl(x, M.ancho), M.ancho - 0.01), rz = Math.min(refl(z, M.alto), M.alto - 0.01); return M.suelo[Math.floor(rz / CELDA) * M.gw + Math.floor(rx / CELDA)]; };
+    const sueloRefl = (x, z) => { // límites ondulados como los del campo (el agua conserva su borde)
+      const t0 = sueloCrudo(x, z); if (t0 === 7) return t0;
+      const wx = Math.sin(z * 0.55 + Math.sin(x * 0.21) * 2) * 1.3 + Math.sin(z * 1.7 + x * 0.9) * 0.55, wz = Math.cos(x * 0.5 + Math.cos(z * 0.23) * 2) * 1.3 + Math.cos(x * 1.6 - z * 0.8) * 0.55;
+      const t1 = sueloCrudo(x + wx, z + wz); return t1 === 7 ? t0 : t1;
+    };
     // ríos, lagos y lava que tocan el borde continúan fuera del mapa serpenteando
     const fluidoEn = (x, z) => { const bx = Math.min(Math.max(x, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z, 0.5), M.alto - 0.5); const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)]; return t === 7 || t === 8 ? t : 0; };
     const desvio = (x, z) => { const d = fuera(x, z), ex = x < 0 || x > M.ancho ? 0 : 1, ez = z < 0 || z > M.alto ? 0 : 1; const o = Math.sin(d * 0.07 + (ex ? z : x) * 0.013) * 11 * Math.min(1, d / 14); return [x - ex * o, z - ez * o]; };
@@ -234,7 +241,8 @@ export class Terreno3D {
         im.castShadow = false; im.receiveShadow = false; im.userData.tipo = t + ' (exterior)';
         l.forEach((o, k) => { q.setFromAxisAngle(up, o.r);
           if (o.pu) { const tab = (mod.cubierta || mod.tam.y * 0.6) * 0.45 * o.s; m4.compose(new THREE.Vector3(o.x, o.pu.y0 + o.pu.alto - tab + 0.05, o.z), q, new THREE.Vector3(o.s, o.s * 0.45, o.s)); im.setMatrixAt(k, m4); return; }
-          let ye = this.alturaEntorno(o.x, o.z); if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
+          let ye = this.alturaEntorno(o.x, o.z); if (/^arbol/.test(t)) for (let a = 0; a < 6.28; a += 1.047) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * 1.6 * o.s, o.z + Math.sin(a) * 1.6 * o.s)); // en ladera: por el lado bajo, sin raíces al aire
+          if (/^roca/.test(t)) { const rb = Math.min(6, Math.max(mod.tam.x, mod.tam.z) * 0.45 * o.s); for (let a = 0; a < 6.28; a += 0.785) ye = Math.min(ye, this.alturaEntorno(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
           m4.compose(new THREE.Vector3(o.x, ye - (/^roca/.test(t) ? mod.tam.y * 0.34 * o.s : /^arbol/.test(t) ? Math.max(0.3, mod.tam.y * 0.12) * o.s : 0.3), o.z), q, new THREE.Vector3(o.s, o.s, o.s)); im.setMatrixAt(k, m4); });
         for (const c of trocear(im, 60)) this.grupo.add(c); // por trozos: fuera de la vista no se dibujan
       }
@@ -1160,6 +1168,7 @@ export async function modeloObjeto(t) {
   const op = { carpeta: 'props' };
   if (def.puente) op.largo = def.largo || 16;
   else if (def.ancho) op.ancho = def.ancho;
+  else if (def.escala) op.escala = def.escala;
   else op.altura = def.alto || 4;
   const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
   if (/^hogar_silvano/.test(t) && !mod.conCopa) await copaDeArbol(mod);
@@ -1251,7 +1260,7 @@ function puentesDePiedra(M) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals(); manchar(g, M);
+  g.computeVertexNormals(); manchar(g, M); aclarar(g, M);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, side: THREE.DoubleSide }));
   m.castShadow = true; m.receiveShadow = true; return m;
 }

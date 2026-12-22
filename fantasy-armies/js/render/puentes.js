@@ -18,13 +18,19 @@ export function puentesPropios(M) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals(); manchar(g, M);
+  g.computeVertexNormals(); manchar(g, M); aclarar(g, M);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }));
   m.castShadow = true; m.receiveShadow = true; return m;
 }
 
 // Manchas del uso y la intemperie (por triángulo, en coordenadas del mundo): suciedad oscura, musgo
 // y, junto al agua, la piedra o la madera húmeda. Así el puente no se ve de un solo tono plano.
+export function aclarar(g, M) { // puenteClaro: más claros y beige, como el camino de tierra (conservando las manchas)
+  if (!M.puenteClaro) return;
+  const C = g.attributes.color.array, f = M.puenteClaro;
+  for (let i = 0; i < C.length; i += 3) { if (C[i] > 1.5) continue; const l = C[i] * 0.3 + C[i + 1] * 0.59 + C[i + 2] * 0.11;
+    C[i] += (l * 1.42 - C[i]) * f; C[i + 1] += (l * 1.02 - C[i + 1]) * f; C[i + 2] += (l * 0.56 - C[i + 2]) * f; } // (en lineal: el tono del camino)
+}
 export function manchar(g, M) {
   const P = g.attributes.position.array, C = g.attributes.color.array, nieve = M.tono === 'nieve', agua = M.nivelAgua ?? -99;
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

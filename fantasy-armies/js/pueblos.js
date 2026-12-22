@@ -5,7 +5,9 @@ import { Casa, PIEDRA, PIEDRA_OSC } from './casas.js';
 
 const PI = Math.PI, TAU = Math.PI * 2;
 const MAD = [0.3, 0.18, 0.1], MAD_C = [0.44, 0.29, 0.16], MAD_GRIS = [0.34, 0.28, 0.22], HUECO = [0.06, 0.05, 0.05];
-const def = (clave, sem, f) => { PROCEDURALES[clave] = () => { const c = new Casa(sem); f(c, c.r); return c.partes(); }; };
+// PLANOS: cómo se construye cada edificio, para poder levantarlo con otra clase de Casa (las ruinas por raza)
+export const PLANOS = {};
+const def = (clave, sem, f) => { PLANOS[clave] = [sem, f]; PROCEDURALES[clave] = () => { const c = new Casa(sem); f(c, c.r); return c.partes(); }; };
 // puerta en +z de una pared curva o recta
 function puertaArco(c, x, z, w, h, madera = MAD_C, marco = PIEDRA, n = 5) {
   c.caja(w, h, 0.2, x, h / 2, z, madera, { varia: 0.06 });
