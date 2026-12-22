@@ -83,6 +83,8 @@ export class PeligrosVisual {
       facetar(g); this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
     } else if (tipo === 'ent') {
       o.g = facetar(this.ent(p), 0.55); this.S.add(o.g);
+      // árbol más cercano: su copa se copia para que el ent se confunda con el bosque
+      let dm = 1e9; for (const a of this.M.objetos || []) if (/^arbol/.test(a.t)) { const d = Math.hypot(a.x - p.x, a.z - p.z); if (d < dm) { dm = d; o.arbol = a; } }
     } else if (tipo === 'hielo') {
       const r = HIELO.radio;
       o.hielo = discoSuelo(M, p.x, p.z, r, 0.09, lambert(0xc6e4ef, { transparent: true, opacity: 0.62, emissive: 0x061620, polygonOffset: true, polygonOffsetFactor: -2 }), 0.18, 11, 3, 0.35);
@@ -140,7 +142,7 @@ export class PeligrosVisual {
     // cara en el tramo medio
     m(new THREE.BoxGeometry(0.85, 0.18, 0.3), corteza2, 0.04, 1.55, 0.52, 0.3, 0, -0.12, t2);
     const ojoMat = new THREE.MeshBasicMaterial({ color: 0xd8f05a, transparent: true, opacity: 0.5 });
-    const ojos = [[-0.22, 1.3], [0.24, 1.36]].map(([x, y]) => m(new THREE.IcosahedronGeometry(0.15, 0), ojoMat, x, y, 0.6, 0, 0, 0, t2));
+    const ojos = [[-0.21, 1.33], [0.21, 1.33]].map(([x, y]) => m(new THREE.IcosahedronGeometry(0.15, 0), ojoMat, x, y, 0.6, 0, 0, 0, t2));
     m(new THREE.ConeGeometry(0.14, 0.8, 4), corteza2, 0.03, 0.85, 0.64, 1.35, 0, 0, t2); // nariz de rama
     m(new THREE.BoxGeometry(0.45, 0.1, 0.26), corteza2, 0, 0.35, 0.54, -0.15, 0, 0.1, t2); // boca
     // copa grande y ladeada: muchos bloques de hojas de tamaños distintos, más cargada hacia un lado
@@ -166,10 +168,42 @@ export class PeligrosVisual {
       hombro.rotation.z = s * 0.3; return hombro;
     };
     const brazos = [brazo(-1, [2.8, 2.6, 2.2], 0.25, 1.9), brazo(1, [2.4, 2.0, 1.6], 0.31, 1.6)];
-    g.scale.setScalar(1.55);
-    g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.15, p.z); g.rotation.y = p.ang;
-    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: p.ang };
+    g.scale.setScalar(0.78);
+    const mira = Math.atan2(this.M.ancho / 2 - p.x, this.M.alto / 2 - p.z); // en reposo mira hacia el centro del campo
+    g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.1, p.z); g.rotation.y = mira;
+    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: mira, copa, t3 };
     return g;
+  }
+
+  // Copa del ent igual que la de los árboles de alrededor (el mismo modelo y material): al principio no se distingue
+  copaMimetica(o) {
+    const T = this.E.terreno, a = o.arbol; if (!a) { o.copaLista = true; return; }
+    if (!T || !T.objetos) return;
+    const partes = new Map();
+    for (const im of T.objetos.children) if (im.isInstancedMesh && im.userData.tipo === a.t && !im.userData.lodLejos && im.material.colorWrite !== false && !partes.has(im.material.uuid)) partes.set(im.material.uuid, im);
+    if (!partes.size) return; // los árboles aún se están cargando
+    o.copaLista = true;
+    const geos = [...partes.values()].map(im => { const g = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone(); g.computeBoundingBox(); return { g, mat: im.material }; });
+    const H = Math.max(...geos.map(q => q.g.boundingBox.max.y)), y0 = H * 0.42;
+    const copa = new THREE.Group(), caja = new THREE.Box3();
+    for (const { g, mat } of geos) {
+      const P = g.attributes.position, keep = [];
+      for (let i = 0; i < P.count; i += 3) if ((P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3 > y0) keep.push(i);
+      if (!keep.length) continue;
+      const ng = new THREE.BufferGeometry();
+      for (const [nom, at] of Object.entries(g.attributes)) { const k = at.itemSize, arr = new Float32Array(keep.length * 3 * k);
+        keep.forEach((i, n) => { for (let v = 0; v < 3; v++) for (let c = 0; c < k; c++) arr[(n * 3 + v) * k + c] = at.getComponent(i + v, c); }); ng.setAttribute(nom, new THREE.BufferAttribute(arr, k)); }
+      ng.computeBoundingBox(); ng.computeBoundingSphere(); caja.union(ng.boundingBox);
+      const m = new THREE.Mesh(ng, mat); m.castShadow = true; m.receiveShadow = true; copa.add(m);
+    }
+    if (!copa.children.length) return;
+    const u = o.g.userData, G = o.g.scale.x, sc = (a.s || 1) / G, c = caja.getCenter(new THREE.Vector3());
+    o.g.updateMatrixWorld(true);
+    const base = u.t3.localToWorld(new THREE.Vector3(0, 1.4, -0.2)); u.cuerpo.worldToLocal(base);
+    copa.scale.setScalar(sc); copa.rotation.y = (a.r || 0) - o.g.rotation.y;
+    const off = new THREE.Vector3(c.x, y0, c.z).multiplyScalar(sc).applyAxisAngle(new THREE.Vector3(0, 1, 0), copa.rotation.y);
+    copa.position.copy(base).sub(off);
+    u.cuerpo.add(copa); u.copa.visible = false;
   }
 
   // ---------- eventos ----------
@@ -408,6 +442,7 @@ export class PeligrosVisual {
           const k = Math.floor(Math.random() * 3); E.particula(o.x + azar(-0.9, 0.9), o.y + azar(0.5, 8), o.z + azar(-0.9, 0.9), k === 0 ? 0xffd060 : k === 1 ? 0xff7a1a : 0xd0400e, Math.cos(a) * v, up * 0.8, Math.sin(a) * v, azar(0.8, 1.7), azar(1.2, 1.8), 13);
         }
       } else if (o.tipo === 'ent') {
+        if (!o.copaLista) this.copaMimetica(o);
         const u = o.g.userData, at = o.ataque, s = at ? t - at.t0 : 99;
         // gira hacia su objetivo
         let dr = u.rot - o.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); o.g.rotation.y += dr * Math.min(1, dtv * 3);
@@ -424,7 +459,7 @@ export class PeligrosVisual {
           if (at && s >= 1.2) o.ataque = null;
           bi.rotation.x = Math.sin(t * 0.9 + o.i) * 0.08; bd.rotation.x = -Math.sin(t * 0.9 + o.i) * 0.08;
           u.cuerpo.rotation.x *= 0.9;
-          u.ojoMat.opacity = 0.35 + 0.15 * Math.sin(t * 1.3 + o.i); u.ojoMat.color.setHex(0xc8e050);
+          u.ojoMat.opacity = 0.1 + 0.06 * Math.sin(t * 1.3 + o.i); u.ojoMat.color.setHex(0xa8c040); // en reposo, ojos casi apagados: cuesta verlo
         }
       } else if (o.tipo === 'hielo') {
         const rot = o.roto >= 0, se = t - o.tEtapa;

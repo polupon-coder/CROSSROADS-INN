@@ -2,14 +2,14 @@ import { dentroRecinto, distEstructura } from './fortaleza.js';
 import { elegirClima } from './tiempo.js';
 // Peligros del terreno (aparte del dragón):
 //  · volcánico: géiseres de lava que revientan cada cierto tiempo; la zona se marca antes, como con el dragón
-//  · bosque: ents (árboles vivos) que golpean a quien se acerque; la zona del golpe se marca antes
+//  · bosque: un ent (árbol vivo) hacia el centro del mapa que golpea a quien se acerque; la zona del golpe se marca antes
 //  · nieve: placas de hielo que se agrietan si hay tropas encima y acaban hundiéndose
 //  · cristales lilas: brotan cristales afilados bajo las tropas; la zona se marca antes con un círculo
 //  · con lluvia (en cualquier mapa): caen rayos sobre las tropas, también avisados con un círculo
 // (en la arena, el dragón se cambia por un gusano gigante: ver dragon.js)
 // Las posiciones salen solo del mapa (iguales en anfitrión e invitado), por parejas simétricas para que sea justo.
 export const GEISER = { radio: 6, dano: 60, aviso: 3, periodo: 17 };
-export const ENT = { alcance: 9, radio: 4.2, dano: 55, aviso: 1.6, espera: 6 };
+export const ENT = { alcance: 7, radio: 3.4, dano: 55, aviso: 1.6, espera: 6 };
 export const HIELO = { radio: 6, aguante: 8, frio: 18, deshielo: 22 };
 export const CRISTAL = { radio: 4.5, dano: 55, aviso: 2.2, cada: 7, inicio: 10 };
 export const RAYO = { radio: 3.2, dano: 70, aviso: 1.8, cada: 10, inicio: 8 };
@@ -18,6 +18,7 @@ export function tipoPeligro(M) {
   if ((M.objetos || []).filter(o => /^cristal_morado/.test(o.t)).length > 40) return 'cristal';
   if (M.tono === 'volcanico') return 'geiser';
   if (M.tono === 'nieve') return 'hielo';
+  if (M.sinEnt) return null;
   if (['selva', 'otono', 'bosque'].includes(M.tono) || (M.objetos || []).filter(o => /^arbol/.test(o.t)).length > 100) return 'ent';
   return null;
 }
@@ -37,10 +38,11 @@ export function peligrosDe(M) {
   const arboles = (M.objetos || []).filter(o => /^arbol/.test(o.t));
   const n = tipo === 'ent' ? 2 : tipo === 'geiser' ? (M.ancho * M.alto > 20000 ? 3 : 2) : (M.ancho * M.alto > 20000 ? 3 : 2);
   const sep = tipo === 'ent' ? 40 : 30, lista = [];
-  let claro = 6; // ents: primero en claros amplios; si no hay, en huecos más pequeños
+  let claro = 6, centro = Math.min(M.ancho, M.alto) * 0.22; // ent: primero en claros amplios y cerca del centro; si no hay, en huecos más pequeños y algo más lejos
   const valida = (x, z) => {
     if (x < 14 || z < 14 || x > M.ancho - 14 || z > M.alto - 14) return false;
     if (desp(x, z, tipo === 'ent' ? 14 : 8) || fort(x, z, 8)) return false;
+    if (tipo === 'ent' && Math.hypot(x - M.ancho / 2, z - M.alto / 2) > centro) return false; // uno solo, cerca del centro: a la misma distancia de los dos ejércitos
     if (lista.some(p => Math.hypot(p.x - x, p.z - z) < sep)) return false;
     if (tipo === 'ent') { // al borde de una arboleda: en un hueco transitable con árboles cerca
       if (!M.transitable(x, z) || !suelo(x, z)) return false;
@@ -51,8 +53,9 @@ export function peligrosDe(M) {
     return libre(x, z, tipo === 'hielo' ? HIELO.radio : GEISER.radio * 0.6);
   };
   for (let t = 0; t < 4500 && lista.length < n * 2; t++) {
-    if (t === 1500 || t === 3000) claro -= 1.5;
+    if (t === 1500 || t === 3000) { claro -= 1.5; centro *= 1.5; }
     const x = 14 + rnd() * (M.ancho - 28), z = 14 + rnd() * (M.alto - 28), x2 = M.ancho - x, z2 = M.alto - z;
+    if (tipo === 'ent') { if (valida(x, z)) { lista.push({ x, z }); break; } continue; }
     if (Math.hypot(x - x2, z - z2) < sep) continue;
     if (!valida(x, z)) continue;
     lista.push({ x, z });

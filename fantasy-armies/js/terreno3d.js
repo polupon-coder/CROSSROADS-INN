@@ -822,10 +822,14 @@ if (uCuadricula > 0.0) {
     if (M.puentesPropios && M.puentes?.length) { const conEstilo = M.puentes.some(p => p.estilo); nuevo.add(conEstilo ? puentesPropios(M) : puentesDePiedra(M)); }
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const grande = (mod, t) => M.copasGrandes && /^arbol/.test(t) ? copaGrande(mod) : mod;
+    // plantas del mismo verde que las copas: se toma el color del árbol más abundante del mapa
+    let copaRef = null;
+    if (M.plantasComoCopas) { const t = [...porTipo].filter(([k]) => /^arbol/.test(k)).sort((a, b) => b[1].length - a[1].length)[0]?.[0];
+      if (t) { const mod = await modeloObjeto(t); copaRef = (mod.partes.find(p => p.mat.userData.copaLisa) || mod.partes.find(p => p.mat.map) || mod.partes[0]).mat; } }
     await Promise.all([...porTipo].map(async ([t, lista]) => {
       const mod = grande(await modeloObjeto(t), t);
       for (const p of mod.partes) {
-        const matT = matPorTono(this.mapa, t, p.mat);
+        const matT = copaRef && /^planta/.test(t) ? matPlantaCopa(matPorTono(this.mapa, t, p.mat), copaRef) : matPorTono(this.mapa, t, p.mat);
         const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
@@ -1050,6 +1054,29 @@ function matCopa(mat, alto = 9) { // copas con matices: cada árbol con su verde
     diffuseColor.rgb = mix(c, c * arbol * faceta * mancha * vol, verde); }`);
   };
   m.customProgramCacheKey = () => 'copa' + alto + clave; k[alto] = m; return m;
+}
+// Planta teñida como las copas de los árboles: el mismo verde liso y los mismos matices por faceta
+const PLANTAS_COPA = new Map();
+function verdeHojas(mat) { // color medio de las hojas de una textura (solo los píxeles verdes)
+  const img = mat.map && mat.map.image, col = new THREE.Color(0.2, 0.32, 0.1);
+  if (!img || typeof document === 'undefined') return col;
+  try { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.drawImage(img, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 1] > Math.max(d[i], d[i + 2]) * 1.05) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    if (n) col.setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace);
+  } catch (e) { /* imagen no legible: verde por defecto */ }
+  return col;
+}
+function matPlantaCopa(mat, ref) {
+  const kk = mat.uuid + ref.uuid; let m = PLANTAS_COPA.get(kk); if (m) return m;
+  const c = mat.clone(), lisa = !!ref.userData.copaLisa; c.color.copy(ref.color); c.userData = { ...mat.userData, copaLisa: true };
+  if (!lisa) c.color.multiply(verdeHojas(ref)).multiplyScalar(1.35); // copa con textura: el verde medio de sus hojas (las copas reciben más luz)
+  const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  c.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)) / max(0.001, dot(diffuse, vec3(0.3, 0.59, 0.11)));
+    diffuseColor.rgb = ${lisa ? 'vec3(0.118, 0.226, 0.026) * ' : ''}diffuse * (0.92 + 0.16 * smoothstep(0.03, 0.25, l)); }`); };
+  c.customProgramCacheKey = () => clave + '|plantaCopa' + lisa; c.needsUpdate = true;
+  m = matCopa(c, 1.1); PLANTAS_COPA.set(kk, m); return m; // altura corta: la mata entera se ve como la parte alta (iluminada) de una copa
 }
 const SUAVES = new Map();
 function matSuave(mat, k) { // menos contraste: el color final se acerca a un verde medio
