@@ -217,15 +217,31 @@ const RUINAS = {
     for (let k = 0; k < 4; k++) c.caja(1.0, 0.12, 0.3, 2.4 + k * 0.15, 0.1, -0.3 + k * 0.7, c.R.tronco, { ry: 0.3 + (c.r() - 0.5) * 0.6 }); // peldaños de la escalera
     c.piel(-2.4, 0.15, -1.0, 2.0, 1.8, 0.7); c.craneo(2.0, 0.28, 1.5, 0.3);
     c.escombro(2.8, 2.8, 8); return c.fin(); },
-  ruina_orca_03: () => { const c = new Ruina(43, 'orca'); // tótem de madera partido: el tocón con una cara tallada y el resto en el suelo
-    c.tocon(0, 0, 1.9, 0.55, 0, 0);
-    c.cara(0, 1.3, 0, 0, 0, c.R.tronco);
-    c.palo(0.6, 0.55, 0.3, 4.0, 0.55, 1.6, 0.5, c.R.tronco); // el fuste caído
-    c.cara(2.6, 0.75, 1.1, -0.37, 1.5, c.R.gris); c.cara(4.3, 0.62, 2.0, -0.2, 1.75, c.R.pielO); // caras talladas, de lado
-    for (const s of [-1, 1]) c.prisma(5, 0.02, 0.25, 2.0, 5.0 + s * 0.4, 0.3, 1.0 + s * 0.9, c.R.hueso, { rz: 1.4, ry: s * 0.8, tor: 0.05 }); // los cuernos de lo alto
-    c.craneo(4.9, 0.42, 1.2, 0.5);
-    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + 0.3; if (k === 1) continue; c.estaca(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0.9 + c.r() * 0.8, (c.r() - 0.5) * 0.4, c.R.hueso); }
-    c.escombro(1.6, 1.6, 5); return c.fin(); },
+  ruina_orca_03: () => { const c = new Ruina(43, 'orca'); // empalizada rota del campamento: troncos afilados en arco, una brecha con los troncos caídos hacia fuera y travesaños colgando
+    const R = c.R, P = (u) => { const a = -1.1 + u * 2.2; return [Math.sin(a) * 4.2, -Math.cos(a) * 4.2 + 3.2, a]; }; // arco de la empalizada
+    const N = 15;
+    for (let k = 0; k < N; k++) { const u = k / (N - 1), [x, z, a] = P(u), q = c.r();
+      if (k >= 6 && k <= 8) { // la brecha: troncos tumbados hacia fuera, en abanico
+        const L = 2.6 + c.r() * 0.9, da = a + (k - 7) * 0.35 + (c.r() - 0.5) * 0.2;
+        c.palo(x, 0.22, z, x + Math.sin(da) * L, 0.25, z - Math.cos(da) * L, 0.2, k === 7 ? R.carbon : R.tronco);
+        c.tocon(x, z, 0.35 + c.r() * 0.3, 0.21, 0, 0); continue; }
+      const h = q < 0.3 ? 0.6 + c.r() * 0.9 : 2.4 + c.r() * 1.2, rz = (c.r() - 0.5) * 0.12, rx = (k < 6 ? 0.05 : 0) + (c.r() - 0.5) * 0.12;
+      if (q < 0.3) c.tocon(x, z, h, 0.22, rz, rx); // quemados y partidos
+      else { c.prisma(6, 0.2, 0.25, h, x, h / 2 - 0.1, z, R.tronco, { rz, rx, tor: 0.06, varia: 0.15 }); c.prisma(6, 0.02, 0.2, 0.65, x - Math.sin(rz) * h, h + 0.22, z + Math.sin(rx) * h, k % 3 ? R.gris : R.carbon, { rz, rx }); }
+    }
+    // travesaños: enteros a un lado, partidos y colgando junto a la brecha
+    for (const y of [0.9, 1.9]) { const [x0, z0] = P(0.02), [x1, z1] = P(0.36); c.palo(x0, y, z0 + 0.25, x1, y + 0.05, z1 + 0.25, 0.08, R.gris); }
+    { const [x0, z0] = P(0.64), [x1, z1] = P(0.98); c.palo(x0, 1.9, z0 + 0.25, x1, 1.95, z1 + 0.25, 0.08, R.gris); }
+    { const [x, z] = P(0.38); c.palo(x, 1.9, z + 0.25, x + 0.9, 0.15, z + 0.9, 0.08, R.gris); }
+    { const [x, z] = P(0.62); c.palo(x, 0.9, z + 0.25, x - 1.1, 0.12, z + 0.4, 0.08, R.carbon); }
+    // trofeos: calavera en un poste, escudo de cuero caído y un jirón rojo
+    { const [x, z] = P(0.86); c.estaca(x + 0.1, z + 0.55, 2.2, 0.05, R.tronco); c.craneo(x - 0.01, 2.5, z + 0.55, 0.26); }
+    c.prisma(8, 0.55, 0.55, 0.1, 1.6, 0.1, -2.1, R.piel, { rx: 0.1, tor: 0.08 }); c.bola(0.13, 1.6, 0.17, -2.1, R.gris);
+    { const [x, z] = P(0.25); c.caja(0.04, 0.7, 0.6, x + 0.2, 2.1, z + 0.3, R.rojo, { ry: 0.6, rx: 0.2, tor: 0.15 }); }
+    c.ceniza(0.3, 0.9, 1.0); c.ceniza(-1.3, -2.4, 0.5);
+    for (let k = 0; k < 5; k++) { const x = (c.r() - 0.5) * 3, z = -0.6 - c.r() * 2; c.palo(x, 0.1, z, x + (c.r() - 0.5) * 1.6, 0.12, z + (c.r() - 0.5) * 1.2, 0.07, c.r() < 0.5 ? R.carbon : R.tronco); } // astillas
+    c.craneo(-0.8, 0.2, -2.6, 0.24);
+    return c.fin(); },
   // ---------- bestiales: restos de sus tiendas de cuero, tótems de cráneos y hogueras ----------
   ruina_bestial: () => { const c = new Ruina(47, 'bestial'); // tienda caída: piedras del borde, palos ladeados, cuero rasgado y la piel del techo por el suelo
     for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28; if (c.r() < 0.2) continue; c.bola(0.3 + c.r() * 0.12, Math.cos(a) * 2.6, 0.15, Math.sin(a) * 2.6, c.r() < 0.4 ? c.R.po : c.R.p, { sy: 0.65 }); }
