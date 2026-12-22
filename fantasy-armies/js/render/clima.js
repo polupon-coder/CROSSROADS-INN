@@ -12,6 +12,8 @@ export const HORAS = {
   noche:     { sol: [0x9fb6ff, 1.25, 0.6], hemi: [0x6f86c4, 0x262838, 0.95], exp: 1.08, fondo: 0x070a14 },
 };
 export { elegirClima };
+// 1 con lluvia: las tropas se ven algo más oscuras y desaturadas (ver contrasteTropa en escena.js)
+export const LLUVIA_TROPAS = { value: 0 };
 
 // textura de copo / ascua: un pequeño triángulo facetado
 let TEX = null;
@@ -28,6 +30,7 @@ export class Clima {
     this.E = escena; const M = escena.mapa;
     const { hora, tiempo } = this.elegido = elegirClima(M, semilla);
     this.hora = hora; this.tiempo = tiempo;
+    LLUVIA_TROPAS.value = tiempo === 'lluvia' ? 1 : 0;
     this.luz(hora, tiempo);
     escena.clima = this;
     escena.envK = { noche: 0.7, atardecer: 0.95, manana: 1, dia: 1 }[hora] * (tiempo === 'despejado' ? 1 : 0.95); // reflejo del cielo en las tropas

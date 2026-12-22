@@ -9,6 +9,7 @@ import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 import { listoLOD, geometriaLigera } from './lod.js';
 import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
+import { LLUVIA_TROPAS } from './clima.js';
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -205,6 +206,7 @@ export class Escena {
       });
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
+      if (RETOQUE[g.clave]) retocarModelo(mod.partes, RETOQUE[g.clave], g.clave);
       for (const p of mod.partes) contrasteTropa(p.mat);
       const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
@@ -941,6 +943,70 @@ function alturaCadera(partes) {
   }
   return n ? s / n - y0 : 0;
 }
+// Retoques de modelos concretos. ao: cuánto oscurecen los huecos (oclusión calculada sobre la propia malla:
+// axilas, entre las piernas, bajo las piezas de armadura), para los modelos cuya textura no trae sombras pintadas.
+// piel: tinte de la piel verdosa; curva: contraste del color base; matiz: manchas de tono en las hojas.
+const RETOQUE = {
+  orcos_golem: { ao: 0.85, curva: 1.4, piel: [0.66, 0.84, 0.52] },
+  silvanos_golem: { ao: 0.6, matiz: 1 },
+};
+// Oclusión ambiental por vértice: la malla se vuelca a una rejilla de vóxeles y desde cada vértice se lanzan
+// rayos cortos por la semiesfera de su normal; se guarda lo tapado (0 = al aire, 1 = en un hueco).
+function oclusionMalla(geo, n = 48) {
+  const P = geo.attributes.position, N = geo.attributes.normal, idx = geo.index ? geo.index.array : null;
+  geo.computeBoundingBox(); const bb = geo.boundingBox, tam = bb.getSize(new THREE.Vector3()), vox = Math.max(tam.x, tam.y, tam.z) / n;
+  const nx = Math.ceil(tam.x / vox) + 2, ny = Math.ceil(tam.y / vox) + 2, nz = Math.ceil(tam.z / vox) + 2, G = new Uint8Array(nx * ny * nz);
+  const celda = (x, y, z) => { const i = Math.floor((x - bb.min.x) / vox) + 1, j = Math.floor((y - bb.min.y) / vox) + 1, k = Math.floor((z - bb.min.z) / vox) + 1; return i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? -1 : (k * ny + j) * nx + i; };
+  const m = idx ? idx.length : P.count, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  for (let t = 0; t < m; t += 3) {
+    const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    A.fromBufferAttribute(P, a); B.fromBufferAttribute(P, b); C.fromBufferAttribute(P, c);
+    const s = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), B.distanceTo(C), C.distanceTo(A)) / vox * 1.5));
+    for (let u = 0; u <= s; u++) for (let v = 0; v <= s - u; v++) { const w = 1 - (u + v) / s, x = A.x * w + (B.x * u + C.x * v) / s, y = A.y * w + (B.y * u + C.y * v) / s, z = A.z * w + (B.z * u + C.z * v) / s, q = celda(x, y, z); if (q >= 0) G[q] = 1; }
+  }
+  const D = []; for (let k = 0; k < 26; k++) { const y = 1 - (k + 0.5) / 26 * 2, r = Math.sqrt(1 - y * y), f = k * 2.39996; D.push(new THREE.Vector3(Math.cos(f) * r, y, Math.sin(f) * r)); }
+  const ao = new Float32Array(P.count), p = new THREE.Vector3(), nr = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i); nr.fromBufferAttribute(N, i).normalize(); let tap = 0, tot = 0;
+    for (const d of D) { const cs = d.dot(nr); if (cs < 0.15) continue; tot += cs;
+      for (let st = 2; st <= 11; st++) { const L = st * vox; const q = celda(p.x + nr.x * vox * 1.2 + d.x * L, p.y + nr.y * vox * 1.2 + d.y * L, p.z + nr.z * vox * 1.2 + d.z * L); if (q >= 0 && G[q]) { tap += cs * (1 - (st - 2) / 12); break; } } }
+    ao[i] = tot ? Math.min(1, tap / tot) : 0;
+  }
+  return new THREE.BufferAttribute(ao, 1);
+}
+function retocarModelo(partes, R, clave) {
+  for (const p of partes) {
+    if (p.mat.userData.retoque) continue; p.mat.userData.retoque = true;
+    if (R.ao && !p.geo.attributes.aOsc) p.geo.setAttribute('aOsc', oclusionMalla(p.geo));
+    const mat = p.mat, prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+    mat.onBeforeCompile = (sh, r) => {
+      if (prev) prev.call(mat, sh, r);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aOsc; varying float vOsc; varying vec3 vPosR;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOsc = aOsc; vPosR = position;');
+      let f = '';
+      if (R.curva) f += `diffuseColor.rgb = pow(diffuseColor.rgb, vec3(${R.curva.toFixed(2)})) * ${(1 + (R.curva - 1) * 0.55).toFixed(3)};\n`;
+      if (R.piel) f += `{ vec3 c = diffuseColor.rgb; float piel = smoothstep(0.06, 0.18, c.g - c.b) * (1.0 - smoothstep(0.08, 0.22, c.r - c.g * 1.15)); diffuseColor.rgb = mix(c, c * vec3(${R.piel.map(v => v.toFixed(2)).join(', ')}), piel); }\n`;
+      if (R.matiz) f += `{ vec3 c = diffuseColor.rgb; float hoja = smoothstep(0.12, 0.26, c.g - c.b); // hojas: amarillo dorado en la textura (la corteza es parda, con poco verde)
+  vec3 q1 = floor(vPosR * 2.6 + vec3(0.0, vPosR.x * 1.3, 0.0)), q2 = floor(vPosR * 0.9);
+  float h1 = fract(sin(dot(q1, vec3(12.9898, 78.233, 37.719))) * 43758.5453), h2 = fract(sin(dot(q2, vec3(41.3, 17.9, 63.1))) * 24634.6345);
+  vec3 t = mix(vec3(0.5, 0.68, 0.38), vec3(1.0, 0.98, 0.74), h1);                    // verde hondo ↔ hoja al sol
+  t = mix(t, t * vec3(1.05, 0.72, 0.5), step(0.68, h2));                         // corros que amarillean y se tuestan
+  t = mix(t, t * vec3(0.66, 0.86, 0.74), step(h2, 0.3));                         // corros más fríos, de musgo
+  vec3 nF = normalize(cross(dFdx(vPosR), dFdy(vPosR)));                                // cada faceta, su tono
+  float h3 = fract(sin(dot(floor(nF * 5.0 + vPosR * 1.4), vec3(27.1, 61.7, 13.3))) * 31718.927);
+  t *= 0.7 + 0.45 * h3; t *= mix(0.86, 1.0, smoothstep(0.0, 1.0, vPosR.y / 4.0));          // algo más oscuras abajo
+  float lum = dot(c, vec3(0.3, 0.59, 0.11));
+  vec3 verde = lum * mix(vec3(0.6, 1.12, 0.3), vec3(0.82, 1.05, 0.26), h1 * h1);              // el dorado de las hojas pasa a verde (algunas aún amarillean)
+  diffuseColor.rgb = mix(c, verde * t, hoja * ${(+R.matiz).toFixed(2)}); }\n`;
+      if (R.ao) f += `diffuseColor.rgb *= 1.0 - ${R.ao.toFixed(2)} * smoothstep(0.04, 0.5, vOsc);\n`;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOsc; varying vec3 vPosR;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + f);
+    };
+    mat.customProgramCacheKey = () => 'ret' + clave + '|' + k0;
+    mat.needsUpdate = true;
+  }
+}
+
 // tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
 function contrasteTropa(mat) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
@@ -952,7 +1018,11 @@ function contrasteTropa(mat) {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
-      .replace('#include <opaque_fragment>', 'outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;\n#include <opaque_fragment>');
+      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;')
+      .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
+outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
+#include <opaque_fragment>`);
+    sh.uniforms.uLluviaT = LLUVIA_TROPAS;
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;
