@@ -335,7 +335,7 @@ export class Mapa {
       ...(this.contraste != null ? { contraste: this.contraste } : {}),
       ...(this.contrasteArboles ? { contrasteArboles: this.contrasteArboles } : {}),
       ...(this.copasGrandes ? { copasGrandes: true } : {}),
-      ...(this.plantasComoCopas ? { plantasComoCopas: true } : {}),
+      ...(this.plantasComoCopas ? { plantasComoCopas: true } : {}), ...(this.plantasSecas ? { plantasSecas: true } : {}),
       ...(this.sinEnt ? { sinEnt: true } : {}),
       ...(this.puentesPropios ? { puentesPropios: true } : {}), ...(this.estiloPuente ? { estiloPuente: this.estiloPuente } : {}),
       ...(this.daninoBorde ? { daninoBorde: this.daninoBorde } : {}),
@@ -364,6 +364,7 @@ export class Mapa {
     m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null; m.densidadExt = d.densidadExt ?? null; m.lavaSutil = d.lavaSutil ?? null; m.danoSutil = d.danoSutil ?? null; m.montanasExt = d.montanasExt ?? null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
+    m.plantasSecas = !!d.plantasSecas; // plantas amarillentas, agostadas (sabana)
     m.plantasComoCopas = !!d.plantasComoCopas; // plantas del mismo verde que las copas
     m.sinEnt = !!d.sinEnt; // bosque sin ent (por ejemplo, porque ya tiene goblins)
     m.copasGrandes = !!d.copasGrandes; // árboles con la copa de facetas grandes (como la del árbol hogar)

@@ -1157,6 +1157,26 @@ function matOtono(mat) { // copas y hojas en ocres, naranjas y rojos (cada árbo
   };
   m.customProgramCacheKey = () => 'otono' + clave; OTONO.set(mat, m); return m;
 }
+const SECAS = new WeakMap();
+function matSeca(mat) { // plantas secas (sabana): las hojas verdes pasan a paja, ocre y verde agostado (cada mata con su tono)
+  let m = SECAS.get(mat); if (m) return m;
+  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSec;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vec3 ipS = instanceMatrix[3].xyz;
+#else
+  vec3 ipS = modelMatrix[3].xyz;
+#endif
+  vSec = fract(sin(dot(ipS.xz, vec2(12.9898, 78.233))) * 43758.5453);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSec;').replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+  { vec3 c = diffuseColor.rgb; float verde = smoothstep(0.0, 0.04, c.g - max(c.r, c.b) * 0.92); float lt = dot(c, vec3(0.3, 0.59, 0.11));
+    vec3 sc = vSec < 0.45 ? mix(vec3(0.86, 0.72, 0.34), vec3(0.78, 0.6, 0.26), vSec / 0.45) : mix(vec3(0.78, 0.6, 0.26), vec3(0.68, 0.64, 0.3), (vSec - 0.45) / 0.55);
+    diffuseColor.rgb = mix(c, sc * (0.3 + lt * 1.5), verde); }`);
+  };
+  m.customProgramCacheKey = () => 'seca' + clave; SECAS.set(mat, m); return m;
+}
 const COPAS = new WeakMap();
 function matCopa(mat, alto = 9) { // copas con matices: cada árbol con su verde, cada faceta con su tono, manchas de luz y la copa más oscura por debajo
   const k = COPAS.get(mat) || {}; COPAS.set(mat, k); let m = k[alto]; if (m) return m;
@@ -1231,6 +1251,7 @@ function matPorTono0(M, t, mat) {
 }
 function matPorTono2(M, t, mat) {
   if (M.tono === 'otono' && /^(arbol|planta)/.test(t)) return matOtono(mat);
+  if (M.plantasSecas && /^planta/.test(t) && !/palmera/.test(t)) return matSeca(mat);
   if (M.tono === 'nieve' && !/^(arbol|planta|casa_arbol)/.test(t)) return matGris(mat, !/^puente/.test(t));
   if (M.tinteRocas && /^roca|^rocas/.test(t)) { const m = mat.clone(); m.color.setRGB(...M.tinteRocas, THREE.SRGBColorSpace); return m; } // tinte propio del mapa
   const r = TINTE_TONO[M.tono]; let m = mat;
