@@ -376,11 +376,13 @@ export class Terreno3D {
       sh.uniforms.uContraste = { value: this.mapa.contraste ?? 1 };
       sh.uniforms.uMatices = { value: this.mapa.matices === true ? 1 : +this.mapa.matices || 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
       sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
+      sh.uniforms.uAbismoOsc = { value: this.mapa.abismoOscuro ?? 0 }; // 0: el fondo de la grieta se ve azulado · 1: se pierde en negro
       sh.uniforms.uAbismo = { value: this.mapa.abismo ?? -1e4 }; // grietas profundas: el fondo se pierde en la oscuridad
       sh.uniforms.uLavaSutil = { value: this.mapa.lavaSutil ?? 0 }; // 0: lava encendida · 1: escoria oscura que apenas brilla
       sh.uniforms.uDanoSutil = { value: this.mapa.danoSutil ?? 0 }; // 0: brasas del terreno dañino encendidas · 1: apenas brillan
       sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
+      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\nif (uAbismoOsc > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.018, 0.016, 0.022), uAbismoOsc * smoothstep(uAbismo + 0.2, uAbismo - 7.0, vWPos.y)); // grietas sin fondo: ni la niebla las aclara');
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vWPos.y < uAbismo + 0.3) reflectedLight.directDiffuse *= mix(0.1, 1.0, smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y)); // dentro de la grieta no da el sol: sin columnas de luz');
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
@@ -395,7 +397,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.3, 0.07, 0.014) 
 flat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform float uLavaSutil; uniform float uDanoSutil; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
+uniform float uViento; uniform float uVolcan; uniform float uLavaSutil; uniform float uDanoSutil; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uAbismoOsc; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada como el agua: tono según la distancia a la orilla (costra oscura → corazón encendido), en escalones
 // suaves y con un matiz propio por triángulo que respira despacio
@@ -532,6 +534,7 @@ if (vWPos.y < uAbismo + 0.3) { // grieta honda: roca continua en estratos (sin c
   vec3 roc = vec3(0.4, 0.43, 0.48) * (0.84 + 0.2 * est);
   diffuseColor.rgb = mix(roc, diffuseColor.rgb, smoothstep(uAbismo - 1.2, uAbismo + 0.3, vWPos.y));
   float k = smoothstep(uAbismo - 16.0, uAbismo + 0.3, vWPos.y); diffuseColor.rgb *= mix(vec3(0.34, 0.42, 0.56), vec3(1.0), k * k);
+  diffuseColor.rgb *= mix(1.0, 0.03, uAbismoOsc * smoothstep(uAbismo + 0.2, uAbismo - 7.0, vWPos.y)); // sin fondo a la vista
 }
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
