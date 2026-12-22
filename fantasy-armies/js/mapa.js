@@ -265,7 +265,7 @@ export class Mapa {
       ancho: this.ancho, alto: this.alto, nivelAgua: this.nivelAgua,
       alturas: Array.from(this.alturas, r1),
       suelo: Array.from(this.suelo).join(''),
-      objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100, ...(o.estilo ? { estilo: o.estilo } : {}), ...(o.a ? { a: o.a } : {}) })),
+      objetos: this.objetos.map(o => ({ t: o.t, x: r1(o.x), z: r1(o.z), r: Math.round((o.r || 0) * 100) / 100, s: Math.round((o.s || 1) * 100) / 100, ...(o.estilo ? { estilo: o.estilo } : {}), ...(o.sy ? { sy: o.sy } : {}), ...(o.a ? { a: o.a } : {}) })),
       zonas: JSON.parse(JSON.stringify(this.zonas)),
       arbol: this.arbol || 'arbol_normal_01',
       pueblo: this.pueblo || [],

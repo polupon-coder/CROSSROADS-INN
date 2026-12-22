@@ -947,7 +947,7 @@ if (uCuadricula > 0.0) {
         lista.forEach((o, k) => {
           const def = OBJETO[o.t];
           let y = this.mapa.altura(o.x, o.z);
-          let ey = 1;
+          let ey = o.sy || 1; // estirado en vertical (picos de roca altos)
           if (def.puente) {
             // puente aplanado: el tablero queda a ras de las orillas, sin escalón al subir
             const pu = (this.mapa.puentes || []).find(b => Math.abs(b.x - o.x) < 0.01 && Math.abs(b.z - o.z) < 0.01);
@@ -959,7 +959,7 @@ if (uCuadricula > 0.0) {
             // en pendiente, se apoya en el punto más bajo bajo su base para que no asome la peana
             const roca = /^roca|^piedra/.test(o.t), rb = Math.min(roca ? 6 : 3, Math.max(mod.tam.x, mod.tam.z) * (roca ? 0.45 : 0.35) * (o.s || 1));
             for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; y = Math.min(y, this.mapa.altura(o.x + Math.cos(a) * rb, o.z + Math.sin(a) * rb)); }
-            y -= (roca ? Math.max(0.35, mod.tam.y * 0.34) : /^arbol|^casa_arbol/.test(o.t) ? Math.max(0.25, mod.tam.y * 0.12) : /^planta/.test(o.t) ? 0.2 : 0.15) * (o.s || 1); // base hundida
+            y -= (roca ? Math.max(0.35, mod.tam.y * 0.34 * ey) : /^arbol|^casa_arbol/.test(o.t) ? Math.max(0.25, mod.tam.y * 0.12) : /^planta/.test(o.t) ? 0.2 : 0.15) * (o.s || 1); // base hundida
           }
           q.setFromAxisAngle(up, o.r || 0); e.set(o.s || 1, (o.s || 1) * ey, o.s || 1);
           m4.compose(new THREE.Vector3(o.x, y, o.z), q, e);
