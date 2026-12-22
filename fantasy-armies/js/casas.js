@@ -249,7 +249,9 @@ PROCEDURALES.casa_ruina = () => {
   for (let k = 0; k <= 6; k++) { const a = Math.PI - k / 6 * Math.PI; c.caja(0.34, 0.44, 0.64, -0.3 + Math.cos(a) * 0.82, 2.35 + Math.sin(a) * 0.45, hd, PIEDRA, { rz: a - Math.PI / 2, tor: 0.05, varia: 0.2 }); }
   for (const [x, z, ry] of [[1.9, hd, 0], [-2.3, hd, 0], [0.6, -hd, 0], [hb, 0, Math.PI / 2]]) c.caja(1.2, 0.26, 0.66, x, 2.2, z, MADERA, { ry });
   // suelo interior de tablones podridos y escombro
-  c.caja(W - 1.2, 0.12, D - 1.2, 0, 0.06, 0, [0.33, 0.25, 0.17], { varia: 0.05 });
+  { const t = 0.85, nx = Math.round((W - 1.2) / t), nz = Math.round((D - 1.2) / t); // losas grises a trozos, con huecos
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (r() < 0.22) continue; const k = 0.78 + r() * 0.34;
+      c.caja((W - 1.2) / nx - 0.1, 0.1, (D - 1.2) / nz - 0.1 - r() * 0.08, -(W - 1.2) / 2 + (i + 0.5) * (W - 1.2) / nx, 0.08, -(D - 1.2) / 2 + (j + 0.5) * (D - 1.2) / nz, [0.47 * k, 0.46 * k, 0.46 * k], { ry: (r() - 0.5) * 0.12, rz: r() < 0.1 ? 0.18 : 0, tor: 0.05, varia: 0.12 }); } }
   for (let k = 0; k < 22; k++) c.caja(0.4 + r() * 0.4, 0.25 + r() * 0.2, 0.4 + r() * 0.4, (r() - 0.5) * (W + 2.4), 0.15, (r() - 0.5) * (D + 2.4), r() < 0.5 ? PIEDRA : PIEDRA_OSC, { ry: r() * 3, tor: 0.15, varia: 0.25 });
   // restos del piso alto: postes y vigas quemadas, unos rotos y otros caídos
   const MQ = [0.2, 0.13, 0.08];

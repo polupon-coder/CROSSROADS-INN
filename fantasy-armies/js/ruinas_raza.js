@@ -77,7 +77,19 @@ class Ruina extends Casa {
     const [bl, bh, bg] = this.R.b;
     for (let k = 0; k < n; k++) this.caja(bl * 0.95, bh * 0.9, bg * 1.1, x + Math.cos(ry) * k * bl, bh * 0.35, z - Math.sin(ry) * k * bl, this.tono(0, 9), { ry: ry + (this.r() - 0.5) * 0.35, rx: (this.r() - 0.5) * 0.3, tor: 0.08, varia: 0.22 });
   }
-  suelo(w, d, c = [0.33, 0.25, 0.17]) { this.caja(w, 0.12, d, 0, 0.04, 0, c, { varia: 0.05 }); }
+  losas(w, d, gris = [0.46, 0.46, 0.48]) { // suelo de losas de piedra a trozos: rotas, alguna levantada y huecos de tierra
+    const t = 0.85, nx = Math.round(w / t), nz = Math.round(d / t);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (this.r() < 0.22) continue; // hueco
+      const x = -w / 2 + (i + 0.5) * w / nx, z = -d / 2 + (j + 0.5) * d / nz, k = 0.78 + this.r() * 0.34, c = this.r() < 0.12 ? mezcla(gris, MUSGO, 0.35) : gris.map(v => v * k);
+      const partes = this.r() < 0.35 ? 2 : 1; // algunas, partidas en dos
+      for (let q = 0; q < partes; q++) {
+        const sx = (w / nx - 0.08) / partes, ox = partes > 1 ? (q - 0.5) * (sx + 0.05) : 0;
+        this.caja(sx - 0.04, 0.1, d / nz - 0.08 - this.r() * 0.08, x + ox, 0.07 + this.r() * 0.03, z, c, { ry: (this.r() - 0.5) * 0.12, rx: (this.r() - 0.5) * 0.08, rz: this.r() < 0.1 ? 0.18 : (this.r() - 0.5) * 0.06, tor: 0.05, varia: 0.12 });
+      }
+    }
+  }
+  suelo(w, d, osc = 1) { this.losas(w, d, mezcla([0.46, 0.46, 0.48], this.R.p, 0.3).map(v => v * osc)); } // gris con algo del tono de la raza
   tejas(x, y, z, filas, ancho, ry, inc, color) { // trozo de tejado colgado o en el suelo
     for (let f = 0; f < filas; f++) for (let u = 0; u < ancho - f * 0.4; u += 0.52) {
       if (this.r() < 0.15) continue; const k = 0.8 + this.r() * 0.3, lx = u - ancho / 2, lz = f * 0.45;
@@ -122,7 +134,7 @@ const RUINAS = {
   ruina_humana_03: () => { const c = new Ruina(9, 'humana'); c.R = { ...c.R, p: [0.38, 0.34, 0.3], po: [0.2, 0.18, 0.16], musgo: 0.02 }; // quemada
     const Q = [0.1, 0.08, 0.07];
     casaRect(c, 5.6, 5.0, 3.0, { n: [[2.8, 1.2, 0, 2.2]], o: [[2.5, 0.8, 1.1, 2.0]], s: [[1.4, 0.8, 1.1, 2.0]] }, { e: 0.6 });
-    c.chimenea(-2.0, -1.3, 0, 4.6); c.suelo(4.6, 4, [0.14, 0.11, 0.09]); c.escombro(3.8, 3.6, 20);
+    c.chimenea(-2.0, -1.3, 0, 4.6); c.suelo(4.6, 4, 0.55); c.escombro(3.8, 3.6, 20);
     for (const [x, z, h, rz] of [[2.5, 2.2, 3.4, 0.15], [2.5, -2.2, 2.6, -0.2], [0, -2.2, 3.8, 0.05]]) c.caja(0.24, h, 0.24, x, h / 2, z, Q, { rz });
     c.viga(0.8, 0.4, 0.4, 3.6, 0.7, 0.15, Q); c.viga(-0.6, 0.3, -1, 2.6, -0.5, 0, Q);
     return c.fin(); },
@@ -132,14 +144,14 @@ const RUINAS = {
     for (const [x, h] of [[-2.2, 4.2], [0, 1.6], [2.2, 3.3]]) c.columna(x, 0, h);
     c.caida(-1.6, -1.2, 0.2, 5); c.caida(0.6, 1.0, -0.4, 3);
     c.caja(2.8, 0.35, 0.6, -1.0, 4.4, 0, c.R.p, { rz: -0.32, tor: 0.05 });
-    c.suelo(5.6, 3.6, [0.6, 0.59, 0.56]); c.escombro(4.2, 3.2, 18); return c.fin(); },
+    c.suelo(5.6, 3.6); c.escombro(4.2, 3.2, 18); return c.fin(); },
   ruina_elfa_02: () => { const c = new Ruina(13, 'elfa'); // torre esbelta rota
     redonda(c, 1.5, 6.5, 2.4, [[1.6, 1.0, 0, 2.4], [5.5, 0.6, 3.2, 4.4]]);
     c.escombro(3.2, 3.2, 20); c.hilera(1.5, 1.2, 0.6, 3); c.tejas(-2.4, 0.2, 1.4, 3, 2.6, 1.1, 0.1, c.R.teja); return c.fin(); },
   ruina_elfa_03: () => { const c = new Ruina(17, 'elfa'); // casa con ventanas apuntadas
     casaRect(c, 5.8, 4.6, 2.6, { n: [[2.9, 1.1, 0, 2.6], [1.1, 0.7, 1.0, 2.2], [4.7, 0.7, 1.0, 2.2]], e: [[2.3, 0.7, 1.0, 2.2]] }, { o: 0.45 });
     c.arco(0, 2.1, 0, 1.1, 2.6, true); c.arco(-1.8, 2.1, 0, 0.7, 2.2, true, 0.7); c.arco(1.8, 2.1, 0, 0.7, 2.2, true);
-    c.columna(-2.6, 2.4, 3.4, 0.22); c.suelo(5, 3.8, [0.6, 0.59, 0.56]); c.escombro(3.8, 3.4, 18); c.tejas(-3.4, 0.2, -1, 3, 3, 1.6, 0.12, c.R.teja); return c.fin(); },
+    c.columna(-2.6, 2.4, 3.4, 0.22); c.suelo(5, 3.8); c.escombro(3.8, 3.4, 18); c.tejas(-3.4, 0.2, -1, 3, 3, 1.6, 0.12, c.R.teja); return c.fin(); },
   ruina_elfa_04: () => { const c = new Ruina(19, 'elfa'); // arco
     for (const x of [-1.25, 1.25]) c.muro(c.recto(x - 0.45, 0, x + 0.45, 0), () => x < 0 ? 3.0 : 2.3, [], { b: [0.45, 0.45, 0.6] });
     c.arco(0, 0, 0, 1.6, 3.0, true, 0.6); c.escombro(2.2, 1.6, 12); return c.fin(); },
@@ -147,7 +159,7 @@ const RUINAS = {
   ruina_enana: () => { const c = new Ruina(23, 'enana');
     casaRect(c, 6.4, 5.4, 2.6, { n: [[3.2, 1.5, 0, 2.4]], e: [[2.7, 0.7, 1.2, 1.9]] }, { s: 0.5 });
     c.caja(2.6, 0.6, 1.1, 0, 2.7, 2.25, c.R.po, { rz: 0.06, tor: 0.04 }); c.caja(0.9, 0.4, 0.08, 0, 2.7, 2.84, c.R.oro, { varia: 0.1 }); // dintel con runa
-    c.suelo(5.2, 4.2, [0.3, 0.3, 0.31]); c.escombro(4.4, 3.8, 18); c.hilera(-4.6, -2.2, 0.2, 4); return c.fin(); },
+    c.losas(5.2, 4.2); c.escombro(4.4, 3.8, 18); c.hilera(-4.6, -2.2, 0.2, 4); return c.fin(); },
   ruina_enana_02: () => { const c = new Ruina(29, 'enana'); // torre cuadrada con contrafuertes
     casaRect(c, 3.8, 3.8, 5.2, { n: [[1.9, 1.1, 0, 2.2]] }, { o: 0.45, s: 0.7 });
     for (const [x, z, h] of [[-2.3, 2.3, 2.6], [2.3, 2.3, 1.6], [2.3, -2.3, 2.2], [-2.3, -2.3, 1.1]]) c.muro(c.recto(x - 0.5, z, x + 0.5, z), () => h, [], { b: [1.0, 0.62, 1.0] });
@@ -155,7 +167,7 @@ const RUINAS = {
   ruina_enana_03: () => { const c = new Ruina(31, 'enana'); // forja
     casaRect(c, 7.2, 5.6, 2.0, { n: [[3.6, 2.4, 0, 2.6]] }, { e: 0.4 });
     c.chimenea(-2.4, -1.8, 0, 5.4); c.caja(1.0, 0.25, 0.5, 0.8, 0.72, 0, [0.16, 0.16, 0.18], { tor: 0.02 }); c.caja(0.5, 0.6, 0.4, 0.8, 0.3, 0, c.R.po); // yunque
-    c.suelo(6, 4.4, [0.12, 0.1, 0.1]); c.escombro(4.6, 3.8, 20); return c.fin(); },
+    c.losas(6, 4.4, [0.4, 0.4, 0.42]); c.escombro(4.6, 3.8, 20); return c.fin(); },
   // ---------- orcos ----------
   ruina_orca: () => { const c = new Ruina(37, 'orca'); // choza redonda con estacas
     redonda(c, 2.3, 1.9, 0.8, [[0, 1.2, 0, 2]]);
@@ -190,7 +202,7 @@ const RUINAS = {
   ruina_gnoma: () => { const c = new Ruina(61, 'gnoma'); // casa redonda de ladrillo con su ojo de buey
     redonda(c, 2.2, 2.6, 4.0, [[2.0, 1.0, 0, 2], [8.0, 0.8, 1.2, 2.0]]);
     const a = 8 / 2.2; c.aro(0.45, 0.08, Math.cos(a) * 2.32, 1.6, Math.sin(a) * 2.32, c.R.laton, { ry: -a + Math.PI / 2 });
-    c.tejas(-1.6, 0.25, -2.6, 3, 2.6, 0.6, 0.2, c.R.cobre); c.suelo(3.4, 3.4, [0.36, 0.28, 0.2]); c.escombro(3.2, 3.2, 20); return c.fin(); },
+    c.tejas(-1.6, 0.25, -2.6, 3, 2.6, 0.6, 0.2, c.R.cobre); c.suelo(3.4, 3.4); c.escombro(3.2, 3.2, 20); return c.fin(); },
   ruina_gnoma_02: () => { const c = new Ruina(67, 'gnoma'); // torre de ladrillo con un engranaje caído
     redonda(c, 1.6, 5.2, 1.0, [[3.4, 0.9, 0, 2]]);
     c.aro(0.7, 0.12, 2.3, 0.15, 1.4, c.R.laton, { rx: Math.PI / 2, n: 12 });
