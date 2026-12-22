@@ -2,6 +2,7 @@
 // con la corona rota a distinta altura, huecos de puertas y ventanas, vigas caídas, escombro al pie y algo
 // de musgo. Cada raza tiene su planta (rectangular, redonda, torre, arco, círculo de piedras), su piedra y sus
 // restos propios (tejas, columnas, runas, estacas, pieles, engranajes, raíces).
+import * as THREE from 'three';
 import { PROCEDURALES } from './activos.js';
 import { Casa } from './casas.js';
 
@@ -15,8 +16,8 @@ const RAZA = {
   humana: { p: [0.5, 0.45, 0.39], po: [0.36, 0.33, 0.29], m: [0.22, 0.14, 0.09], b: [0.7, 0.5, 0.6], musgo: 0.08, teja: [0.56, 0.24, 0.15] },
   elfa: { p: [0.74, 0.72, 0.68], po: [0.58, 0.57, 0.6], m: [0.36, 0.28, 0.2], b: [0.8, 0.42, 0.5], musgo: 0.22, teja: [0.5, 0.38, 0.62] },
   enana: { p: [0.42, 0.42, 0.44], po: [0.29, 0.29, 0.31], m: [0.24, 0.16, 0.1], b: [1.0, 0.62, 0.85], musgo: 0.05, oro: [0.72, 0.55, 0.22] },
-  orca: { p: [0.42, 0.31, 0.25], po: [0.29, 0.2, 0.16], m: [0.2, 0.13, 0.08], b: [0.8, 0.55, 0.7], musgo: 0.03, rojo: [0.5, 0.12, 0.08], hueso: [0.8, 0.75, 0.62] },
-  bestial: { p: [0.56, 0.51, 0.42], po: [0.4, 0.36, 0.3], m: [0.32, 0.22, 0.13], b: [0.75, 0.48, 0.65], musgo: 0.06, piel: [0.5, 0.35, 0.21], hueso: [0.84, 0.79, 0.66] },
+  orca: { p: [0.26, 0.18, 0.12], po: [0.19, 0.13, 0.09], m: [0.13, 0.1, 0.08], b: [0.75, 0.45, 0.6], musgo: 0, rojo: [0.55, 0.12, 0.08], hueso: [0.86, 0.8, 0.66], tronco: [0.3, 0.22, 0.15], piel: [0.27, 0.17, 0.09], pielO: [0.19, 0.11, 0.06], gris: [0.34, 0.28, 0.22], carbon: [0.09, 0.075, 0.065] },
+  bestial: { p: [0.44, 0.39, 0.32], po: [0.33, 0.29, 0.24], m: [0.3, 0.22, 0.15], b: [0.75, 0.48, 0.65], musgo: 0.06, piel: [0.45, 0.33, 0.2], pelo: [0.27, 0.21, 0.16], ocre: [0.7, 0.42, 0.18], rojo: [0.55, 0.12, 0.08], hueso: [0.86, 0.8, 0.66], carbon: [0.09, 0.075, 0.065] },
   gnoma: { p: [0.6, 0.33, 0.22], po: [0.45, 0.24, 0.17], m: [0.3, 0.2, 0.12], b: [0.46, 0.26, 0.5], musgo: 0.05, laton: [0.72, 0.56, 0.26], cobre: [0.3, 0.5, 0.42] },
   silvana: { p: [0.46, 0.48, 0.4], po: [0.33, 0.36, 0.3], m: [0.3, 0.22, 0.14], b: [0.85, 0.55, 0.7], musgo: 0.4, seta: [0.62, 0.16, 0.12], blanco: [0.86, 0.82, 0.72] },
 };
@@ -100,6 +101,25 @@ class Ruina extends Casa {
     this.prisma(6, 0.15, 0.18, alto, x + Math.sin(-rz) * alto / 2, alto / 2, z, color, { rz, tor: 0.04 });
     this.prisma(6, 0, 0.15, 0.5, x + Math.sin(-rz) * (alto + 0.25), alto + 0.25 * Math.cos(rz), z, color, { rz });
   }
+  palo(x0, y0, z0, x1, y1, z1, rad, color) { // tronco o palo de un punto a otro
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, L = Math.hypot(dx, dy, dz);
+    this.prisma(6, rad * 0.85, rad, L, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, color, { rx: Math.acos(Math.max(-1, Math.min(1, dy / L))), ry: Math.atan2(dx, dz), tor: 0.04 });
+  }
+  tocon(x, z, alto, rad, rz = 0, rx = 0) { // tronco partido y quemado por arriba: astillas negras
+    const R = this.R; this.prisma(6, rad * 0.95, rad, alto, x, alto / 2 - 0.1, z, R.tronco || R.m, { rz, rx, tor: 0.04 });
+    for (let k = 0; k < 3; k++) { const a = k * 2.1 + this.r(); this.prisma(4, 0, rad * 0.45, 0.25 + this.r() * 0.4, x + Math.cos(a) * rad * 0.45 + Math.sin(-rz) * alto, alto - 0.05, z + Math.sin(a) * rad * 0.45 + Math.sin(rx) * alto, R.carbon, { rz, rx }); }
+  }
+  piel(x, y, z, w, d, ry, color = this.R.piel, alto = 0.06) { this.caja(w, alto, d, x, y, z, color, { ry, rx: (this.r() - 0.5) * 0.12, tor: 0.22, varia: 0.2 }); } // piel o cuero arrugado en el suelo
+  ceniza(x, z, rad) { this.prisma(9, rad * 0.9, rad, 0.06, x, 0.03, z, this.R.carbon, { tor: 0.15, varia: 0.3 }); }
+  craneo(x, y, z, t, cuernos = false) { const H = this.R.hueso; this.bola(t, x, y, z, H, { sx: 0.9, sz: 1.15 }); this.caja(t * 0.9, t * 0.5, t * 0.8, x, y - t * 0.45, z + t * 0.55, H);
+    for (const l of [-1, 1]) this.caja(t * 0.25, t * 0.22, 0.05, x + l * t * 0.38, y + t * 0.05, z + t * 1.05, [0.06, 0.05, 0.05], { varia: 0 });
+    if (cuernos) for (const l of [-1, 1]) this.prisma(6, 0.03, t * 0.3, t * 2.2, x + l * t * 1.3, y + t * 0.9, z, H, { rz: -l * 0.9 }); }
+  cara(x, y, z, rz, ry, color) { // bloque tallado del tótem orco: ceño rojo, boca negra y colmillos
+    const o = { rz, ry, tor: 0.1 }, en = (lx, ly, lz) => { const v = new THREE.Vector3(lx, ly, lz).applyEuler(new THREE.Euler(0, ry, rz, 'YXZ')); return [x + v.x, y + v.y, z + v.z]; };
+    this.caja(1.4, 1.2, 1.3, x, y, z, color, o);
+    this.caja(0.9, 0.2, 0.1, ...en(0, 0.25, 0.67), this.R.rojo, { ...o, varia: 0, tor: 0 }); this.caja(0.8, 0.25, 0.1, ...en(0, -0.35, 0.67), [0.06, 0.05, 0.05], { ...o, varia: 0, tor: 0 });
+    for (const l of [-1, 1]) this.prisma(4, 0.01, 0.1, 0.45, ...en(l * 0.3, -0.2, 0.7), this.R.hueso, { ...o, rx: 0.3, tor: 0 });
+  }
   fin() { for (let i = 0; i < this.pos.length; i++) this.pos[i] *= K; const p = this.partes(); for (const q of p) q.mat.side = 2; return p; }
 }
 
@@ -168,36 +188,71 @@ const RUINAS = {
     casaRect(c, 7.2, 5.6, 2.0, { n: [[3.6, 2.4, 0, 2.6]] }, { e: 0.4 });
     c.chimenea(-2.4, -1.8, 0, 5.4); c.caja(1.0, 0.25, 0.5, 0.8, 0.72, 0, [0.16, 0.16, 0.18], { tor: 0.02 }); c.caja(0.5, 0.6, 0.4, 0.8, 0.3, 0, c.R.po); // yunque
     c.losas(6, 4.4, [0.4, 0.4, 0.42]); c.escombro(4.6, 3.8, 20); return c.fin(); },
-  // ---------- orcos ----------
-  ruina_orca: () => { const c = new Ruina(37, 'orca'); // choza redonda con estacas
-    redonda(c, 2.3, 1.9, 0.8, [[0, 1.2, 0, 2]]);
-    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28 + 0.3; if (c.r() < 0.25) continue; c.estaca(Math.cos(a) * 3.1, Math.sin(a) * 3.1, 1.4 + c.r() * 1.8, (c.r() - 0.5) * 0.4); }
-    c.viga(0.4, 0.4, 0.3, 3.6, 0.5, 0.15); c.bola(0.3, -1.0, 2.2, -1.9, c.R.hueso, { sy: 1.2 });
-    c.escombro(3.6, 3.6, 16); return c.fin(); },
-  ruina_orca_02: () => { const c = new Ruina(41, 'orca'); // atalaya
-    casaRect(c, 3.4, 3.4, 2.6, {}, { n: 0.5 });
-    for (const [x, z, rz] of [[-1.6, -1.6, 0.12], [1.6, -1.6, -0.08], [1.6, 1.6, 0.25]]) c.caja(0.3, 5.2, 0.3, x, 2.6, z, c.R.m, { rz, tor: 0.05 });
-    c.viga(0, 4.6, -1.6, 3.6, 0, 0.1); c.viga(0.4, 0.4, 2.6, 3.4, 0.3, 0.1); c.caja(0.05, 1.0, 1.2, 1.78, 3.5, 0.2, c.R.rojo, { rx: 0.2 }); // jirón de estandarte
-    c.escombro(3.2, 3.2, 20); return c.fin(); },
-  ruina_orca_03: () => { const c = new Ruina(43, 'orca'); // tótem de piedra roto
-    c.muro(c.curvo(0, 0, 0.55, 0, 6.283), u => 2.6 + Math.sin(u * 3) * 0.6, [], { b: [0.7, 0.55, 0.5] });
-    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; c.estaca(Math.cos(a) * 1.6, Math.sin(a) * 1.6, 1.2 + c.r(), (c.r() - 0.5) * 0.4, c.R.hueso); }
-    c.hilera(0.8, 0.4, -0.5, 3); c.escombro(1.8, 1.8, 8); return c.fin(); },
-  // ---------- bestiales ----------
-  ruina_bestial: () => { const c = new Ruina(47, 'bestial'); // círculo de piedra seca con los palos de la tienda
-    redonda(c, 2.3, 1.3, 2.0);
-    for (const [a, inc] of [[0.4, 0.6], [2.2, 0.75], [4.1, 0.5]]) { const L = 4.2; c.viga(Math.cos(a) * 1.0, Math.sin(inc) * L / 2, Math.sin(a) * 1.0, L, -a, inc, c.R.m, 0.16); }
-    c.caja(2.0, 0.06, 1.6, 0.6, 0.15, -0.8, c.R.piel, { ry: 0.5, rx: 0.1, tor: 0.2 }); c.escombro(3.2, 3.2, 14); return c.fin(); },
-  ruina_bestial_02: () => { const c = new Ruina(53, 'bestial'); // menhir con cuernos
-    c.muro(c.recto(-0.5, 0, 0.5, 0), () => 3.6, [], { b: [0.5, 0.7, 0.7] });
-    for (const s of [-1, 1]) c.prisma(5, 0, 0.16, 1.3, s * 0.62, 3.75, 0, c.R.hueso, { rz: -s * 0.55 });
-    for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28; c.caja(0.5, 0.4, 0.5, Math.cos(a) * 1.4, 0.15, Math.sin(a) * 1.4, c.tono(0, 9), { ry: a, tor: 0.1 }); }
-    c.escombro(1.6, 1.6, 6); return c.fin(); },
-  ruina_bestial_03: () => { const c = new Ruina(59, 'bestial'); // campamento: corrales de piedra y hoguera
-    for (const [x, z, rd] of [[-1.6, 0.6, 1.4], [1.8, -0.8, 1.2]]) c.muro(c.curvo(x, z, rd, 0.3, 5.6), u => 0.9 + Math.sin(u * 2) * 0.3);
-    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; c.caja(0.35, 0.3, 0.35, 0.3 + Math.cos(a) * 0.6, 0.1, 2.2 + Math.sin(a) * 0.6, c.R.po, { ry: a }); }
-    c.viga(0.3, 0.2, 2.2, 1.2, 0.4, 0, [0.12, 0.1, 0.08], 0.14); c.caja(1.6, 0.05, 1.2, -1.6, 0.95, 0.6, c.R.piel, { rx: 0.3, tor: 0.2 });
-    c.estaca(3.0, 1.6, 1.8, 0.3, c.R.hueso); c.escombro(3.4, 3.0, 10); return c.fin(); },
+  // ---------- orcos: restos de sus chozas de barro y troncos, atalayas de troncos y tótems de madera ----------
+  ruina_orca: () => { const c = new Ruina(37, 'orca'); // choza quemada: murete de barro, empalizada a medio quemar y el techo de pieles hundido
+    redonda(c, 2.3, 1.2, 0.9, [[0, 1.3, 0, 2]], { tor: 0.14 });
+    for (let k = 0; k < 20; k++) { const a = k / 20 * 6.28 + 0.15; if (Math.abs(a - 4.71) < 0.35) continue; // hueco de la puerta
+      const x = Math.cos(a) * 2.75, z = Math.sin(a) * 2.75, q = c.r(), rz = (c.r() - 0.5) * 0.35, rx = (c.r() - 0.5) * 0.35;
+      if (q < 0.15) continue;
+      if (q < 0.55) c.tocon(x, z, 0.5 + c.r() * 1.1, 0.14, rz, rx); // quemadas y partidas
+      else c.estaca(x, z, 1.9 + c.r() * 1.1, rz, c.r() < 0.5 ? c.R.m : c.R.tronco); }
+    c.palo(-0.2, 0, 0.3, 1.3, 3.4, -0.5, 0.17, c.R.tronco); // poste central, ladeado
+    const top = [1.3, 3.4, -0.5]; // el lado del techo que aún aguanta: paños de piel del poste al murete
+    for (let k = 0; k < 4; k++) { const a0 = -0.9 + k * 0.55, a1 = a0 + 0.55, R = 2.5, y = 1.15 + c.r() * 0.2;
+      const P0 = [Math.cos(a0) * R, y, Math.sin(a0) * R], P1 = [Math.cos(a1) * R, y, Math.sin(a1) * R], col = [c.R.piel, c.R.pielO, [0.32, 0.22, 0.12]][k % 3];
+      c.tri(P0, top, P1, col); c.tri(P1, top, P0, c.R.pielO); }
+    for (const [x, z, ry, w, d] of [[-0.9, 0.9, 0.4, 2.2, 1.6], [0.2, 1.6, -0.6, 1.6, 1.2], [-1.4, -0.6, 1.2, 1.4, 1.3]]) c.piel(x, 0.12, z, w, d, ry); // el resto, caído dentro
+    c.ceniza(0.3, 0.2, 1.1); for (let k = 0; k < 3; k++) c.palo(-0.6 + k * 0.5, 0.1, -0.8 + c.r(), 0.7 + k * 0.4, 0.15, 0.6 - c.r(), 0.1, c.R.carbon);
+    for (let k = 0; k < 4; k++) { const a = 0.6 + k * 1.3; c.prisma(5, 0.02, 0.15, 1.1, Math.cos(a) * 2.55, 1.6, Math.sin(a) * 2.55, c.R.hueso, { rz: -Math.cos(a) * 0.9, rx: Math.sin(a) * 0.9, varia: 0.05 }); } // colmillos del alero
+    c.estaca(0.9, -3.0, 2.2, 0.1, c.R.tronco); c.craneo(0.9 - 0.22, 2.55, -3.0, 0.32); // calavera ensartada junto a la puerta
+    c.escombro(3.2, 3.2, 10); return c.fin(); },
+  ruina_orca_02: () => { const c = new Ruina(41, 'orca'); // atalaya de troncos caída: dos postes en pie, uno partido, uno en el suelo y la plataforma volcada
+    c.palo(-1.4, -0.3, -1.4, -1.25, 5.6, -1.3, 0.24, c.R.tronco); c.palo(1.4, -0.3, -1.4, 1.2, 5.1, -1.2, 0.24, c.R.tronco);
+    c.tocon(1.4, 1.4, 1.6, 0.24, 0.05, -0.1); c.palo(-1.4, 0.25, 1.4, -2.4, 0.3, 6.2, 0.24, c.R.tronco); // partido y caído
+    for (const y of [1.6, 3.6]) c.palo(-1.35, y, -1.4, 1.3, y + 1.5, -1.35, 0.11, c.R.tronco); // aspas entre los que siguen en pie
+    c.palo(-1.3, 4.4, -1.35, 1.2, 4.6, -1.25, 0.12, c.R.m);
+    for (let k = 0; k < 8; k++) c.caja(4.0, 0.12, 0.5, 0.3 + k * 0.08, 0.6 + k * 0.42, 0.9 + k * 0.05 - k * 0.06, c.R.gris, { ry: 0.15 + (c.r() - 0.5) * 0.12, rx: 1.0, rz: 0.08, tor: 0.05 }); // tablones de la plataforma, volcada contra los postes
+    for (let k = 0; k < 6; k++) c.prisma(5, 0.02, 0.13, 1.4, -1.6 + k * 0.7, 0.35 + (c.r() - 0.5) * 0.2, 2.6, c.R.tronco, { rx: 1.2 + (c.r() - 0.5) * 0.4 }); // pinchos de su borde
+    c.palo(-1.25, 5.5, -1.3, -1.2, 7.0, -1.3, 0.05, c.R.m); c.caja(0.04, 0.8, 1.1, -1.2, 6.5, -0.75, c.R.rojo, { rx: 0.25, tor: 0.15 }); // jirón de estandarte
+    for (let k = 0; k < 4; k++) c.caja(1.0, 0.12, 0.3, 2.4 + k * 0.15, 0.1, -0.3 + k * 0.7, c.R.tronco, { ry: 0.3 + (c.r() - 0.5) * 0.6 }); // peldaños de la escalera
+    c.piel(-2.4, 0.15, -1.0, 2.0, 1.8, 0.7); c.craneo(2.0, 0.28, 1.5, 0.3);
+    c.escombro(2.8, 2.8, 8); return c.fin(); },
+  ruina_orca_03: () => { const c = new Ruina(43, 'orca'); // tótem de madera partido: el tocón con una cara tallada y el resto en el suelo
+    c.tocon(0, 0, 1.9, 0.55, 0, 0);
+    c.cara(0, 1.3, 0, 0, 0, c.R.tronco);
+    c.palo(0.6, 0.55, 0.3, 4.0, 0.55, 1.6, 0.5, c.R.tronco); // el fuste caído
+    c.cara(2.6, 0.75, 1.1, -0.37, 1.5, c.R.gris); c.cara(4.3, 0.62, 2.0, -0.2, 1.75, c.R.pielO); // caras talladas, de lado
+    for (const s of [-1, 1]) c.prisma(5, 0.02, 0.25, 2.0, 5.0 + s * 0.4, 0.3, 1.0 + s * 0.9, c.R.hueso, { rz: 1.4, ry: s * 0.8, tor: 0.05 }); // los cuernos de lo alto
+    c.craneo(4.9, 0.42, 1.2, 0.5);
+    for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + 0.3; if (k === 1) continue; c.estaca(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 0.9 + c.r() * 0.8, (c.r() - 0.5) * 0.4, c.R.hueso); }
+    c.escombro(1.6, 1.6, 5); return c.fin(); },
+  // ---------- bestiales: restos de sus tiendas de cuero, tótems de cráneos y hogueras ----------
+  ruina_bestial: () => { const c = new Ruina(47, 'bestial'); // tienda caída: piedras del borde, palos ladeados, cuero rasgado y la piel del techo por el suelo
+    for (let k = 0; k < 14; k++) { const a = k / 14 * 6.28; if (c.r() < 0.2) continue; c.bola(0.3 + c.r() * 0.12, Math.cos(a) * 2.6, 0.15, Math.sin(a) * 2.6, c.r() < 0.4 ? c.R.po : c.R.p, { sy: 0.65 }); }
+    const cima = [0.7, 3.2, 0.5];
+    for (const a of [0.5, 2.3, 3.9]) c.palo(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4, cima[0] + (c.r() - 0.5) * 0.3, cima[1], cima[2] + (c.r() - 0.5) * 0.3, 0.09, c.R.m);
+    c.palo(-2.2, 0.1, 0.9, 0.6, 0.15, 2.6, 0.09, c.R.m); // un palo caído
+    for (let k = 0; k < 5; k++) { const a = 0.2 + k * 0.5, x = Math.cos(a) * 2.45, z = Math.sin(a) * 2.45, h = 0.6 + c.r() * 1.3; // lienzos de cuero que siguen en pie, rotos a distinta altura
+      c.caja(0.1, h, 0.62, x, h / 2, z, k % 2 ? c.R.ocre : c.R.piel, { ry: -a, rz: (c.r() - 0.5) * 0.2, tor: 0.06, varia: 0.12 }); }
+    c.piel(-0.8, 0.12, -0.4, 3.0, 2.4, 0.5, c.R.pelo, 0.12); c.piel(-0.5, 0.3, -0.2, 1.4, 1.1, 0.9, c.R.pelo, 0.2); c.piel(1.2, 0.18, -1.4, 1.6, 1.2, -0.4, c.R.pelo); c.piel(-1.6, 0.14, 1.2, 1.4, 1.0, 1.0, c.R.piel);
+    for (const l of [-1, 1]) c.prisma(5, 0.02, 0.18, 1.3, 0.4 + l * 0.6, 0.2, -2.9, c.R.hueso, { rz: l * 1.3, ry: 0.4 }); // los cuernos de la entrada, caídos
+    c.craneo(0.4, 0.3, -3.1, 0.34); return c.fin(); },
+  ruina_bestial_02: () => { const c = new Ruina(53, 'bestial'); // tótem roto: poste muy ladeado y el gran cráneo cornudo a sus pies
+    for (let k = 0; k < 9; k++) { const a = k / 9 * 6.28; c.bola(0.28 + c.r() * 0.15, Math.cos(a) * 0.65, 0.2 + (k % 3) * 0.08, Math.sin(a) * 0.65, k % 2 ? c.R.po : c.R.p, { sy: 0.8 }); } // pila de piedras al pie
+    c.palo(0, 0, 0, 2.0, 4.2, 0.6, 0.3, c.R.m);
+    c.palo(1.0, 2.6, -0.5, 1.6, 2.2, 1.0, 0.08, c.R.m); // travesaño suelto
+    for (let k = 0; k < 4; k++) c.caja(0.18, 0.9, 0.04, 1.2 + k * 0.12, 2.0 + k * 0.25, 0.45, [c.R.ocre, c.R.rojo, [0.9, 0.9, 0.85]][k % 3], { rz: 0.4 + (c.r() - 0.5) * 0.3 }); // cintas
+    c.craneo(-1.3, 0.55, 0.9, 0.7, true); for (const s of [-1, 1]) c.prisma(6, 0.03, 0.2, 1.5, -1.3 + s * 0.95, 0.75, 0.9 + s * 0.2, c.R.hueso, { rz: -s * 1.2, rx: 0.3 });
+    for (let k = 0; k < 3; k++) c.prisma(4, 0.01, 0.08, 0.9, -0.4 + k * 0.5, 0.06, -1.1 + c.r() * 0.4, [0.9, 0.9, 0.85], { rz: 1.5, ry: c.r() * 3 }); // plumas
+    return c.fin(); },
+  ruina_bestial_03: () => { const c = new Ruina(59, 'bestial'); // campamento abandonado: hoguera apagada, secadero caído y huesos
+    for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28; c.bola(0.32, Math.cos(a) * 1.3, 0.18, Math.sin(a) * 1.3, k % 2 ? c.R.p : c.R.po, { sy: 0.7 }); }
+    c.ceniza(0, 0, 1.0); for (let k = 0; k < 4; k++) { const a = k / 4 * 6.28 + 0.4; c.palo(Math.cos(a) * 0.9, 0.12, Math.sin(a) * 0.9, -Math.cos(a) * 0.2, 0.15, -Math.sin(a) * 0.2, 0.12, c.R.carbon); }
+    c.palo(-1.9, 0, 2.2, -1.9, 2.0, 2.2, 0.09, c.R.m); c.palo(1.8, 0.1, 2.0, 0.2, 0.15, 3.4, 0.09, c.R.m); // secadero: un poste en pie y otro caído
+    c.palo(-1.9, 1.9, 2.2, 0.4, 0.2, 2.6, 0.07, c.R.m); c.caja(0.05, 1.2, 1.0, -1.2, 1.1, 2.3, c.R.piel, { rz: 0.6, tor: 0.15 }); // travesaño y una piel aún colgada
+    c.piel(2.4, 0.13, -1.2, 1.8, 1.4, 0.3, c.R.piel); c.piel(-2.4, 0.13, -0.8, 1.3, 1.1, -0.5, c.R.pelo);
+    for (let k = 0; k < 6; k++) c.prisma(5, 0.06, 0.08, 0.9, 1.6 + c.r() * 1.4, 0.07, 0.6 + c.r() * 1.2, c.R.hueso, { rz: 1.57, ry: c.r() * 3 }); // huesos
+    c.craneo(2.2, 0.25, 1.4, 0.3); c.estaca(-2.6, 0.8, 1.6, 0.25, c.R.hueso); return c.fin(); },
   // ---------- gnomos ----------
   ruina_gnoma: () => { const c = new Ruina(61, 'gnoma'); // casa redonda de ladrillo con su ojo de buey
     redonda(c, 2.2, 2.6, 4.0, [[2.0, 1.0, 0, 2], [8.0, 0.8, 1.2, 2.0]]);

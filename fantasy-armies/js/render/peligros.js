@@ -158,7 +158,7 @@ export class PeligrosVisual {
       largos.forEach((L, k) => {
         const tr = new THREE.Group(); if (k) { tr.position.y = -largos[k - 1]; tr.rotation.set(azar(0.05, 0.35), 0, s * azar(-0.35, 0.2)); } padre.add(tr);
         m(rugoso(new THREE.CylinderGeometry(r, r * 0.72, L, 6, 4).translate(0, -L / 2, 0), r * 0.4), k % 2 ? corteza3 : corteza, 0, 0, 0, 0, 0, 0, tr);
-        if (k === 0) m(rugoso(new THREE.IcosahedronGeometry(0.7, 0), 0.15), lambert(hoja2), s * 0.3, -L * 0.6, 0.2, 0, 0, 0, tr); // mata de hojas en el brazo
+        if (k === 0) m(rugoso(new THREE.IcosahedronGeometry(0.7, 0), 0.15), lambert(hoja2), s * 0.3, -L * 0.6, 0.2, 0, 0, 0, tr).userData.hoja = true; // mata de hojas en el brazo
         if (k === 1) m(rugoso(new THREE.ConeGeometry(0.1, 1.2, 4), 0.04), corteza2, s * 0.15, -L * 0.5, 0, 0, 0, s * 1.1, tr); // ramita
         r *= 0.72; padre = tr;
       });
@@ -171,7 +171,7 @@ export class PeligrosVisual {
     g.scale.setScalar(0.78);
     const mira = Math.atan2(this.M.ancho / 2 - p.x, this.M.alto / 2 - p.z); // en reposo mira hacia el centro del campo
     g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.1, p.z); g.rotation.y = mira;
-    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: mira, copa, t3 };
+    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: mira, copa, t3, corteza: [corteza, corteza2, corteza3] };
     return g;
   }
 
@@ -204,6 +204,39 @@ export class PeligrosVisual {
     const off = new THREE.Vector3(c.x, y0, c.z).multiplyScalar(sc).applyAxisAngle(new THREE.Vector3(0, 1, 0), copa.rotation.y);
     copa.position.copy(base).sub(off);
     u.cuerpo.add(copa); u.copa.visible = false;
+    this.troncoMimetico(o, geos, H, y0);
+  }
+
+  // Tronco, raíces, brazos y matas del ent con el mismo material y los mismos trozos de textura que los árboles de alrededor
+  troncoMimetico(o, geos, H, y0) {
+    const mat = geos.find(q => q.mat.map)?.mat; if (!mat) return;
+    let px = null, iw = 0, ih = 0;
+    try { const img = mat.map.image; if (img && img.width) { const cv = document.createElement('canvas'); iw = cv.width = Math.min(256, img.width); ih = cv.height = Math.min(256, img.height);
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, iw, ih); px = cx.getImageData(0, 0, iw, ih).data; } } catch (e) { px = null; }
+    const col = (u, v) => { if (!px) return null; let x = ((u % 1) + 1) % 1, y = ((v % 1) + 1) % 1; if (mat.map.flipY) y = 1 - y;
+      const i = (Math.min(ih - 1, y * ih | 0) * iw + Math.min(iw - 1, x * iw | 0)) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+    const tronco = [], hojas = [];
+    for (const { g, mat: mt } of geos) {
+      if (mt !== mat || !g.attributes.uv) continue;
+      const P = g.attributes.position, U = g.attributes.uv, bb = g.boundingBox, mx = (bb.min.x + bb.max.x) / 2, mz = (bb.min.z + bb.max.z) / 2;
+      for (let i = 0; i < P.count; i += 3) {
+        const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3 - mx, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, cz = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3 - mz;
+        const uv = [U.getX(i), U.getY(i), U.getX(i + 1), U.getY(i + 1), U.getX(i + 2), U.getY(i + 2)], c = col((uv[0] + uv[2] + uv[4]) / 3, (uv[1] + uv[3] + uv[5]) / 3);
+        const marron = c && c[0] >= c[1] * 0.95 && c[0] > c[2] * 1.1, verde = c && c[1] > c[0] && c[1] >= c[2];
+        if (cy < y0 && Math.hypot(cx, cz) < H * 0.14 && (!c || marron)) tronco.push(uv);
+        else if (cy > y0 && (!c || verde)) hojas.push(uv);
+      }
+    }
+    if (!tronco.length) return;
+    const corteza = new Set(o.g.userData.corteza);
+    o.g.traverse(m => {
+      if (!m.isMesh) return;
+      const lista = corteza.has(m.material) ? tronco : m.userData.hoja && hojas.length ? hojas : null; if (!lista) return;
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, n = g.attributes.position.count, uv = new Float32Array(n * 2);
+      let k = Math.random() * lista.length | 0; // triángulos seguidos con trozos de textura seguidos
+      for (let i = 0; i < n; i += 3) { const t = lista[k++ % lista.length]; for (let v = 0; v < 6 && i * 2 + v < uv.length; v++) uv[i * 2 + v] = t[v]; }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); m.geometry = g; m.material = mat; m.receiveShadow = true;
+    });
   }
 
   // ---------- eventos ----------
