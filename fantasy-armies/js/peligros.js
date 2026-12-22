@@ -9,7 +9,7 @@ import { elegirClima } from './tiempo.js';
 // (en la arena, el dragón se cambia por un gusano gigante: ver dragon.js)
 // Las posiciones salen solo del mapa (iguales en anfitrión e invitado), por parejas simétricas para que sea justo.
 export const GEISER = { radio: 6, dano: 60, aviso: 3, periodo: 17 };
-export const ENT = { alcance: 7, radio: 3.4, dano: 55, aviso: 1.6, espera: 6 };
+export const ENT = { alcance: 9, radio: 3.4, dano: 55, aviso: 1.6, espera: 5 };
 export const HIELO = { radio: 6, aguante: 8, frio: 18, deshielo: 22 };
 export const CRISTAL = { radio: 4.5, dano: 55, aviso: 2.2, cada: 7, inicio: 10 };
 export const RAYO = { radio: 3.2, dano: 70, aviso: 1.8, cada: 10, inicio: 8 };
@@ -123,11 +123,15 @@ export function pasoPeligros(mundo, dt) {
       mundo.emit('entGolpe', { ...g }); e.golpe = null; e.espera = t + ENT.espera; return;
     }
     if (t < e.espera || mundo.pasos % 4 !== i % 4) return;
-    let mejor = null, dm = ENT.alcance;
-    mundo.rejilla.cerca(p.x, p.z, ENT.alcance, s => { if (!tierra(s)) return; const d = Math.hypot(s.x - p.x, s.z - p.z); if (d < dm) { dm = d; mejor = s; } });
-    if (!mejor) return;
+    // la tropa más cercana de cada ejército a su alcance; si hay más de uno cerca, golpea por turnos a uno distinto
+    // del último (no se ceba con el primero que llega: también va a por el ejército rival)
+    const cerca = new Map();
+    mundo.rejilla.cerca(p.x, p.z, ENT.alcance, s => { if (!tierra(s)) return; const d = Math.hypot(s.x - p.x, s.z - p.z), q = cerca.get(s.f.equipo); if (d < ENT.alcance && (!q || d < q.d)) cerca.set(s.f.equipo, { s, d }); });
+    if (!cerca.size) return;
+    const op = [...cerca.entries()].sort((a, b) => a[1].d - b[1].d), sig = op.find(([eq]) => eq !== e.ultimo) || op[0];
+    const mejor = sig[1].s, dm = sig[1].d; e.ultimo = sig[0];
     // golpea donde está la tropa (sin pasar del alcance del brazo)
-    const d = Math.max(dm, 0.01), k = Math.min(1, (ENT.alcance - 2) / d), gx = p.x + (mejor.x - p.x) * k, gz = p.z + (mejor.z - p.z) * k;
+    const d = Math.max(dm, 0.01), k = Math.min(1, (ENT.alcance - 1.5) / d), gx = p.x + (mejor.x - p.x) * k, gz = p.z + (mejor.z - p.z) * k;
     e.golpe = { i, x: Math.round(gx * 10) / 10, z: Math.round(gz * 10) / 10, r: ENT.radio, t0: t + ENT.aviso };
     mundo.emit('entAviso', { ...e.golpe });
   });

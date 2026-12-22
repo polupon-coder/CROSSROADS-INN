@@ -131,59 +131,119 @@ export class PeligrosVisual {
     }
   }
   ent(p) {
-    const tono = this.M.tono, hoja = tono === 'otono' ? 0xb4652c : tono === 'selva' ? 0x4a7a32 : 0x5a8434, hoja2 = tono === 'otono' ? 0x8e4a22 : tono === 'selva' ? 0x3a6428 : 0x486a2a, hoja3 = tono === 'otono' ? 0xc98a3a : tono === 'selva' ? 0x5c8a3a : 0x709640;
+    const tono = this.M.tono, hoja = tono === 'otono' ? 0xb4652c : tono === 'selva' ? 0x4a7a32 : 0x5a8434, hoja2 = tono === 'otono' ? 0x8e4a22 : tono === 'selva' ? 0x3a6428 : 0x486a2a, hoja3 = tono === 'otono' ? 0xc98a3a : tono === 'selva' ? 0x5c8a3a : 0x6e9a40;
     const corteza = lambert(0x5a4030), corteza2 = lambert(0x47321f), corteza3 = lambert(0x6c4e36);
+    const hueco = new THREE.MeshBasicMaterial({ color: 0x120c07 }), hongo = lambert(0xcbb487), musgo = lambert(hoja2);
     const g = new THREE.Group(), cuerpo = new THREE.Group(); g.add(cuerpo);
     const m = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, padre = cuerpo) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; padre.add(o); return o; };
-    const tramo = (r0, r1, h, lados = 9) => rugoso(new THREE.CylinderGeometry(r1, r0, h, lados, 5).translate(0, h / 2, 0), r0 * 0.32);
+    const nudo = (r, k = 0.3) => rugoso(new THREE.IcosahedronGeometry(r, 1), r * k);
+    // tramo de tronco esculpido: el radio cambia a lo alto (perfil), se retuerce y lleva bultos
+    const tronco = (perfil, h, lados = 10, giro = 0.35, haciaAbajo = false) => {
+      const segs = perfil.length - 1, geo = new THREE.CylinderGeometry(1, 1, h, lados, segs * 2, false).translate(0, haciaAbajo ? -h / 2 : h / 2, 0), P = geo.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const y = P.getY(i), t = haciaAbajo ? -y / h : y / h, f = t * segs, k = Math.min(segs - 1, Math.floor(f)), u = f - k, r = perfil[k] + (perfil[k + 1] - perfil[k]) * u;
+        const a = Math.atan2(P.getZ(i), P.getX(i)) + giro * t, bulto = 1 + 0.1 * Math.sin(a * 3 + t * 7) + 0.06 * Math.sin(a * 5 - t * 11);
+        P.setXYZ(i, Math.cos(a) * r * bulto, y, Math.sin(a) * r * bulto);
+      }
+      return rugoso(geo, perfil[0] * 0.14);
+    };
     // vetas de la corteza: tiras finas y rugosas pegadas al tronco
-    const vetas = (r0, r1, h, padre, n = 6) => { for (let k = 0; k < n; k++) { const a = k / n * 6.28 + azar(-0.3, 0.3), rr = (r0 + r1) / 2 * 0.96, L = h * azar(0.6, 0.95);
-      m(rugoso(new THREE.BoxGeometry(0.13, L, 0.12, 1, 3, 1), 0.07), k % 2 ? corteza2 : corteza3, Math.sin(a) * rr, h * 0.5, Math.cos(a) * rr, (r0 - r1) / h * Math.cos(a) * -1, a, (r0 - r1) / h * Math.sin(a), padre); } };
-    // piernas-raíz, distintas
-    [[-1, 2.6, 0.14], [1, 2.2, -0.2]].forEach(([s, h, rz]) => {
-      m(tramo(0.42, 0.27, h, 7), corteza2, s * 0.4, 0, 0, 0, 0, rz);
-      for (let k = 0; k < 3; k++) { const a = (k - 1) * 0.8 + (s > 0 ? 0.3 : Math.PI - 0.3); m(rugoso(new THREE.ConeGeometry(0.17, azar(1.4, 2.4), 4), 0.05), corteza2, s * 0.5 + Math.cos(a) * 0.45, 0.15, Math.sin(a) * 0.45, Math.PI / 2 - 0.25, -a + Math.PI / 2, 0); }
+    const vetas = (r0, r1, h, padre, n = 6) => { for (let k = 0; k < n; k++) { const a = k / n * 6.28 + azar(-0.3, 0.3), rr = (r0 + r1) / 2 * 0.98, L = h * azar(0.55, 0.9);
+      m(rugoso(new THREE.BoxGeometry(0.15, L, 0.14, 1, 3, 1), 0.07), k % 2 ? corteza2 : corteza3, Math.sin(a) * rr, h * 0.5, Math.cos(a) * rr, (r0 - r1) / h * Math.cos(a) * -1, a, (r0 - r1) / h * Math.sin(a), padre); } };
+    // ramita con un mechón de hojas en la punta
+    const ramita = (padre, x, y, z, rx, rz, L = 1.1, mata = 0.32) => {
+      const r = new THREE.Group(); r.position.set(x, y, z); r.rotation.set(rx, 0, rz); padre.add(r);
+      m(rugoso(new THREE.ConeGeometry(0.08, L, 4).translate(0, L / 2, 0), 0.03), corteza2, 0, 0, 0, 0, 0, 0, r);
+      if (mata) m(nudo(mata, 0.35), musgo, 0, L, 0, 0, 0, 0, r).userData.hoja = true;
+    };
+
+    // ---- piernas: muslo, rodilla nudosa, espinilla y un pie de raíces abiertas que se agarran al suelo
+    const piernas = [[-1, -0.22], [1, 0.26]].map(([s, paso]) => {
+      const cad = new THREE.Group(); cad.position.set(s * 0.52, 2.45, 0); cad.rotation.set(paso, 0, s * 0.1); cuerpo.add(cad);
+      m(tronco([0.46, 0.4, 0.34], 1.3, 8, 0.4 * s, true), corteza2, 0, 0, 0, 0, 0, 0, cad);
+      const rod = new THREE.Group(); rod.position.y = -1.25; rod.rotation.x = -paso * 1.4; cad.add(rod);
+      m(nudo(0.4), corteza3, 0, 0, 0.06, 0, 0, 0, rod);
+      m(tronco([0.34, 0.3, 0.36], 1.15, 8, -0.3 * s, true), corteza2, 0, 0, 0, 0, 0, 0, rod);
+      const pie = new THREE.Group(); pie.position.y = -1.15; pie.rotation.x = paso * 0.4; rod.add(pie);
+      m(nudo(0.42, 0.35), corteza, 0, 0.02, 0.08, 0, 0, 0, pie);
+      for (let k = 0; k < 6; k++) { // dedos-raíz: hacia delante y a los lados, pegados al suelo, alguno se hunde
+        const a = (k / 5 - 0.5) * 2.6 + (s > 0 ? 0.15 : -0.15), L = azar(1.0, 1.9) * (k === 0 || k === 5 ? 0.8 : 1);
+        m(rugoso(new THREE.ConeGeometry(0.15, L, 5).translate(0, L / 2, 0), 0.05), k % 2 ? corteza2 : corteza, Math.sin(a) * 0.25, -0.05, Math.cos(a) * 0.25, Math.PI / 2 + azar(0.05, 0.3), 0, -a, pie);
+      }
+      m(rugoso(new THREE.ConeGeometry(0.13, 1.4, 4).translate(0, 0.7, 0), 0.05), corteza2, 0, 0, -0.2, -Math.PI / 2 - 0.3, 0, 0, pie); // talón
+      return cad;
     });
-    // tronco torcido en tres tramos
-    const t1 = new THREE.Group(); t1.position.set(0, 2.3, 0); t1.rotation.z = 0.08; cuerpo.add(t1);
-    m(tramo(0.8, 0.64, 2.6), corteza, 0, 0, 0, 0, 0, 0, t1); vetas(0.8, 0.64, 2.6, t1, 7);
-    const t2 = new THREE.Group(); t2.position.set(0, 2.5, 0); t2.rotation.set(0.06, 0, -0.16); t1.add(t2);
-    m(tramo(0.64, 0.5, 2.4), corteza, 0, 0, 0, 0, 0, 0, t2); vetas(0.64, 0.5, 2.4, t2, 5);
-    const t3 = new THREE.Group(); t3.position.set(0, 2.3, 0); t3.rotation.set(-0.12, 0, 0.22); t2.add(t3);
-    m(tramo(0.5, 0.28, 2.2, 8), corteza, 0, 0, 0, 0, 0, 0, t3); vetas(0.5, 0.28, 2.2, t3, 5);
-    // cara en el tramo medio
-    m(new THREE.BoxGeometry(0.85, 0.18, 0.3), corteza2, 0.04, 1.55, 0.52, 0.3, 0, -0.12, t2);
+    m(nudo(0.78, 0.25), corteza2, 0, 2.5, 0); // cadera
+
+    // ---- torso: pecho ancho que se estrecha hacia el cuello, retorcido
+    const t1 = new THREE.Group(); t1.position.set(0, 2.35, 0); t1.rotation.z = 0.06; cuerpo.add(t1);
+    m(tronco([0.78, 0.74, 0.86, 0.98, 0.84], 2.9, 11, 0.45), corteza, 0, 0, 0, 0, 0, 0, t1); vetas(0.8, 0.84, 2.9, t1, 8);
+    // hongos de repisa en un costado y musgo en los hombros
+    [[0.92, 1.0, 0.1, 0.34], [0.95, 1.35, -0.25, 0.26], [0.88, 0.7, 0.35, 0.2]].forEach(([x, y, z, r]) => { const h = m(new THREE.CylinderGeometry(r, r * 0.9, r * 0.28, 7, 1, false, -Math.PI / 2, Math.PI), hongo, x, y, z, 0, Math.PI / 2 - Math.atan2(z, x), 0, t1); h.scale.z = 0.8; });
+    for (const s of [-1, 1]) m(nudo(0.55, 0.4), musgo, s * 0.7, 2.85, -0.1, 0, 0, 0, t1).scale.set(1.1, 0.45, 1);
+    m(nudo(0.5, 0.4), musgo, -0.5, 1.2, -0.7, 0, 0, 0, t1).scale.set(1, 0.5, 0.7);
+    m(nudo(0.3, 0.4), musgo, 0.3, 0.4, 0.75, 0, 0, 0, t1).scale.set(1.2, 0.5, 0.6);
+    for (const k of [0, 1, 2].map(i => i)) ramita(t1, [-0.75, 0.82, 0.2][k], [1.6, 2.1, 1.0][k], [-0.2, -0.3, -0.8][k], [-0.3, 0.2, -1.1][k], [0.9, -1.0, 0.3][k], azar(0.8, 1.3), 0.28);
+
+    // ---- cabeza: tramo del tronco con la cara (ceño, cuencas hondas, ojos, nariz de nudo, boca abierta y barba de musgo)
+    const t2 = new THREE.Group(); t2.position.set(0, 2.8, 0); t2.rotation.set(0.05, 0, -0.12); t1.add(t2);
+    m(tronco([0.82, 0.76, 0.68, 0.52], 2.3, 10, -0.3), corteza, 0, 0, 0, 0, 0, 0, t2); vetas(0.76, 0.56, 2.3, t2, 6);
+    for (const s of [-1, 1]) { // ceño: dos cuñas inclinadas sobre los ojos
+      m(rugoso(new THREE.BoxGeometry(0.5, 0.2, 0.34), 0.05), corteza2, s * 0.24, 1.6, 0.66, 0.35, s * -0.25, s * 0.32, t2);
+      m(nudo(0.17, 0.15), hueco, s * 0.22, 1.36, 0.6, 0, 0, 0, t2).scale.set(1.15, 0.85, 0.5); // cuenca
+    }
     const ojoMat = new THREE.MeshBasicMaterial({ color: 0xd8f05a, transparent: true, opacity: 0.5 });
-    const ojos = [[-0.21, 1.33], [0.21, 1.33]].map(([x, y]) => m(new THREE.IcosahedronGeometry(0.15, 0), ojoMat, x, y, 0.6, 0, 0, 0, t2));
-    m(new THREE.ConeGeometry(0.14, 0.8, 4), corteza2, 0.03, 0.85, 0.64, 1.35, 0, 0, t2); // nariz de rama
-    m(new THREE.BoxGeometry(0.45, 0.1, 0.26), corteza2, 0, 0.35, 0.54, -0.15, 0, 0.1, t2); // boca
-    // copa grande y ladeada: muchos bloques de hojas de tamaños distintos, más cargada hacia un lado
-    const copa = new THREE.Group(); copa.position.set(0, 2.0, -1.0); t3.add(copa); // algo echada hacia atrás: deja ver la cara
+    const ojos = [-1, 1].map(s => m(new THREE.IcosahedronGeometry(0.11, 0), ojoMat, s * 0.22, 1.36, 0.69, 0, 0, 0, t2));
+    m(nudo(0.17, 0.3), corteza3, 0, 1.12, 0.76, 0, 0, 0, t2).scale.set(0.8, 1.3, 1); // nariz
+    m(rugoso(new THREE.ConeGeometry(0.1, 0.5, 4), 0.03), corteza2, 0.02, 0.98, 0.86, 1.2, 0, 0, t2);
+    m(new THREE.BoxGeometry(0.46, 0.16, 0.2), hueco, 0, 0.7, 0.66, -0.1, 0, 0.06, t2); // boca
+    for (let k = 0; k < 4; k++) m(rugoso(new THREE.ConeGeometry(0.05, 0.16, 3), 0.01), corteza3, -0.15 + k * 0.1, 0.79, 0.74, Math.PI, 0, 0, t2); // dientes de astilla
+    m(rugoso(new THREE.BoxGeometry(0.56, 0.12, 0.3), 0.04), corteza2, 0, 0.58, 0.7, 0.2, 0, 0, t2); // labio
+    for (let k = 0; k < 13; k++) { const x = (k / 12 - 0.5) * 0.85, L = azar(0.6, 1.4) * (1 - Math.abs(x) * 0.7), atras = k % 2 ? 0 : 0.08; // barba de musgo en dos capas
+      m(rugoso(new THREE.ConeGeometry(0.15, L, 4).translate(0, -L / 2, 0), 0.05), musgo, x, 0.56 + atras, 0.66 - Math.abs(x) * 0.3 - atras, azar(-0.3, 0), azar(0, 3), x * 0.5, t2); }
+
+    // ---- copa: último tramo que se abre en ramas hacia arriba (la copa del árbol vecino se pone encima)
+    const t3 = new THREE.Group(); t3.position.set(0, 2.2, 0); t3.rotation.set(-0.12, 0, 0.2); t2.add(t3);
+    m(tronco([0.54, 0.42, 0.26], 2.1, 9, 0.5), corteza, 0, 0, 0, 0, 0, 0, t3); vetas(0.5, 0.3, 2.1, t3, 5);
+    [[-0.3, 0.9, 0.8, 2.6], [0.35, 1.1, -0.7, 2.4], [0, 0.6, 0.3, 2.0], [-0.25, 1.3, -0.4, 1.8]].forEach(([x, y, rz, L]) => {
+      const r = new THREE.Group(); r.position.set(x, y, 0); r.rotation.set(azar(-0.4, 0.4), 0, rz); t3.add(r);
+      m(rugoso(new THREE.ConeGeometry(0.2, L, 5).translate(0, L / 2, 0), 0.06), corteza2, 0, 0, 0, 0, 0, 0, r);
+      ramita(r, 0, L * 0.6, 0, azar(-0.5, 0.5), -rz * 0.8, 0.9, 0);
+    });
+    const copa = new THREE.Group(); copa.position.set(0, 2.0, -1.0); t3.add(copa); // copa propia (solo si no hay árbol que copiar), algo echada hacia atrás: deja ver la cara
     [[0.3, 0.9, -0.2, 2.6, hoja], [-1.9, 0.2, 0.3, 1.9, hoja2], [2.2, 0.6, -0.5, 2.2, hoja3], [1.0, 2.4, -0.4, 1.8, hoja2], [-0.9, 2.0, -0.8, 1.6, hoja],
      [3.6, -0.4, 0.2, 1.4, hoja2], [-0.2, 0.4, 1.6, 1.5, hoja3], [1.4, -0.6, 1.2, 1.2, hoja], [-2.8, -0.6, -0.6, 1.2, hoja3], [0.6, 3.5, -0.9, 1.1, hoja]].forEach(([x, y, z, r, c]) => {
       const b = m(rugoso(new THREE.IcosahedronGeometry(r, 1), r * 0.22), lambert(c), x, y, z, Math.random() * 3, Math.random() * 3, 0, copa); b.scale.set(azar(0.9, 1.2), azar(0.7, 0.9), azar(0.9, 1.15)); });
-    for (const [x, rz] of [[-0.3, 0.8], [0.5, -0.5], [0.1, 0.2]]) m(rugoso(new THREE.ConeGeometry(0.16, 2.6, 4), 0.05), corteza2, x, 0.6, 0.2, 0.2, 0, rz, copa); // ramas que asoman
-    // brazos: cadena de tramos quebrados que cuelga del hombro; el izquierdo más largo y fino, el derecho más corto y grueso
-    const brazo = (s, largos, grueso, y) => {
-      const hombro = new THREE.Group(); hombro.position.set(s * 0.6, y, 0.05); t2.add(hombro);
-      let padre = hombro, r = grueso;
-      largos.forEach((L, k) => {
-        const tr = new THREE.Group(); if (k) { tr.position.y = -largos[k - 1]; tr.rotation.set(azar(0.05, 0.35), 0, s * azar(-0.35, 0.2)); } padre.add(tr);
-        m(rugoso(new THREE.CylinderGeometry(r, r * 0.72, L, 6, 4).translate(0, -L / 2, 0), r * 0.4), k % 2 ? corteza3 : corteza, 0, 0, 0, 0, 0, 0, tr);
-        if (k === 0) m(rugoso(new THREE.IcosahedronGeometry(0.7, 0), 0.15), lambert(hoja2), s * 0.3, -L * 0.6, 0.2, 0, 0, 0, tr).userData.hoja = true; // mata de hojas en el brazo
-        if (k === 1) m(rugoso(new THREE.ConeGeometry(0.1, 1.2, 4), 0.04), corteza2, s * 0.15, -L * 0.5, 0, 0, 0, s * 1.1, tr); // ramita
-        r *= 0.72; padre = tr;
-      });
-      // dedos: ramitas abiertas y desiguales
-      const fin = largos[largos.length - 1];
-      for (let k = 0; k < 4; k++) m(rugoso(new THREE.ConeGeometry(0.1, azar(0.9, 1.7), 4), 0.04), corteza2, (k - 1.5) * 0.18, -fin - 0.5, 0.1, Math.PI + azar(-0.3, 0.4), 0, (k - 1.5) * 0.45, padre);
-      hombro.rotation.z = s * 0.3; return hombro;
+
+    // ---- brazos: hombro nudoso, brazo, codo, antebrazo y una mano de cinco dedos de rama en dos falanges.
+    // El izquierdo, más largo y fino; el derecho, más corto y grueso
+    const brazo = (s, [L1, L2], r, y) => {
+      const hombro = new THREE.Group(); hombro.position.set(s * 0.95, y, 0.05); t1.add(hombro);
+      m(nudo(r * 1.5, 0.3), corteza3, 0, 0, 0, 0, 0, 0, hombro).scale.set(1, 0.85, 1);
+      m(tronco([r, r * 0.9, r * 0.8], L1, 7, 0.5 * s, true), corteza, 0, 0, 0, 0, 0, 0, hombro);
+      const codo = new THREE.Group(); codo.position.y = -L1; codo.rotation.set(azar(0.25, 0.45), 0, s * -0.12); hombro.add(codo);
+      m(nudo(r * 1.15, 0.3), corteza2, 0, 0, 0, 0, 0, 0, codo);
+      m(tronco([r * 0.8, r * 0.7, r * 0.62], L2, 7, -0.4 * s, true), corteza3, 0, 0, 0, 0, 0, 0, codo);
+      m(nudo(0.5, 0.35), musgo, s * 0.2, -L2 * 0.4, -0.15, 0, 0, 0, codo).userData.hoja = true; // mata de hojas en el antebrazo
+      ramita(codo, s * r * 0.7, -L2 * 0.55, 0, 0.3, s * 1.2, 1.0, 0.3);
+      const mano = new THREE.Group(); mano.position.y = -L2; codo.add(mano);
+      m(nudo(r * 1.05, 0.35), corteza2, 0, -0.1, 0, 0, 0, 0, mano).scale.set(1.1, 1, 0.8);
+      for (let k = 0; k < 5; k++) { // dedos: dos falanges que se curvan hacia dentro
+        const pulgar = k === 4, a = pulgar ? s * 1.1 : (k - 1.5) * 0.28, f = new THREE.Group();
+        f.position.set(Math.sin(a) * r * 0.9, -0.2, pulgar ? 0.2 : Math.cos(a) * 0.1); f.rotation.set(pulgar ? 0.6 : 0.15, 0, a * 0.8); mano.add(f);
+        const l1 = azar(0.55, 0.8) * (pulgar ? 0.8 : 1), l2 = l1 * azar(0.7, 0.95);
+        m(rugoso(new THREE.CylinderGeometry(0.085, 0.07, l1, 4).translate(0, -l1 / 2, 0), 0.02), corteza2, 0, 0, 0, 0, 0, 0, f);
+        const f2 = new THREE.Group(); f2.position.y = -l1; f2.rotation.x = pulgar ? -0.5 : 0.5; f.add(f2);
+        m(rugoso(new THREE.ConeGeometry(0.07, l2, 4).rotateX(Math.PI).translate(0, -l2 / 2, 0), 0.02), corteza2, 0, 0, 0, 0, 0, 0, f2);
+      }
+      hombro.rotation.z = s * 0.28; return hombro;
     };
-    const brazos = [brazo(-1, [2.8, 2.6, 2.2], 0.25, 1.9), brazo(1, [2.4, 2.0, 1.6], 0.31, 1.6)];
+    const brazos = [brazo(-1, [2.3, 2.3], 0.27, 2.65), brazo(1, [2.0, 2.0], 0.33, 2.5)];
     g.scale.setScalar(0.78);
     const mira = Math.atan2(this.M.ancho / 2 - p.x, this.M.alto / 2 - p.z); // en reposo mira hacia el centro del campo
     g.position.set(p.x, this.M.alturaPaso(p.x, p.z) - 0.1, p.z); g.rotation.y = mira;
-    g.userData = { cuerpo, brazos, ojos, ojoMat, rot: mira, copa, t3, corteza: [corteza, corteza2, corteza3] };
+    g.traverse(o => { if (o.isMesh && o.material === musgo) o.userData.hoja = true; }); // el musgo toma las hojas de los árboles vecinos
+    g.userData = { cuerpo, brazos, piernas, ojos, ojoMat, rot: mira, copa, t3, corteza: [corteza, corteza2, corteza3] };
     return g;
   }
 
