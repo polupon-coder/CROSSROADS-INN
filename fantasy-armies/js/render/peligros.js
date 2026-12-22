@@ -86,7 +86,7 @@ export class PeligrosVisual {
     } else if (tipo === 'hielo') {
       const r = HIELO.radio;
       o.hielo = discoSuelo(M, p.x, p.z, r, 0.09, lambert(0xc6e4ef, { transparent: true, opacity: 0.62, emissive: 0x061620, polygonOffset: true, polygonOffsetFactor: -2 }), 0.18, 11, 3, 0.35);
-      o.agua = discoSuelo(M, p.x, p.z, r * 0.95, 0.07, new THREE.MeshLambertMaterial({ color: 0x1d4f6a, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.18, 11, 3, 0.3);
+      o.agua = discoSuelo(M, p.x, p.z, r * 0.95, 0.07, new THREE.MeshLambertMaterial({ color: 0x3f88a8, emissive: 0x081c24, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.18, 11, 3, 0.3);
       // para romperse en pedazos: cada triángulo gira y se hunde por su cuenta
       { const P = o.hielo.geometry.attributes.position; o.base = Float32Array.from(P.array); o.piezas = [];
         for (let i = 0; i < P.count; i += 3) { const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, cz = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3;
@@ -214,7 +214,7 @@ export class PeligrosVisual {
     const o = this.items[d.i]; if (!o) return;
     const E = this.E, prev = o.etapa; o.etapa = d.e; o.tEtapa = this.t;
     if (d.e === 4) { // se hunde
-      o.roto = this.t; o.agua.visible = true; o.agua.material.opacity = 0.92;
+      o.roto = this.t; o.agua.visible = true; o.agua.material.opacity = 0.82;
       for (const q of o.trozos) q.m.visible = true;
       for (let k = 0; k < 50; k++) { const a = Math.random() * 6.28, r = Math.random() * HIELO.radio; E.particula(o.x + Math.cos(a) * r, o.y + 0.3, o.z + Math.sin(a) * r, k % 3 ? 0xdff4ff : 0x9fd0ea, Math.cos(a) * 2, azar(4, 9), Math.sin(a) * 2, azar(0.4, 0.9), 0.9, 14, true); }
       E.onda(o.x, o.y, o.z, HIELO.radio * 1.4, 0xbfeaff, 0.6);
@@ -385,7 +385,7 @@ export class PeligrosVisual {
         o.borde.material.color.setHex(o.etapa === 3 ? 0xb04a34 : 0x3f7f9f);
         const P = o.hielo.geometry.attributes.position;
         if (rot) { // se rompe en pedazos: cada triángulo se inclina y se hunde en el agua
-          const u = t - o.roto; o.agua.visible = true; o.agua.material.opacity = 0.92;
+          const u = t - o.roto; o.agua.visible = true; o.agua.material.opacity = 0.82;
           o.hielo.visible = true; o.hielo.material.opacity = 0.7;
           {
             const q = new THREE.Quaternion(), v = new THREE.Vector3();
@@ -400,7 +400,7 @@ export class PeligrosVisual {
         } else {
           if (o.rehacer) { P.array.set(o.base); P.needsUpdate = true; o.rehacer = false; }
           const h = Math.min(1, (t - o.helado) / 2.5); // vuelve a helarse poco a poco
-          o.hielo.visible = true; o.hielo.material.opacity = 0.62 * h; o.agua.visible = h < 1; o.agua.material.opacity = 0.92 * (1 - h);
+          o.hielo.visible = true; o.hielo.material.opacity = 0.62 * h; o.agua.visible = h < 1; o.agua.material.opacity = 0.82 * (1 - h);
         }
         const hund = rot ? Math.min(1, (t - o.roto) * 2) : 0, sube = rot ? 1 - Math.pow(1 - Math.min(1, (t - o.roto) / 0.6), 2) : Math.max(0, 1 - (t - o.helado) / 2.5);
         for (const q of o.trozos) {
