@@ -223,14 +223,16 @@ export class Terreno3D {
     this.decorado = lista;
     // ---- malla: triángulos finos junto al mapa (como los del interior) y cada vez más grandes al alejarse ----
     const fino = 1.25 * Math.min(1.4, kE), grueso = 3.6 * Math.min(1.6, kE);
-    const eje = L => {
-      const n0 = Math.max(1, Math.round(L / fino)), fu = []; let p = 0, st = fino;
-      while (p < B) { p += st; fu.push(p); if (p > RC) st = Math.min(grueso, st * 1.12); }
-      const a = []; for (let i = fu.length - 1; i >= 0; i--) a.push(-fu[i]);
-      for (let i = 0; i <= n0; i++) a.push(i === n0 ? L : i * L / n0); for (const v of fu) a.push(L + v);
-      return { a, i0: fu.length, i1: fu.length + n0 };
+    // por los lados donde sale un río o una lava, la banda fina llega más lejos: el cauce se ve igual que dentro
+    const salida = ld => { for (let k = 0; k < (ld < 2 ? M.gh : M.gw); k++) { const ci = ld === 0 ? 0 : ld === 1 ? M.gw - 1 : k, cj = ld < 2 ? k : ld === 2 ? 0 : M.gh - 1, t = M.suelo[cj * M.gw + ci]; if (t === 7 || t === 8) return 70; } return RC; };
+    const tramos = hasta => { const fu = []; let p = 0, st = fino; while (p < B) { p += st; fu.push(p); if (p > hasta) st = Math.min(grueso, st * 1.12); } return fu; };
+    const eje = (L, ldA, ldB) => {
+      const n0 = Math.max(1, Math.round(L / fino)), fa = tramos(salida(ldA)), fb = tramos(salida(ldB));
+      const a = []; for (let i = fa.length - 1; i >= 0; i--) a.push(-fa[i]);
+      for (let i = 0; i <= n0; i++) a.push(i === n0 ? L : i * L / n0); for (const v of fb) a.push(L + v);
+      return { a, i0: fa.length, i1: fa.length + n0 };
     };
-    const EX = eje(M.ancho), EZ = eje(M.alto), XS = EX.a, ZS = EZ.a, nx = XS.length - 1, nz = ZS.length - 1, W1 = nx + 1;
+    const EX = eje(M.ancho, 0, 1), EZ = eje(M.alto, 2, 3), XS = EX.a, ZS = EZ.a, nx = XS.length - 1, nz = ZS.length - 1, W1 = nx + 1;
     const VX = new Float32Array(W1 * (nz + 1)), VZ = new Float32Array(W1 * (nz + 1)), H = new Float32Array(W1 * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       let x = XS[i], z = ZS[j];
@@ -275,6 +277,14 @@ export class Terreno3D {
             if (v > cs) { cs = v; ck = arbol ? 2 : 1; }
           }
         }
+        if (t !== 7 && t !== 8 && d > 0 && cauceAgua(cx, cz) > 0) { // orilla: distancia al agua más cercana
+          let da = 99;
+          for (let r = 0.75; r <= 4.5 && da === 99; r += 0.75) for (let a = 0; a < 8; a++) {
+            const px = cx + Math.cos(a * 0.785) * r, pz = cz + Math.sin(a * 0.785) * r;
+            if ((fuera(px, pz) > 0 ? sueloFuera(px, pz) : M.suelo[Math.min(M.gh - 1, Math.floor(pz / CELDA)) * M.gw + Math.min(M.gw - 1, Math.floor(px / CELDA))]) === 7) { da = r; break; }
+          }
+          if (da < 99) { cm = Math.max(cm, 1 - (da + 1) / 5); const v = Math.min(1, 1 - (da - 0.2) / 3.2); if (v > cs) { cs = v; ck = 4; } }
+        }
         const m = t === 8 ? hl : t === 7 ? 0 : Math.min(1, Math.max(baseMatiz * (1 - 0.6 * pd), cm, Math.min(1, dh / 1.4))) * azar;
         const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
         const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 * (1 - 0.6 * pd) - sm * 0.85));
@@ -283,14 +293,14 @@ export class Terreno3D {
           const r1 = Math.sin(cx * 63.7 + cz * 157.3) * 9631.17, r2 = Math.sin(cx * 211.9 - cz * 83.1) * 7351.29, hA = r1 - Math.floor(r1), hB = r2 - Math.floor(r2);
           if (cs > 0.6 + 0.3 * hA) { cc = ck * 4 + 1; ca = 0.45 + 0.4 * cs; }
           else if (hB < cs * 0.5) { cc = ck * 4 + 2; ca = 0.55 + 0.35 * hA; }
-          else if (ck === 2 && hB > 1 - cs * 0.3) { cc = ck * 4 + 3; ca = 0.6 + 0.3 * hA; }
+          else if ((ck === 2 || ck === 4) && hB > 1 - cs * 0.3) { cc = ck * 4 + 3; ca = 0.6 + 0.3 * hA; }
         }
         let tvB = 0; // límite entre suelos roto en triángulos finos al acercar (solo cerca)
         if (d < RC * 2 && t !== 7 && t !== 8) for (const v of [A, Bq, C]) {
           if (TV[v] === 255) TV[v] = tvEn(VX[v], VZ[v]);
           const u = TV[v]; if (u === 7 || u === 8) continue; if (u !== tv) { tvB = u + 1; break; }
         }
-        const fz = Math.min(1, Math.max(0, (d - RC * 0.4) / (RC * 1.6))); // textura a la escala del campo junto al borde; algo más fina lejos
+        const fz = 0; // textura a la misma escala que en el campo
         for (const v of [A, Bq, C]) { pos.push(VX[v], H[v], VZ[v]); tip.push(tv); osc.push(oscuro(VX[v], VZ[v])); hnd.push(m); fue.push(fz); luzA.push(l); cen.push(cx, cz); cnt.push(cc, ca); tipB.push(tvB); }
       }
     }
@@ -307,22 +317,12 @@ export class Terreno3D {
     g.computeVertexNormals();
     const malla = new THREE.Mesh(g, this.malla.material);
     malla.receiveShadow = true; malla.position.y = -0.02;
-    // lámina de agua sobre los cauces exteriores
+    // el agua exterior es la misma malla que la del campo (mismos tonos, transparencia en la orilla y facetas), extendida por los cauces
     if (this.agua) {
-      const ap = [], pa = 2.5 * Math.min(1.6, kE), na = Math.ceil((M.ancho + 2 * B) / pa), nza = Math.ceil((M.alto + 2 * B) / pa);
-      for (let j = 0; j < nza; j++) for (let i = 0; i < na; i++) {
-        const xa = -B + i * pa, za = -B + j * pa, cx = xa + pa / 2, cz = za + pa / 2;
-        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
-        const y = M.nivelAgua;
-        ap.push(xa, y, za, xa, y, za + pa, xa + pa, y, za, xa + pa, y, za, xa, y, za + pa, xa + pa, y, za + pa);
-      }
-      if (ap.length) {
-        const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
-        const uv = new Float32Array(ap.length / 3 * 2); for (let k = 0; k < ap.length / 3; k++) { uv[k * 2] = ap[k * 3] / 8; uv[k * 2 + 1] = ap[k * 3 + 2] / 8; }
-        ga.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); ga.computeVertexNormals();
-        const ma = this.agua.material.clone(); ma.vertexColors = false; ma.opacity = 0.85;
-        const lam = new THREE.Mesh(ga, ma); lam.renderOrder = 2; this.grupo.add(lam);
-      }
+      let hay = false; for (let ci = 0; ci < M.gw && !hay; ci++) for (const cj of [0, M.gh - 1]) if (M.suelo[cj * M.gw + ci] === 7) hay = true;
+      for (let cj = 0; cj < M.gh && !hay; cj++) for (const ci of [0, M.gw - 1]) if (M.suelo[cj * M.gw + ci] === 7) hay = true;
+      this.aguaExterior = hay ? { E: 90, altura, agua: (x, z) => cauceAgua(x, z) > 0, lava: (x, z) => fluidoDesv(x, z) === 8 } : null;
+      this.actualizarAgua();
     }
     this.grupo.add(malla); this.entorno = malla;
   }
@@ -431,15 +431,16 @@ cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), v
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
-{ float mz = vMatiz * uContraste, lz = vLuz * uContraste; // contraste propio del mapa
-diffuseColor.rgb *= mz < 0.0 ? mix(vec3(1.0), vec3(0.42, 0.54, 0.42), -mz) : mix(vec3(1.0), vec3(1.5, 1.4, 1.02), mz);
+{ float mz = vMatiz * uContraste * mix(1.0, 0.35, roca), lz = vLuz * uContraste; // contraste propio del mapa (en las paredes verticales, suave)
+if (roca > 0.5) lz = max(lz, -0.2);
+diffuseColor.rgb *= mz < 0.0 ? mix(vec3(1.0), roca > 0.5 ? vec3(0.74, 0.7, 0.66) : vec3(0.42, 0.54, 0.42), -mz) : mix(vec3(1.0), vec3(1.5, 1.4, 1.02), mz);
 diffuseColor.rgb *= lz < 0.0 ? 1.0 + lz * 0.62 : 1.0 + lz * 0.55; } // zonas claras/oscuras y sombra bajo árboles
 { int cc = int(vCont.x + 0.5), ck = cc / 4, cv = cc - ck * 4; // contacto con rocas (1), árboles (2), edificios (3) y orillas (4)
   if (cv > 0 && t != 7 && t != 8) { vec3 c = diffuseColor.rgb, r; float lc = min(0.56, dot(c, vec3(0.3, 0.59, 0.11)));
     if (cv == 1) r = c * (ck == 1 ? vec3(0.52, 0.51, 0.53) : ck == 2 ? vec3(0.5, 0.6, 0.38) : ck == 3 ? vec3(0.6, 0.5, 0.4) : vec3(0.46, 0.5, 0.52)); // pegado: roca y tierra húmeda oscuras
     else if (cv == 2) r = vec3(lc) * (ck == 1 ? vec3(1.38, 1.34, 1.24) : ck == 2 ? vec3(1.05, 0.78, 0.42) : ck == 3 ? vec3(1.3, 1.05, 0.72) : vec3(1.6, 1.46, 1.12)); // grava, hojarasca, tierra pisada, arena
     else r = ck == 2 ? vec3(lc) * vec3(1.3, 1.08, 0.45) : c * vec3(0.66, 0.92, 0.5); // hojas secas / juncos
-    diffuseColor.rgb = mix(c, r, vCont.y); } }
+    diffuseColor.rgb = mix(c, r, vCont.y * (roca > 0.5 ? 0.35 : 1.0)); } }
 // detalle al acercar: dos capas de triángulos más finos (0,45 m y 0,2 m) que aparecen según su tamaño en pantalla
 if (t != 7 && t != 8) { vec2 w = vec2(sin(vWPos.z * 0.83 + vWPos.x * 0.21), cos(vWPos.x * 0.77 - vWPos.z * 0.19)) * 0.3;
   for (int capa = 0; capa < 2; capa++) {
@@ -774,11 +775,15 @@ if (uCuadricula > 0.0) {
     this.actualizarAgua();
   }
   actualizarAgua() {
-    const M = this.mapa, paso = 1, nx = Math.round(M.ancho / paso), nz = Math.round(M.alto / paso), y = M.nivelAgua;
+    const M = this.mapa, paso = 1, y = M.nivelAgua, EX = this.aguaExterior, E = EX ? EX.E : 0, x0 = -E, z0 = -E;
+    const nx = Math.round((M.ancho + 2 * E) / paso), nz = Math.round((M.alto + 2 * E) / paso);
+    const enMapa = (x, z) => x >= 0 && z >= 0 && x <= M.ancho && z <= M.alto;
+    const hAt = (x, z) => enMapa(x, z) ? M.altura(x, z) : EX.agua(x, z) ? EX.altura(x, z) : y + 5; // fuera, solo los cauces
     const pos = [], colr = [], uv = [], nor = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
     // distancia a la orilla de cada nodo: aunque el fondo sea plano, el agua se oscurece hacia el centro
-    const W1 = nx + 1, orilla = new Float32Array(W1 * (nz + 1)).fill(99), cola = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) if (y - M.altura(i * paso, j * paso) <= 0.05) { orilla[j * W1 + i] = 0; cola.push(j * W1 + i); }
+    const W1 = nx + 1, orilla = new Float32Array(W1 * (nz + 1)).fill(99), cola = [], HN = new Float32Array(W1 * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) HN[j * W1 + i] = hAt(x0 + i * paso, z0 + j * paso);
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) if (y - HN[j * W1 + i] <= 0.05) { orilla[j * W1 + i] = 0; cola.push(j * W1 + i); }
     for (let h = 0; h < cola.length; h++) {
       const q = cola[h], i = q % W1, j = (q - i) / W1, d = orilla[q] + paso; if (d > 24) continue;
       for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (a >= 0 && b >= 0 && a <= nx && b <= nz && orilla[b * W1 + a] > d) { orilla[b * W1 + a] = d; cola.push(b * W1 + a); }
@@ -787,7 +792,7 @@ if (uCuadricula > 0.0) {
     const nodo = (i, j) => {
       const q = j * (nx + 1) + i; if (id[q] >= 0) return id[q];
       const h1 = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, h2 = Math.sin(i * 269.5 + j * 183.3) * 43758.5453, borde = i <= 0 || j <= 0 || i >= nx || j >= nz;
-      const x = (i + (borde ? 0 : (h1 - Math.floor(h1) - 0.5) * 0.62)) * paso, z = (j + (borde ? 0 : (h2 - Math.floor(h2) - 0.5) * 0.62)) * paso, prof = y - M.altura(x, z), dor = orilla[q]; // triángulos irregulares
+      const x = x0 + (i + (borde ? 0 : (h1 - Math.floor(h1) - 0.5) * 0.62)) * paso, z = z0 + (j + (borde ? 0 : (h2 - Math.floor(h2) - 0.5) * 0.62)) * paso, prof = y - hAt(x, z), dor = orilla[q]; // triángulos irregulares
       const ondula = 0.16 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04) + 0.07 * Math.sin(x * 0.31 - z * 0.27); // vetas de distinta profundidad
       const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 4) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
       const k = Math.min(1, Math.max(0, Math.max(prof / 2.4, Math.min(0.95, dor / 8)) + ondula * Math.min(1, dor / 3))); // turquesa claro en lo somero → azul oscuro en lo hondo
@@ -804,10 +809,11 @@ if (uCuadricula > 0.0) {
       for (const v of P) { pos.push(v[0], y, v[1]); nor.push(tx / ln, 1 / ln, tz / ln); colr.push(r * br, g * br, b * br, v[2]); uv.push(cx / 10, cz / 10); } // textura y normal de un solo punto por triángulo: agua triangulada
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const x = i * paso, z = j * paso;
-      const hmin = Math.min(M.altura(x, z), M.altura(x + paso, z), M.altura(x, z + paso), M.altura(x + paso, z + paso));
+      const x = x0 + i * paso, z = z0 + j * paso;
+      const hmin = Math.min(HN[j * W1 + i], HN[j * W1 + i + 1], HN[(j + 1) * W1 + i], HN[(j + 1) * W1 + i + 1]);
       if (hmin > y + 0.02) continue;
-      if (M.tipoSuelo(x + paso / 2, z + paso / 2).lava) continue; // sin agua encima de la lava
+      const cx = x + paso / 2, cz = z + paso / 2;
+      if (enMapa(cx, cz) ? M.tipoSuelo(cx, cz).lava : EX.lava(cx, cz)) continue; // sin agua encima de la lava
       const a = nodo(i, j), b = nodo(i + 1, j), c = nodo(i, j + 1), d = nodo(i + 1, j + 1);
       if ((i + j) % 2) { tri(a, c, b); tri(b, c, d); } else { tri(a, c, d); tri(a, d, b); }
     }
