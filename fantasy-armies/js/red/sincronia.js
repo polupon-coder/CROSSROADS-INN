@@ -2,7 +2,7 @@
 // El anfitrión simula la batalla y envía instantáneas del estado ~10 veces por segundo;
 // cada invitado las aplica a su copia del mundo (solo para dibujar) y envía sus órdenes al anfitrión.
 const FORMAS = ['linea', 'bloque', 'columna', 'dispersa'], POSTURAS = ['agresiva', 'defensiva', 'mantener'], ORDENES = ['mover', 'atacar'];
-const PELIGROS = ['geiserAviso', 'geiserAtaque', 'entAviso', 'entGolpe', 'hielo'];
+const PELIGROS = ['geiserAviso', 'geiserAtaque', 'entAviso', 'entGolpe', 'hielo', 'cristalAviso', 'cristalGolpe', 'rayoAviso', 'rayoGolpe'];
 const PROY = ['flecha', 'magia', 'bala', 'cura'];
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 

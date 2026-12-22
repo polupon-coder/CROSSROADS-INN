@@ -1,7 +1,7 @@
 // Peligros del terreno, lo que se ve: gusano gigante de la arena, géiseres de lava, ents y placas de hielo.
 // Todo sigue el reloj de la batalla (mundo.t), así que se detiene con la pausa.
 import * as THREE from 'three';
-import { peligrosDe, GEISER, HIELO } from '../peligros.js';
+import { peligrosDe, GEISER, HIELO, CRISTAL, RAYO } from '../peligros.js';
 import { geoFacetada } from './escena.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
@@ -59,7 +59,7 @@ function grieta(M, x, z, a0, largo, ancho, dy) {
 export class PeligrosVisual {
   constructor(escena) {
     this.E = escena; this.M = escena.mapa; this.S = escena.escena;
-    this.gusanos = []; this.golpes = []; this.t = 0;
+    this.gusanos = []; this.golpes = []; this.brotes = []; this.t = 0;
     const P = peligrosDe(this.M);
     this.tipo = P ? P.tipo : null;
     this.items = P ? P.lista.map(p => this.crear(P.tipo, p)) : [];
@@ -222,6 +222,46 @@ export class PeligrosVisual {
     } else if (d.e === 0 && prev === 4) { o.helado = this.t; o.roto = -1; o.rehacer = true; }
     else if (d.e > prev) E.chispas(o.x, o.y + 0.3, o.z, 0xe8f8ff, 6 + d.e * 4, 4, 0.35, 0.5);
   }
+  // cristales lilas que brotan del suelo
+  cristalAviso(d) {
+    this.golpes.push({ ...d, tipo: 'cristal', ...this.marca(d, 0xc58cff), t1: d.t0 - CRISTAL.aviso, k: 0.9, chispa: 0 });
+  }
+  cristalGolpe(d) {
+    const E = this.E, M = this.M, y = M.alturaPaso(d.x, d.z), v = this.golpes.find(o => o.tipo === 'cristal' && o.t0 === d.t0); if (v) v.golpe = true;
+    const g = new THREE.Group(); g.position.set(d.x, 0, d.z);
+    const mats = [lambert(0xb47cff, { emissive: 0x3a1466 }), lambert(0xd2a8ff, { emissive: 0x4a2080 }), lambert(0x8a4ee0, { emissive: 0x2a0c50 })];
+    const puas = [];
+    const pua = (px, pz, h, r, inc, giro, mat) => {
+      const piv = new THREE.Group(); piv.position.set(px, M.alturaPaso(d.x + px, d.z + pz) - 0.3, pz); piv.rotation.set(inc * Math.cos(giro), 0, -inc * Math.sin(giro)); g.add(piv);
+      const geo = rugoso(new THREE.CylinderGeometry(r * 0.85, r, h * 0.72, 6, 1).translate(0, h * 0.36, 0), r * 0.12);
+      const cuerpo = new THREE.Mesh(geo, mat), punta = new THREE.Mesh(new THREE.ConeGeometry(r * 0.85, h * 0.38, 6).translate(0, h * 0.72 + h * 0.19, 0), mat);
+      cuerpo.castShadow = punta.castShadow = true; const s = new THREE.Group(); s.add(cuerpo, punta); piv.add(s);
+      puas.push({ s, h, ret: Math.hypot(px, pz) / CRISTAL.radio * 0.18 + Math.random() * 0.05 });
+    };
+    pua(0, 0, 5.2, 0.75, 0.08, Math.random() * 6.28, mats[0]);
+    for (let k = 0; k < 11; k++) { const a = k / 11 * 6.28 + azar(-0.25, 0.25), r = azar(0.9, CRISTAL.radio * 0.85); pua(Math.cos(a) * r, Math.sin(a) * r, azar(1.6, 3.8) * (1 - r / CRISTAL.radio * 0.4), azar(0.3, 0.55), azar(0.25, 0.65), a, mats[k % 3]); }
+    facetar(g, 0.66); this.S.add(g);
+    this.brotes.push({ g, puas, t0: d.t0, x: d.x, y, z: d.z, mats });
+    E.onda(d.x, y, d.z, d.r * 1.4, 0xc58cff, 0.6);
+    E.chispas(d.x, y + 0.8, d.z, 0xe0c0ff, 22, 7, 0.5, 0.8);
+    E.luzImpacto(d.x, y + 3, d.z, 0xa060ff, 60, 0.6);
+    E.escombros(d.x, y, d.z, 10, 0x6a5a70);
+    E.temblor(0.3, 0.35);
+  }
+  // rayos con la lluvia
+  rayoAviso(d) { this.golpes.push({ ...d, tipo: 'rayo', ...this.marca(d, 0xbfe4ff), t1: d.t0 - RAYO.aviso, k: 0.9 }); }
+  rayoGolpe(d) {
+    const E = this.E, y = this.M.alturaPaso(d.x, d.z), v = this.golpes.find(o => o.tipo === 'rayo' && o.t0 === d.t0); if (v) v.golpe = true;
+    E.rayo(d.x, y, d.z, 0xcfe6ff, 48, 0.7);
+    E.rayo(d.x + azar(-0.6, 0.6), y, d.z + azar(-0.6, 0.6), 0xa8d0ff, 40, 0.35);
+    E.onda(d.x, y, d.z, d.r * 1.6, 0xcfe6ff, 0.5);
+    E.chispas(d.x, y + 0.5, d.z, 0xe8f4ff, 26, 9, 0.4, 0.6);
+    E.luzImpacto(d.x, y + 4, d.z, 0xcfe6ff, 140, 0.4);
+    E.humoOscuro(d.x, y, d.z, 1.2, 0x3a3e44, 8, 1.6);
+    E.temblor(0.4, 0.3);
+    if (E.terreno?.mancha) E.terreno.mancha(d.x, d.z, d.r * 0.6, 'fuego');
+    if (E.clima) E.clima.flash = 0.35; // el cielo se ilumina
+  }
   gusanoAviso(d) { this.gusanos.push({ ...d, ...this.marca(d, 0x6a4222, true), polvo: 0 }); } // en la arena clara, marca oscura (arena removida)
   gusanoAtaque(d) {
     const E = this.E, y = this.M.alturaPaso(d.x, d.z);
@@ -323,6 +363,14 @@ export class PeligrosVisual {
     const dtv = Math.max(0, Math.min(0.1, t - this.t)); this.t = t;
     const E = this.E;
     this.actualizarGusanos(t);
+    // cristales: brotan de golpe, aguantan un rato y se hunden
+    this.brotes = this.brotes.filter(b => {
+      const s = t - b.t0;
+      for (const p of b.puas) { const u = s - p.ret, sube = u <= 0 ? 0 : Math.min(1, u / 0.16), baja = s > 2.6 ? Math.min(1, (s - 2.6) / 0.7) : 0;
+        p.s.position.y = -p.h * (1 - sube) - p.h * baja * 1.05; p.s.scale.setScalar(0.3 + 0.7 * sube); }
+      if (s > 3.4) { this.S.remove(b.g); b.g.traverse(o => o.isMesh && o.geometry.dispose()); for (const m of b.mats) m.dispose(); return false; }
+      return true;
+    });
     // zonas marcadas (géiser y ent) y raíces
     this.golpes = this.golpes.filter(v => {
       const s = t - v.t0;
@@ -333,6 +381,7 @@ export class PeligrosVisual {
         return true;
       }
       if (s > 2) { E.quitarFx(v.anillo); E.quitarFx(v.disco); return false; }
+      if (v.tipo === 'cristal' && s < 0 && t - v.chispa > 0.1) { v.chispa = t; const a = Math.random() * 6.28, r = Math.random() * v.r; E.particula(v.x + Math.cos(a) * r, v.y, v.z + Math.sin(a) * r, Math.random() < 0.5 ? 0xd8b0ff : 0xa070ff, 0, azar(1.5, 3), 0, azar(0.25, 0.45), 0.6, 0); } // destellos lilas que salen del suelo
       const lat = 0.5 + 0.5 * Math.sin(t * 6), dur = v.t0 - v.t1, vis = s < 0 ? Math.min(1, (t - v.t1) / Math.min(1, dur * 0.5)) : Math.max(0, 1 - s * 2);
       v.anillo.material.opacity = (0.12 + 0.12 * lat) * vis * (v.k || 1); v.disco.material.opacity = 0.05 * vis * (v.k || 1);
       return true;

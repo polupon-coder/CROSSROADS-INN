@@ -1,15 +1,21 @@
 import { dentroRecinto, distEstructura } from './fortaleza.js';
+import { elegirClima } from './tiempo.js';
 // Peligros del terreno (aparte del dragón):
 //  · volcánico: géiseres de lava que revientan cada cierto tiempo; la zona se marca antes, como con el dragón
 //  · bosque: ents (árboles vivos) que golpean a quien se acerque; la zona del golpe se marca antes
 //  · nieve: placas de hielo que se agrietan si hay tropas encima y acaban hundiéndose
+//  · cristales lilas: brotan cristales afilados bajo las tropas; la zona se marca antes con un círculo
+//  · con lluvia (en cualquier mapa): caen rayos sobre las tropas, también avisados con un círculo
 // (en la arena, el dragón se cambia por un gusano gigante: ver dragon.js)
 // Las posiciones salen solo del mapa (iguales en anfitrión e invitado), por parejas simétricas para que sea justo.
 export const GEISER = { radio: 6, dano: 60, aviso: 3, periodo: 17 };
 export const ENT = { alcance: 9, radio: 4.2, dano: 55, aviso: 1.6, espera: 6 };
 export const HIELO = { radio: 6, aguante: 8, frio: 18, deshielo: 22 };
+export const CRISTAL = { radio: 4.5, dano: 55, aviso: 2.2, cada: 7, inicio: 10 };
+export const RAYO = { radio: 3.2, dano: 70, aviso: 1.8, cada: 10, inicio: 8 };
 
 export function tipoPeligro(M) {
+  if ((M.objetos || []).filter(o => /^cristal_morado/.test(o.t)).length > 40) return 'cristal';
   if (M.tono === 'volcanico') return 'geiser';
   if (M.tono === 'nieve') return 'hielo';
   if (['selva', 'otono', 'bosque'].includes(M.tono) || (M.objetos || []).filter(o => /^arbol/.test(o.t)).length > 100) return 'ent';
@@ -21,6 +27,7 @@ export function peligrosDe(M) {
   if (M._peligros !== undefined) return M._peligros;
   const tipo = tipoPeligro(M);
   if (!tipo) return (M._peligros = null);
+  if (tipo === 'cristal') return (M._peligros = { tipo, lista: [] }); // brotan donde estén las tropas: sin sitios fijos
   let s = 11; for (const c of (M.nombre || 'x') + tipo) s = (s * 31 + c.charCodeAt(0)) % 2147483647; s = s || 11;
   const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const desp = (x, z, m) => (M.zonas.despliegue || []).some(d => x > d.x - m && x < d.x + d.w + m && z > d.z - m && z < d.z + d.h + m);
@@ -58,8 +65,43 @@ export function peligrosDe(M) {
 
 const tierra = s => s.vivo && !(s.f.s && s.f.s.vuela);
 
+export const conRayos = (M, semilla) => elegirClima(M, semilla).tiempo === 'lluvia';
+
+// Punto de caída sobre las tropas: cada vez sobre un ejército distinto (por turnos, para que sea justo)
+function sobreTropas(mundo, e, jit) {
+  const R = mundo.rand, n = mundo.equipos.length;
+  for (let k = 0; k < n; k++) {
+    const eq = (e.turno + k) % n, vivos = [];
+    for (const f of mundo.formaciones) if (f.equipo === eq) for (const s of f.miembros) if (tierra(s)) vivos.push(s);
+    if (!vivos.length) continue;
+    e.turno = eq + 1;
+    const s = vivos[Math.floor(R() * vivos.length)], a = R() * 6.28, d = R() * jit;
+    const M = mundo.mapa, x = Math.min(Math.max(s.x + Math.cos(a) * d, 4), M.ancho - 4), z = Math.min(Math.max(s.z + Math.sin(a) * d, 4), M.alto - 4);
+    return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+  }
+  return null;
+}
+// Golpe avisado que cae cada cierto tiempo sobre las tropas (cristales que brotan o rayos)
+function golpeAvisado(mundo, e, C, aviso, golpe) {
+  const t = mundo.t;
+  if (!e.golpe && t >= e.prox - C.aviso) {
+    const p = sobreTropas(mundo, e, C.radio * 0.6);
+    if (!p) { e.prox = t + C.aviso + 2; return; }
+    e.golpe = { ...p, r: C.radio, t0: Math.round((t + C.aviso) * 100) / 100 }; mundo.emit(aviso, { ...e.golpe });
+  }
+  if (e.golpe && t >= e.golpe.t0) {
+    const g = e.golpe;
+    mundo.rejilla.cerca(g.x, g.z, C.radio, s => { const u = Math.hypot(s.x - g.x, s.z - g.z) / C.radio; if (tierra(s) && u < 1) mundo.aplicarDanio(s, C.dano * (1 - u * 0.4), null); });
+    mundo.emit(golpe, { ...g }); e.golpe = null; e.prox = t + C.cada * (0.8 + mundo.rand() * 0.4);
+  }
+}
+
 export function pasoPeligros(mundo, dt) {
-  const M = mundo.mapa, P = peligrosDe(M); if (!P) return;
+  const M = mundo.mapa;
+  if (mundo.rayos === undefined) mundo.rayos = conRayos(M, mundo.semilla) ? { prox: RAYO.inicio + RAYO.aviso, turno: 1, golpe: null } : null;
+  if (mundo.rayos) golpeAvisado(mundo, mundo.rayos, RAYO, 'rayoAviso', 'rayoGolpe');
+  const P = peligrosDe(M); if (!P) return;
+  if (P.tipo === 'cristal') { golpeAvisado(mundo, mundo.cristales ||= { prox: CRISTAL.inicio + CRISTAL.aviso, turno: 0, golpe: null }, CRISTAL, 'cristalAviso', 'cristalGolpe'); return; }
   const t = mundo.t, st = mundo.peligros ||= P.lista.map((p, i) => ({ prox: 14 + i * 5.5, carga: 0, etapa: 0, roto: -1, espera: 0, golpe: null }));
   if (P.tipo === 'geiser') P.lista.forEach((p, i) => {
     const e = st[i];
