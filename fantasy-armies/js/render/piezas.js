@@ -154,6 +154,14 @@ export function analizarPiezas(geo, H, cat, mapa, raza) {
       }
       if (fuera.size) o = { ...o, celdas: o.celdas.filter(q => !fuera.has(q)) };
     }
+    // arqueros elfos: el bajo de la túnica que roza la pierna se queda en el cuerpo: por encima del tobillo, lo que se aparta
+    // mucho del eje de la espinilla no es pierna (si no, el faldón entero se balancea con el paso)
+    if (raza === 'elfos' && cat === 'arqueros') {
+      let ex = 0, ez = 0, en = 0; for (const q of o.celdas) { const y = ys(q); if (y > mn.y + 0.07 && y < mn.y + 0.13) { ex += xs(q); ez += zs(q); en++; } }
+      if (en > 8) { ex /= en; ez /= en; const fuera = new Set();
+        for (const q of o.celdas) if (ys(q) > mn.y + 0.09 && Math.hypot(xs(q) - ex, zs(q) - ez) > 0.1) fuera.add(q);
+        if (fuera.size && fuera.size < o.celdas.length * 0.45) { o = { ...o, celdas: o.celdas.filter(q => !fuera.has(q)) }; info.faldon = (info.faldon || 0) + fuera.size; } }
+    }
     // pivote: centro de la sección superior
     let sx = 0, sz = 0, k = 0; for (const q of o.celdas) if (ys(q) > yc - res * 2) { sx += xs(q); sz += zs(q); k++; }
     const p = [k ? sx / k : o.cx, yc, k ? sz / k : o.cz]; const pi = pivotes.push(p) - 1;
@@ -232,7 +240,7 @@ export function analizarPiezas(geo, H, cat, mapa, raza) {
       let sx = 0; for (const o of brazo) for (const q of o.celdas) if (!cercaAsta(q) && Math.abs(xs(q) - cx) < aa + res * 3.5 && ys(q) < yBr1 + 0.04 && (info.tipo !== 'montura' || Math.abs(zs(q) - cz) < 0.14)) { yS = Math.max(yS, ys(q)); sz += zs(q); sx += xs(q); k++; }
       if (k && yS < yBr0 + (yBr1 - yBr0) * 0.45) { let at = 0, tt = 0; for (const o of brazo) for (const q of o.celdas) { tt++; if (zs(q) < cz) at++; } if (at > tt * 0.5) continue; } // no llega al hombro: es una capa o un faldón, no un brazo
       yS = Math.min(Math.max(yS - 0.06, yBr0 + 0.08), yBr1 - 0.04); // la articulación, algo por debajo de la hombrera
-      { let mY = 1e9, MY = -1e9, nn = 0; for (const o of brazo) for (const q of o.celdas) { nn++; mY = Math.min(mY, ys(q)); MY = Math.max(MY, ys(q)); } if (mY > yBr1 - 0.04 || (info.tipo === 'humano' && (nn < 100 || MY - mY < 0.12) && !brazo.some(o => o.celdas.some(esAsta)))) continue; } // solo una punta de lanza o un trozo suelto
+      { let mY = 1e9, MY = -1e9, nn = 0; for (const o of brazo) for (const q of o.celdas) { nn++; mY = Math.min(mY, ys(q)); MY = Math.max(MY, ys(q)); } if (mY > yBr1 - 0.04 || (cat === 'arqueros' && mY > yBr0 + (yBr1 - yBr0) * 0.5 && !brazo.some(o => o.celdas.some(esAsta))) || (info.tipo === 'humano' && (nn < 100 || MY - mY < 0.12) && !brazo.some(o => o.celdas.some(esAsta)))) continue; } // solo una punta de lanza o un trozo suelto
       let p;
       if (k < 40 && (info.tipo === 'montura' || cat === 'lanceros')) { // no llega al hombro (lo empuñado sin el brazo): gira en la mano, por el extremo bajo de lo que no es asta
         let mY = 1e9; const cel = []; for (const o of brazo) for (const q of o.celdas) if (!esAsta(q) && ys(q) > yCin0 - 0.25) { cel.push(q); mY = Math.min(mY, ys(q)); } // la mano, no el regatón del suelo
