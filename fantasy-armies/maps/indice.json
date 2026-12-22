@@ -83,9 +83,9 @@
   "id": "bosque-de-verano",
   "archivo": "bosque-de-verano.json",
   "nombre": "Bosque de verano",
-  "descripcion": "",
-  "ancho": 200,
-  "alto": 140
+  "descripcion": "Bosque frondoso cruzado por un arroyo con tres vados; arboledas espesas, claros, cerros y caminos de tierra.",
+  "ancho": 130,
+  "alto": 96
  },
  {
   "id": "rio-quebrado",
