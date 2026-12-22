@@ -377,15 +377,16 @@ export class Terreno3D {
       sh.uniforms.uMatices = { value: this.mapa.matices === true ? 1 : +this.mapa.matices || 0 }; sh.uniforms.uCaminoVerde = { value: this.mapa.caminosVerdes ? 1 : 0 };
       sh.uniforms.uLuzSuelo = { value: this.mapa.luzSuelo ?? 1 };
       sh.uniforms.uAbismo = { value: this.mapa.abismo ?? -1e4 }; // grietas profundas: el fondo se pierde en la oscuridad
+      sh.uniforms.uLavaSutil = { value: this.mapa.lavaSutil ?? 0 }; // 0: lava encendida · 1: escoria oscura que apenas brilla
       sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vWPos.y < uAbismo + 0.3) reflectedLight.directDiffuse *= mix(0.1, 1.0, smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y)); // dentro de la grieta no da el sol: sin columnas de luz');
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
   vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lk = lavaK(lc, vMatiz);
-  totalEmissiveRadiance += lavaColor(lc, lk) * (0.1 + 0.4 * lk * lk); // brilla más en el corazón; la costra apenas
+  totalEmissiveRadiance += lavaColor(lc, lk) * (0.1 + 0.4 * lk * lk) * (1.0 - 0.75 * uLavaSutil); // brilla más en el corazón; la costra apenas
 }
-if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.3, 0.07, 0.014) * brasa(vCentro) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
+if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.3, 0.07, 0.014) * brasa(vCentro) * (1.0 - 0.7 * uLavaSutil) : vec3(0.22, 0.04, 0.16) * step(0.85, vDan) * (0.55 + 0.45 * sin(uViento * 0.6 + vCentro.x * 0.7 + vCentro.y * 0.5)); // destellos: se nota que hace daño
 `);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tipo; attribute float aOscuro; attribute float aFuera; attribute float aMatiz; attribute float aLuz; attribute vec2 aCentro; attribute float aDan; attribute vec2 aCont; attribute float aTipoB;\nflat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vTipo = tipo; vOscuro = aOscuro; vFuera = aFuera; vMatiz = aMatiz; vLuz = aLuz; vCentro = aCentro; vDan = aDan; vCont = aCont; vTipoB = aTipoB;');
@@ -393,7 +394,7 @@ if (vDan > 0.1) totalEmissiveRadiance += uVolcan > 0.5 ? vec3(0.3, 0.07, 0.014) 
 flat varying vec2 vCont; flat varying float vTipoB; flat varying float vDan; flat varying vec2 vCentro; flat varying float vTipo; varying vec3 vWPos; varying float vOscuro; varying float vFuera; varying float vMatiz; varying float vLuz;
 uniform float uCuadricula; uniform sampler2D uHuella; uniform vec2 uMapa;
 uniform sampler2D tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7, tx8;
-uniform float uViento; uniform float uVolcan; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
+uniform float uViento; uniform float uVolcan; uniform float uLavaSutil; uniform int uTono; uniform float uComplejo; uniform float uAbismo; uniform float uContraste; uniform float uMatices; uniform float uLuzSuelo; uniform float uCaminoVerde;
 float azarC(vec2 c, float k) { return fract(sin(dot(c, vec2(12.99 + k, 78.23 - k))) * 43758.5); }
 // lava facetada como el agua: tono según la distancia a la orilla (costra oscura → corazón encendido), en escalones
 // suaves y con un matiz propio por triángulo que respira despacio
@@ -403,7 +404,8 @@ float lavaK(vec2 c, float hond) {
 }
 vec3 lavaColor(vec2 c, float k) {
   vec3 col = k < 0.5 ? mix(vec3(0.26, 0.065, 0.03), vec3(0.6, 0.17, 0.035), k * 2.0) : mix(vec3(0.6, 0.17, 0.035), vec3(0.86, 0.36, 0.05), k * 2.0 - 1.0);
-  return col * (0.93 + 0.14 * azarC(c, 2.3));
+  vec3 esc = mix(vec3(0.075, 0.045, 0.035), vec3(0.15, 0.06, 0.03), smoothstep(0.35, 1.0, k)) + vec3(0.18, 0.05, 0.01) * step(0.82, k) * step(0.6, azarC(c, 4.7)); // escoria: costra casi negra con alguna grieta encendida
+  return mix(col, esc, uLavaSutil) * (0.93 + 0.14 * azarC(c, 2.3));
 }
 // brasas del terreno dañino volcánico: rescoldo suave en todos los triángulos, cada uno con su intensidad, que late despacio
 float brasa(vec2 c) {
