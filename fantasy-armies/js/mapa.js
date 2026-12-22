@@ -271,7 +271,7 @@ export class Mapa {
       pueblo: this.pueblo || [],
       roca: this.roca || 'roca_alta',
       tono: this.tono || 'normal',
-      rocasExt: this.rocasExt ?? null, ...(this.lavaSutil != null ? { lavaSutil: this.lavaSutil } : {}), ...(this.densidadExt != null ? { densidadExt: this.densidadExt } : {}), ...(this.montanasExt != null ? { montanasExt: this.montanasExt } : {}), ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.abismo != null ? { abismo: this.abismo } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
+      rocasExt: this.rocasExt ?? null, ...(this.lavaSutil != null ? { lavaSutil: this.lavaSutil } : {}), ...(this.danoSutil != null ? { danoSutil: this.danoSutil } : {}), ...(this.densidadExt != null ? { densidadExt: this.densidadExt } : {}), ...(this.montanasExt != null ? { montanasExt: this.montanasExt } : {}), ...(this.matices === true ? { matices: true } : {}), ...(this.complejidad != null ? { complejidad: this.complejidad } : {}), ...(this.abismo != null ? { abismo: this.abismo } : {}), ...(this.luzSuelo ? { luzSuelo: this.luzSuelo } : {}), ...(this.caminosVerdes ? { caminosVerdes: true } : {}), ...(this.escalaRocasExt ? { escalaRocasExt: this.escalaRocasExt } : {}),
       ...(this.puenteClaro ? { puenteClaro: this.puenteClaro } : {}),
       ...(this.niebla ? { niebla: this.niebla } : {}),
       ...(this.tinteRocas ? { tinteRocas: this.tinteRocas } : {}),
@@ -305,7 +305,7 @@ export class Mapa {
     m.goblins = !!d.goblins; // salen bandas de goblins ladrones
     m.rocasExt = d.rocasExt ?? null; m.matices = d.matices ?? (d.tono === 'volcanico' ? 0.4 : false); m.complejidad = d.complejidad ?? null; // lo volcánico, con matices a media intensidad salvo que el mapa diga otra cosa
     m.abismo = d.abismo ?? null; // por debajo de esta altura el terreno se oscurece (grietas sin fondo a la vista)
-    m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null; m.densidadExt = d.densidadExt ?? null; m.lavaSutil = d.lavaSutil ?? null; m.montanasExt = d.montanasExt ?? null;
+    m.luzSuelo = d.luzSuelo || null; m.caminosVerdes = !!d.caminosVerdes; m.escalaRocasExt = d.escalaRocasExt || null; m.densidadExt = d.densidadExt ?? null; m.lavaSutil = d.lavaSutil ?? null; m.danoSutil = d.danoSutil ?? null; m.montanasExt = d.montanasExt ?? null;
     m.niebla = d.niebla ?? null; // 0 sin niebla … 1 niebla espesa (sin indicar: la del tono)
     m.tinteRocas = d.tinteRocas || null;
     m.plantasComoCopas = !!d.plantasComoCopas; // plantas del mismo verde que las copas
