@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { peligrosDe, GEISER, HIELO, CRISTAL, RAYO } from '../peligros.js';
 import { geoFacetada } from './escena.js';
+import { modeloObjeto } from '../terreno3d.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
 const azar = (a, b) => a + Math.random() * (b - a);
@@ -68,19 +69,17 @@ export class PeligrosVisual {
     const M = this.M, y = M.alturaPaso(p.x, p.z), o = { ...p, y, tipo };
     if (tipo === 'geiser') {
       const g = new THREE.Group(); g.position.set(p.x, 0, p.z);
-      g.add(discoSuelo(M, 0 + p.x, p.z, 3.4, 0.06, lambert(0x2a1712, { transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 0.2, 16, 3, 0.25));
+      // suelo chamuscado: oscurece el propio terreno (conserva su trama y su tono), sin mancha de color propio
+      g.add(discoSuelo(M, 0 + p.x, p.z, 3.4, 0.06, new THREE.MeshBasicMaterial({ color: 0xb59a8c, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2 }), 0.2, 16, 3, 0.25));
       g.children[0].position.set(0, 0, 0);
       const brillo = discoSuelo(M, p.x, p.z, 1.7, 0.16, new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6 }), 0.25, 12, 2);
       brillo.position.set(0, 0, 0); brillo.renderOrder = 4; g.add(brillo);
       // columna de lava (conos abiertos que crecen al reventar)
       const cono = (r, c, op) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, 1, 7, 3, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.y = y; m.visible = false; m.renderOrder = 6; g.add(m); return m; };
       o.columna = [cono(2.4, 0xff6a1a, 0.55), cono(1.3, 0xffc860, 0.7)];
-      for (let k = 0; k < 12; k++) { // borde de rocas del respiradero
-        const a = k / 12 * 6.28 + Math.random() * 0.4, r = 2.5 + Math.random() * 0.8, px = Math.cos(a) * r, pz = Math.sin(a) * r;
-        const roca = new THREE.Mesh(rugoso(new THREE.DodecahedronGeometry(azar(0.5, 0.95), 0), 0.25), lambert(k % 3 ? 0x3a2a24 : 0x4a362c));
-        roca.position.set(px, M.alturaPaso(p.x + px, p.z + pz) + 0.1, pz); roca.rotation.set(Math.random() * 3, Math.random() * 3, 0); roca.scale.y = 0.6; roca.castShadow = true; g.add(roca);
-      }
-      facetar(g); this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
+      facetar(g);
+      this.bordeGeiser(g, p); // borde de rocas del respiradero: las mismas rocas que el mapa
+      this.S.add(g); o.g = g; o.brillo = brillo; o.humo = Math.random() * 2;
     } else if (tipo === 'ent') {
       o.g = facetar(this.ent(p), 0.55); this.S.add(o.g);
       // árbol más cercano: su copa se copia para que el ent se confunda con el bosque
@@ -118,6 +117,19 @@ export class PeligrosVisual {
   }
   // Ent: árbol que camina. Silueta estilizada y asimétrica: tronco torcido, copa grande ladeada,
   // brazos de rama largos y quebrados (uno más largo que el otro), raíces por piernas y ojos que brillan
+  async bordeGeiser(g, p) {
+    const M = this.M, cuenta = {};
+    for (const o of M.objetos || []) if (/^rocas?_/.test(o.t) && !/alta|pico|grande/.test(o.t)) cuenta[o.t] = (cuenta[o.t] || 0) + 1;
+    const tipos = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]);
+    let mod = null; for (const t of [...tipos, M.roca, 'roca_orca_normal']) { if (!t) continue; try { mod = await modeloObjeto(t); break; } catch (e) { /* sin modelo: el siguiente */ } }
+    if (!mod) return;
+    const tam = Math.max(mod.tam.x, mod.tam.z, 0.01);
+    for (let k = 0; k < 12; k++) {
+      const a = k / 12 * 6.28 + Math.random() * 0.4, r = 2.5 + Math.random() * 0.8, px = Math.cos(a) * r, pz = Math.sin(a) * r, s = azar(1.0, 1.9) / tam;
+      const roca = new THREE.Group(); for (const q of mod.partes) { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = true; m.receiveShadow = true; roca.add(m); }
+      roca.position.set(px, M.alturaPaso(p.x + px, p.z + pz) - mod.tam.y * s * 0.3, pz); roca.rotation.set(azar(-0.25, 0.25), Math.random() * 6.28, azar(-0.25, 0.25)); roca.scale.set(s, s * 0.75, s); g.add(roca);
+    }
+  }
   ent(p) {
     const tono = this.M.tono, hoja = tono === 'otono' ? 0xb4652c : tono === 'selva' ? 0x4a7a32 : 0x5a8434, hoja2 = tono === 'otono' ? 0x8e4a22 : tono === 'selva' ? 0x3a6428 : 0x486a2a, hoja3 = tono === 'otono' ? 0xc98a3a : tono === 'selva' ? 0x5c8a3a : 0x709640;
     const corteza = lambert(0x5a4030), corteza2 = lambert(0x47321f), corteza3 = lambert(0x6c4e36);
