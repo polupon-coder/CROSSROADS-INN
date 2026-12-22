@@ -786,12 +786,18 @@ if (uCuadricula > 0.0) {
       roughness: 0.5, metalness: 0.05, transparent: true, vertexColors: true, depthWrite: false });
     mat.onBeforeCompile = sh => {
       sh.uniforms.uViento = VIENTO;
+      // un solo punto de textura por triángulo: se lee una versión suavizada (mipmap bajo) para que, al correr el agua, cada faceta cambie de tono poco a poco y no parpadee como ruido
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'textureLod( map, vMapUv, 4.5 )'))
+        // relieve con ejes fijos: el marco tangente que deduce three de la variación de la UV no existe aquí (UV igual en los tres vértices) y daba un brillo al azar en cada píxel (ruido)
+        .replace('#include <normal_fragment_maps>', `{ vec3 mapN = textureLod( normalMap, vNormalMapUv, 4.5 ).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
+  vec3 Tv = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz; Tv = normalize(Tv - normal * dot(normal, Tv)); vec3 Bv = cross(normal, Tv);
+  normal = normalize(mat3(Tv, Bv, normal) * mapN); }`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.06 + cos(position.z * 0.9 - uViento * 1.7) * 0.05 + sin(position.x * 2.3 - position.z * 1.9 + uViento * 3.1) * 0.035;`);
       if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lw = dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25)); diffuseColor.rgb = vec3(0.3, 0.13, 0.42) * (0.55 + min(lw, 0.7) * 0.85); diffuseColor.a = smoothstep(0.0, 0.22, diffuseColor.a); }'); // agua lila opaca: no deja ver el fondo
     };
-    if (lila) mat.customProgramCacheKey = () => 'aguaLila';
+    mat.customProgramCacheKey = () => lila ? 'aguaLila3' : 'aguaSuave3';
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
