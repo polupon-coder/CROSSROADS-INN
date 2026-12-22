@@ -9,6 +9,7 @@ import { puentesPropios, manchar, aclarar } from './render/puentes.js';
 import './pueblos.js';
 import './ruinas_raza.js';
 import './arcano.js';
+import './palmeras.js';
 import { CELDA } from './mapa.js';
 import { listoLOD, geometriaLejana } from './render/lod.js';
 

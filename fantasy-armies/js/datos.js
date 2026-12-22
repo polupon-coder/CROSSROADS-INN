@@ -185,6 +185,8 @@ export const OBJETOS = [
   { id: 'planta_base', nombre: 'Matorral', grupo: 'Plantas', alto: 1.2, bloqueo: 0 },
   { id: 'planta_flor_01', nombre: 'Flores', grupo: 'Plantas', alto: 1.4, bloqueo: 0 },
   { id: 'planta_palmera', nombre: 'Palmera', grupo: 'Plantas', alto: 9, bloqueo: 0.7 },
+  { id: 'planta_palmera_02', nombre: 'Palmera alta', grupo: 'Plantas', alto: 11, bloqueo: 0.7 },
+  { id: 'planta_palmera_03', nombre: 'Palmera joven', grupo: 'Plantas', alto: 5, bloqueo: 0.6 },
   { id: 'monticulo_verde', nombre: 'Montículo', grupo: 'Plantas', ancho: 8, bloqueo: 3 },
   { id: 'roca_alta', nombre: 'Roca alta', grupo: 'Rocas', alto: 7, bloqueo: 2.4 },
   { id: 'roca_alta_02', nombre: 'Roca alta 2', grupo: 'Rocas', alto: 7, bloqueo: 2.4 },
