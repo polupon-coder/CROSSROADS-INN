@@ -32,6 +32,8 @@ function muestraDespl(D, u, v) {
   const x = ((u % 1) + 1) % 1 * D.w, y = ((v % 1) + 1) % 1 * D.h;
   return D.v[(Math.floor(y) % D.h) * D.w + (Math.floor(x) % D.w)];
 }
+// zonas de césped a otra escala (variedad): grandes manchas irregulares (interior y exterior)
+const zonaVarSuelo = (x, z) => (Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052 - 0.7) + 0.6 * Math.sin((x + z) * 0.031 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.09)) > 0.25 ? 10 : 0;
 function ruidoSuave(x, z) { return 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3)) * Math.cos(z * 1.9 - x * 0.4) + 0.25 * Math.sin(x * 3.1 + z * 2.3); }
 
 export class Terreno3D {
@@ -49,8 +51,8 @@ export class Terreno3D {
   crearEntorno() {
     // el suelo exterior llega lejos y se funde con el fondo; en los mapas ampliados (más ejércitos) el exterior crece con ellos
     const M = this.mapa, kE = Math.max(1, Math.max(M.ancho, M.alto) / 180), OSC = 60 * kE + 10 * (kE - 1), BOSQUE = Math.round(100 * kE);
-    const B = Math.round(150 * kE), paso = 2.5 * Math.min(1.6, kE);
-    const x0 = -B, z0 = -B, nx = Math.ceil((M.ancho + 2 * B) / paso), nz = Math.ceil((M.alto + 2 * B) / paso);
+    const B = Math.round(150 * kE);
+    const RC = 24 * kE; // banda cercana: ahí el exterior es como el interior; más allá se va simplificando
     let sem = 12345; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647;
     const ruido = (x, z) => Math.sin(x * 0.11) * Math.cos(z * 0.093) + 0.5 * Math.sin(x * 0.23 + z * 0.17) + 0.25 * Math.cos(x * 0.41 - z * 0.37);
     const fuera = (x, z) => { const dx = Math.max(0, -x, x - M.ancho), dz = Math.max(0, -z, z - M.alto); return Math.hypot(dx, dz); };
@@ -74,11 +76,22 @@ export class Terreno3D {
     };
     // relieve del mapa → altura de los montículos exteriores
     let hm = 0, hm2 = 0; for (const v of M.alturas) { hm += v; hm2 += v * v; } hm /= M.alturas.length; const MONTES = 4 + Math.sqrt(Math.max(0, hm2 / M.alturas.length - hm * hm)) * 5;
+    // relieve fino del interior junto al borde (desviación respecto a su entorno): el exterior cercano lo imita
+    let rv = 0, rn = 0;
+    for (let z = 2; z < M.alto - 2; z += 3) for (let x = 2; x < M.ancho - 2; x += 3) {
+      if (Math.min(x, z, M.ancho - x, M.alto - z) > RC) continue;
+      const h = M.altura(x, z), md = (M.altura(Math.max(0, x - 6), z) + M.altura(Math.min(M.ancho, x + 6), z) + M.altura(x, Math.max(0, z - 6)) + M.altura(x, Math.min(M.alto, z + 6))) / 4;
+      rv += (h - md) * (h - md); rn++;
+    }
+    const RELIEVE = Math.min(1.1, Math.max(0.18, Math.sqrt(rv / Math.max(1, rn)) * 1.4));
     const altura = (x, z) => {
       const d = fuera(x, z);
       const bx = Math.min(Math.max(x, 0), M.ancho), bz = Math.min(Math.max(z, 0), M.alto);
-      let sube = Math.min(1, d / 10) * (2 + d * 0.12 + ruido(x, z) * 2.5);
-      sube += Math.min(1, d / 8) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
+      // los primeros metros, con el relieve fino del mapa; después las colinas suben
+      const dr = Math.max(0, d - RC * 0.45);
+      let sube = Math.min(1, dr / 12) * (2 + dr * 0.12 + ruido(x, z) * 2.5);
+      sube += Math.min(1, dr / 10) * Math.max(0, ruido(x * 0.6 + 40, z * 0.6 - 25) - 0.55) * MONTES; // montículos como los del mapa
+      sube += Math.min(1, d / 5) * (ruidoSuave(x * 0.16, z * 0.16) + 0.5 * ruidoSuave(x * 0.37 + 3, z * 0.37 - 7)) * RELIEVE * 1.6;
       const cc = cauce(x, z); sube *= 1 - Math.min(1, cc * 1.3); // el cauce sigue llano, con orillas en rampa suave
       if (cc > 0) { // el lecho toma la hondura del cauce desviado (no la del borde recto): sin playas sobre el agua
         const [sx, sz] = desvio(x, z), hc = M.altura(Math.min(Math.max(sx, 0), M.ancho), Math.min(Math.max(sz, 0), M.alto));
@@ -102,63 +115,44 @@ export class Terreno3D {
     }
     const orden = cuentaB.map((c, t) => [c, t]).sort((a, b) => b[0] - a[0]);
     const dom = orden[0][0] ? orden[0][1] : 0, seg = orden[1] && orden[1][0] > orden[0][0] * 0.15 ? orden[1][1] : dom;
-    const sueloEnBorde = (x, z) => {
+    const sueloBordeCrudo = (x, z) => { // suelo del borde más cercano (límite ondulado)
       const wx = Math.sin(z * 0.15 + Math.sin(x * 0.07) * 2) * 4, wz = Math.cos(x * 0.13 + Math.cos(z * 0.06) * 2) * 4;
       const bx = Math.min(Math.max(x + wx, 0.5), M.ancho - 0.5), bz = Math.min(Math.max(z + wz, 0.5), M.alto - 0.5);
-      const t = M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)];
-      return t === 7 || t === 8 || t === 3 ? dom : t;
+      return M.suelo[Math.floor(bz / CELDA) * M.gw + Math.floor(bx / CELDA)];
+    };
+    // proporciones de suelo en la franja interior junto al borde: el exterior cercano las repite en manchas propias
+    const cuentaN = new Array(9).fill(0); let totN = 0;
+    for (let cj = 0; cj < M.gh; cj++) for (let ci = 0; ci < M.gw; ci++) {
+      if (Math.min(ci, cj, M.gw - 1 - ci, M.gh - 1 - cj) * CELDA > RC) continue;
+      const t = M.suelo[cj * M.gw + ci]; if (t === 7 || t === 8 || t === 3 || t === 4) continue; cuentaN[t]++; totN++;
+    }
+    const props = cuentaN.map((c, t) => [c / Math.max(1, totN), t]).filter(p => p[0] > 0.015 && p[1] !== dom).sort((a, b) => b[0] - a[0]).slice(0, 4);
+    const ruidoT = (k, x, z) => Math.sin(x * (0.11 + k * 0.023) + Math.sin(z * (0.083 + k * 0.017) + k) * 1.9 + k * 2.1) * Math.cos(z * (0.097 - k * 0.011) - x * 0.04 + k * 1.3)
+      + 0.45 * Math.sin((x * 0.7 - z * 0.5) * (0.21 + k * 0.03) + k * 4.7) + 0.25 * ruidoSuave(x * 0.3 + k * 9, z * 0.3 - k * 5);
+    const umbral = props.map((p, k) => { // umbral del ruido de cada tipo para cubrir una fracción dada (calibrado muestreándolo)
+      const v = []; for (let q = 0; q < 2500; q++) v.push(ruidoT(k, (q % 50) * 7.3 + k * 31, Math.floor(q / 50) * 6.1 - k * 17));
+      v.sort((a, b) => a - b); return f => v[Math.min(2499, Math.max(0, Math.floor((1 - f) * 2500)))];
+    });
+    const pierdeEn = d => Math.min(1, Math.max(0, (d - RC * 0.8) / (45 * kE))); // 0 junto al mapa → 1 lejos (solo el suelo dominante)
+    const manchas = (x, z, d) => {
+      const pd = pierdeEn(d);
+      const wx = x + Math.sin(z * 0.21 + Math.sin(x * 0.13) * 1.7) * 2.6 + Math.sin(z * 0.9 + x * 0.5) * 0.7, wz = z + Math.cos(x * 0.19 + Math.cos(z * 0.11) * 1.7) * 2.6 + Math.cos(x * 0.8 - z * 0.6) * 0.7;
+      let resto = 1;
+      for (let k = 0; k < props.length; k++) {
+        const fk = props[k][0] * (1 - pd), f = fk / resto;
+        if (f > 0.005 && ruidoT(k, wx, wz) > umbral[k](Math.min(0.95, f))) return props[k][1];
+        resto = Math.max(0.05, resto - fk);
+      }
+      return pd > 0.4 && ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
     };
     const sueloFuera = (x, z) => {
       const d = fuera(x, z);
       if (d > 0 && d < 90) { const fl = fluidoDesv(x, z); if (fl && cauce(x, z) > 0.45) return fl; }
-      const lejos = ruido(x * 0.35, z * 0.35) > 0.9 ? seg : dom;
-      if (d < 10) return sueloEnBorde(x, z);
-      if (d < 18) return ruido(x * 0.9, z * 0.9) * 4 + 10 > d ? sueloEnBorde(x, z) : lejos;
-      return lejos;
+      const n = ruido(x * 0.9, z * 0.9), tb = sueloBordeCrudo(x, z);
+      if ((tb === 3 || tb === 4) && d < RC * 0.85 + n * 5) return tb; // los caminos que salen del mapa siguen un trecho y se pierden
+      if (d < 3 + n * 1.5) return tb === 7 || tb === 8 || tb === 3 || tb === 4 ? dom : tb; // pegado al borde, el mismo suelo
+      return manchas(x, z, d);
     };
-    const H = new Float32Array((nx + 1) * (nz + 1));
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = altura(x0 + i * paso, z0 + j * paso);
-    const pos = [], tip = [], osc = [], hnd = [];
-    const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - OSC) / (40 * kE))); // se funde con el fondo oscuro al alejarse
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const xa = x0 + i * paso, za = z0 + j * paso;
-      if (xa >= paso && za >= paso && xa + paso <= M.ancho - paso && za + paso <= M.alto - paso) continue; // hueco: el mapa
-      const v = [[xa, za, H[j * (nx + 1) + i]], [xa + paso, za, H[j * (nx + 1) + i + 1]], [xa, za + paso, H[(j + 1) * (nx + 1) + i]], [xa + paso, za + paso, H[(j + 1) * (nx + 1) + i + 1]]];
-      const tris = (i + j) % 2 ? [[0, 2, 1], [1, 2, 3]] : [[0, 2, 3], [0, 3, 1]];
-      for (const tr of tris) {
-        const cx = (v[tr[0]][0] + v[tr[1]][0] + v[tr[2]][0]) / 3, cz = (v[tr[0]][1] + v[tr[1]][1] + v[tr[2]][1]) / 3;
-        const t = sueloFuera(cx, cz);
-        const hl = t === 8 ? Math.min(1, Math.max(0, (cauce(cx, cz) - 0.45) / 0.5)) : 0; // lava exterior: costra en las orillas del cauce
-        for (const q of tr) { pos.push(v[q][0], v[q][2], v[q][1]); tip.push(t); osc.push(oscuro(v[q][0], v[q][1])); hnd.push(hl); }
-      }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1));
-    g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
-    g.setAttribute('aMatiz', new THREE.Float32BufferAttribute(hnd, 1));
-    g.setAttribute('aFuera', new THREE.Float32BufferAttribute(new Float32Array(osc.length).fill(1), 1)); // exterior: textura algo más fina
-    g.computeVertexNormals();
-    const malla = new THREE.Mesh(g, this.malla.material);
-    malla.receiveShadow = true; malla.position.y = -0.02;
-    // lámina de agua sobre los cauces exteriores
-    if (this.agua) {
-      const ap = [];
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-        const xa = x0 + i * paso, za = z0 + j * paso, cx = xa + paso / 2, cz = za + paso / 2;
-        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
-        const y = M.nivelAgua;
-        ap.push(xa, y, za, xa, y, za + paso, xa + paso, y, za, xa + paso, y, za, xa, y, za + paso, xa + paso, y, za + paso);
-      }
-      if (ap.length) {
-        const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
-        const uv = new Float32Array(ap.length / 3 * 2); for (let k = 0; k < ap.length / 3; k++) { uv[k * 2] = ap[k * 3] / 8; uv[k * 2 + 1] = ap[k * 3 + 2] / 8; }
-        ga.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); ga.computeVertexNormals();
-        const ma = this.agua.material.clone(); ma.vertexColors = false; ma.opacity = 0.85;
-        const lam = new THREE.Mesh(ga, ma); lam.renderOrder = 2; this.grupo.add(lam);
-      }
-    }
-    this.grupo.add(malla); this.entorno = malla;
     // exterior completamente cubierto de copas de árboles, con algunas rocas
     const tipoArbol = ['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01'].includes(M.arbol) ? M.arbol : 'arbol_normal_01';
     // el exterior usa los mismos árboles y rocas que hay dentro del mapa (también en los mapas creados con el editor)
@@ -179,13 +173,33 @@ export class Terreno3D {
     // cristales sueltos (no los grandes monumentos): fuera aparecen con la misma frecuencia que dentro
     const tiposC = masUsados(/^cristal_(?!arcano)/), cristales = tiposC.map(t => versionLigera(t, 'lod')), escC = tiposC.map(t => escalaMedia(t));
     const nC = M.objetos.filter(o => /^cristal_(?!arcano)/.test(o.t)).length, frC = Math.min(0.6, nC / (M.ancho * M.alto / (sep * sep)));
+    // banda cercana: los mismos objetos que el interior junto al borde (tipos, tamaños, densidad y grupos), cada vez menos al alejarse
+    const DECOR = /^(arbol|planta|roca|rocas|piedra_|cristal_(?!arcano)|seco_)/;
+    const decorI = M.objetos.filter(o => DECOR.test(o.t)), bandaI = decorI.filter(o => Math.min(o.x, M.ancho - o.x, o.z, M.alto - o.z) < 30);
+    const areaBI = M.ancho * M.alto - Math.max(0, M.ancho - 60) * Math.max(0, M.alto - 60);
+    const plantilla = bandaI.length >= 8 ? bandaI : decorI, densI = bandaI.length >= 8 ? bandaI.length / areaBI : decorI.length / (M.ancho * M.alto);
+    const RO = RC * 1.25, nCerca = Math.round(densI * ((M.ancho + 2 * RO) * (M.alto + 2 * RO) - M.ancho * M.alto));
+    const cerca = [];
+    for (let intento = 0; plantilla.length && cerca.length < nCerca && intento < nCerca * 8; intento++) {
+      let px, pz;
+      if (cerca.length && rnd() < 0.35) { const o = cerca[Math.floor(rnd() * cerca.length)], a = rnd() * 6.28, r = 2 + rnd() * 3.5; px = o.x + Math.cos(a) * r; pz = o.z + Math.sin(a) * r; } // en grupos, como dentro
+      else { px = -RO + rnd() * (M.ancho + 2 * RO); pz = -RO + rnd() * (M.alto + 2 * RO); }
+      const d = fuera(px, pz); if (d < 0.8 || d > RO) continue;
+      if (rnd() < Math.max(0, (d - RC * 0.45) / (RO - RC * 0.45))) continue; // menos objetos al alejarse
+      if (cauce(px, pz) > 0.05 || fluidoDesv(px, pz)) continue;
+      const ts = sueloFuera(px, pz); if (ts === 3 || ts === 4 || ts === 7 || ts === 8) continue;
+      if (cerca.some(o => Math.hypot(o.x - px, o.z - pz) < 1.6)) continue;
+      const o = plantilla[Math.floor(rnd() * plantilla.length)];
+      cerca.push({ t: o.t, x: px, z: pz, r: rnd() * 6.28, s: (o.s || 1) * (0.88 + rnd() * 0.24) });
+    }
+    lista.push(...cerca);
     for (let z = -BOSQUE; z < M.alto + BOSQUE; z += sep) for (let x = -BOSQUE; x < M.ancho + BOSQUE; x += sep) {
       const px = x + (rnd() - 0.5) * sep * 0.9, pz = z + (rnd() - 0.5) * sep * 0.9;
       const d = fuera(px, pz), dq = Math.max(0, -px, px - M.ancho, -pz, pz - M.alto); // dq: hasta las esquinas (el bosque llega a cubrirlas)
       const lejano = dq > 50 * kE; if (lejano && rnd() < 0.6) continue; // lejos, menos copas pero más grandes: cubren igual con menos objetos
-      if (d === 0) { const db = Math.min(px, M.ancho - px, pz, M.alto - pz); if (db > 1.2 || rnd() < 0.6) continue; } // borde difuminado: alguna copa asoma sobre el límite
-      else if (d < 1.5 && rnd() < 0.4) continue;
-      else if (dq > BOSQUE - 18 && rnd() < (dq - BOSQUE + 18) / 18) continue; // el bosque se aclara hacia lo lejos
+      if (d < RC * 0.6) continue; // junto al mapa, los objetos imitan al interior (abajo)
+      if (d < RC * 1.4 && rnd() > (d - RC * 0.6) / (RC * 0.8)) continue; // el bosque se espesa poco a poco
+      if (dq > BOSQUE - 18 && rnd() < (dq - BOSQUE + 18) / 18) continue; // el bosque se aclara hacia lo lejos
       if (d > 0 && cauce(px, pz) > 0.15) continue; // nada sobre el cauce exterior
       { const rc = lejano ? 6.5 : 3.8; let moja = false; // ni copas que tapen el agua: se mira alrededor del tronco
         for (let a = 0; a < 6 && !moja; a++) { const qx = px + Math.cos(a * 1.047) * rc, qz = pz + Math.sin(a * 1.047) * rc; moja = fuera(qx, qz) > 0 ? cauce(qx, qz) > 0.1 : !!M.tipoSuelo(qx, qz).agua && !M.tipoSuelo(qx, qz).lava; }
@@ -207,6 +221,110 @@ export class Terreno3D {
     }
     for (const p of M.pueblo || []) for (const c of p.casas) lista.push({ ...c });
     this.decorado = lista;
+    // ---- malla: triángulos finos junto al mapa (como los del interior) y cada vez más grandes al alejarse ----
+    const fino = 1.25 * Math.min(1.4, kE), grueso = 3.6 * Math.min(1.6, kE);
+    const eje = L => {
+      const n0 = Math.max(1, Math.round(L / fino)), fu = []; let p = 0, st = fino;
+      while (p < B) { p += st; fu.push(p); if (p > RC) st = Math.min(grueso, st * 1.12); }
+      const a = []; for (let i = fu.length - 1; i >= 0; i--) a.push(-fu[i]);
+      for (let i = 0; i <= n0; i++) a.push(i === n0 ? L : i * L / n0); for (const v of fu) a.push(L + v);
+      return { a, i0: fu.length, i1: fu.length + n0 };
+    };
+    const EX = eje(M.ancho), EZ = eje(M.alto), XS = EX.a, ZS = EZ.a, nx = XS.length - 1, nz = ZS.length - 1, W1 = nx + 1;
+    const VX = new Float32Array(W1 * (nz + 1)), VZ = new Float32Array(W1 * (nz + 1)), H = new Float32Array(W1 * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      let x = XS[i], z = ZS[j];
+      // vértices algo desplazados (fijos), como en el campo: triángulos irregulares; el contorno del mapa queda recto
+      const h1 = Math.sin(i * 127.1 + j * 311.7) * 43758.5453, h2 = Math.sin(i * 269.5 + j * 183.3) * 43758.5453;
+      if (i > 0 && i < nx && i !== EX.i0 && i !== EX.i1) x += (h1 - Math.floor(h1) - 0.5) * 0.62 * Math.min(XS[i] - XS[i - 1], XS[i + 1] - XS[i]);
+      if (j > 0 && j < nz && j !== EZ.i0 && j !== EZ.i1) z += (h2 - Math.floor(h2) - 0.5) * 0.62 * Math.min(ZS[j] - ZS[j - 1], ZS[j + 1] - ZS[j]);
+      const q = j * W1 + i; VX[q] = x; VZ[q] = z; H[q] = altura(x, z);
+    }
+    // objetos junto al borde (los de fuera y los del interior pegados a él): sombra, matices y contacto en el suelo, como dentro
+    const CB = 8, cubo = new Map(), clave = (a, b) => (a + 512) * 4096 + (b + 512);
+    for (const o of [...cerca, ...M.objetos.filter(o => DECOR.test(o.t) && Math.min(o.x, M.ancho - o.x, o.z, M.alto - o.z) < 9)]) {
+      const k = clave(Math.floor(o.x / CB), Math.floor(o.z / CB)); if (!cubo.has(k)) cubo.set(k, []); cubo.get(k).push(o);
+    }
+    const baseMatiz = M.fortaleza ? 0.6 : 0.16;
+    const pos = [], tip = [], osc = [], hnd = [], fue = [], luzA = [], cen = [], cnt = [], tipB = [];
+    const oscuro = (x, z) => Math.min(1, Math.max(0, (fuera(x, z) - OSC) / (40 * kE))); // se funde con el fondo oscuro al alejarse
+    const TV = new Uint8Array(W1 * (nz + 1)).fill(255); // suelo en cada vértice (para los límites), calculado al pedirlo
+    const tvEn = (x, z) => { const u = sueloFuera(x, z); return u === 0 || u === 1 ? u + zonaVarSuelo(x, z) : u; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (XS[i] >= fino * 0.99 && ZS[j] >= fino * 0.99 && XS[i + 1] <= M.ancho - fino * 0.99 && ZS[j + 1] <= M.alto - fino * 0.99) continue; // hueco: el mapa
+      const q = [j * W1 + i, j * W1 + i + 1, (j + 1) * W1 + i, (j + 1) * W1 + i + 1];
+      const tris = (i + j) % 2 ? [[0, 2, 1], [1, 2, 3]] : [[0, 2, 3], [0, 3, 1]];
+      for (const tr of tris) {
+        const A = q[tr[0]], Bq = q[tr[1]], C = q[tr[2]];
+        const cx = (VX[A] + VX[Bq] + VX[C]) / 3, cz = (VZ[A] + VZ[Bq] + VZ[C]) / 3, d = fuera(cx, cz), pd = pierdeEn(d);
+        const t = sueloFuera(cx, cz), tv = t === 0 || t === 1 ? t + zonaVarSuelo(cx, cz) : t;
+        const hl = t === 8 ? Math.min(1, Math.max(0, (cauce(cx, cz) - 0.45) / 0.5)) : 0; // lava exterior: costra en las orillas del cauce
+        // matices por triángulo, manchas claras/oscuras y contacto con objetos, como en el campo (se suavizan al alejarse)
+        const hh = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = Math.sin(Math.floor(cx / 2.5) * 91.3 + Math.floor(cz / 2.5) * 47.9) * 43758.5453;
+        const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((hh - Math.floor(hh)) * 2 - 1) * 0.3;
+        const dh = (Math.max(H[A], H[Bq], H[C]) - Math.min(H[A], H[Bq], H[C])) * (1 - 0.7 * pd);
+        let cm = 0, sm = 0, ck = 0, cs = 0;
+        if (d < RO + 8) {
+          const bi = Math.floor(cx / CB), bj = Math.floor(cz / CB);
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of cubo.get(clave(bi + a, bj + b)) || []) {
+            const arbol = /^arbol|^seco/.test(o.t), planta = /^planta/.test(o.t), bl = (OBJETO[o.t]?.bloqueo || 1) * (o.s || 1), r = Math.hypot(cx - o.x, cz - o.z);
+            if (planta) continue;
+            const R1 = bl + 3.5; if (r < R1) cm = Math.max(cm, (1 - r / R1) * (arbol ? 0.9 : 1));
+            const R2 = arbol ? bl * 2.4 + 2 : bl + 1.6; if (r < R2) sm = Math.max(sm, Math.min(1, (1 - r / R2) * 1.6) * (arbol ? 1 : 0.6));
+            const r0 = arbol ? Math.min(bl, 1.2) * 0.6 : bl * 0.75, bd = arbol ? 3.2 + bl * 0.8 : 1.6 + bl * 0.35, v = Math.min(1, 1 - (r - r0) / bd);
+            if (v > cs) { cs = v; ck = arbol ? 2 : 1; }
+          }
+        }
+        const m = t === 8 ? hl : t === 7 ? 0 : Math.min(1, Math.max(baseMatiz * (1 - 0.6 * pd), cm, Math.min(1, dh / 1.4))) * azar;
+        const zn = Math.sin(cx * 0.06 + Math.sin(cz * 0.045) * 2.2) * Math.cos(cz * 0.055 - cx * 0.03) + 0.5 * Math.sin((cx - cz) * 0.11 + 1.7);
+        const l = t === 7 || t === 8 ? 0 : Math.max(-1, Math.min(1, Math.round(zn * 2) / 2 * 0.45 * (1 - 0.6 * pd) - sm * 0.85));
+        let cc = 0, ca = 0;
+        if (ck && cs > 0 && t !== 7 && t !== 8) {
+          const r1 = Math.sin(cx * 63.7 + cz * 157.3) * 9631.17, r2 = Math.sin(cx * 211.9 - cz * 83.1) * 7351.29, hA = r1 - Math.floor(r1), hB = r2 - Math.floor(r2);
+          if (cs > 0.6 + 0.3 * hA) { cc = ck * 4 + 1; ca = 0.45 + 0.4 * cs; }
+          else if (hB < cs * 0.5) { cc = ck * 4 + 2; ca = 0.55 + 0.35 * hA; }
+          else if (ck === 2 && hB > 1 - cs * 0.3) { cc = ck * 4 + 3; ca = 0.6 + 0.3 * hA; }
+        }
+        let tvB = 0; // límite entre suelos roto en triángulos finos al acercar (solo cerca)
+        if (d < RC * 2 && t !== 7 && t !== 8) for (const v of [A, Bq, C]) {
+          if (TV[v] === 255) TV[v] = tvEn(VX[v], VZ[v]);
+          const u = TV[v]; if (u === 7 || u === 8) continue; if (u !== tv) { tvB = u + 1; break; }
+        }
+        const fz = Math.min(1, Math.max(0, (d - RC * 0.4) / (RC * 1.6))); // textura a la escala del campo junto al borde; algo más fina lejos
+        for (const v of [A, Bq, C]) { pos.push(VX[v], H[v], VZ[v]); tip.push(tv); osc.push(oscuro(VX[v], VZ[v])); hnd.push(m); fue.push(fz); luzA.push(l); cen.push(cx, cz); cnt.push(cc, ca); tipB.push(tvB); }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('tipo', new THREE.Float32BufferAttribute(tip, 1));
+    g.setAttribute('aOscuro', new THREE.Float32BufferAttribute(osc, 1));
+    g.setAttribute('aMatiz', new THREE.Float32BufferAttribute(hnd, 1));
+    g.setAttribute('aFuera', new THREE.Float32BufferAttribute(fue, 1));
+    g.setAttribute('aLuz', new THREE.Float32BufferAttribute(luzA, 1));
+    g.setAttribute('aCentro', new THREE.Float32BufferAttribute(cen, 2));
+    g.setAttribute('aCont', new THREE.Float32BufferAttribute(cnt, 2));
+    g.setAttribute('aTipoB', new THREE.Float32BufferAttribute(tipB, 1));
+    g.computeVertexNormals();
+    const malla = new THREE.Mesh(g, this.malla.material);
+    malla.receiveShadow = true; malla.position.y = -0.02;
+    // lámina de agua sobre los cauces exteriores
+    if (this.agua) {
+      const ap = [], pa = 2.5 * Math.min(1.6, kE), na = Math.ceil((M.ancho + 2 * B) / pa), nza = Math.ceil((M.alto + 2 * B) / pa);
+      for (let j = 0; j < nza; j++) for (let i = 0; i < na; i++) {
+        const xa = -B + i * pa, za = -B + j * pa, cx = xa + pa / 2, cz = za + pa / 2;
+        if (fuera(cx, cz) === 0 || cauceAgua(cx, cz) < 0.12) continue; // la lámina llega bajo las orillas: el borde lo marca el terreno (sin escalones)
+        const y = M.nivelAgua;
+        ap.push(xa, y, za, xa, y, za + pa, xa + pa, y, za, xa + pa, y, za, xa, y, za + pa, xa + pa, y, za + pa);
+      }
+      if (ap.length) {
+        const ga = new THREE.BufferGeometry(); ga.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
+        const uv = new Float32Array(ap.length / 3 * 2); for (let k = 0; k < ap.length / 3; k++) { uv[k * 2] = ap[k * 3] / 8; uv[k * 2 + 1] = ap[k * 3 + 2] / 8; }
+        ga.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); ga.computeVertexNormals();
+        const ma = this.agua.material.clone(); ma.vertexColors = false; ma.opacity = 0.85;
+        const lam = new THREE.Mesh(ga, ma); lam.renderOrder = 2; this.grupo.add(lam);
+      }
+    }
+    this.grupo.add(malla); this.entorno = malla;
   }
   async construirDecorado() {
     const porTipo = new Map();
@@ -488,7 +606,7 @@ if (uCuadricula > 0.0) {
       return t1 === 7 ? t0 : t1;
     };
     // zonas de césped a otra escala (variedad): grandes manchas irregulares, con borde por triángulos
-    const zonaVar = (x, z) => (Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.052 - 0.7) + 0.6 * Math.sin((x + z) * 0.031 + 2.1) + 0.35 * Math.sin(x * 0.11 - z * 0.09)) > 0.25 ? 10 : 0;
+    const zonaVar = zonaVarSuelo;
     // contacto con rocas, árboles y agua: ahí el suelo se rompe en matices de tono triangulados
     const cont = new Float32Array(nx * nz), sumar = (x0, z0, R, f) => {
       for (let j = Math.max(0, Math.floor((z0 - R) / paso)); j <= Math.min(nz - 1, Math.floor((z0 + R) / paso)); j++)
