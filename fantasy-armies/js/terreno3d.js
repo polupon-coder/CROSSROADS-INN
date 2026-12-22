@@ -384,8 +384,8 @@ export class Terreno3D {
       sh.uniforms.uDanoSutil = { value: this.mapa.danoSutil ?? 0 }; // 0: brasas del terreno dañino encendidas · 1: apenas brillan
       sh.uniforms.uComplejo = { value: this.mapa.complejidad ?? 1 }; // intensidad del mosaico de matices a media escala
       // la lava brilla por sí misma y late despacio
-      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\nif (uAbismoOsc > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.018, 0.016, 0.022), uAbismoOsc * smoothstep(uAbismo + 0.2, uAbismo - 7.0, vWPos.y)); // grietas sin fondo: ni la niebla las aclara');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (vWPos.y < uAbismo + 0.3) reflectedLight.directDiffuse *= mix(0.1, 1.0, smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y)); // dentro de la grieta no da el sol: sin columnas de luz');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', '#include <fog_fragment>\nif (uAbismoOsc > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, uTono == 4 ? vec3(0.018, 0.016, 0.022) : vec3(0.33, 0.2, 0.12), uAbismoOsc * smoothstep(uAbismo - 2.0, uAbismo - 14.0, vWPos.y)); // grietas sin fondo: en nieve se pierden en negro; en tierra, en siena tostada');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nif (uAbismo > -1000.0 && uTono != 4) { vec3 nW = normalize(cross(dFdx(vWPos), dFdy(vWPos))); reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.22, 0.98, 0.74), step(abs(nW.y), 0.72)); } // paredes en sombra: rebote cálido, no gris\nif (vWPos.y < uAbismo + 0.3) { float kl = smoothstep(uAbismo - 2.5, uAbismo + 0.3, vWPos.y); reflectedLight.directDiffuse *= mix(0.1, 1.0, kl); if (uTono != 4) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.4, 0.27, 0.16) * (1.0 - kl); } // dentro de la grieta no da el sol: sin columnas de luz');
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 if (int(vTipo + 0.5) == 8) {
   vec2 lc = vCentro == vec2(0.0) ? floor(vWPos.xz * 0.8) : vCentro; float lk = lavaK(lc, vMatiz);
@@ -448,6 +448,12 @@ float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0
 vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
 cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.08, 1.0), 0.5 + 0.5 * var1);
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
+if (uAbismo > -1000.0 && uTono != 4 && roca > 0.0) { // paredes de las grietas en tierra: estratos cálidos de arenisca, sin grises
+  float cp = floor(vWPos.y * 0.75 + sin(vWPos.x * 0.23 + vWPos.z * 0.17) * 0.9 + sin(vWPos.z * 0.61 - vWPos.x * 0.43) * 0.25), e2 = fract(sin(cp * 7.233 + 1.7) * 2817.31);
+  vec3 band = e2 < 0.3 ? vec3(0.80, 0.62, 0.40) : e2 < 0.55 ? vec3(0.74, 0.50, 0.30) : e2 < 0.8 ? vec3(0.66, 0.40, 0.25) : vec3(0.76, 0.55, 0.44);
+  float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  diffuseColor.rgb = mix(diffuseColor.rgb, band * clamp(lum / 0.5, 0.75, 1.2), roca * 0.8);
+}
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
 { float mz = vMatiz * uContraste * mix(1.0, 0.35, roca), lz = vLuz * uContraste; // contraste propio del mapa (en las paredes verticales, suave)
@@ -533,10 +539,19 @@ if (t != 7 && t != 8 && uComplejo > 0.0) {
 }
 if (vWPos.y < uAbismo + 0.3) { // grieta honda: roca continua en estratos (sin columnas por faceta) y, hacia el fondo, sombra fría que se va apagando
   float capa = floor(vWPos.y * 0.75 + sin(vWPos.x * 0.23 + vWPos.z * 0.17) * 0.9 + sin(vWPos.z * 0.61 - vWPos.x * 0.43) * 0.25), est = fract(sin(capa * 12.9898 + 3.1) * 43758.5453);
-  vec3 roc = vec3(0.4, 0.43, 0.48) * (0.84 + 0.2 * est);
-  diffuseColor.rgb = mix(roc, diffuseColor.rgb, smoothstep(uAbismo - 1.2, uAbismo + 0.3, vWPos.y));
-  float k = smoothstep(uAbismo - 16.0, uAbismo + 0.3, vWPos.y); diffuseColor.rgb *= mix(vec3(0.34, 0.42, 0.56), vec3(1.0), k * k);
-  diffuseColor.rgb *= mix(1.0, 0.03, uAbismoOsc * smoothstep(uAbismo + 0.2, uAbismo - 7.0, vWPos.y)); // sin fondo a la vista
+  float k = smoothstep(uAbismo - 16.0, uAbismo + 0.3, vWPos.y);
+  if (uTono == 4) { // nieve: roca fría que se apaga
+    vec3 roc = vec3(0.4, 0.43, 0.48) * (0.84 + 0.2 * est);
+    diffuseColor.rgb = mix(roc, diffuseColor.rgb, smoothstep(uAbismo - 1.2, uAbismo + 0.3, vWPos.y));
+    diffuseColor.rgb *= mix(vec3(0.34, 0.42, 0.56), vec3(1.0), k * k);
+    diffuseColor.rgb *= mix(1.0, 0.03, uAbismoOsc * smoothstep(uAbismo + 0.2, uAbismo - 7.0, vWPos.y)); // sin fondo a la vista
+  } else { // tierra: estratos de arenisca ocre, óxido y arcilla; al bajar, siena tostada (sin grises ni negros)
+    float e2 = fract(sin(capa * 7.233 + 1.7) * 2817.31);
+    vec3 roc = e2 < 0.3 ? vec3(0.80, 0.62, 0.40) : e2 < 0.55 ? vec3(0.74, 0.50, 0.30) : e2 < 0.8 ? vec3(0.66, 0.40, 0.25) : vec3(0.76, 0.55, 0.44);
+    roc *= 0.9 + 0.16 * est;
+    diffuseColor.rgb = mix(roc, diffuseColor.rgb, smoothstep(uAbismo - 1.2, uAbismo + 0.3, vWPos.y));
+    diffuseColor.rgb *= mix(vec3(0.62, 0.38, 0.24), vec3(1.0), k);
+  }
 }
 // rastro de las tropas (r), quemaduras (g) y manchas mágicas (b): escalonados, sin degradados suaves
 if (t != 7 && t != 8 && vWPos.x > 0.0 && vWPos.z > 0.0 && vWPos.x < uMapa.x && vWPos.z < uMapa.y) {
