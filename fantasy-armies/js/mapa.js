@@ -353,6 +353,7 @@ export class Mapa {
     if (d.alturas && d.alturas.length === m.alturas.length) m.alturas.set(d.alturas);
     if (d.suelo && d.suelo.length === m.suelo.length) for (let k = 0; k < m.suelo.length; k++) m.suelo[k] = +d.suelo[k] || 0;
     if (d.fortaleza) ahondarFosos(m); // fosos hondos: no se vadean
+    suavizarOrillas(m, d.alturas && d.alturas.length === m.alturas.length ? d.alturas : null); // orillas del agua sin escalones de casilla
     m.objetos = (d.objetos || []).filter(o => OBJETO[o.t]).map(o => ({ ...o, s: o.s || 1, r: o.r || 0 }));
     if (d.zonas) m.zonas = d.zonas;
     m.arbol = d.arbol || 'arbol_normal_01';
@@ -383,6 +384,38 @@ export class Mapa {
     m.calcularBloqueo();
     if (d.danino !== false) m.calcularDanino();
     return m;
+  }
+}
+
+// Orillas del agua sin escalones: la altura junto al agua sigue la fracción de agua alrededor de cada vértice (suavizada),
+// así la línea del agua corre recta o curva aunque las casillas formen escalera (fosos en diagonal, ríos pintados).
+function suavizarOrillas(m, crudas) {
+  const { gw, gh } = m, w = gw + 1, C = CELDA, nv = m.nivelAgua, R = 2.6;
+  // agua = casillas de agua y las que ya quedaban bajo el nivel (vados sumergidos)
+  const A0 = crudas || m.alturas, hun = new Uint8Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const k = j * w + i, t = m.suelo[j * gw + i];
+    hun[j * gw + i] = t === 7 || (t !== 8 && (A0[k] + A0[k + 1] + A0[k + w] + A0[k + w + 1]) / 4 < nv - 0.1) ? 1 : 0; }
+  const agua = (x, z) => { const i = Math.floor(x / C), j = Math.floor(z / C); return i >= 0 && j >= 0 && i < gw && j < gh && hun[j * gw + i] === 1; };
+  const cerca = new Uint8Array(w * (gh + 1)); let hay = false;
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (m.suelo[j * gw + i] === 7) { hay = true;
+    for (let b = -3; b <= 4; b++) for (let a = -3; a <= 4; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u <= gw && v <= gh) cerca[v * w + u] = 1; } }
+  if (!hay) return;
+  const pts = []; for (let dz = -R; dz <= R; dz += 0.5) for (let dx = -R; dx <= R; dx += 0.5) { const r = Math.hypot(dx, dz); if (r <= R) pts.push([dx, dz, 1 - r / (R + 0.5)]); }
+  const pt = pts.reduce((s, q) => s + q[2], 0), F = new Float32Array(w * (gh + 1)), H0 = m.alturas.slice();
+  for (let j = 0; j <= gh; j++) for (let i = 0; i <= gw; i++) { const k = j * w + i; if (!cerca[k]) continue;
+    let s = 0; for (const [dx, dz, q] of pts) if (agua(i * C + dx + 0.01, j * C + dz + 0.01)) s += q; F[k] = s / pt; }
+  for (let j = 1; j < gh; j++) for (let i = 1; i < gw; i++) { const k = j * w + i, f = F[k]; if (!cerca[k] || f <= 0.02) continue;
+    let sl = 0, nl = 0, lecho = H0[k];
+    for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u > gw || v > gh) continue; const q = v * w + u;
+      if (F[q] <= 0.02 && H0[q] > nv) { sl += H0[q]; nl++; } lecho = Math.min(lecho, H0[q]); }
+    const tierra = nl ? Math.max(sl / nl, nv + 0.35) : Math.max(H0[k], nv + 0.35), fondo = Math.min(lecho, nv - 1.2);
+    let t = Math.min(1, Math.max(0, (f - 0.18) / 0.6)); t = t * t * (3 - 2 * t);
+    m.alturas[k] = tierra + (fondo - tierra) * t;
+  }
+  // el agua sigue donde estaba: ninguna casilla de agua queda en seco (ríos de una casilla)
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { if (!hun[j * gw + i]) continue;
+    const ks = [j * w + i, j * w + i + 1, (j + 1) * w + i, (j + 1) * w + i + 1];
+    if (ks.reduce((s, k) => s + m.alturas[k], 0) / 4 > nv - 0.2) for (const k of ks) m.alturas[k] = Math.min(m.alturas[k], H0[k]);
   }
 }
 

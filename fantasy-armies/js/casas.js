@@ -165,9 +165,9 @@ export class Casa {
   vec2 qM = uvG * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x), cara = nG.x > nG.y && nG.x > nG.z ? 1.0 : nG.y > nG.z ? 2.0 : 3.0;
   float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
   diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.12; reflectedLight.indirectDiffuse *= 0.84;');
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.15; reflectedLight.indirectDiffuse *= 0.7;');
     };
-    mat.customProgramCacheKey = () => 'casaProc3';
+    mat.customProgramCacheKey = () => 'casaProc4';
     return [{ geo: g, mat }];
   }
 }

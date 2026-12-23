@@ -461,8 +461,9 @@ diffuseColor.rgb *= mz < 0.0 ? mix(vec3(1.0), roca > 0.5 ? vec3(0.74, 0.7, 0.66)
 diffuseColor.rgb *= lz < 0.0 ? 1.0 + lz * 0.62 : 1.0 + lz * 0.55; } // zonas claras/oscuras y sombra bajo árboles
 { int cc = int(vCont.x + 0.5), ck = cc / 4, cv = cc - ck * 4; // contacto con rocas (1), árboles (2), edificios (3) y orillas (4)
   if (cv > 0 && t != 7 && t != 8) { vec3 c = diffuseColor.rgb, r; float lc = min(0.56, dot(c, vec3(0.3, 0.59, 0.11)));
-    if (cv == 1) r = c * (ck == 1 ? vec3(0.52, 0.51, 0.53) : ck == 2 ? vec3(0.5, 0.6, 0.38) : ck == 3 ? vec3(0.6, 0.5, 0.4) : vec3(0.46, 0.5, 0.52)); // pegado: roca y tierra húmeda oscuras
-    else if (cv == 2) r = vec3(lc) * (ck == 1 ? vec3(1.38, 1.34, 1.24) : ck == 2 ? vec3(1.05, 0.78, 0.42) : ck == 3 ? vec3(1.3, 1.05, 0.72) : vec3(1.6, 1.46, 1.12)); // grava, hojarasca, tierra pisada, arena
+    if (cv == 1) r = c * (ck == 1 ? vec3(0.52, 0.51, 0.53) : ck == 2 ? vec3(0.5, 0.6, 0.38) : ck == 3 ? vec3(0.6, 0.5, 0.4) : vec3(0.56, 0.64, 0.5)); // pegado: roca y tierra húmeda oscuras
+    else if (cv == 2) r = vec3(lc) * (ck == 1 ? vec3(1.38, 1.34, 1.24) : ck == 2 ? vec3(1.05, 0.78, 0.42) : ck == 3 ? vec3(1.3, 1.05, 0.72) : vec3(0.0)); // grava, hojarasca, tierra pisada
+    if (cv == 2 && ck == 4) r = c * vec3(0.74, 0.84, 0.66); // orilla: el mismo suelo, húmedo (sin franja de arena clara)
     else r = ck == 2 ? vec3(lc) * vec3(1.3, 1.08, 0.45) : c * vec3(0.66, 0.92, 0.5); // hojas secas / juncos
     diffuseColor.rgb = mix(c, r, vCont.y * (roca > 0.5 ? 0.35 : 1.0)); } }
 // detalle al acercar: dos capas de triángulos más finos (0,45 m y 0,2 m) que aparecen según su tamaño en pantalla
@@ -623,6 +624,16 @@ if (uCuadricula > 0.0) {
         altN[j * (nx + 1) + i] = this.alturaDibujo(Math.min(M.ancho, Math.max(0, x + jx)), Math.min(M.alto, Math.max(0, z + jz)), tipoNodo[j * (nx + 1) + i]) + ruidoSuave(x * 0.9, z * 0.9) * 0.5 * k;
       }
     }
+    { // el lecho sigue la línea del agua (alturas suavizadas), no las casillas: sin franja de lecho en seco ni escalones
+      const nvA = M.nivelAgua ?? -99, W1 = nx + 1;
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = j * W1 + i, t = tipoNodo[k];
+        if (t === 7 && altN[k] > nvA + 0.08) {
+          const x = i * paso, z = j * paso; cuenta.fill(0);
+          for (const [dx, dz] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, 2], [-2, 2], [2, -2], [-4, 0], [4, 0], [0, -4], [0, 4]]) { const ci = Math.floor((x + dx) / CELDA), cj = Math.floor((z + dz) / CELDA); if (M.dentro(ci, cj)) cuenta[M.suelo[cj * M.gw + ci]]++; }
+          cuenta[7] = 0; cuenta[8] = 0; let mejor = 0; for (let q = 1; q < 7; q++) if (cuenta[q] > cuenta[mejor]) mejor = q; tipoNodo[k] = mejor;
+        } else if (t !== 7 && t !== 8 && altN[k] < nvA - 0.3) { const [ci, cj] = M.celdaDe(i * paso, j * paso); if (!(M.esPuente && M.dentro(ci, cj) && M.esPuente[cj * M.gw + ci])) tipoNodo[k] = 7; }
+      }
+    }
     const ntri = nx * nz * 2;
     const pos = new Float32Array(ntri * 9), tip = new Float32Array(ntri * 3);
     const crudo = (x, z) => { const ci = Math.min(M.gw - 1, Math.max(0, Math.floor(x / CELDA))), cj = Math.min(M.gh - 1, Math.max(0, Math.floor(z / CELDA))); return M.suelo[cj * M.gw + ci]; };
@@ -711,6 +722,9 @@ if (uCuadricula > 0.0) {
       const ta = tipoNodo[a[2]], tb = tipoNodo[b[2]], tc = tipoNodo[c[2]];
       const cx = (a[0] + b[0] + c[0]) / 3, cz = (a[1] + b[1] + c[1]) / 3;
       let t = tipoOrganico(cx, cz); // borde ondulado e irregular entre suelos (sin dientes de sierra)
+      { const hc = (altN[a[2]] + altN[b[2]] + altN[c[2]]) / 3, nvA = M.nivelAgua ?? -99; // el lecho sigue la línea del agua, no las casillas
+        if (t === 7 && hc > nvA + 0.08) t = [ta, tb, tc].find(q => q !== 7 && q !== 8) ?? 0;
+        else if (t !== 7 && t !== 8 && hc < nvA - 0.3 && [ta, tb, tc].includes(7)) t = 7; }
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
       const ci = Math.min(nx - 1, Math.floor(cx / paso)), cj = Math.min(nz - 1, Math.floor(cz / paso));
       const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = bloqueTri(cx, cz);
@@ -1261,8 +1275,8 @@ function matSat(mat, k) { // color final algo desaturado (hacia su propio gris)
   m.customProgramCacheKey = () => clave + '|sat' + k; SATS.set(kk, m); return m;
 }
 const MATICES = new Map();
-function matMatiz(mat) { // ruinas y edificios de modelo: manchas de tono por triángulos en el mundo (como el suelo), según la cara
-  let m = MATICES.get(mat.uuid); if (m) return m;
+function matMatiz(mat, sombra = true) { // ruinas y edificios de modelo: manchas de tono por triángulos en el mundo (como el suelo), según la cara
+  const id = mat.uuid + (sombra ? 's' : ''); let m = MATICES.get(id); if (m) return m;
   m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
@@ -1277,13 +1291,16 @@ function matMatiz(mat) { // ruinas y edificios de modelo: manchas de tono por tr
   vec2 qM = (cara == 1.0 ? vWMz.zy : cara == 2.0 ? vWMz.xz : vWMz.xy) * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x);
   float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
   diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`);
+    if (sombra) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.06; reflectedLight.indirectDiffuse *= 0.72;'); // caras en sombra más marcadas
   };
-  m.customProgramCacheKey = () => clave + '|matiz'; MATICES.set(mat.uuid, m); return m;
+  m.customProgramCacheKey = () => clave + (sombra ? '|matizS' : '|matiz'); MATICES.set(id, m); return m;
 }
 const CON_MATIZ = /^(ruina|ruinas|casa_(?!arbol)|torre|muro|esquina|arco_ruina|columnata|estatua|obelisco|plataforma|edificio|pueblo)/;
+const ROCAS_MATIZ = /^(roca|rocas|piedra|risco|pena|peñasco)/;
 function matPorTono(M, t, mat) {
   const r = matPorTono3(M, t, mat);
-  return CON_MATIZ.test(t) && !mat.userData.suave && !r.userData.suave ? matMatiz(r) : r; // las casas y ruinas propias ya llevan sus matices
+  if (mat.userData.suave || r.userData.suave) return r; // las casas y ruinas propias ya llevan sus matices
+  return CON_MATIZ.test(t) ? matMatiz(r) : ROCAS_MATIZ.test(t) ? matMatiz(r, false) : r;
 }
 function matPorTono3(M, t, mat) {
   if (mat.userData.comoArbol) t = mat.userData.comoArbol; // copa de árbol dentro de otro modelo: se tiñe como los árboles
@@ -1406,7 +1423,7 @@ export async function modeloObjeto(t) {
   // árboles: las caras que reciben el sol algo más claras, para remarcar el volumen de las copas
   if (/^arbol|^casa_arbol/.test(t)) for (const p of mod.partes) if (!p.mat.userData.luzCopa) {
     p.mat.userData.luzCopa = true;
-    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38;').replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.8); }'); };
+    p.mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.38; reflectedLight.indirectDiffuse *= 0.74;') /* caras en sombra más en sombra */.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lt = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(lt), diffuseColor.rgb, 0.8); }'); };
     if (/^arbol_tipo_c/.test(t)) { // tronco más claro: los tonos marrones (no verdes) se aclaran
       const prev = p.mat.onBeforeCompile;
       p.mat.onBeforeCompile = sh => { prev(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 c = diffuseColor.rgb; float verde = c.g - max(c.r, c.b) * 0.92; float tronco = 1.0 - smoothstep(0.01, 0.06, verde); diffuseColor.rgb = mix(c, vec3(0.5, 0.37, 0.25) * (0.8 + 2.4 * dot(c, vec3(0.33))), tronco); }'); };
