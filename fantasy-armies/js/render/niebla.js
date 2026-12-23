@@ -35,6 +35,11 @@ export class Niebla {
     const hora = escena.clima && escena.clima.hora; // la niebla toma el color de la luz del momento
     if (hora === 'noche') color.multiply(new THREE.Color(0x5d6a8c)); else if (hora === 'atardecer') color.multiply(new THREE.Color(0xf0c4a4)); else if (hora === 'manana') color.multiply(new THREE.Color(0xf6ead8));
     if (escena.clima && escena.clima.tiempo === 'lluvia') { color.multiplyScalar(0.8); this.n = Math.min(1, this.n + 0.2); }
+    // arboleda por zonas de 8 m: sobre los bosques la niebla sube y envuelve las copas; en los claros sigue baja
+    const C = 8, gw = Math.ceil(M.ancho / C) + 1, gh = Math.ceil(M.alto / C) + 1, cnt = new Float32Array(gw * gh);
+    for (const o of M.objetos) if (/^(arbol|casa_arbol)/.test(o.t)) { const i = Math.floor(o.x / C), j = Math.floor(o.z / C); if (i >= 0 && j >= 0 && i < gw && j < gh) cnt[j * gw + i]++; }
+    this.bosque = new Float32Array(gw * gh); this.C = C; this.gw = gw; this.gh = gh;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const u = i + a, v = j + b; if (u >= 0 && v >= 0 && u < gw && v < gh) s += cnt[v * gw + u] * (a || b ? 0.5 : 1); } this.bosque[j * gw + i] = Math.min(1, s / 4); }
     const W = M.ancho + FUERA * 2, H = M.alto + FUERA * 2;
     const cuantos = Math.round(W * H / 900 * (0.45 + this.n * 0.8)); // repartidos por el campo y su alrededor
     for (let k = 0; k < cuantos; k++) {
@@ -45,6 +50,11 @@ export class Niebla {
         op: (0.4 + Math.random() * 0.5) * (0.45 + this.n * 0.75), fase: Math.random() * 6.28, giro: (Math.random() - 0.5) * 0.03 });
     }
   }
+  arboleda(x, z) { // 0 claro … 1 bosque cerrado (interpolado entre zonas)
+    const u = x / this.C - 0.5, v = z / this.C - 0.5, i = Math.max(0, Math.min(this.gw - 2, Math.floor(u))), j = Math.max(0, Math.min(this.gh - 2, Math.floor(v)));
+    const fu = Math.min(1, Math.max(0, u - i)), fv = Math.min(1, Math.max(0, v - j)), g = (a, b) => this.bosque[b * this.gw + a];
+    return (g(i, j) * (1 - fu) + g(i + 1, j) * fu) * (1 - fv) + (g(i, j + 1) * (1 - fu) + g(i + 1, j + 1) * fu) * fv;
+  }
   actualizar(dt) {
     if (!this.n) return; dt = Math.min(dt, 0.1); this.t = (this.t || 0) + dt;
     const M = this.M, W = M.ancho + FUERA * 2, H = M.alto + FUERA * 2;
@@ -53,7 +63,8 @@ export class Niebla {
       if (b.x < -FUERA) b.x += W; if (b.x > M.ancho + FUERA) b.x -= W; if (b.z < -FUERA) b.z += H; if (b.z > M.alto + FUERA) b.z -= H; // da la vuelta
       const cx = Math.min(M.ancho - 1, Math.max(1, b.x)), cz = Math.min(M.alto - 1, Math.max(1, b.z));
       const fuera = Math.max(0, -b.x, b.x - M.ancho, -b.z, b.z - M.alto); // metros fuera del campo
-      b.p.position.set(b.x, Math.max(M.altura(cx, cz), M.nivelAgua ?? -99) + b.alto + Math.min(4, fuera * 0.08), b.z);
+      const bq = fuera ? 0 : this.arboleda(cx, cz); if (b.sube == null) b.sube = bq; b.sube += (bq - b.sube) * Math.min(1, dt * 0.6); // sube y baja despacio al entrar o salir del bosque
+      b.p.position.set(b.x, Math.max(M.altura(cx, cz), M.nivelAgua ?? -99) + b.alto + b.sube * (5.5 + b.alto * 0.6) + Math.min(4, fuera * 0.08), b.z);
       b.p.rotation.z += b.giro * dt;
       const borde = Math.min(1, (b.x + FUERA) / 25, (M.ancho + FUERA - b.x) / 25, (b.z + FUERA) / 25, (M.alto + FUERA - b.z) / 25);
       const densa = 1 + 1.3 * Math.min(1, fuera / 25); // fuera del mapa, más espesa
