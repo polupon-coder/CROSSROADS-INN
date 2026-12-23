@@ -17,6 +17,11 @@ import { listoLOD, geometriaLejana } from './render/lod.js';
 // ---------- mapas de desplazamiento (relieve fino) ----------
 const DESPL = {};
 let promDespl = null;
+// tono por bloques triangulares de ~2,5 m (rejilla oblicua): nunca casillas cuadradas a la vista
+function bloqueTri(x, z) {
+  const qx = x / 2.5, qz = z / 2.5, s = (qx + qz) * 0.3660254, sx = qx + s, sz = qz + s, ix = Math.floor(sx), iz = Math.floor(sz), up = sx - ix > sz - iz ? 1 : 0;
+  return Math.sin((ix + up * 0.53) * 91.3 + (iz + up * 0.21) * 47.9) * 43758.5453;
+}
 function cargarDesplazamientos() {
   if (promDespl) return promDespl;
   const leer = ruta => new Promise(ok => {
@@ -276,7 +281,7 @@ export class Terreno3D {
         const t = sueloFuera(cx, cz), tv = t === 0 || t === 1 ? t + zonaVarSuelo(cx, cz) : t;
         const hl = t === 8 ? Math.min(1, Math.max(0, (cauce(cx, cz) - 0.45) / 0.5)) : 0; // lava exterior: costra en las orillas del cauce
         // matices por triángulo, manchas claras/oscuras y contacto con objetos, como en el campo (se suavizan al alejarse)
-        const hh = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = Math.sin(Math.floor(cx / 2.5) * 91.3 + Math.floor(cz / 2.5) * 47.9) * 43758.5453;
+        const hh = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = bloqueTri(cx, cz);
         const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((hh - Math.floor(hh)) * 2 - 1) * 0.3;
         const dh = (Math.max(H[A], H[Bq], H[C]) - Math.min(H[A], H[Bq], H[C])) * (1 - 0.7 * pd);
         let cm = 0, sm = 0, ck = 0, cs = 0;
@@ -499,7 +504,7 @@ if (t != 7 && t != 8) {
 if (uVolcan > 0.5 && t != 8) { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 bv = vec3(0.11, 0.042, 0.028);
   if (uMatices > 0.0) { vec3 bv0 = bv; // suelo con matices: manchas tostadas y ocres, caminos más claros, ceniza oscura en las pozas (uMatices: intensidad)
     float on = 0.5 + 0.5 * sin(vWPos.x * 0.07 + sin(vWPos.z * 0.05) * 2.3) * cos(vWPos.z * 0.06 - vWPos.x * 0.04);
-    float gr = azarC(floor(vWPos.xz * 0.35), 3.0);
+    vec2 qg = vWPos.xz * 0.35, sg = qg + (qg.x + qg.y) * 0.3660254, ig = floor(sg); float gr = azarC(ig + step(sg.y - ig.y, sg.x - ig.x) * vec2(0.53, 0.21), 3.0); // manchas por triángulo, no por casilla
     bv = mix(vec3(0.1, 0.036, 0.024), vec3(0.17, 0.09, 0.05), on) * (0.85 + 0.3 * gr);
     if (t == 2 || t == 3) bv = mix(bv, vec3(0.2, 0.13, 0.08), 0.65);
     else if (t == 6) bv = mix(bv, vec3(0.065, 0.055, 0.05), 0.6);
@@ -708,7 +713,7 @@ if (uCuadricula > 0.0) {
       let t = tipoOrganico(cx, cz); // borde ondulado e irregular entre suelos (sin dientes de sierra)
       const tv = (t === 0 || t === 1) ? t + zonaVar((a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3) : t;
       const ci = Math.min(nx - 1, Math.floor(cx / paso)), cj = Math.min(nz - 1, Math.floor(cz / paso));
-      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, bx = Math.floor(cx / 2.5), bz = Math.floor(cz / 2.5), hb = Math.sin(bx * 91.3 + bz * 47.9) * 43758.5453;
+      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = bloqueTri(cx, cz);
       const azar = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((h - Math.floor(h)) * 2 - 1) * 0.3; // tono por bloques de ~2,5 m (como el exterior) y algo por triángulo
       const dh = Math.max(altN[a[2]], altN[b[2]], altN[c[2]]) - Math.min(altN[a[2]], altN[b[2]], altN[c[2]]); // cambio de nivel
       const m = t === 8 ? hondLava(cx, cz) : t === 7 ? 0 : Math.min(1, Math.max(baseMatiz, cont[cj * nx + ci], Math.min(1, dh / 1.4))) * azar; // un poco en todo el campo, mucho junto a objetos, agua y desniveles
