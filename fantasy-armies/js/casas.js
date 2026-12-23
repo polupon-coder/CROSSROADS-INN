@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { PROCEDURALES, textura } from './activos.js';
 
+// nieve en las caras que miran arriba (mapas nevados): un uniform compartido, porque los modelos se guardan entre mapas
+export const NIEVE_CASAS = { value: 0 };
 let GRANO = null;
 function granoComun() { return GRANO ||= textura('tex/granito_claro.webp'); }
 
@@ -153,9 +155,15 @@ export class Casa {
     mat.userData.suave = true;
     // grano de piedra muy suave (proyección triplanar): el mismo pincelado que llevan las rocas y los árboles
     mat.onBeforeCompile = sh => {
-      sh.uniforms.tGrano = { value: granoComun() };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosG = transformed;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG;\nuniform sampler2D tGrano;')
+      sh.uniforms.tGrano = { value: granoComun() }; sh.uniforms.uNieve = NIEVE_CASAS;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vPosG = transformed;
+#ifdef USE_INSTANCING
+  vWN = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+  vWN = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;\nuniform sampler2D tGrano; uniform float uNieve;')
         .replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 nG = abs(normalize(cross(dFdx(vPosG), dFdy(vPosG))));
   vec2 uvG = nG.x > nG.y && nG.x > nG.z ? vPosG.zy : nG.y > nG.z ? vPosG.xz : vPosG.xy;
@@ -164,10 +172,15 @@ export class Casa {
   // manchas de tono por triángulos de ~1,8 m (rejilla oblicua, como el suelo): piedra y madera con matices, nunca lisas
   vec2 qM = uvG * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x), cara = nG.x > nG.y && nG.x > nG.z ? 1.0 : nG.y > nG.z ? 2.0 : 3.0;
   float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
-  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`)
+  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }
+{ vec3 nN = normalize(cross(dFdx(vWN), dFdy(vWN))); float sN = uNieve * smoothstep(0.5, 0.78, nN.y);
+  vec2 qN = vWN.xz * 1.3, skN = qN + (qN.x + qN.y) * 0.3660254, idN = floor(skN); float upN = step(skN.y - idN.y, skN.x - idN.x);
+  float hN = fract(sin(dot(idN + upN * vec2(0.53, 0.21), vec2(41.3, 289.1))) * 23758.5453);
+  sN *= step(0.12, hN) * (0.86 + 0.14 * hN); // nieve por triángulos, con algún hueco
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.94 + 0.08 * hN), sN); }`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.15; reflectedLight.indirectDiffuse *= 0.7;');
     };
-    mat.customProgramCacheKey = () => 'casaProc4';
+    mat.customProgramCacheKey = () => 'casaProc5';
     return [{ geo: g, mat }];
   }
 }

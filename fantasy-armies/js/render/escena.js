@@ -2,6 +2,7 @@
 // banderas, bases, círculos de influencia y previsualización de órdenes.
 import * as THREE from 'three';
 import { Terreno3D } from '../terreno3d.js';
+import { NIEVE_CASAS } from '../casas.js';
 import { modelo, textura } from '../activos.js';
 import { modeloDe, alturaModelo, RAZA, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
 import { animarMallas, angulos } from './animacion.js';
@@ -153,6 +154,7 @@ export class Escena {
       foco.position.set(-5, 6, 4); cielo.add(foco);
       this.entornoTropas = pm.fromScene(cielo, 0.02).texture; pm.dispose();
     }
+    NIEVE_CASAS.value = mapa.tono === 'nieve' ? 1 : 0; // nieve en cubiertas y caras que miran arriba
     this.terreno = new Terreno3D(mapa, e);
     this.grupoUnidades = new THREE.Group(); e.add(this.grupoUnidades);
     this.grupoUI = new THREE.Group(); e.add(this.grupoUI);

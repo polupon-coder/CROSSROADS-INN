@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SUELOS, OBJETO } from './datos.js';
 import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
-import './casas.js';
+import { NIEVE_CASAS } from './casas.js';
 import { puentesPropios, manchar, aclarar } from './render/puentes.js';
 import './pueblos.js';
 import './ruinas_raza.js';
@@ -987,10 +987,10 @@ if (uCuadricula > 0.0) {
     if (M.plantasComoCopas) { const t = [...porTipo].filter(([k]) => /^arbol/.test(k)).sort((a, b) => b[1].length - a[1].length)[0]?.[0];
       if (t) { const mod = await modeloObjeto(t); copaRef = (mod.partes.find(p => p.mat.userData.copaLisa) || mod.partes.find(p => p.mat.map) || mod.partes[0]).mat; } }
     await Promise.all([...porTipo].map(async ([t, lista]) => {
-      const mod = grande(await modeloObjeto(t), t);
+      const mod = grande(await modeloObjeto(t), t), piedra = /^piedra_/.test(t) && await listoLOD; // piedras: pocas caras grandes, muy poligonales
       for (const p of mod.partes) {
         const matT = copaRef && /^planta/.test(t) ? matPlantaCopa(matPorTono(this.mapa, t, p.mat), copaRef) : matPorTono(this.mapa, t, p.mat);
-        const im = new THREE.InstancedMesh(p.geo, matT, lista.length);
+        const im = new THREE.InstancedMesh((piedra && geometriaLejana(p.geo, 0.12, 0.06)) || p.geo, matT, lista.length);
         im.castShadow = true; im.receiveShadow = true;
         lista.forEach((o, k) => {
           const def = OBJETO[o.t];
@@ -1275,32 +1275,38 @@ function matSat(mat, k) { // color final algo desaturado (hacia su propio gris)
   m.customProgramCacheKey = () => clave + '|sat' + k; SATS.set(kk, m); return m;
 }
 const MATICES = new Map();
-function matMatiz(mat, sombra = true) { // ruinas y edificios de modelo: manchas de tono por triángulos en el mundo (como el suelo), según la cara
-  const id = mat.uuid + (sombra ? 's' : ''); let m = MATICES.get(id); if (m) return m;
-  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+function matMatiz(mat, sombra = true, plano = false) { // ruinas y edificios de modelo: manchas de tono por triángulos en el mundo (como el suelo), según la cara
+  const id = mat.uuid + (sombra ? 's' : '') + (plano ? 'p' : ''); let m = MATICES.get(id); if (m) return m;
+  m = mat.clone(); if (plano) m.flatShading = true; /* piedras: caras planas, facetadas */ const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
+    sh.uniforms.uNieve = NIEVE_CASAS;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWMz;').replace('#include <begin_vertex>', `#include <begin_vertex>
 #ifdef USE_INSTANCING
   vWMz = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
   vWMz = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWMz;').replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWMz; uniform float uNieve;').replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 nM = abs(normalize(cross(dFdx(vWMz), dFdy(vWMz)))); float cara = nM.x > nM.y && nM.x > nM.z ? 1.0 : nM.y > nM.z ? 2.0 : 3.0;
   vec2 qM = (cara == 1.0 ? vWMz.zy : cara == 2.0 ? vWMz.xz : vWMz.xy) * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x);
   float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
-  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`);
+  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }
+{ vec3 vWN = vWMz;  vec3 nN = normalize(cross(dFdx(vWN), dFdy(vWN))); float sN = uNieve * smoothstep(0.5, 0.78, nN.y);
+  vec2 qN = vWN.xz * 1.3, skN = qN + (qN.x + qN.y) * 0.3660254, idN = floor(skN); float upN = step(skN.y - idN.y, skN.x - idN.x);
+  float hN = fract(sin(dot(idN + upN * vec2(0.53, 0.21), vec2(41.3, 289.1))) * 23758.5453);
+  sN *= step(0.12, hN) * (0.86 + 0.14 * hN); // nieve por triángulos, con algún hueco
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.94 + 0.08 * hN), sN); }`);
     if (sombra) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.06; reflectedLight.indirectDiffuse *= 0.72;'); // caras en sombra más marcadas
   };
-  m.customProgramCacheKey = () => clave + (sombra ? '|matizS' : '|matiz'); MATICES.set(id, m); return m;
+  m.customProgramCacheKey = () => clave + (sombra ? '|matizS' : '|matiz') + (plano ? 'P' : ''); MATICES.set(id, m); return m;
 }
 const CON_MATIZ = /^(ruina|ruinas|casa_(?!arbol)|torre|muro|esquina|arco_ruina|columnata|estatua|obelisco|plataforma|edificio|pueblo)/;
 const ROCAS_MATIZ = /^(roca|rocas|piedra|risco|pena|peñasco)/;
 function matPorTono(M, t, mat) {
   const r = matPorTono3(M, t, mat);
   if (mat.userData.suave || r.userData.suave) return r; // las casas y ruinas propias ya llevan sus matices
-  return CON_MATIZ.test(t) ? matMatiz(r) : ROCAS_MATIZ.test(t) ? matMatiz(r, false) : r;
+  return CON_MATIZ.test(t) ? matMatiz(r) : ROCAS_MATIZ.test(t) ? matMatiz(r, false, /^piedra_/.test(t)) : r;
 }
 function matPorTono3(M, t, mat) {
   if (mat.userData.comoArbol) t = mat.userData.comoArbol; // copa de árbol dentro de otro modelo: se tiñe como los árboles
