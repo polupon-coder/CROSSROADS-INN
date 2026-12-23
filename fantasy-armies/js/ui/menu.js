@@ -2,7 +2,7 @@
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import { RAZAS, RAZA, CATEGORIAS, CATEGORIA, GENERALES, DIFICULTADES, DURACIONES, PRESUPUESTOS, SUELOS, OBJETO, stats, modeloDe, REGLAS_TERRENO } from '../datos.js';
 import { MODOS } from '../modos/registro.js';
-import { PUNTOS_ASALTO, NIVELES_ASALTO } from '../modos/AsaltoFortaleza.js';
+import { PUNTOS_ASALTO, NIVELES_ASALTO, NIVEL_DEFENSOR } from '../modos/AsaltoFortaleza.js';
 import { urlActivo, miniatura } from '../activos.js';
 import { componerEjercito, costeEjercito } from '../partida.js';
 import { Mapa } from '../mapa.js';
@@ -246,7 +246,7 @@ export class Menu {
   componer(j = 0, opciones = {}) {
     const M = MODOS.clase(this.cfg.modo);
     const defiendes = M.asalto && this.cfg.tipo === 'ia' && this.cfg.bando === 'defender'; // compones la guarnición
-    const raza = this.cfg.razas[defiendes ? 1 : j], pres = defiendes ? NIVELES_ASALTO.normal.defensa : M.asalto ? PUNTOS_ASALTO : this.cfg.presupuesto;
+    const raza = this.cfg.razas[defiendes ? 1 : j], pres = defiendes ? NIVEL_DEFENSOR.defensa : M.asalto ? PUNTOS_ASALTO : this.cfg.presupuesto;
     const clave = j === 0 ? 'ejercito' : 'ejercito2';
     // al empezar a elegir, todo a 0
     if (!this.cfg[clave] || opciones.nuevo || !opciones.conservar) this.cfg[clave] = [];

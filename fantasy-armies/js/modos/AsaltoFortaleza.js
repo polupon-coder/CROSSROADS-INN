@@ -6,10 +6,12 @@ import { EstrategiaFortaleza, EstrategiaAsaltante } from '../ia/estrategias.js';
 // Lo que cambia con la dificultad: puntos de la guarnición, vida de la piedra, daño de las torres y tramos con arqueros
 export const NIVELES_ASALTO = {
   facil:   { defensa: 70,  vida: 0.8,  torre: 0.7, adarves: 2 },
-  normal:  { defensa: 100, vida: 1,    torre: 1,   adarves: 4 },
+  normal:  { defensa: 94,  vida: 0.95, torre: 0.92, adarves: 3 },
   dificil: { defensa: 130, vida: 1.25, torre: 1.3, adarves: 6 },
 };
 export const PUNTOS_ASALTO = 150;
+// cuando el jugador guarnece la fortaleza (el bot asalta), su fortaleza y sus puntos no dependen de la dificultad
+export const NIVEL_DEFENSOR = { defensa: 100, vida: 1, torre: 1, adarves: 4 };
 
 export class AsaltoFortaleza extends GameMode {
   static id = 'ASALTO';
@@ -29,7 +31,7 @@ export class AsaltoFortaleza extends GameMode {
   preparar() {
     const m = this.mundo, dif = this.partida.config.dificultad || 'normal';
     this.defiendes = this.partida.config.equipoJugador === 1; // el jugador guarnece la fortaleza y el bot la asalta
-    this.nivel = this.defiendes ? NIVELES_ASALTO.normal : NIVELES_ASALTO[dif] || NIVELES_ASALTO.normal;
+    this.nivel = this.defiendes ? NIVEL_DEFENSOR : NIVELES_ASALTO[dif] || NIVELES_ASALTO.normal;
     const fs = this.agregarSistema('fortaleza', new FortalezaSystem(m, this.nivel));
     if (!this.defiendes) fs.guarnecer(m.equipos[1].raza, this.nivel.adarves); // defendiendo, los arqueros del muro los pones tú
     // la guarnición espera dentro, a la defensiva (vuelve a su puesto si se aleja)

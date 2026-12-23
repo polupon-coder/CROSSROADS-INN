@@ -12,6 +12,7 @@ export class FortalezaSystem {
   // nivel: { vida, torre (daño de las torres), adarves (tramos con arqueros) }
   constructor(mundo, nivel) {
     this.mundo = mundo; this.F = mundo.mapa.fortaleza; this.nivel = nivel;
+    this.kTorres = Math.min(1, 10 / Math.max(1, this.F.torres.filter(t => !t.avanzada).length)); // fortalezas con muchas torres: el fuego total no crece sin límite
     this.defensor = 1; this.atacante = 0;
     mundo.defensor = this.defensor; mundo.adarve = this; // la guarnición cruza sus propias puertas
     for (const e of this.F.estructuras) {
@@ -359,7 +360,7 @@ export class FortalezaSystem {
     const d = Math.hypot(obj.x - t.x, obj.z - t.z), acierta = m.rand() < 0.82 - 0.2 * d / ALCANCE_TORRE;
     const err = acierta ? 0 : 1.5 + m.rand() * 2.5, a = m.rand() * Math.PI * 2;
     m.proyectiles.push({ tipo: 'flecha', de: null, obj: acierta ? obj : null, x0: t.x, z0: t.z, y0, x1: obj.x + Math.cos(a) * err, z1: obj.z + Math.sin(a) * err, y1: obj.y + 1,
-      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: DANIO_TORRE * this.nivel.torre * (t.avanzada ? 0.6 : 1), equipo: this.defensor, raza: this.F.raza, torre: true });
+      t: 0, dur: (d / 38 + 0.15) * 1.1, arco: d * 0.18, danio: DANIO_TORRE * this.nivel.torre * (t.avanzada ? 0.6 : 1) * this.kTorres, equipo: this.defensor, raza: this.F.raza, torre: true });
     m.emit('disparoTorre', { t });
   }
 

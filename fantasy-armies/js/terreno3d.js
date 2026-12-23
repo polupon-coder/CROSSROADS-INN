@@ -1139,7 +1139,7 @@ export function versionLigera(t, nivel) {
   return LIGEROS.has(t) ? `${t}_${nivel}` : t;
 }
 // Material de un objeto según el tono del mapa (roca gris en piedra, roca fría en nieve, plataforma rojiza en volcánico)
-const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.8, 0.68, 0.62]], selva: [/^arbol|^planta/, [0.42, 0.6, 0.3]] };
+const TINTE_TONO = { piedra: [/^roca/, [0.93, 0.95, 1.0]], nieve: [/^roca|^rocas|^piedra_/, [0.9, 0.95, 1.06]], volcanico: [/^plataforma/, [0.8, 0.68, 0.62]], selva: [/^arbol|^planta/, [0.54, 0.74, 0.38]] };
 const GRISES = new WeakMap();
 function matGris(mat, nieve) { // en nieve: piedra, puentes y ruinas en gris frío (sin beige)
   const k = GRISES.get(mat) || {}; GRISES.set(mat, k); let m = k[nieve ? 1 : 0]; if (m) return m;
@@ -1216,7 +1216,7 @@ function matCopa(mat, alto = 9) { // copas con matices: cada árbol con su verde
     vec3 mancha = mch > 0.66 ? vec3(1.22, 1.16, 0.68) : mch < 0.3 ? vec3(0.74, 0.9, 0.92) : vec3(1.0);
     // volumen: el interior y la parte baja de la copa, en sombra; la cima, más clara; las caras que miran al suelo, más oscuras
     float alt = smoothstep(0.28, 1.0, vAltC), abajo = smoothstep(0.1, -0.6, nw.y);
-    vec3 vol = vec3(mix(0.64, 1.12, alt) * (1.0 - 0.25 * abajo));
+    vec3 vol = vec3(mix(0.74, 1.12, alt) * (1.0 - 0.18 * abajo));
     diffuseColor.rgb = mix(c, c * arbol * faceta * mancha * vol, verde); }`);
   };
   m.customProgramCacheKey = () => 'copa' + alto + clave; k[alto] = m; return m;
@@ -1248,7 +1248,7 @@ const SUAVES = new Map();
 function matSuave(mat, k) { // menos contraste: el color final se acerca a un verde medio
   const kk = mat.uuid + k; let m = SUAVES.get(kk); if (m) return m;
   m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
-  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(vec3(0.2, 0.3, 0.14), gl_FragColor.rgb, ' + k.toFixed(2) + ');'); };
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(vec3(0.3, 0.44, 0.2), gl_FragColor.rgb, ' + k.toFixed(2) + ');'); };
   m.customProgramCacheKey = () => clave + '|suave' + k; SUAVES.set(kk, m); return m;
 }
 function matPorTono(M, t, mat) {
