@@ -3,7 +3,7 @@
 // siguientes carguen al momento. Se sirven del almacén y, a la vez, se comprueba en segundo plano si hay
 // una versión nueva: si la hay, se guarda y se usa a la siguiente carga.
 // El código del juego (js/, html, mapas) no se guarda: siempre llega fresco de la red.
-var ALMACEN = 'fa-activos-v2';
+var ALMACEN = 'fa-activos-v3';
 var GUARDABLE = /^(assets|lib)\/.+\.(glb|webp|png|jpg|jpeg|mp3|ogg|woff2|ttf|js)$/; // relativo a la carpeta del juego
 
 self.addEventListener('install', function () { self.skipWaiting(); });
