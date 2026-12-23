@@ -160,10 +160,14 @@ export class Casa {
 { vec3 nG = abs(normalize(cross(dFdx(vPosG), dFdy(vPosG))));
   vec2 uvG = nG.x > nG.y && nG.x > nG.z ? vPosG.zy : nG.y > nG.z ? vPosG.xz : vPosG.xy;
   float g = dot(texture(tGrano, uvG * 0.16, 1.2).rgb, vec3(0.3, 0.59, 0.11));
-  diffuseColor.rgb *= 1.0 + (g - 0.41) * 2.0; }`)
+  diffuseColor.rgb *= 1.0 + (g - 0.41) * 2.0;
+  // manchas de tono por triángulos de ~1,8 m (rejilla oblicua, como el suelo): piedra y madera con matices, nunca lisas
+  vec2 qM = uvG * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x), cara = nG.x > nG.y && nG.x > nG.z ? 1.0 : nG.y > nG.z ? 2.0 : 3.0;
+  float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
+  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.12; reflectedLight.indirectDiffuse *= 0.84;');
     };
-    mat.customProgramCacheKey = () => 'casaProc2';
+    mat.customProgramCacheKey = () => 'casaProc3';
     return [{ geo: g, mat }];
   }
 }

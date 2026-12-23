@@ -18,8 +18,8 @@ import { listoLOD, geometriaLejana } from './render/lod.js';
 const DESPL = {};
 let promDespl = null;
 // tono por bloques triangulares de ~2,5 m (rejilla oblicua): nunca casillas cuadradas a la vista
-function bloqueTri(x, z) {
-  const qx = x / 2.5, qz = z / 2.5, s = (qx + qz) * 0.3660254, sx = qx + s, sz = qz + s, ix = Math.floor(sx), iz = Math.floor(sz), up = sx - ix > sz - iz ? 1 : 0;
+function bloqueTri(x, z, e = 2.5) {
+  const qx = x / e, qz = z / e, s = (qx + qz) * 0.3660254, sx = qx + s, sz = qz + s, ix = Math.floor(sx), iz = Math.floor(sz), up = sx - ix > sz - iz ? 1 : 0;
   return Math.sin((ix + up * 0.53) * 91.3 + (iz + up * 0.21) * 47.9) * 43758.5453;
 }
 function cargarDesplazamientos() {
@@ -836,9 +836,9 @@ if (uCuadricula > 0.0) {
     // cada triángulo con un solo tono (escalonado y con un matiz propio): agua facetada, no degradada
     const tri = (A, B, C) => {
       const P = [nod[A], nod[B], nod[C]], cx = (P[0][0] + P[1][0] + P[2][0]) / 3, cz = (P[0][1] + P[1][1] + P[2][1]) / 3;
-      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, az = (h - Math.floor(h)) * 2 - 1;
+      const h = Math.sin(cx * 127.1 + cz * 311.7) * 43758.5453, hb = bloqueTri(cx, cz, 1.6), az = ((hb - Math.floor(hb)) * 2 - 1) * 0.7 + ((h - Math.floor(h)) * 2 - 1) * 0.3; // manchas por bloques triangulares (~1,6 m), como las del suelo pero más finas, y algo por triángulo
       let k = (P[0][3] + P[1][3] + P[2][3]) / 3; k = Math.min(1, Math.max(0, Math.round(k * 7) / 7 + az * 0.11));
-      const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.09; // agua lila en el mundo de cristales
+      const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.12; // agua lila en el mundo de cristales
       const h2 = Math.sin(cx * 269.5 + cz * 183.3) * 43758.5453, tx = (h2 - Math.floor(h2) - 0.5) * 0.32, tz = az * 0.16, ln = Math.hypot(tx, 1, tz); // cada faceta algo inclinada: brillos triangulados
       for (const v of P) { pos.push(v[0], y, v[1]); nor.push(tx / ln, 1 / ln, tz / ln); colr.push(r * br, g * br, b * br, v[2]); uv.push(cx / 10, cz / 10); } // textura y normal de un solo punto por triángulo: agua triangulada
     };
@@ -1211,7 +1211,9 @@ function matCopa(mat, alto = 9) { // copas con matices: cada árbol con su verde
     vec3 arbol = mix(vec3(0.86, 1.0, 1.08), vec3(1.14, 1.04, 0.78), vCop); // verde azulado … verde amarillento
     vec3 faceta = f < 0.0 ? mix(vec3(1.0), vec3(0.66, 0.8, 0.74), -f) : mix(vec3(1.0), vec3(1.28, 1.22, 0.8), f);
     // manchas de unos 3 m: hojas nuevas más amarillas o zonas más hondas y azuladas (como las del terreno)
-    vec3 cel = floor(vWPC * 0.34 + vec3(vCop * 7.0));
+    // por triángulos de ~2,5 m (la misma rejilla oblicua que el suelo), en capas de altura: nunca cubos ni casillas
+    vec2 qc = vWPC.xz * 0.4 + vec2(vCop * 7.0), skc = qc + (qc.x + qc.y) * 0.3660254, idc = floor(skc); float upc = step(skc.y - idc.y, skc.x - idc.x);
+    vec3 cel = vec3(idc + upc * vec2(0.53, 0.21), floor(vWPC.y * 0.34 + vCop * 3.0));
     float mch = fract(sin(dot(cel, vec3(27.17, 61.73, 13.91))) * 15731.743);
     vec3 mancha = mch > 0.66 ? vec3(1.22, 1.16, 0.68) : mch < 0.3 ? vec3(0.74, 0.9, 0.92) : vec3(1.0);
     // volumen: el interior y la parte baja de la copa, en sombra; la cima, más clara; las caras que miran al suelo, más oscuras
@@ -1258,7 +1260,32 @@ function matSat(mat, k) { // color final algo desaturado (hacia su propio gris)
   m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/\}\s*$/, '  gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11))), gl_FragColor.rgb, ' + k.toFixed(2) + ');\n}'); }; // al final: después de cualquier otro ajuste
   m.customProgramCacheKey = () => clave + '|sat' + k; SATS.set(kk, m); return m;
 }
+const MATICES = new Map();
+function matMatiz(mat) { // ruinas y edificios de modelo: manchas de tono por triángulos en el mundo (como el suelo), según la cara
+  let m = MATICES.get(mat.uuid); if (m) return m;
+  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(mat, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWMz;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vWMz = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+  vWMz = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWMz;').replace('#include <color_fragment>', `#include <color_fragment>
+{ vec3 nM = abs(normalize(cross(dFdx(vWMz), dFdy(vWMz)))); float cara = nM.x > nM.y && nM.x > nM.z ? 1.0 : nM.y > nM.z ? 2.0 : 3.0;
+  vec2 qM = (cara == 1.0 ? vWMz.zy : cara == 2.0 ? vWMz.xz : vWMz.xy) * 0.55, skM = qM + (qM.x + qM.y) * 0.3660254, idM = floor(skM); float upM = step(skM.y - idM.y, skM.x - idM.x);
+  float rM = fract(sin(dot(idM + upM * vec2(0.53, 0.21), vec2(12.9898, 78.233)) + cara * 7.13) * 43758.5453);
+  diffuseColor.rgb *= rM > 0.7 ? vec3(1.1, 1.06, 0.97) : rM < 0.3 ? vec3(0.87, 0.89, 0.94) : vec3(1.0); }`);
+  };
+  m.customProgramCacheKey = () => clave + '|matiz'; MATICES.set(mat.uuid, m); return m;
+}
+const CON_MATIZ = /^(ruina|ruinas|casa_(?!arbol)|torre|muro|esquina|arco_ruina|columnata|estatua|obelisco|plataforma|edificio|pueblo)/;
 function matPorTono(M, t, mat) {
+  const r = matPorTono3(M, t, mat);
+  return CON_MATIZ.test(t) && !mat.userData.suave && !r.userData.suave ? matMatiz(r) : r; // las casas y ruinas propias ya llevan sus matices
+}
+function matPorTono3(M, t, mat) {
   if (mat.userData.comoArbol) t = mat.userData.comoArbol; // copa de árbol dentro de otro modelo: se tiñe como los árboles
   if (M.satArboles && /^(arbol|planta|casa_arbol|seco)/.test(t)) return matSat(matPorTono1(M, t, mat), M.satArboles);
   return matPorTono1(M, t, mat);
