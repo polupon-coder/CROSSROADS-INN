@@ -334,6 +334,7 @@ export class Mapa {
       ...(this.tinteArboles ? { tinteArboles: this.tinteArboles } : {}),
       ...(this.contraste != null ? { contraste: this.contraste } : {}),
       ...(this.contrasteArboles ? { contrasteArboles: this.contrasteArboles } : {}),
+      ...(this.satArboles ? { satArboles: this.satArboles } : {}),
       ...(this.copasGrandes ? { copasGrandes: true } : {}),
       ...(this.plantasComoCopas ? { plantasComoCopas: true } : {}), ...(this.plantasSecas ? { plantasSecas: true } : {}),
       ...(this.sinEnt ? { sinEnt: true } : {}),
@@ -370,6 +371,7 @@ export class Mapa {
     m.copasGrandes = !!d.copasGrandes; // árboles con la copa de facetas grandes (como la del árbol hogar)
     m.contrasteArboles = d.contrasteArboles || null; // <1: árboles y plantas con menos contraste
     m.tinteArboles = d.tinteArboles || null; // multiplica el color de los árboles
+    m.satArboles = d.satArboles || null; // <1: árboles y plantas algo desaturados
     m.contraste = d.contraste ?? null; // contraste de matices del suelo (1 = normal)
     m.agua = d.agua || null; // color del agua ('lila')
     m.hora = d.hora || null; m.tiempo = d.tiempo || null; // fijos o, si faltan, al azar en cada batalla

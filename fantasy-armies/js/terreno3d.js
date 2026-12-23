@@ -1251,8 +1251,19 @@ function matSuave(mat, k) { // menos contraste: el color final se acerca a un ve
   m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(vec3(0.3, 0.44, 0.2), gl_FragColor.rgb, ' + k.toFixed(2) + ');'); };
   m.customProgramCacheKey = () => clave + '|suave' + k; SUAVES.set(kk, m); return m;
 }
+const SATS = new Map();
+function matSat(mat, k) { // color final algo desaturado (hacia su propio gris)
+  const kk = mat.uuid + 's' + k; let m = SATS.get(kk); if (m) return m;
+  m = mat.clone(); const prev = mat.onBeforeCompile, clave = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace(/\}\s*$/, '  gl_FragColor.rgb = mix(vec3(dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11))), gl_FragColor.rgb, ' + k.toFixed(2) + ');\n}'); }; // al final: después de cualquier otro ajuste
+  m.customProgramCacheKey = () => clave + '|sat' + k; SATS.set(kk, m); return m;
+}
 function matPorTono(M, t, mat) {
   if (mat.userData.comoArbol) t = mat.userData.comoArbol; // copa de árbol dentro de otro modelo: se tiñe como los árboles
+  if (M.satArboles && /^(arbol|planta|casa_arbol|seco)/.test(t)) return matSat(matPorTono1(M, t, mat), M.satArboles);
+  return matPorTono1(M, t, mat);
+}
+function matPorTono1(M, t, mat) {
   if (M.contrasteArboles && /^(arbol|planta|casa_arbol)/.test(t)) return matSuave(matPorTono0(M, t, mat), M.contrasteArboles);
   return matPorTono0(M, t, mat);
 }
