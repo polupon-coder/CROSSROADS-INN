@@ -8,7 +8,7 @@ export const RAZAS = [
   { id: 'elfos',     nombre: 'Elfos',     color: '#9b5de5', bandera: 'bandera_elfos',     estandarte: 'estandarte_elfos',     desc: 'Ágiles, precisos y letales a distancia.',
     mod: { hp: 0.97, atk: 1.02, def: 0.95, vel: 1.1, alc: 1.15, prec: 0.12 }, altura: 1.9,
     estrella: 'arqueros', extra: { arqueros: { atk: 1.3, alc: 1.12, prec: 0.08, cad: 0.9 } } },
-  { id: 'enanos',    nombre: 'Enanos',    color: '#2bb3c0', bandera: 'bandera_enanos',    estandarte: 'estandarte_enanos',    desc: 'Duros como la roca. Lentos pero resistentes.',
+  { id: 'enanos',    nombre: 'Enanos',    color: '#a83256', bandera: 'bandera_enanos',    estandarte: 'estandarte_enanos',    desc: 'Duros como la roca. Lentos pero resistentes.',
     mod: { hp: 1.08, atk: 1, def: 1.12, vel: 0.85, alc: 1, prec: 0 }, altura: 1.4,
     estrella: 'infanteria', extra: { infanteria: { hp: 1.1, def: 1.2, atk: 1.05 } } },
   { id: 'orcos',     nombre: 'Orcos',     color: '#c0392b', bandera: 'bandera_orcos',     estandarte: 'estandarte_orcos',     desc: 'Brutales en el cuerpo a cuerpo.',

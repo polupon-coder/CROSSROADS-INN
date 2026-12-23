@@ -220,7 +220,7 @@ def('torre_enana', 817, (c, r) => {
   for (let k = 0; k < 4; k++) for (let m = -1; m <= 1; m++) { const a = k * PI / 2, ca = Math.cos(a), sa = Math.sin(a); c.caja(1.1, 1.0, 0.6, ca * 2.7 - sa * m * 1.9, 9.4, sa * 2.7 + ca * m * 1.9, GRANITO, { ry: a, tor: 0.06 }); }
   puertaRedonda(c, 0, 2.55, 1.0);
   for (const y of [4.2, 6.6]) c.caja(0.45, 0.9, 0.2, 0, y, 2.52, [0.9, 0.62, 0.25], { varia: 0 });
-  c.caja(0.12, 3.4, 0.12, 1.8, 10.4, 1.8, MAD); c.caja(1.4, 1.0, 0.05, 2.5, 11.4, 1.8, [0.17, 0.6, 0.66], { varia: 0 });
+  c.caja(0.12, 3.4, 0.12, 1.8, 10.4, 1.8, MAD); c.caja(1.4, 1.0, 0.05, 2.5, 11.4, 1.8, [0.46, 0.09, 0.16], { varia: 0 });
   c.caja(1.5, 0.12, 0.06, 2.55, 11.45, 1.84, ORO, { varia: 0 });
 });
 

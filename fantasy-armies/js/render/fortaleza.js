@@ -8,7 +8,7 @@ import { urlActivo } from '../activos.js';
 
 // ---------- emblema de cada raza (recortado de su bandera) para los paños de la fortaleza ----------
 // [x, y, ancho, alto] del emblema en ui/bandera_<raza>.webp y color del paño, que se vuelve transparente
-const EMBLEMA = { humanos: [157, 49, 78, 76, [30, 50, 123]], elfos: [125, 45, 114, 122, [91, 33, 87]], enanos: [122, 50, 161, 92, [38, 42, 47]], orcos: [138, 46, 127, 114, [114, 33, 23]],
+const EMBLEMA = { humanos: [157, 49, 78, 76, [30, 50, 123]], elfos: [125, 45, 114, 122, [91, 33, 87]], enanos: [122, 50, 161, 92, [74, 20, 29]], orcos: [138, 46, 127, 114, [114, 33, 23]],
   gnomos: [147, 51, 96, 96, [8, 119, 108]], bestiales: [119, 43, 160, 126, [170, 65, 17]], silvanos: [156, 42, 89, 129, [74, 72, 23]] };
 const cacheLogo = new Map();
 export function logoRaza(raza) {
@@ -54,7 +54,7 @@ const MAD = [0.3, 0.18, 0.1], MAD_C = [0.44, 0.29, 0.16], HIERRO = [0.2, 0.2, 0.
 const ESTILO = {
   humanos:   { piedra: [0.66, 0.62, 0.55], piedraO: [0.5, 0.47, 0.42], techo: [0.55, 0.2, 0.12], forma: 'cono', bandera: [0.24, 0.38, 0.8], torreN: 10 },
   elfos:     { piedra: [0.88, 0.87, 0.82], piedraO: [0.74, 0.74, 0.72], techo: [0.42, 0.3, 0.64], forma: 'aguja', bandera: [0.55, 0.36, 0.85], remate: [0.85, 0.66, 0.26], torreN: 12 },
-  enanos:    { piedra: [0.46, 0.44, 0.43], piedraO: [0.33, 0.31, 0.31], techo: [0.26, 0.28, 0.32], forma: 'plano', bandera: [0.17, 0.62, 0.68], remate: [0.62, 0.42, 0.18], torreN: 4 },
+  enanos:    { piedra: [0.46, 0.44, 0.43], piedraO: [0.33, 0.31, 0.31], techo: [0.26, 0.28, 0.32], forma: 'plano', bandera: [0.46, 0.09, 0.16], remate: [0.62, 0.42, 0.18], torreN: 4 },
   orcos:     { piedra: [0.22, 0.19, 0.18], piedraO: [0.15, 0.13, 0.12], madera: [0.24, 0.16, 0.11], techo: [0.4, 0.11, 0.07], forma: 'puas', bandera: [0.7, 0.14, 0.1], empalizada: true, torreN: 8 },
   gnomos:    { piedra: [0.62, 0.36, 0.24], piedraO: [0.48, 0.27, 0.18], techo: [0.3, 0.55, 0.48], forma: 'cupula', bandera: [0.1, 0.6, 0.55], remate: [0.82, 0.66, 0.3], torreN: 4 },
   bestiales: { piedra: [0.52, 0.44, 0.33], piedraO: [0.4, 0.33, 0.24], madera: [0.42, 0.3, 0.18], techo: [0.45, 0.33, 0.2], forma: 'tienda', bandera: [0.85, 0.45, 0.12], empalizada: true, torreN: 8 },
