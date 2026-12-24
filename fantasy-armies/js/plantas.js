@@ -24,6 +24,7 @@ function fin(c, k = 0.36) {
 }
 
 // lámina de hoja: nervio que sale de o hacia (ang, inclinación) y se curva hacia abajo; plegada en V; dos caras
+let PASO = 1; // tramos por hoja: en el campo de batalla («_mid», «_lod») la mitad, que de lejos no se nota y pesa la mitad
 function lamina(c, o, ang, L, { alza = 1, caida = 0.4, ancho = 0.12, pliegue = 0.3, n = 6, base = [0.2, 0.4, 0.15], punta = [0.4, 0.55, 0.2], forma = 'lanza', giro = 0 } = {}) {
   const dx = Math.cos(ang), dz = Math.sin(ang), px = -dz, pz = dx;
   const k = 1 / Math.sqrt(1 + alza * alza); // largo real de la hoja, se alce lo que se alce
@@ -31,6 +32,7 @@ function lamina(c, o, ang, L, { alza = 1, caida = 0.4, ancho = 0.12, pliegue = 0
   const ancho_t = t => forma === 'oval' ? Math.sin(Math.PI * Math.min(1, t)) * ancho : forma === 'espada' ? ancho * (1 - t * 0.85) : ancho * Math.sin(Math.PI * Math.pow(t, 0.7)) * (1 - t * 0.3);
   const borde = (t, s) => { const p = nervio(t), w = ancho_t(t), tw = giro * t; return [p[0] + (px * Math.cos(tw)) * s * w, p[1] - pliegue * w + Math.sin(tw) * s * w * 0.5, p[2] + (pz * Math.cos(tw)) * s * w]; };
   const d = (a, b, q, col) => c.tri(a, b, q, col); // una sola cara: el material es de doble cara
+  n = Math.max(2, Math.round(n * PASO));
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n, col = mezcla(base, punta, (t0 + t1) / 2).map(v => v * (0.9 + c.r() * 0.18));
     for (const s of [-1, 1]) {
@@ -89,4 +91,4 @@ function mata(sem) {
 
 // el mismo modelo para el campo («_mid») y para las matas pequeñas («_lod»)
 for (const [t, f] of [['planta_01', () => lirios(401)], ['planta_base', () => matorral(409)], ['planta_flor_01', () => mata(419)]])
-  for (const v of ['', '_mid', '_lod']) PROCEDURALES[t + v] = f;
+  for (const v of ['', '_mid', '_lod']) PROCEDURALES[t + v] = () => { PASO = v ? 0.5 : 1; try { return f(); } finally { PASO = 1; } };
