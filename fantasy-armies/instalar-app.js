@@ -5,6 +5,8 @@
   var d = document, n = navigator;
   var guion = d.currentScript;
   var base = guion && guion.src ? guion.src.replace(/[^/]*(\?.*)?$/, '') : '/';
+  var enMarco = false; try { enMarco = window.top !== window; } catch (e) { enMarco = true; }
+  if (enMarco) return; // dentro de otra web (itch.io…): ni service worker ni botón «Instalar app»
   var app = matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || n.standalone === true;
   var en = !/^es|^ca|^gl|^eu/i.test(n.language || 'es');
 

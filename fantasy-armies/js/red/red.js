@@ -4,6 +4,8 @@ export function direccionServidor() {
   let guardada = '';
   try { guardada = localStorage.getItem('fa_servidor') || ''; } catch (e) {}
   if (guardada) return aWs(guardada);
+  // fuera de nuestro propio servidor (itch.io y otras webs de juegos) se usa el servidor de salas oficial
+  if (!/(^|\.)workers\.dev$|onrender\.com$|^localhost$|^127\.|^192\.168\./.test(location.hostname)) return 'wss://crossroads-inn.polupon.workers.dev/fantasy-armies/ws';
   return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '') + 'ws';
 }
 export function guardarServidor(url) { try { if (url) localStorage.setItem('fa_servidor', url); else localStorage.removeItem('fa_servidor'); } catch (e) {} }
