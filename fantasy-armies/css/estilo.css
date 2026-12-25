@@ -912,7 +912,7 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 .batalla.en-cine .hud { display: none; }
 .capa-cine { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
 .capa-cine .vineta-cine { position: absolute; inset: 0; pointer-events: none; animation: vineta-cine 1s ease-out both;
-  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, .42) 100%), linear-gradient(to top, rgba(0, 0, 0, .32) 11%, rgba(0, 0, 0, .12) 30%, transparent 48%); }
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, .42) 100%), linear-gradient(to top, rgba(0, 0, 0, .26) 11%, rgba(0, 0, 0, .1) 30%, transparent 48%); }
 @keyframes vineta-cine { from { opacity: 0; } }
 .capa-cine .banda { position: absolute; left: 0; right: 0; height: 11%; background: #000; animation: banda-cine .6s ease-out both; }
 .capa-cine .banda.arriba { top: 0; transform-origin: top; }

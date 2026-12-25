@@ -796,15 +796,18 @@ export class Batalla {
       const cx = S.reduce((s, q) => s + q.x, 0) / S.length, cz = S.reduce((s, q) => s + q.z, 0) / S.length;
       let fr = -Infinity, l0 = Infinity, l1 = -Infinity; const ab = [];
       for (const q of S) { const a = (q.x - cx) * fx + (q.z - cz) * fz, b = (q.x - cx) * lx + (q.z - cz) * lz; ab.push(a, b); fr = Math.max(fr, a); l0 = Math.min(l0, b); l1 = Math.max(l1, b); }
-      const ancho = Math.max(8, l1 - l0), dur = Math.min(5, 3.2 + ancho / 40), sentido = tomas.length % 2 ? -1 : 1;
+      const ancho = Math.max(8, l1 - l0), dur = Math.min(6.5, 5.2 + ancho / 40), sentido = tomas.length % 2 ? -1 : 1;
       tomas.push({ e, ab, cx, cz, fx, fz, lx, lz, fr, l0: l0 + ancho * 0.12, l1: l1 - ancho * 0.12, dur, sentido });
     }
     if (!tomas.length) { alFin(); return; }
+    if (this.nEquipos > 2) for (const t of tomas) t.dur = Math.max(3.5, t.dur * 0.7); // con muchos ejércitos, tomas más cortas
     for (const T of tomas) this.encuadrarToma(T);
-    if (this.nEquipos > 2) for (const t of tomas) t.dur = Math.max(2.4, t.dur * 0.7); // con muchos ejércitos, tomas más cortas
     const C = this.escena.camara;
     this.cine = { tomas, k: -1, t: 0, alFin, fov: C.fov, near: C.near };
-    C.fov = 40; C.near = 0.3; C.updateProjectionMatrix();
+    C.fov = 36; C.near = 0.3; C.updateProjectionMatrix();
+    // más luz de cielo durante las tomas: las tropas a contraluz no quedan oscuras (sin luces nuevas: nada que recompilar)
+    const hemi0 = this.escena.escena.children.find(o => o.isHemisphereLight);
+    if (hemi0) { this.cine.hemi = { luz: hemi0, base: hemi0.intensity, clima: this.clima ? this.clima.hemiBase : null }; hemi0.intensity *= 1.45; if (this.clima && this.clima.hemiBase != null) this.clima.hemiBase *= 1.45; }
     // profundidad: bruma clara del color del cielo y del suelo; lo cercano nítido, el fondo cada vez más lavado
     const E = this.escena, f = E.escena.fog, hemi = E.escena.children.find(o => o.isHemisphereLight);
     this.cine.niebla = { color: f.color.clone(), fondo: E.escena.background };
@@ -856,12 +859,17 @@ export class Batalla {
   // Elige, para cada toma, el tramo despejado más largo del frente (y si no hay, una cámara más cercana o más alta)
   encuadrarToma(T) {
     const N = 16, ancho = T.l1 - T.l0;
-    for (const [dist, alto] of [[9 + Math.min(5, ancho * 0.05), 1.7], [6, 1.7], [9, 4], [7, 8], [12, 14]]) {
+    for (const [dist, alto] of [[17 + Math.min(5, ancho * 0.06), 1.8], [12, 1.8], [16, 4], [12, 8], [18, 14]]) {
       const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(T, T.l0 + ancho * i / (N - 1), dist, alto));
       let mejor = null; for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; if (!mejor || j - i > mejor[1] - mejor[0]) mejor = [i, j]; i = j + 1; }
-      if (mejor && mejor[1] - mejor[0] >= Math.min(5, N - 1)) { const a = T.l0; T.l0 = a + ancho * mejor[0] / (N - 1); T.l1 = a + ancho * mejor[1] / (N - 1); T.dist = dist; T.alto = alto; return; }
+      if (mejor && mejor[1] - mejor[0] >= Math.min(5, N - 1)) { const a = T.l0; T.l0 = a + ancho * mejor[0] / (N - 1); T.l1 = a + ancho * mejor[1] / (N - 1); T.dist = dist; T.alto = alto; this.tramoLento(T); return; }
     }
-    T.dist = 12; T.alto = 14;
+    T.dist = 18; T.alto = 14; this.tramoLento(T);
+  }
+  // recorrido pausado: como mucho ~2,4 m/s, centrado en el tramo elegido
+  tramoLento(T) {
+    const max = T.dur * 2.4, w = T.l1 - T.l0; if (w <= max) return;
+    const m = (T.l0 + T.l1) / 2; T.l0 = m - max / 2; T.l1 = m + max / 2;
   }
   actualizarCine(dt) {
     const c = this.cine, T = c.tomas[c.k]; if (!T) return;
@@ -877,6 +885,7 @@ export class Batalla {
     const c = this.cine; if (!c) return;
     this.cine = null;
     const C = this.escena.camara; C.fov = c.fov; C.near = c.near; C.updateProjectionMatrix();
+    if (c.hemi) { c.hemi.luz.intensity = c.hemi.base; if (c.hemi.clima != null) this.clima.hemiBase = c.hemi.clima; }
     if (c.niebla) { this.escena.escena.fog.color.copy(c.niebla.color); this.escena.escena.background = c.niebla.fondo; }
     if (this.cam.alCambiar) this.cam.alCambiar(this.cam.dist);
     if (this.zonasDespliegue) this.zonasDespliegue.visible = true;
