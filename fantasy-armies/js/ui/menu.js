@@ -261,7 +261,7 @@ export class Menu {
       this.cfg[clave] = CATEGORIAS.map(c => ({ cat: c.id, n: cuenta[c.id] || 0 })).filter(x => x.n > 0);
       const coste = costeEjercito(this.cfg[clave]);
       barra.firstChild.style.width = Math.min(100, coste / pres * 100) + '%';
-      txt.textContent = `${coste} / ${pres} puntos`;
+      txt.textContent = tr(`${coste} / ${pres} puntos`);
       btnSig.disabled = !this.cfg[clave].length;
       if (this.btnAdelante) this.btnAdelante.disabled = btnSig.disabled;
       for (const c of CATEGORIAS) {
@@ -298,7 +298,7 @@ export class Menu {
     const atras = opciones.atras || (j === 1 ? () => this.componer(0, { conservar: true }) : () => this.elegirEscenario());
     const titulo = tipo === 'local' ? `Composición · Jugador ${j + 1}` : 'Composición del ejército';
     this.pantalla(this.cabecera(3, titulo, atras, () => sig()),
-      h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, RAZA[raza].nombre + ' · ' + M.nombre), barra, txt),
+      h('div', { class: 'cabecera-comp' }, h('img', { src: ui(RAZA[raza].estandarte) }), h('div', {}, h('h3', {}, tr(RAZA[raza].nombre) + ' · ' + tr(M.nombre)), barra, txt),
         h('button', { class: 'btn btn-secundario', onclick: () => { const r = componerEjercito(defiendes ? M.prototype.plantillaEjercito() : M.plantillaAtacante || M.prototype.plantillaEjercito(), pres); for (const c of CATEGORIAS) cuenta[c.id] = 0; for (const x of r) cuenta[x.cat] = x.n; refrescar(); } }, 'Completar'),
         btnSig),
       general, lista);
@@ -377,7 +377,7 @@ export class Menu {
     caja.classList.add('sala-varios');
     caja.append(h('div', { class: 'fila-codigo' }, h('div', { class: 'codigo-sala' }, codigo),
       h('button', { class: 'btn btn-secundario', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(codigo); } }, 'Copiar código')),
-      h('p', { class: 'nota' }, `${M.nombre} · ${datos.nombre || ''} · ${this.cfg.presupuesto} ${tr('puntos')}`), lista, segBots, estado, h('div', { class: 'botones' }, btn));
+      h('p', { class: 'nota' }, `${tr(M.nombre)} · ${tr(datos.nombre || '')} · ${this.cfg.presupuesto} ${tr('puntos')}`), lista, segBots, estado, h('div', { class: 'botones' }, btn));
     pintar();
     red.on('rival', ({ conectado, plaza }) => {
       if (conectado) {
@@ -422,7 +422,7 @@ export class Menu {
   razaInvitado(p, aviso) {
     const M = MODOS.clase(p.modo);
     this.pantalla(this.cabecera(1, 'Elige tu ejército', () => this.elegirTipo()),
-      h('p', { class: 'nota' }, `Modo: ${M.nombre} · Escenario: ${p.datosMapa.nombre} · ${p.presupuesto} puntos · ${RAZA[p.razaAnfitrion].nombre}`),
+      h('p', { class: 'nota' }, `${tr('Modo')}: ${tr(M.nombre)} · ${tr('Escenario')}: ${tr(p.datosMapa.nombre)} · ${p.presupuesto} ${tr('puntos')} · ${tr(RAZA[p.razaAnfitrion].nombre)}`),
       aviso ? h('p', { class: 'error' }, aviso) : null,
       h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
         onclick: () => {
