@@ -28,6 +28,8 @@ const DUELO_LISTO = new Set(['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomo
 const TALLA = { humanos: 42, elfos: 41, orcos: 47, bestiales: 46, silvanos: 50, enanos: 34, gnomos: 30 }; // ilustraciones disponibles en assets/ui/duelo
 export const PANTALLA_CARGA = '<div class="cargando"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><p class="parpadeo">Cargando…</p></div>';
 const menu = new Menu(raiz, iniciar);
+// las ilustraciones de la pantalla de carga se descargan con antelación (en reposo, tras abrir el menú)
+setTimeout(() => { for (const r of Object.keys(TALLA)) { const im = new Image(); im.decoding = 'async'; im.src = `assets/ui/duelo/${r}.webp`; } }, 2500);
 let batalla = null;
 
 async function iniciar(cfg) {
@@ -41,6 +43,9 @@ async function iniciar(cfg) {
     : DUELO.includes(ra) && DUELO.includes(rb)
     ? `<div class="cargando duelo"><img class="logo-carga" src="assets/ui/emblema.webp" alt="Fantasy Armies"><div class="duelistas"><span class="duelista-c"><img class="duelista" style="--h:${TALLA[ra]}" src="assets/ui/duelo/${ra}.webp" alt=""></span><span class="vs">VS</span><span class="duelista-c"><img class="duelista volteado" style="--h:${TALLA[rb]}" src="assets/ui/duelo/${rb}.webp" alt=""></span></div><p class="parpadeo">Cargando…</p></div>`
     : PANTALLA_CARGA;
+  // las ilustraciones se pintan antes de empezar el trabajo pesado (si no, el navegador no llegaba a mostrarlas hasta el final)
+  await Promise.race([Promise.all([...raiz.querySelectorAll('.cargando img')].map(i => i.decode().catch(() => {}))), new Promise(r => setTimeout(r, 1500))]);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   try {
     const nEj = cfg.razas.length;
     const mapa = Mapa.desdeJSON(nEj > 2 && !MODOS.clase(cfg.modo).asalto ? ampliarDatos(cfg.datosMapa, nEj) : cfg.datosMapa); // más ejércitos, mapa más grande

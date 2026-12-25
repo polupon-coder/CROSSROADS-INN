@@ -853,18 +853,39 @@ export class Batalla {
     if (this.vistaFortaleza) objs.push(this.vistaFortaleza.grupo);
     if (R.intersectObjects(objs, true).length) return false;
     for (const sg of [1, -1]) { R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(T.lx * sg, 0, T.lz * sg)); R.far = 3.5; if (R.intersectObjects(objs, true).length) return false; } // nada pegado a los lados
+    for (const sg of [0.25, -0.25, 0.55, -0.55]) { // ni casas ni muros tapando los bordes de la imagen
+      const c = Math.cos(sg), s = Math.sin(sg), hx = dx / d, hz = dz / d;
+      R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(hx * c - hz * s, dy / d, hx * s + hz * c)); R.far = Math.min(d - 1, 9); if (R.intersectObjects(objs, true).length) return false;
+    }
     // dentro de un objeto: el rayo inverso choca con su cara de fuera
     R.set(new THREE.Vector3(P.x, P.y + 6, P.z), new THREE.Vector3(0, -1, 0)); R.far = 6; return !R.intersectObjects(objs, true).length;
   }
   // Elige, para cada toma, el tramo despejado más largo del frente (y si no hay, una cámara más cercana o más alta)
+  // La misma toma vista desde otro lado del ejército: 0 de frente, 1 de espaldas, 2 y 3 por cada flanco
+  orientarToma(T, v) {
+    const [fx, fz, lx, lz] = [[T.fx, T.fz, T.lx, T.lz], [-T.fx, -T.fz, -T.lx, -T.lz], [T.lx, T.lz, -T.fx, -T.fz], [-T.lx, -T.lz, T.fx, T.fz]][v];
+    const ab = [], A = T.ab; let fr = -Infinity, l0 = Infinity, l1 = -Infinity;
+    for (let i = 0; i < A.length; i += 2) { const x = A[i] * T.fx + A[i + 1] * T.lx, z = A[i] * T.fz + A[i + 1] * T.lz, a = x * fx + z * fz, b = x * lx + z * lz; ab.push(a, b); fr = Math.max(fr, a); l0 = Math.min(l0, b); l1 = Math.max(l1, b); }
+    const w = Math.max(8, l1 - l0);
+    return { ...T, fx, fz, lx, lz, ab, fr, l0: l0 + w * 0.12, l1: l1 - w * 0.12, vista: v };
+  }
   encuadrarToma(T) {
-    const N = 16, ancho = T.l1 - T.l0;
-    for (const [dist, alto] of [[17 + Math.min(5, ancho * 0.06), 1.8], [12, 1.8], [16, 4], [12, 8], [18, 14]]) {
-      const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(T, T.l0 + ancho * i / (N - 1), dist, alto));
-      let mejor = null; for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; if (!mejor || j - i > mejor[1] - mejor[0]) mejor = [i, j]; i = j + 1; }
-      if (mejor && mejor[1] - mejor[0] >= Math.min(5, N - 1)) { const a = T.l0; T.l0 = a + ancho * mejor[0] / (N - 1); T.l1 = a + ancho * mejor[1] / (N - 1); T.dist = dist; T.alto = alto; this.tramoLento(T); return; }
+    const N = 16, ALTO = 1.8; // siempre a la altura de una persona
+    let mejor = null;
+    // de frente primero; si hay demasiados obstáculos, de espaldas y después de lado
+    for (const v of [0, 1, 2, 3]) {
+      const V = v ? this.orientarToma(T, v) : T, ancho = V.l1 - V.l0, a = V.l0;
+      for (const dist of [17 + Math.min(5, ancho * 0.06), 13, 21, 9, 25]) {
+        const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(V, a + ancho * i / (N - 1), dist, ALTO));
+        for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; if (!mejor || j - i > mejor.j - mejor.i) mejor = { i, j, dist, V, a, ancho }; i = j + 1; }
+        if (mejor && mejor.j - mejor.i >= 5) break;
+      }
+      if (mejor && mejor.j - mejor.i >= 5) break; // tramo despejado suficiente
     }
-    T.dist = 18; T.alto = 14; this.tramoLento(T);
+    if (mejor) { Object.assign(T, mejor.V, { l0: mejor.a + mejor.ancho * mejor.i / (N - 1), l1: mejor.a + mejor.ancho * mejor.j / (N - 1), dist: mejor.dist }); }
+    else T.dist = 13; // nada despejado del todo: a ras de suelo igualmente
+    if (T.l1 - T.l0 < 4) { const m = (T.l0 + T.l1) / 2; T.l0 = m - 2; T.l1 = m + 2; } // siempre algo de travelling
+    T.alto = ALTO; this.tramoLento(T);
   }
   // recorrido pausado: como mucho ~2,4 m/s, centrado en el tramo elegido
   tramoLento(T) {

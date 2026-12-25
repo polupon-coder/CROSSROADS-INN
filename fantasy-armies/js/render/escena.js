@@ -166,21 +166,17 @@ export class Escena {
     window.addEventListener('resize', () => this.redimensionar());
   }
 
-  async cargar() { await Promise.all([this.terreno.construirObjetos(), this.terreno.construirDecorado()]); this.medirTonoSuelo(); }
-  // Color medio del suelo tal como se ve (con el tono propio del mapa): se dibuja solo el terreno desde arriba
-  // en una imagen diminuta y se promedia; las tropas toman un matiz muy leve de ese color.
+  async cargar() { await Promise.all([this.terreno.construirObjetos(), this.terreno.construirDecorado()]); this._pedirTono = 4; } // el matiz se mide con la batalla ya a la vista (unos cuadros después): no alarga la carga
+  // Color medio del campo tal como se ve en pantalla (con el tono propio del mapa): se leen unos pocos píxeles del
+  // cuadro recién dibujado (sin dibujar nada aparte ni compilar nada); las tropas toman un matiz muy leve de ese color.
   medirTonoSuelo() {
     try {
-      const T = this.terreno, M = this.mapa, R = this.renderer, E = this.escena, N = 24;
-      const cam = new THREE.OrthographicCamera(-M.ancho / 2, M.ancho / 2, M.alto / 2, -M.alto / 2, 1, 2000);
-      cam.position.set(M.ancho / 2, 600, M.alto / 2); cam.up.set(0, 0, -1); cam.lookAt(M.ancho / 2, 0, M.alto / 2);
-      const ocultos = []; E.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && o !== T.malla && o.visible) { o.visible = false; ocultos.push(o); } });
-      const rt = new THREE.WebGLRenderTarget(N, N), niebla = E.fog; rt.texture.colorSpace = THREE.SRGBColorSpace; // mismos valores que en pantalla E.fog = null;
-      const antes = R.getRenderTarget(); R.setRenderTarget(rt); R.render(E, cam); R.setRenderTarget(antes);
-      E.fog = niebla; for (const o of ocultos) o.visible = true;
-      const px = new Uint8Array(N * N * 4); R.readRenderTargetPixels(rt, 0, 0, N, N, px); rt.dispose();
+      const gl = this.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(4);
       let r = 0, g = 0, b = 0, n = 0;
-      for (let i = 0; i < px.length; i += 4) { if (px[i] + px[i + 1] + px[i + 2] < 15) continue; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+      for (let i = 0; i < 12; i++) for (let j = 0; j < 8; j++) {
+        gl.readPixels(Math.floor(W * (0.12 + 0.76 * i / 11)), Math.floor(H * (0.15 + 0.7 * j / 7)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[0] + px[1] + px[2] < 15) continue; r += px[0]; g += px[1]; b += px[2]; n++;
+      }
       if (!n) return;
       r /= n; g /= n; b /= n; const lum = (0.299 * r + 0.587 * g + 0.114 * b) || 1, k = 0.14; // muy ligero
       const t = [r, g, b].map(c => 1 + (Math.min(1.6, Math.max(0.5, c / lum)) - 1) * k);
@@ -815,7 +811,7 @@ export class Escena {
     // sombras a media frecuencia: a 60 fps el desfase de un cuadro no se aprecia y ahorra casi la mitad de la geometría
     if ((this._nSombra = (this._nSombra || 0) + 1) % (this.calidad < 0.8 ? 3 : 2) === 1) this.renderer.shadowMap.needsUpdate = true; // equipo lento: uno de cada tres
     const s = this._tem;
-    if (!s) return this.renderer.render(this.escena, this.camara);
+    if (!s) { this.renderer.render(this.escena, this.camara); if (this._pedirTono && --this._pedirTono === 0) this.medirTonoSuelo(); return; }
     const k = s.f * (1 - s.t / s.dur) ** 2, c = this.camara.position, dx = (Math.random() - 0.5) * k, dy = (Math.random() - 0.5) * k, dz = (Math.random() - 0.5) * k;
     c.x += dx; c.y += dy; c.z += dz; this.renderer.render(this.escena, this.camara); c.x -= dx; c.y -= dy; c.z -= dz;
   }
