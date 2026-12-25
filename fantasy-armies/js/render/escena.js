@@ -236,7 +236,7 @@ export class Escena {
       const animada = ANIMADOS[g.clave] ? null : animarMallas(g.clave, mod.partes, mallas, mod.tam.y, g.soldados.length);
       const vat = ANIMADOS[g.clave] ? prepararVAT(mod.partes, mallas, g.soldados.length) : null;
       if (RETOQUE[g.clave]) retocarModelo(mod.partes, RETOQUE[g.clave], g.clave);
-      for (const p of mod.partes) contrasteTropa(p.mat);
+      for (const p of mod.partes) contrasteTropa(p.mat, g.raza);
       const mov = !vat && !animada ? movimientoTropa(mod.partes, mallas, mod.tam.y, g.soldados.length, g.cat, g.raza) : null;
       this.tropas.push({ ...g, mallas, alto: mod.tam.y, animada, vat, mov });
     }));
@@ -1037,8 +1037,11 @@ function retocarModelo(partes, R, clave) {
 }
 
 // tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
-function contrasteTropa(mat) {
+// por raza: contraste (alrededor de los medios tonos) y brillo de su ejército
+export const TONO_RAZA = { orcos: { value: new THREE.Vector2(1.12, 1.2) } }; // (contraste, brillo)
+function contrasteTropa(mat, raza) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
+  const TR = TONO_RAZA[raza];
   const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
   mat.flatShading = true;
   if (mat.envMapIntensity !== undefined) mat.envMapIntensity = 0.25;
@@ -1047,14 +1050,15 @@ function contrasteTropa(mat) {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
-      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;')
+      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
       .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
-outgoingLight *= uTinteSuelo;
+outgoingLight *= uTinteSuelo;${TR ? `
+outgoingLight = max((outgoingLight - 0.16) * uTonoRaza.x + 0.16, 0.0) * uTonoRaza.y;` : ''}
 #include <opaque_fragment>`);
-    sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO;
+    sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; if (TR) sh.uniforms.uTonoRaza = TR;
   };
-  mat.customProgramCacheKey = () => 'ctr|' + k0;
+  mat.customProgramCacheKey = () => 'ctr' + (TR ? raza : '') + '|' + k0;
   mat.needsUpdate = true;
 }
 

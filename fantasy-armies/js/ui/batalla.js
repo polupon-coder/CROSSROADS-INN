@@ -816,7 +816,7 @@ export class Batalla {
     if (this.zonasDespliegue) this.zonasDespliegue.visible = false;
     this.raiz.classList.add('en-cine');
     this.capaCine = h('div', { class: 'capa-cine', onpointerdown: e => { e.preventDefault(); this.terminarCine(); } },
-      h('div', { class: 'banda arriba' }), h('div', { class: 'banda abajo' }), this.rotuloCine = h('div', { class: 'rotulo-cine' }));
+      h('div', { class: 'vineta-cine' }), h('div', { class: 'banda arriba' }), h('div', { class: 'banda abajo' }), this.rotuloCine = h('div', { class: 'rotulo-cine' }));
     this.raiz.append(this.capaCine);
     this.siguienteToma();
   }
