@@ -2,7 +2,7 @@
 // la pausa táctica y los elementos propios de cada modo de juego.
 import { tr, idioma, cambiarIdioma } from '../i18n.js';
 import * as THREE from 'three';
-import { Escena } from '../render/escena.js';
+import { Escena, TONO_RAZA } from '../render/escena.js';
 import { DragonVisual } from '../render/dragon.js';
 import { PeligrosVisual } from '../render/peligros.js';
 import { conGusano } from '../peligros.js';
@@ -818,6 +818,8 @@ export class Batalla {
     this.seleccion.clear(); this.firmaSel = null;
     if (this.zonasDespliegue) this.zonasDespliegue.visible = false;
     this.raiz.classList.add('en-cine');
+    this.reposoCine();
+    for (const t of Object.values(TONO_RAZA)) t.value.y *= 1.15; // un punto más de luz en las razas de piel oscura (orcos)
     this.capaCine = h('div', { class: 'capa-cine', onpointerdown: e => { e.preventDefault(); this.terminarCine(); } },
       h('div', { class: 'vineta-cine' }), h('div', { class: 'banda arriba' }), h('div', { class: 'banda abajo' }), this.rotuloCine = h('div', { class: 'rotulo-cine' }));
     this.raiz.append(this.capaCine);
@@ -837,21 +839,35 @@ export class Batalla {
   // Punto de cámara y de mira de una toma para la posición lateral l
   puntoCine(T, l, dist, alto) {
     const M = this.mapa;
-    let x = T.cx + T.fx * (T.fr + dist) + T.lx * l, z = T.cz + T.fz * (T.fr + dist) + T.lz * l;
-    x = Math.min(Math.max(x, 2), M.ancho - 2); z = Math.min(Math.max(z, 2), M.alto - 2);
+    const x0 = T.cx + T.fx * (T.fr + dist) + T.lx * l, z0 = T.cz + T.fz * (T.fr + dist) + T.lz * l;
+    const x = Math.min(Math.max(x0, 2), M.ancho - 2), z = Math.min(Math.max(z0, 2), M.alto - 2);
     const tx = T.cx + T.fx * (T.fr - 4) + T.lx * (l * 0.9), tz = T.cz + T.fz * (T.fr - 4) + T.lz * (l * 0.9);
     const suelo = Math.max(M.alturaPaso(x, z), M.altura(x, z));
     // altura estable: la de las tropas (sin botes por el relieve) y nunca por debajo del suelo que pisa la cámara
-    return { x, y: Math.max(suelo, T.hy) + alto, z, tx, ty: T.hy + 1.5, tz, suelo };
+    return { x, y: Math.max(suelo, T.hy) + alto, z, tx, ty: T.hy + 1.5, tz, suelo, fuera: Math.abs(x - x0) + Math.abs(z - z0) > 0.5 };
   }
   // Lo que puede tapar una toma: objetos del campo y del decorado (árboles, rocas, casas, ruinas) y la fortaleza; no las matas bajas.
   // Cada pieza (o cada ejemplar de un grupo) se apunta en una rejilla de 8 m con su esfera: un rayo solo prueba las de su camino.
   obstaculosCine() {
     const T = this.escena.terreno, bajo = /^(?!.*(palmera|arbol|cactus))(planta|hierba|flor|cesped|helecho|seta|arbusto)/i, C = 8, celdas = new Map();
     const m = new THREE.Matrix4(), c = new THREE.Vector3(), esc = new THREE.Vector3(), q = new THREE.Quaternion();
+    const tris = new Map(), Mp = this.mapa, va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    const porTriangulos = (o, geo, M) => { // mallas que juntan muchos objetos del mapa: triángulo a triángulo, sin los pegados al suelo
+      const pos = geo.attributes.position, idx = geo.index, n = idx ? idx.count : pos.count; if (!pos || n > 600000) return;
+      for (let i = 0; i < n; i += 3) {
+        const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+        va.fromBufferAttribute(pos, ia).applyMatrix4(M); vb.fromBufferAttribute(pos, ib).applyMatrix4(M); vc.fromBufferAttribute(pos, ic).applyMatrix4(M);
+        if (Math.max(va.y - Mp.altura(va.x, va.z), vb.y - Mp.altura(vb.x, vb.z), vc.y - Mp.altura(vc.x, vc.z)) < 0.6) continue;
+        const x0 = Math.min(va.x, vb.x, vc.x), x1 = Math.max(va.x, vb.x, vc.x), z0 = Math.min(va.z, vb.z, vc.z), z1 = Math.max(va.z, vb.z, vc.z);
+        if (x1 - x0 > 40 || z1 - z0 > 40) continue;
+        for (let a = Math.floor(x0 / C); a <= Math.floor(x1 / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor(z1 / C); b++) { const k = a * 4096 + b; let L = tris.get(k); if (!L) tris.set(k, L = []); L.push(va.x, va.y, va.z, vb.x, vb.y, vb.z, vc.x, vc.y, vc.z); }
+      }
+    };
     const apuntar = (o, geo, M, fija) => {
       if (!geo.boundingSphere) geo.computeBoundingSphere(); const bs = geo.boundingSphere; if (!bs || !(bs.radius > 0)) return;
-      c.copy(bs.center).applyMatrix4(M); M.decompose(esc, q, esc); const r = bs.radius * Math.max(esc.x, esc.y, esc.z); if (!(r > 0) || !isFinite(c.x) || (r > 60 && !fija)) return; // las mallas de todo el mapa (suelo, orillas) no cuentan; las murallas sí
+      c.copy(bs.center).applyMatrix4(M); M.decompose(esc, q, esc); const r = bs.radius * Math.max(esc.x, esc.y, esc.z); if (!(r > 0) || !isFinite(c.x)) return;
+      if (r > 60 && !fija) { if (!o.isInstancedMesh && !(o.material?.transparent && o.material.opacity < 0.6)) porTriangulos(o, geo, M); return; }
+      if (r < 1.2 && bajo.test(o.userData.tipo || '')) return; // las mallas de todo el mapa (suelo, orillas) no cuentan; las murallas sí
       if (o.material?.transparent && o.material.opacity < 0.6) return; // brumas y velos no tapan
       const tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
       const e = { o, geo, M: tri > 20000 && !fija ? null : M.clone(), x: c.x, y: c.y, z: c.z, r }; // las piezas muy detalladas (árboles) se prueban por su esfera
@@ -862,15 +878,23 @@ export class Batalla {
       if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); apuntar(o, o.geometry, m.premultiply(o.matrixWorld), fija); }
       else apuntar(o, o.geometry, o.matrixWorld, fija);
     });
-    recorrer(T.grupo, o => o !== T.malla && o !== T.agua && o !== T.fuera && !o.userData.lodLejos && !bajo.test(o.userData.tipo || ''));
+    recorrer(T.grupo, o => o !== T.malla && o !== T.agua && o !== T.fuera && !o.userData.lodLejos);
     if (this.vistaFortaleza) recorrer(this.vistaFortaleza.grupo, () => true, true);
-    return { celdas, C, malla: new THREE.Mesh() };
+    return { celdas, tris, C, malla: new THREE.Mesh() };
   }
   // ¿Choca el rayo con algo antes de «far»?
   rayoChoca(R, O) {
-    const { celdas, C, malla } = O, o = R.ray.origin, d = R.ray.direction, far = R.far, vistos = new Set(), hits = [];
+    const { celdas, tris, C, malla } = O, o = R.ray.origin, d = R.ray.direction, far = R.far, vistos = new Set(), hits = [];
     for (let s = 0; s <= far + C; s += C / 2) {
-      const k = Math.floor((o.x + d.x * Math.min(s, far)) / C) * 4096 + Math.floor((o.z + d.z * Math.min(s, far)) / C), L = celdas.get(k); if (!L) continue;
+      const k = Math.floor((o.x + d.x * Math.min(s, far)) / C) * 4096 + Math.floor((o.z + d.z * Math.min(s, far)) / C);
+      const TT = tris.get(k); if (TT) for (let i = 0; i < TT.length; i += 9) { // Möller-Trumbore, por las dos caras
+        const e1x = TT[i + 3] - TT[i], e1y = TT[i + 4] - TT[i + 1], e1z = TT[i + 5] - TT[i + 2], e2x = TT[i + 6] - TT[i], e2y = TT[i + 7] - TT[i + 1], e2z = TT[i + 8] - TT[i + 2];
+        const px = d.y * e2z - d.z * e2y, py = d.z * e2x - d.x * e2z, pz = d.x * e2y - d.y * e2x, det = e1x * px + e1y * py + e1z * pz; if (Math.abs(det) < 1e-9) continue;
+        const inv = 1 / det, tx = o.x - TT[i], ty = o.y - TT[i + 1], tz = o.z - TT[i + 2], u = (tx * px + ty * py + tz * pz) * inv; if (u < 0 || u > 1) continue;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x, v = (d.x * qx + d.y * qy + d.z * qz) * inv; if (v < 0 || u + v > 1) continue;
+        const t = (e2x * qx + e2y * qy + e2z * qz) * inv; if (t > 0 && t <= far) return true;
+      }
+      const L = celdas.get(k); if (!L) continue;
       for (const e of L) {
         if (vistos.has(e)) continue; vistos.add(e);
         const vx = e.x - o.x, vy = e.y - o.y, vz = e.z - o.z, t = vx * d.x + vy * d.y + vz * d.z; // descarte rápido por la esfera
@@ -884,35 +908,42 @@ export class Batalla {
     return false;
   }
   // ¿Se ve la primera fila desde ahí? (sin casas, rocas, árboles ni lomas por medio, ni la cámara dentro de nada)
-  vistaLibre(T, l, dist, alto) {
+  // Cuánto tapa algo la vista desde ahí: 0 limpio, unos pocos puntos si asoma algo en los bordes, 100 o más si no sirve
+  vistaLibre(T, l, dist, alto, lim = 3) {
     const P = this.puntoCine(T, l, dist, alto), M = this.mapa;
     let fr = -Infinity; for (let i = 0; i < T.ab.length; i += 2) if (Math.abs(T.ab[i + 1] - l) < 5) fr = Math.max(fr, T.ab[i]); // primera fila de ese tramo
     if (fr === -Infinity) fr = T.fr;
     const fx = T.cx + T.fx * fr + T.lx * l, fz = T.cz + T.fz * fr + T.lz * l, fy = M.alturaPaso(fx, fz) + 1.4;
     const dx = fx - P.x, dy = fy - P.y, dz = fz - P.z, d = Math.hypot(dx, dy, dz);
-    if (Math.abs(P.suelo - T.hy) > 2.2) return false; // en un escalón muy por encima o por debajo de la tropa: no
-    for (let k = 0; k <= 14; k++) { const s = k / 14 * 0.92, qx = P.x + dx * s, qz = P.z + dz * s; if (M.fueraDeObstaculos(qx, qz, k ? 0.4 : 2.4) || M.alturaPaso(qx, qz) > P.y + dy * s - 0.5) return false; }
+    if (P.fuera) return 1000; // fuera del mapa: la cámara acabaría encima de la tropa
+    if (Math.abs(P.suelo - T.hy) > 2.2) return 1000; // en un escalón muy por encima o por debajo de la tropa: no
+    for (let k = 0; k <= 14; k++) { const s = k / 14 * 0.92, qx = P.x + dx * s, qz = P.z + dz * s; if (M.fueraDeObstaculos(qx, qz, k ? 0.4 : 2.4) || M.alturaPaso(qx, qz) > P.y + dy * s - 0.5) return 100; }
     const R = this._rayo ||= new THREE.Raycaster(); R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(dx / d, dy / d, dz / d)); R.near = 0; R.far = d - 1;
     const objs = this._objsCine ||= this.obstaculosCine();
-    if (this.rayoChoca(R, objs)) return false;
-    for (const sg of [1, -1]) { R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(T.lx * sg, 0, T.lz * sg)); R.far = 3.5; if (this.rayoChoca(R, objs)) return false; } // nada pegado a los lados
+    if (this.rayoChoca(R, objs)) return 100;
+    for (const sg of [1, -1]) { R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(T.lx * sg, 0, T.lz * sg)); R.far = 3.5; if (this.rayoChoca(R, objs)) return 1000; } // nada pegado a los lados
     // todo el encuadre (unos 30° a cada lado y 18° arriba y abajo): ni casas, rocas, copas ni lomas tapando nada
     const hx = dx / d, hz = dz / d, p0 = Math.asin(dy / d); let malos = 0;
     for (const pitch of [0.05, -0.1, 0.2, -0.25, 0.32]) for (const yaw of [0, 0.17, -0.17, 0.33, -0.33, 0.5, -0.5]) {
       const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(p0 + pitch), ux = (hx * c - hz * s) * cp, uz = (hx * s + hz * c) * cp, uy = Math.sin(p0 + pitch);
-      const far = Math.min(d - 1.5, 14), dentro = Math.abs(yaw) < 0.4 && pitch > -0.2 && pitch < 0.3;
+      const far = Math.min(d - 1.5, Math.abs(yaw) < 0.2 ? 30 : 14), dentro = Math.abs(yaw) < 0.4 && pitch > -0.2 && pitch < 0.3;
       let tapa = false;
-      if (pitch > -0.2) for (let t = 1; t <= far && !tapa; t += 1) if (M.altura(P.x + ux * t, P.z + uz * t) > P.y + uy * t - 0.25) tapa = true; // una loma o un terraplén delante
+      if (pitch >= 0) for (let t = 1; t <= far && !tapa; t += 1) if (M.altura(P.x + ux * t, P.z + uz * t) > P.y + uy * t - 0.25) tapa = true; // una loma o un terraplén delante
       if (!tapa) { R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(ux, uy, uz)); R.far = far; tapa = this.rayoChoca(R, objs); }
-      if (tapa && (dentro || ++malos > 3)) return false; // el centro, limpio; en los bordes se tolera algún asomo
+      if (tapa) { malos += dentro ? 10 : 1; if (malos > lim) return malos; } // el centro cuenta mucho más que los bordes
     }
     // dentro de un objeto: el rayo inverso choca con su cara de fuera
-    R.set(new THREE.Vector3(P.x, P.y + 6, P.z), new THREE.Vector3(0, -1, 0)); R.far = 6; return !this.rayoChoca(R, objs);
+    R.set(new THREE.Vector3(P.x, P.y + 6, P.z), new THREE.Vector3(0, -1, 0)); R.far = 6; return this.rayoChoca(R, objs) ? 1000 : malos;
   }
   // Elige, para cada toma, el tramo despejado más largo del frente (y si no hay, una cámara más cercana o más alta)
   // La misma toma vista desde otro lado del ejército: 0 de frente, 1 de espaldas, 2 y 3 por cada flanco
   orientarToma(T, v) {
-    const [fx, fz, lx, lz] = [[T.fx, T.fz, T.lx, T.lz], [-T.fx, -T.fz, -T.lx, -T.lz], [T.lx, T.lz, -T.fx, -T.fz], [-T.lx, -T.lz, T.fx, T.fz]][v];
+    let [fx, fz, lx, lz] = [[T.fx, T.fz, T.lx, T.lz], [-T.fx, -T.fz, -T.lx, -T.lz], [T.lx, T.lz, -T.fx, -T.fz], [-T.lx, -T.lz, T.fx, T.fz]][v];
+    if (v >= 2) { // de lado, pero algo girado hacia el frente (unos 25°): se les ve la cara
+      const giro = (r, x, z) => [x * Math.cos(r) - z * Math.sin(r), x * Math.sin(r) + z * Math.cos(r)];
+      let r = 0.45; const [ax, az] = giro(r, fx, fz); if (ax * T.fx + az * T.fz < 0) r = -r;
+      [fx, fz] = giro(r, fx, fz); [lx, lz] = giro(r, lx, lz);
+    }
     const ab = [], A = T.ab; let fr = -Infinity, l0 = Infinity, l1 = -Infinity;
     for (let i = 0; i < A.length; i += 2) { const x = A[i] * T.fx + A[i + 1] * T.lx, z = A[i] * T.fz + A[i + 1] * T.lz, a = x * fx + z * fz, b = x * lx + z * lz; ab.push(a, b); fr = Math.max(fr, a); l0 = Math.min(l0, b); l1 = Math.max(l1, b); }
     const w = Math.max(8, l1 - l0);
@@ -924,17 +955,23 @@ export class Batalla {
     // de frente primero; si hay demasiados obstáculos, de espaldas y después de lado
     for (const v of [0, 1, 2, 3]) {
       const V = v ? this.orientarToma(T, v) : T, ancho = V.l1 - V.l0, a = V.l0;
-      for (const dist of [17 + Math.min(5, ancho * 0.06), 13, 21, 9, 25]) {
-        const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(V, a + ancho * i / (N - 1), dist, ALTO));
-        for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; if (!mejor || j - i > mejor.j - mejor.i) mejor = { i, j, dist, V, a, ancho }; i = j + 1; }
-        if (mejor && mejor.j - mejor.i >= 5) break;
+      for (const dist of [21 + Math.min(5, ancho * 0.06), 17, 25, 14, 29, 12]) { // lejos; cerca solo si no hay otra
+        const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(V, a + ancho * i / (N - 1), dist, ALTO) <= 3);
+        for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; const m = (j - i) * ancho / (N - 1); if (!mejor || m > mejor.m) mejor = { i, j, m, dist, V, a, ancho }; i = j + 1; }
+        if (mejor && mejor.m >= Math.min(6, ancho * 0.3)) break; // basta un tramo de unos metros: se prefiere lejos
       }
-      if (mejor && mejor.j - mejor.i >= 5) break; // tramo despejado suficiente
+      if (mejor && mejor.m >= Math.min(6, mejor.ancho * 0.3)) break; // tramo despejado suficiente
     }
     if (mejor) { Object.assign(T, mejor.V, { l0: mejor.a + mejor.ancho * mejor.i / (N - 1), l1: mejor.a + mejor.ancho * mejor.j / (N - 1), dist: mejor.dist }); }
-    else T.dist = 13; // nada despejado del todo: a ras de suelo igualmente
-    if (mejor) { const paso = mejor.ancho / (N - 1) / 4; // tramo corto: se alarga solo por donde también se ve limpio
-      for (let n = 0; n < 16 && T.l1 - T.l0 < 4; n++) { const izq = n % 2 === 0, l = izq ? T.l0 - paso : T.l1 + paso; if (!this.vistaLibre(T, l, T.dist, ALTO)) { if (n > 0 && !this.vistaLibre(T, izq ? T.l1 + paso : T.l0 - paso, T.dist, ALTO)) break; continue; } if (izq) T.l0 = l; else T.l1 = l; }
+    else { // nada despejado del todo: el punto menos tapado de todos
+      let min = Infinity, sel = null;
+      for (const v of [0, 1, 2, 3]) { const V = v ? this.orientarToma(T, v) : T, ancho = V.l1 - V.l0;
+        for (const dist of [21, 17, 14, 12, 25]) for (let i = 0; i < 8; i++) { const l = V.l0 + ancho * i / 7, s = this.vistaLibre(V, l, dist, ALTO, min); if (s < min) { min = s; sel = { V, l, dist }; } } }
+      if (sel) Object.assign(T, sel.V, { l0: sel.l, l1: sel.l, dist: sel.dist }); else T.dist = 18;
+      mejor = sel && { ancho: 6, thr: min };
+    }
+    if (mejor) { const paso = mejor.ancho / (N - 1) / 4, thr = Math.max(3, mejor.thr || 0); // tramo corto: se alarga solo por donde se ve igual de bien
+      for (let n = 0; n < 16 && T.l1 - T.l0 < 4; n++) { const izq = n % 2 === 0, l = izq ? T.l0 - paso : T.l1 + paso; if (this.vistaLibre(T, l, T.dist, ALTO, thr) > thr) { if (n > 0 && this.vistaLibre(T, izq ? T.l1 + paso : T.l0 - paso, T.dist, ALTO, thr) > thr) break; continue; } if (izq) T.l0 = l; else T.l1 = l; }
     } else if (T.l1 - T.l0 < 4) { const m = (T.l0 + T.l1) / 2; T.l0 = m - 2; T.l1 = m + 2; } // nada despejado: algo de travelling igualmente
     T.alto = ALTO; this.tramoLento(T);
   }
@@ -943,8 +980,17 @@ export class Batalla {
     const max = T.dur * 2.4, w = T.l1 - T.l0; if (w <= max) return;
     const m = (T.l0 + T.l1) / 2; T.l0 = m - max / 2; T.l1 = m + max / 2;
   }
+  // Durante las tomas, todos quietos en reposo: ni a medio paso ni andando hacia su sitio
+  reposoCine() {
+    for (const f of this.mundo.formaciones) for (const m of f.miembros) {
+      m.rapidez = 0; m.anima = 0;
+      if (m.paso !== undefined) m.paso = Math.round(m.paso / Math.PI) * Math.PI;
+      if (m.animCiclo !== undefined) m.animCiclo = Math.round(m.animCiclo * 2) / 2;
+    }
+  }
   actualizarCine(dt) {
     const c = this.cine, T = c.tomas[c.k]; if (!T) return;
+    this.reposoCine();
     c.t += dt;
     const u = Math.min(1, c.t / T.dur), s = u * u * (3 - 2 * u);
     const l = T.sentido > 0 ? T.l0 + (T.l1 - T.l0) * s : T.l1 + (T.l0 - T.l1) * s;
@@ -962,6 +1008,7 @@ export class Batalla {
     if (this.cam.alCambiar) this.cam.alCambiar(this.cam.dist);
     if (this.zonasDespliegue) this.zonasDespliegue.visible = true;
     this.raiz.classList.remove('en-cine');
+    for (const t of Object.values(TONO_RAZA)) t.value.y /= 1.15;
     if (this.capaCine) { this.capaCine.remove(); this.capaCine = null; }
     this._firmaDes = null;
     c.alFin();
