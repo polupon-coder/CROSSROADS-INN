@@ -805,7 +805,13 @@ export class Batalla {
     const C = this.escena.camara;
     this.cine = { tomas, k: -1, t: 0, alFin, fov: C.fov, near: C.near };
     C.fov = 40; C.near = 0.3; C.updateProjectionMatrix();
-    const f = this.escena.escena.fog; f.near = 70; f.far = 260;
+    // profundidad: bruma clara del color del cielo y del suelo; lo cercano nítido, el fondo cada vez más lavado
+    const E = this.escena, f = E.escena.fog, hemi = E.escena.children.find(o => o.isHemisphereLight);
+    this.cine.niebla = { color: f.color.clone(), fondo: E.escena.background };
+    const bruma = (hemi ? hemi.color.clone() : new THREE.Color(0xc9d3dc)).lerp(new THREE.Color(0xdfe6ec), 0.25);
+    if (E.tonoSuelo) bruma.lerp(new THREE.Color(E.tonoSuelo[0] / 255, E.tonoSuelo[1] / 255, E.tonoSuelo[2] / 255), 0.3);
+    if (hemi) bruma.multiplyScalar(Math.min(1, 0.55 + hemi.intensity * 0.35));
+    f.color.copy(bruma); E.escena.background = bruma.clone(); f.near = 22; f.far = 150;
     this.seleccion.clear(); this.firmaSel = null;
     if (this.zonasDespliegue) this.zonasDespliegue.visible = false;
     this.raiz.classList.add('en-cine');
@@ -871,6 +877,7 @@ export class Batalla {
     const c = this.cine; if (!c) return;
     this.cine = null;
     const C = this.escena.camara; C.fov = c.fov; C.near = c.near; C.updateProjectionMatrix();
+    if (c.niebla) { this.escena.escena.fog.color.copy(c.niebla.color); this.escena.escena.background = c.niebla.fondo; }
     if (this.cam.alCambiar) this.cam.alCambiar(this.cam.dist);
     if (this.zonasDespliegue) this.zonasDespliegue.visible = true;
     this.raiz.classList.remove('en-cine');
