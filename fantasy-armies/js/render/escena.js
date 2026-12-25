@@ -396,7 +396,8 @@ export class Escena {
           if (m.animCiclo === undefined) m.animCiclo = (m.id * 0.37) % 1;
           if (m.rapidez > 0.25) m.animCiclo += dt * m.rapidez / (g.alto * 2.3);
           else { const obj = Math.round(m.animCiclo * 2) / 2; m.animCiclo += (obj - m.animCiclo) * Math.min(1, dt * 6); }
-          g.vat.ciclo[k] = m.animCiclo;
+          m.quieto = (m.quieto ?? 1) + ((m.rapidez > 0.25 ? 0 : 1) - (m.quieto ?? 1)) * Math.min(1, dt * 5); // parado: de pie, firmes
+          g.vat.ciclo[k] = (m.animCiclo - Math.floor(m.animCiclo)) + Math.round(m.quieto * 16);
         }
         m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6);
         const an = m.anima;

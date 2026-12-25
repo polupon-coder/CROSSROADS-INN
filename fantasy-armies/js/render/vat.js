@@ -20,6 +20,11 @@ async function hornear(clave, altura) {
   const mixer = new THREE.AnimationMixer(escena); mixer.clipAction(clip).play();
   const pieles = []; escena.traverse(o => { if (o.isSkinnedMesh || o.isMesh) pieles.push(o); });
   const v = new THREE.Vector3();
+  // pose de reposo del esqueleto (de pie, firmes): un fotograma más, para cuando la tropa está quieta
+  escena.updateMatrixWorld(true);
+  const reposo = pieles.map(m => { if (m.skeleton) m.skeleton.update(); const p = m.geometry.attributes.position, a = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; }
+    return a; });
   // fotograma 0 para medir: altura hasta la cabeza (sin la punta del arma)
   mixer.setTime(0); escena.updateMatrixWorld(true);
   const ys = [], caja = new THREE.Box3();
@@ -28,21 +33,22 @@ async function hornear(clave, altura) {
   const alto = Math.min(caja.max.y - caja.min.y, (ys[Math.floor(ys.length * 0.975)] - caja.min.y) / 0.94), esc = altura / alto;
   const cx = (caja.min.x + caja.max.x) / 2, cz = (caja.min.z + caja.max.z) / 2, y0 = caja.min.y;
   const partes = [];
-  for (const m of pieles) {
+  for (const [mi, m] of pieles.entries()) {
     const g0 = m.geometry, n = g0.attributes.position.count, W = Math.min(2048, n), filas = Math.ceil(n / W);
-    const dP = new Float32Array(W * filas * FOTOGRAMAS * 4), dN = new Float32Array(W * filas * FOTOGRAMAS * 4);
+    const dP = new Float32Array(W * filas * (FOTOGRAMAS + 1) * 4), dN = new Float32Array(W * filas * (FOTOGRAMAS + 1) * 4);
     const tmp = new THREE.BufferGeometry(); tmp.setIndex(g0.index); const tp = new Float32Array(n * 3); tmp.setAttribute('position', new THREE.BufferAttribute(tp, 3));
-    for (let f = 0; f < FOTOGRAMAS; f++) {
-      mixer.setTime(clip.duration * f / FOTOGRAMAS); escena.updateMatrixWorld(true); if (m.skeleton) m.skeleton.update();
+    for (let f = 0; f <= FOTOGRAMAS; f++) {
+      if (f < FOTOGRAMAS) { mixer.setTime(clip.duration * f / FOTOGRAMAS); escena.updateMatrixWorld(true); if (m.skeleton) m.skeleton.update(); }
       for (let i = 0; i < n; i++) {
-        v.fromBufferAttribute(g0.attributes.position, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+        if (f === FOTOGRAMAS) v.set(reposo[mi][i * 3], reposo[mi][i * 3 + 1], reposo[mi][i * 3 + 2]);
+        else { v.fromBufferAttribute(g0.attributes.position, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); }
         tp[i * 3] = (v.x - cx) * esc; tp[i * 3 + 1] = (v.y - y0) * esc; tp[i * 3 + 2] = (v.z - cz) * esc;
       }
       tmp.computeVertexNormals();
       const nn = tmp.attributes.normal.array, base = f * filas * W * 4;
       for (let i = 0; i < n; i++) { dP.set([tp[i * 3], tp[i * 3 + 1], tp[i * 3 + 2], 1], base + i * 4); dN.set([nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2], 0], base + i * 4); }
     }
-    const tex = d => { const t = new THREE.DataTexture(d, W, filas * FOTOGRAMAS, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+    const tex = d => { const t = new THREE.DataTexture(d, W, filas * (FOTOGRAMAS + 1), THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
     // geometría estática (fotograma 0) con el índice de cada vértice para leer la textura
     const geo = new THREE.BufferGeometry(); geo.setIndex(g0.index);
     geo.setAttribute('position', new THREE.BufferAttribute(dP.filter((_, j) => j % 4 !== 3).slice(0, n * 3), 3));
@@ -59,8 +65,10 @@ async function hornear(clave, altura) {
 const VERT = (W, filas) => `
 attribute float aIdx; attribute float aCiclo;
 uniform sampler2D tVatP, tVatN;
-vec2 vatUV(float f) { float i = aIdx; float fila = floor(i / ${W}.0); return vec2((mod(i, ${W}.0) + 0.5) / ${W}.0, (f * ${filas}.0 + fila + 0.5) / ${filas * FOTOGRAMAS}.0); }
-vec3 vat(sampler2D t) { float c = fract(aCiclo) * ${FOTOGRAMAS}.0, f0 = floor(c), f1 = mod(f0 + 1.0, ${FOTOGRAMAS}.0); return mix(texture2D(t, vatUV(f0)).xyz, texture2D(t, vatUV(f1)).xyz, c - f0); }`;
+vec2 vatUV(float f) { float i = aIdx; float fila = floor(i / ${W}.0); return vec2((mod(i, ${W}.0) + 0.5) / ${W}.0, (f * ${filas}.0 + fila + 0.5) / ${filas * (FOTOGRAMAS + 1)}.0); }
+// aCiclo: parte decimal = punto del ciclo de carrera; parte entera (0-16) = cuánto se acerca a la pose de reposo
+vec3 vat(sampler2D t) { float c = fract(aCiclo) * ${FOTOGRAMAS}.0, f0 = floor(c), f1 = mod(f0 + 1.0, ${FOTOGRAMAS}.0), q = clamp(floor(aCiclo) / 16.0, 0.0, 1.0);
+  vec3 corre = mix(texture2D(t, vatUV(f0)).xyz, texture2D(t, vatUV(f1)).xyz, c - f0); return mix(corre, texture2D(t, vatUV(${FOTOGRAMAS}.0)).xyz, q); }`;
 
 // Sustituye la geometría de cada malla instanciada por la animada y prepara el ciclo por instancia.
 export function prepararVAT(partes, mallas, n) {

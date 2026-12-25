@@ -614,12 +614,12 @@ export class Batalla {
   // =================== despliegue ===================
   entrarDespliegue() {
     // despliegue inicial sin solapes: cada unidad se coloca en el primer sitio libre de su zona
-    const equipos = this.tipo === 'local' ? [0, 1] : [this.equipo];
+    const equipos = this.tipo === 'local' ? [0, 1] : this.tipo === 'ia' ? this.mundo.equipos.map((_, e) => e).filter(e => e === this.equipo || e >= 2) : [this.equipo]; // los ejércitos de más (3.º en adelante) no pasan por los turnos: se recolocan aquí
     for (const e of equipos) {
       const ant = this.equipo; this.equipo = e;
       const propias = this.mundo.formaciones.filter(f => f.equipo === e);
       for (const f of propias) {
-        const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, propias);
+        const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, propias, true);
         if (q) { f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); }
       }
       this.equipo = ant;
@@ -697,7 +697,7 @@ export class Batalla {
     if (!this.vivo || this.partida.fase !== 'despliegue') return;
     const rv = this.rival, f = this.pendientes(rv)[0]; if (!f) return this.finTurnoDespl();
     const ant = this.equipo; this.equipo = rv;
-    const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(rv));
+    const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(rv), true);
     this.equipo = ant;
     if (q) f.colocar(q.x, q.z, f.dir);
     for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
@@ -754,7 +754,7 @@ export class Batalla {
   colocarRestoAuto() {
     for (const e of this.mundo.equipos.map((_, i) => i)) {
       const ant = this.equipo; this.equipo = e;
-      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(f), x: f.pos.x, z: f.pos.z, dir: f.dir, cols: f.cols }); }
+      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e), true); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(f), x: f.pos.x, z: f.pos.z, dir: f.dir, cols: f.cols }); }
       this.equipo = ant;
     }
     this.prepararTurno();
@@ -1448,21 +1448,33 @@ export class Batalla {
   }
   // Despliegue: busca el punto más cercano dentro de tu zona donde la formación cabe sin pisar
   // obstáculos ni a otras unidades tuyas.
-  sitioLibre(f, x, z, dir, mueven = []) {
+  // ¿Hay una roca, casa o muro (su modelo de verdad) en ese punto o a menos de r? Rayos verticales en el centro y alrededor
+  dentroDeObjeto(x, z, r) {
+    if (!this.escena?.terreno?.grupo) return false;
+    const O = this._objsCine ||= this.obstaculosCine(), R = this._rayoV ||= new THREE.Raycaster(), abajo = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3();
+    for (let k = -1; k < 6; k++) {
+      const a = k * 1.047, px = k < 0 ? x : x + Math.cos(a) * r, pz = k < 0 ? z : z + Math.sin(a) * r, y = this.mapa.alturaPaso(px, pz);
+      R.set(o.set(px, y + 4, pz), abajo); R.near = 0; R.far = 3.7; if (this.rayoChoca(R, O)) return true;
+    }
+    return false;
+  }
+  sitioLibre(f, x, z, dir, mueven = [], relaja = false) {
     const zona = this.mapa.zonas.despliegue[this.equipo];
     const otras = this.mundo.formaciones.filter(g => g !== f && g.equipo === this.equipo && g.viva && g.colocada !== false && !(mueven.includes(g) && mueven.indexOf(g) > mueven.indexOf(f))); // las aún sin colocar no estorban
     const copas = (this.mapa.objetos || []).filter(o => /^arbol|casa_arbol/.test(o.t)).map(o => ({ x: o.x, z: o.z, r: 3.2 * (o.s || 1) + f.s.radio }));
+    let nivel = 0; // si no cabe en ningún sitio, se relaja poco a poco (sin copas, luego algo fuera de la zona), pero nunca encima de otra tropa
     const cabe = (cx, cz) => {
-      const slots = Object.values(f.slots(cx, cz, dir));
+      const slots = Object.values(f.slots(cx, cz, dir)), mg = nivel >= 2 ? 8 : 0;
       if (!this.mapa.formacionFirme(f, cx, cz, dir)) return false;
       for (const s of slots) {
-        if (s.x < zona.x || s.x > zona.x + zona.w || s.z < zona.z || s.z > zona.z + zona.h) return false;
-        if (copas.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r)) return false; // nunca bajo las copas de los árboles
+        if (s.x < zona.x - mg || s.x > zona.x + zona.w + mg || s.z < zona.z - mg || s.z > zona.z + zona.h + mg) return false;
+        if (nivel < 1 && copas.some(o => Math.hypot(o.x - s.x, o.z - s.z) < o.r)) return false; // nunca bajo las copas de los árboles
         for (const g of otras) for (const m of g.miembros) if (m.vivo && Math.hypot(m.x - s.x, m.z - s.z) < f.s.radio + g.s.radio + 0.8) return false;
       }
+      for (const s of slots) if (this.dentroDeObjeto(s.x, s.z, f.s.radio)) return false; // ni medio cuerpo dentro de una roca o una casa (su forma real, no su círculo)
       return true;
     };
-    for (let r = 0; r <= 70; r += 1.5) {
+    for (; nivel < (relaja ? 3 : 1); nivel++) for (let r = 0; r <= 70; r += 1.5) {
       const n = r === 0 ? 1 : Math.ceil(2 * Math.PI * r / 1.5);
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2, cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
