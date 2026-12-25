@@ -359,7 +359,7 @@ export class Batalla {
     this.btnJugador.classList.toggle('j2', this.equipo === 1);
     this.raiz.classList.toggle('jugador2', this.equipo === 1);
     if (this.partida.fase === 'despliegue') { const z = this.mapa.zonas.despliegue[this.equipo]; this.cam.centrarEn(z.x + z.w / 2, z.z + z.h / 2); this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI; }
-    this.aviso(`Turno del Jugador ${this.equipo + 1}`, 'info', 'ico_seleccion');
+    this.aviso(tr(`Turno del Jugador ${this.equipo + 1}`), 'info', 'ico_seleccion');
   }
 
   // Botón grande de giro en la esquina: tocar gira 90°, arrastrar el dedo encima gira libremente.
@@ -857,7 +857,7 @@ export class Batalla {
   conectarEventosMundo() {
     const m = this.mundo;
     const vol = (x, z) => { const d = Math.hypot(x - this.cam.obj.x, z - this.cam.obj.z); return Math.max(0, 1 - d / (60 + this.cam.dist * 0.4)) * Math.min(1, 110 / this.cam.dist + 0.3); };
-    m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${equipo === this.equipo ? 'Has conseguido' : 'El rival consigue'} ${g.nombre}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
+    m.on('gema', ({ gema, equipo }) => { const g = GEMA[gema.id]; this.aviso(`${tr(equipo === this.equipo ? 'Has conseguido' : 'El rival consigue')} ${tr(g.nombre)}`, equipo === this.equipo ? 'bueno' : 'malo', 'ico_diamante'); sonido('gema'); this.escena.chispas(gema.x, this.mapa.alturaPaso(gema.x, gema.z) + 1.5, gema.z, new THREE.Color(g.color).getHex(), 18, 6, 0.6, 0.8); });
     m.on('gemaUsada', d => this.efectoGema(d));
     if (!conGusano(m.mapa)) this.dragon ||= new DragonVisual(this.escena);
     const P = this.peligros ||= new PeligrosVisual(this.escena);
@@ -889,12 +889,12 @@ export class Batalla {
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('goblins', ({ x, z, contra }) => { this.aviso(contra === this.equipo ? '¡Goblins ladrones van a por tus tropas!' : contra >= 0 ? '¡Goblins ladrones atacan al rival!' : '¡Goblins ladrones!', contra === this.equipo ? 'malo' : 'info', 'ico_alerta'); sonido('alerta'); this.escena.chispas(x, this.mapa.alturaPaso(x, z) + 1, z, 0x9ad63a, 14, 5, 0.5, 0.8); });
     m.on('ejercitoEliminado', ({ equipo }) => { if (equipo === this.equipo) return; this.aviso(`${tr('Ejército eliminado')}: ${RAZA[m.equipos[equipo].raza].nombre}`, 'bueno', 'ico_calavera'); sonido('bandera'); });
-    m.on('gemaRobada', ({ gema }) => { if (!gema) return; const g = GEMA[gema.id]; this.aviso(`Los goblins roban ${g.nombre}`, 'info', 'ico_diamante'); });
+    m.on('gemaRobada', ({ gema }) => { if (!gema) return; const g = GEMA[gema.id]; this.aviso(`${tr('Los goblins roban')} ${tr(g.nombre)}`, 'info', 'ico_diamante'); });
     m.on('formacionDestruida', ({ f }) => { if (f.esGeneral) return; if (f.equipo === EQUIPO_GOBLINS) { this.aviso('Goblins ladrones derrotados', 'bueno', 'ico_calavera'); return; } this.aviso(f.equipo === this.equipo ? `Has perdido una unidad: ${f.nombre}` : `Unidad enemiga destruida: ${f.nombre}`, f.equipo === this.equipo ? 'malo' : 'bueno', 'ico_calavera'); sonido('caida', f.equipo === this.equipo ? 1 : 0.7); });
     m.on('generalAtacado', ({ f }) => {
       if (f.equipo === this.equipo) { this.aviso('¡Tu general está siendo atacado!', 'malo', 'ico_alerta'); sonido('alerta'); }
     });
-    m.on('habilidadActivada', ({ f }) => { this.aviso(`${f.equipo === this.equipo ? 'Tu general' : 'El general enemigo'} usa ${f.habilidad.nombre}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('especial'); });
+    m.on('habilidadActivada', ({ f }) => { this.aviso(`${tr(f.equipo === this.equipo ? 'Tu general usa' : 'El general enemigo usa')} ${tr(f.habilidad.nombre)}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('especial'); });
     m.on('estructura', ({ e }) => {
       const t = e.tipo === 'puerta' ? '¡Puerta derribada!' : e.tipo === 'torre' ? '¡Torre derribada!' : '¡Brecha en la muralla!';
       this.aviso(t, 'bueno', 'ico_fortaleza'); sonido('explosion', vol(e.x, e.z)); sonido('caida', 1);
