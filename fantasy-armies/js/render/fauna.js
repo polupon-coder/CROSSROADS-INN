@@ -1,6 +1,7 @@
 // Vida de ambiente (solo visual): pajaritos que salen de los árboles o cruzan el cielo,
 // peces diminutos bajo el agua, muy de vez en cuando una serpiente gigante que asoma un instante,
 // y animalillos por el suelo (ratones, arañas, liebres, lagartijas). Todo según el tipo de mapa.
+import { esDesierto } from '../tiempo.js';
 import * as THREE from 'three';
 
 const AV = { cadaMin: 7, cadaMax: 16, vuela: 9 };     // bandadas
@@ -80,7 +81,7 @@ export class Fauna {
       const [x, z] = this.hondo[Math.floor(Math.random() * this.hondo.length)];
       this.bancos.push({ x, z, a: Math.random() * 6.28, v: 0.6 + Math.random() * 0.6, giro: (Math.random() - 0.5) * 0.8 });
     }
-    if (this.muyHondo.length > 6) { this.serpiente = this.crearSerpiente(); this.proxSerp = 12 + Math.random() * 25; }
+    if (this.muyHondo.length > 6 && M.tono !== 'arena' && !esDesierto(M)) { this.serpiente = this.crearSerpiente(); this.proxSerp = 12 + Math.random() * 25; }
   }
 
   crearSerpiente() {

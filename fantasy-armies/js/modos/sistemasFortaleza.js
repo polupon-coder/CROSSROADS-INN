@@ -80,7 +80,7 @@ export class FortalezaSystem {
   puedeAceite(eq) { const p = this.principal(); return !this.aceiteUsado && !!p && !p.roto && eq === this.defensor; }
   enZonaAceite() {
     const Z = this.zonaAceite(); let n = 0;
-    this.mundo.rejilla.cerca(Z.x, Z.z, Z.r, s => { if (s.vivo && s.f.equipo === this.atacante && !s.f.fija && Math.hypot(s.x - Z.x, s.z - Z.z) <= Z.r) n++; });
+    for (const f of this.mundo.formaciones) if (f.equipo === this.atacante && f.viva && !f.fija) for (const s of f.miembros) if (s.vivo && Math.hypot(s.x - Z.x, s.z - Z.z) <= Z.r) n++; // sin rejilla: también vale en la copia del invitado
     return n;
   }
   aceiteUtil() { return this.enZonaAceite() >= 3; }

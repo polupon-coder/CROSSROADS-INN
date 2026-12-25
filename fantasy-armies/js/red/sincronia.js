@@ -18,6 +18,8 @@ export function codificarOrden(mundo, f, orden, encolar) {
   const { fi } = indices(mundo);
   const o = { ...orden };
   if (o.objetivo) o.objetivo = fi.get(o.objetivo);
+  if (o.est) o.est = o.est.id;
+  delete o.ruta;
   return { t: 'orden', fi: fi.get(f), o, e: !!encolar };
 }
 export function aplicarOrden(mundo, msg, equipoPermitido) {
@@ -47,7 +49,13 @@ export function grabarEventos(mundo, buffer) {
   mundo.on('formacionDestruida', d => buffer.push(['formacionDestruida', { fi: fi.get(d.f) }]));
   mundo.on('generalAtacado', d => buffer.push(['generalAtacado', { fi: fi.get(d.f) }]));
   mundo.on('habilidadActivada', d => buffer.push(['habilidadActivada', { fi: fi.get(d.f) }]));
+  let golpesPiedra = 0;
+  mundo.on('golpeEstructura', d => { if (golpesPiedra++ % 3 === 0) buffer.push(['golpeEstructura', { si: si.get(d.s), id: d.e.id }]); });
+  mundo.on('disparoTorre', d => buffer.push(['disparoTorre', { id: d.t.id }]));
+  mundo.on('aceite', d => buffer.push(['aceite', { x: r1(d.x), z: r1(d.z), r: d.r }]));
+  mundo.on('plaza', d => buffer.push(['plaza', d]));
 }
+const estructura = (mundo, id) => mundo.mapa.fortaleza && mundo.mapa.fortaleza.estructuras.find(e => e.id === id);
 function reproducirEventos(mundo, eventos, modo) {
   const { sol } = indices(mundo), F = mundo.formaciones;
   for (const [tipo, d] of eventos || []) {
@@ -62,6 +70,9 @@ function reproducirEventos(mundo, eventos, modo) {
     else if (tipo === 'disparo' && sol[d.si]) mundo.emit('disparo', { m: sol[d.si], tipo: d.tipo });
     else if (tipo === 'golpe' && sol[d.si]) mundo.emit('golpe', { m: sol[d.si] });
     else if (['formacionDestruida', 'generalAtacado', 'habilidadActivada'].includes(tipo) && F[d.fi]) mundo.emit(tipo, { f: F[d.fi] });
+    else if (tipo === 'golpeEstructura' && sol[d.si] && estructura(mundo, d.id)) mundo.emit(tipo, { s: sol[d.si], e: estructura(mundo, d.id) });
+    else if (tipo === 'disparoTorre' && estructura(mundo, d.id)) mundo.emit(tipo, { t: estructura(mundo, d.id) });
+    else if (tipo === 'aceite' || tipo === 'plaza') mundo.emit(tipo, d);
   }
 }
 
@@ -72,17 +83,20 @@ export function instantanea(partida, extra) {
     const o = x.orden && !x.orden.auto ? x.orden : null;
     return [FORMAS.indexOf(x.forma), POSTURAS.indexOf(x.postura), r2(x.dir), x.cols, o ? ORDENES.indexOf(o.tipo) : -1,
       o && o.tipo === 'mover' ? r1(o.x) : 0, o && o.tipo === 'mover' ? r1(o.z) : 0, o && o.objetivo ? fi.get(o.objetivo) : -1,
-      r1(x.centro.x), r1(x.centro.z), x.enCombate ? 1 : 0, x.liderado ? 1 : 0, x.peligro != null ? r1(x.peligro) : -99, r1(x.pos.x), r1(x.pos.z)];
+      r1(x.centro.x), r1(x.centro.z), x.enCombate ? 1 : 0, x.liderado ? 1 : 0, x.peligro != null ? r1(x.peligro) : -99, r1(x.pos.x), r1(x.pos.z), x.fija && x.puestoMuro != null ? x.puestoMuro : null];
   });
   const s = [];
   for (const x of m.formaciones) for (const q of x.miembros) s.push(r1(q.x), r1(q.z), r2(q.ang), Math.round(q.hp), Math.round(q.golpe * 10), r1(q.rapidez), q.vivo ? 0 : r1(q.muerteT));
   const pr = m.proyectiles.map(p => [PROY.indexOf(p.tipo), r1(p.x0), r1(p.z0), r1(p.y0), r1(p.x1), r1(p.z1), r1(p.y1), r2(p.t), r2(p.dur), r1(p.arco), p.raza]);
   // lo que ve cada jugador en línea (el anfitrión es el equipo 0)
   const vis = {};
-  for (const e of m.humanos || [1]) if (e !== 0 && m.visibles[e]) vis[e] = [...m.visibles[e]].map(id => m.formaciones.findIndex(x => x.id === id)).filter(i => i >= 0);
+  const host = partida.config.equipoAnfitrion || 0;
+  for (const e of m.humanos || [1]) if (e !== host && m.visibles[e]) vis[e] = [...m.visibles[e]].map(id => m.formaciones.findIndex(x => x.id === id)).filter(i => i >= 0);
   const est = { t: 'est', T: r2(m.t), fase: partida.fase, f, s, pr, vis, bj: m.bajas, fin: m.terminado || null, ...extra };
   if (m.gemas) { est.ge = m.gemas.map(g => g.cogida ? 1 : 0); est.inv = m.inventario; }
   if (m.recargaEsp) est.re = m.recargaEsp;
+  const fs = modo.sistemas.fortaleza;
+  if (fs) est.fz = { h: fs.estructuras.map(e => Math.max(0, Math.round(e.hp))), toma: r2(fs.toma), d: fs.disputa ? 1 : 0, ac: fs.aceiteUsado ? 1 : 0 };
   if (modo.sistemas.generales) est.g = modo.sistemas.generales.generales.map(g => g ? [r1(g.habilidad.listaEn), r1(g.habilidad.activaHasta)] : null);
   if (modo.sistemas.generales) est.gm = modo.sistemas.generales.muertes;
   return est;
@@ -100,7 +114,19 @@ export function aplicarInstantanea(partida, est, equipo = 1) {
     x.cola = [];
     x.centro = { x: d[8], z: d[9] }; x.enCombate = !!d[10]; x.liderado = !!d[11]; x.peligro = d[12] > -99 ? d[12] : undefined;
     x.pos = { x: d[13], z: d[14] };
+    // tiradores en el adarve: suben o bajan como en la partida del anfitrión
+    const A = m.adarve, pm = d[15] ?? null;
+    if (A && pm !== (x.fija ? x.puestoMuro : null) && !x.prefijada) {
+      if (x.fija) A.bajar(x);
+      const e = pm != null && A.estructuras.find(q => q.id === pm);
+      if (e) { x.fija = true; x.puestoMuro = e.id; x.colocada = true; x.yFija = m.mapa.altura(e.x, e.z) + A.F.alto - 0.35; m.emit('adarve', { f: x, e, sube: true }); }
+    }
   });
+  const fs = modo.sistemas.fortaleza;
+  if (est.fz && fs) {
+    fs.toma = est.fz.toma; fs.disputa = !!est.fz.d; if (est.fz.ac) fs.aceiteUsado = true;
+    fs.estructuras.forEach((e, k) => { const h = est.fz.h[k]; if (h == null) return; if (h < e.hp) e.tocada = m.t; e.hp = h; if (h <= 0 && !e.roto) fs.derribar(e); });
+  }
   const s = est.s;
   for (let k = 0; k < sol.length; k++) {
     const q = sol[k], b = k * 7;
@@ -126,6 +152,6 @@ export function suavizar(mundo, dt) {
   for (const f of mundo.formaciones) for (const q of f.miembros) {
     if (q.tx === undefined) continue;
     q.x += (q.tx - q.x) * k; q.z += (q.tz - q.z) * k;
-    q.y = mundo.mapa.alturaPaso(q.x, q.z);
+    q.y = f.fija && f.yFija != null ? f.yFija : mundo.mapa.alturaPaso(q.x, q.z);
   }
 }

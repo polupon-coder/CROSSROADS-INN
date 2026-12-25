@@ -468,6 +468,8 @@ export class Mundo {
         vx += rx / dd * empuje; vz += rz / dd * empuje;
       } else if (dd <= 0.0001) { vx += (this.rand() - 0.5); vz += (this.rand() - 0.5); }
     });
+    // el coloso no anda de espaldas: mirando a su rival, los empujones no lo hacen recular (casi todo el retroceso se anula)
+    if (f.cat === 'colosos' && obj) { const fx = Math.sin(m.ang), fz = Math.cos(m.ang), dot = vx * fx + vz * fz; if (dot < 0) { vx -= fx * dot * 0.85; vz -= fz * dot * 0.85; } }
     const nx = m.x + vx * dt, nz = m.z + vz * dt;
     const M = this.mapa;
     if (!M.transitable(m.x, m.z)) { // fuera del paso (empujado al agua, muro recién cerrado): vuelve por donde vino, nunca a la otra orilla

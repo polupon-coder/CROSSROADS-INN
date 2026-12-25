@@ -160,8 +160,8 @@ export class Menu {
     this.pantalla(h('div', { class: 'panel-central' },
       h('button', { class: 'btn-atras flotante', onclick: () => this.elegirTipo(), title: 'Volver' }, '‹'),
       h('h2', { class: 'titulo-central' }, 'Modo de juego'),
-      ...MODOS.lista().filter(M => !M.soloBots || this.cfg.tipo === 'ia').map(M => h('div', { class: 'opcion-central' },
-        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); M.asalto && this.cfg.tipo === 'ia' ? this.elegirBando() : this.elegirEjercitos(); } }, M.nombre)))));
+      ...MODOS.lista().filter(M => !(M.asalto && this.cfg.tipo === 'local')).map(M => h('div', { class: 'opcion-central' },
+        h('button', { class: 'btn btn-principal grande', onclick: () => { this.cfg.modo = M.id; this.cfg.ejercito = null; this.guardar(); sonido('modo'); M.asalto && (this.cfg.tipo === 'ia' || this.cfg.tipo === 'anfitrion') ? this.elegirBando() : this.elegirEjercitos(); } }, M.nombre)))));
   }
 
   // ---------------- 1b. asalto contra el bot: atacar o defender la fortaleza ----------------
@@ -186,7 +186,7 @@ export class Menu {
         title: ocupada ? 'Ya la ha elegido el otro ejército' : null,
         onmouseenter: () => { img.src = ui('general_' + r.id); img.classList.add('general'); },
         onmouseleave: () => { if (!elegida) { img.src = ui(r.estandarte); img.classList.remove('general'); } },
-        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === (MODOS.clase(this.cfg.modo).asalto && this.cfg.tipo === 'ia' && this.cfg.bando === 'defender' ? 1 : 0)) this.cfg.ejercito = null; this.guardar(); sonido('raza_' + r.id); this.elegirEjercitos(); } },
+        onclick: () => { this.cfg.razas[equipo] = r.id; if (equipo === (MODOS.clase(this.cfg.modo).asalto && (this.cfg.tipo === 'ia' || this.cfg.tipo === 'anfitrion') && this.cfg.bando === 'defender' ? 1 : 0)) this.cfg.ejercito = null; this.guardar(); sonido('raza_' + r.id); this.elegirEjercitos(); } },
         img, h('b', {}, r.nombre));
       return b;
     }));
@@ -194,9 +194,10 @@ export class Menu {
     const gen = () => null;
     const t = this.cfg.tipo;
     // en el asalto contra el bot puedes asaltar la fortaleza o defenderla
-    const conBando = M.asalto && t === 'ia', defiendes = conBando && this.cfg.bando === 'defender';
-    const filaAtacante = [h('h3', { class: 'subtitulo' }, defiendes ? 'Ejército atacante (bot)' : t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0)];
-    const filaRival = t === 'anfitrion' ? null : [h('h3', { class: 'subtitulo' }, defiendes ? 'Tu fortaleza' : M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : nRiv > 1 ? 'Ejércitos rivales (bots)' : 'Ejército rival (bot)'), fila(1)];
+    const conBando = M.asalto && (t === 'ia' || t === 'anfitrion'), defiendes = conBando && this.cfg.bando === 'defender';
+    let filaAtacante = [h('h3', { class: 'subtitulo' }, defiendes ? 'Ejército atacante (bot)' : t === 'local' ? 'Ejército del Jugador 1' : 'Tu ejército'), fila(0)];
+    const filaRival = t === 'anfitrion' && !M.asalto ? null : [h('h3', { class: 'subtitulo' }, defiendes ? 'Tu fortaleza' : M.asalto ? 'Fortaleza a asaltar' : t === 'local' ? 'Ejército del Jugador 2' : nRiv > 1 ? 'Ejércitos rivales (bots)' : 'Ejército rival (bot)'), fila(1)];
+    if (t === 'anfitrion' && defiendes) filaAtacante = []; // en línea, el ejército atacante lo elige tu rival
     if (varios) {
       filaRival.splice(1, 0, h('div', { class: 'segmentos segmentos-iguales num-rivales' }, ...[1, 2, 3, 4, 5, 6].map(n => h('button', { class: n === nRiv ? 'activo' : '',
         onclick: () => { this.cfg.rivales = n; this.guardar(); sonido('elegir'); this.elegirEjercitos(); } }, 'contra ' + n))));
@@ -245,7 +246,7 @@ export class Menu {
   // ---------------- 8. composición ----------------
   componer(j = 0, opciones = {}) {
     const M = MODOS.clase(this.cfg.modo);
-    const defiendes = M.asalto && this.cfg.tipo === 'ia' && this.cfg.bando === 'defender'; // compones la guarnición
+    const defiendes = M.asalto && ((this.cfg.tipo === 'ia' || this.cfg.tipo === 'anfitrion') && this.cfg.bando === 'defender' || this.cfg.tipo === 'invitado' && this.propuesta && this.propuesta.bando === 'atacar'); // compones la guarnición
     const raza = this.cfg.razas[defiendes ? 1 : j], pres = defiendes ? NIVEL_DEFENSOR.defensa : M.asalto ? PUNTOS_ASALTO : this.cfg.presupuesto;
     const clave = j === 0 ? 'ejercito' : 'ejercito2';
     // al empezar a elegir, todo a 0
@@ -337,6 +338,8 @@ export class Menu {
     const codigo = await red.crearSala(maxInv);
     const datos = await this.datosMapa(this.cfg.mapa);
     const jug = new Map(); // plaza → { raza, ejercito } (null mientras elige)
+    const yoDefiendo = M.asalto && this.cfg.bando === 'defender', razaYo = yoDefiendo ? this.cfg.razas[1] : this.cfg.razas[0];
+    const presRival = M.asalto ? (yoDefiendo ? PUNTOS_ASALTO : NIVEL_DEFENSOR.defensa) : this.cfg.presupuesto;
     let bots = M.asalto ? 0 : Math.min(this.cfg.botsEnLinea || 0, maxInv);
     const lista = h('div', { class: 'jugadores-sala' }), segBots = h('div', { class: 'segmentos bots-sala' });
     const btn = h('button', { class: 'btn btn-principal', disabled: true, onclick: () => empezar() }, '¡A la batalla!');
@@ -346,7 +349,7 @@ export class Menu {
       bots = Math.min(bots, maxInv - jug.size);
       red.enviar({ t: 'plazas', n: Math.max(jug.size, maxInv - bots) });
       lista.innerHTML = '';
-      lista.append(h('div', { class: 'jugador-sala' }, h('img', { src: ui(RAZA[this.cfg.razas[0]].estandarte) }), h('b', {}, tr('Tú')), h('span', {}, RAZA[this.cfg.razas[0]].nombre)));
+      lista.append(h('div', { class: 'jugador-sala' }, h('img', { src: ui(RAZA[razaYo].estandarte) }), h('b', {}, tr('Tú')), h('span', {}, RAZA[razaYo].nombre)));
       for (const [p, j] of [...jug].sort((a, b) => a[0] - b[0])) lista.append(h('div', { class: 'jugador-sala' + (j ? '' : ' eligiendo') },
         j ? h('img', { src: ui(RAZA[j.raza].estandarte) }) : h('span', { class: 'hueco' }), h('b', {}, tr('Jugador') + ' ' + (p + 1)), h('span', {}, j ? RAZA[j.raza].nombre : tr('Eligiendo…'))));
       segBots.innerHTML = '';
@@ -357,15 +360,16 @@ export class Menu {
     const empezar = () => {
       const listos = [...jug].filter(([, j]) => j).sort((a, b) => a[0] - b[0]);
       if (!listos.length) return;
-      const razas = [this.cfg.razas[0], ...listos.map(([, j]) => j.raza)], ejercitos = [this.cfg.ejercito, ...listos.map(([, j]) => j.ejercito)];
+      let razas = [razaYo, ...listos.map(([, j]) => j.raza)], ejercitos = [this.cfg.ejercito, ...listos.map(([, j]) => j.ejercito)];
+      if (yoDefiendo) { razas = razas.reverse(); ejercitos = ejercitos.reverse(); } // en el asalto, el equipo 0 asalta y el 1 guarnece
       const dif = DIFICULTADES.find(d => d.id === this.cfg.dificultad) || DIFICULTADES[1], mapa = bots ? Mapa.desdeJSON(datos) : null;
       for (let k = 0; k < bots; k++) {
         const raza = (RAZAS.find(r => !razas.includes(r.id)) || RAZAS[(razas.length + k) % RAZAS.length]).id;
         razas.push(raza);
         ejercitos.push(ejercitoRival({ plantillaModo: M.prototype.plantillaEjercito(), raza, dificultad: dif.id, mapa, presupuesto: Math.round(this.cfg.presupuesto * dif.presupuesto), rival: this.cfg.ejercito }).ejercito);
       }
-      const plazas = Object.fromEntries(listos.map(([p], i) => [p, i + 1]));
-      const cfg = { ...this.cfg, tipo: 'anfitrion', razas, ejercitos, humanos: [0, ...listos.map((_, i) => i + 1)], plazas, datosMapa: datos, semilla: (Math.random() * 1e9) | 0 };
+      const plazas = Object.fromEntries(listos.map(([p], i) => [p, yoDefiendo ? 0 : i + 1]));
+      const cfg = { ...this.cfg, tipo: 'anfitrion', razas, ejercitos, humanos: [0, ...listos.map((_, i) => i + 1)], plazas, equipoAnfitrion: yoDefiendo ? 1 : 0, datosMapa: datos, semilla: (Math.random() * 1e9) | 0 };
       red.enviar({ t: 'cerrarSala' });
       for (const [p, j] of jug) if (!j) red.enviar({ t: 'cancelada', a: p });
       red.off('rival'); red.off('composicion');
@@ -377,19 +381,19 @@ export class Menu {
     caja.classList.add('sala-varios');
     caja.append(h('div', { class: 'fila-codigo' }, h('div', { class: 'codigo-sala' }, codigo),
       h('button', { class: 'btn btn-secundario', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(codigo); } }, 'Copiar código')),
-      h('p', { class: 'nota' }, `${tr(M.nombre)} · ${tr(datos.nombre || '')} · ${this.cfg.presupuesto} ${tr('puntos')}`), lista, segBots, estado, h('div', { class: 'botones' }, btn));
+      h('p', { class: 'nota' }, `${tr(M.nombre)} · ${tr(datos.nombre || '')}` + (M.asalto ? ` · ${tr(yoDefiendo ? 'Defender' : 'Atacar')}` : ` · ${this.cfg.presupuesto} ${tr('puntos')}`)), lista, segBots, estado, h('div', { class: 'botones' }, btn));
     pintar();
     red.on('rival', ({ conectado, plaza }) => {
       if (conectado) {
         jug.set(plaza, null); sonido('bandera');
-        red.enviar({ t: 'propuesta', a: plaza, modo: this.cfg.modo, presupuesto: this.cfg.presupuesto, duracion: this.cfg.duracion, razaAnfitrion: this.cfg.razas[0], datosMapa: datos });
+        red.enviar({ t: 'propuesta', a: plaza, modo: this.cfg.modo, presupuesto: presRival, duracion: this.cfg.duracion, razaAnfitrion: razaYo, datosMapa: datos, bando: M.asalto ? this.cfg.bando || 'atacar' : null, razaFortaleza: M.asalto ? this.cfg.razas[1] : null });
       } else jug.delete(plaza);
       pintar();
     });
     red.on('composicion', m => {
       if (!jug.has(m.de)) return;
       const ej = (m.ejercito || []).filter(x => CATEGORIA[x.cat] && x.n > 0);
-      if (!RAZA[m.raza] || costeEjercito(ej) > this.cfg.presupuesto || !ej.length) return red.enviar({ t: 'rechazo', a: m.de, texto: 'Ejército no válido.' });
+      if (!RAZA[m.raza] || costeEjercito(ej) > presRival || !ej.length || (M.asalto && !yoDefiendo && m.raza !== this.cfg.razas[1])) return red.enviar({ t: 'rechazo', a: m.de, texto: 'Ejército no válido.' });
       jug.set(m.de, { raza: m.raza, ejercito: ej }); sonido('raza_' + m.raza);
       pintar();
     });
@@ -424,7 +428,8 @@ export class Menu {
     this.pantalla(this.cabecera(1, 'Elige tu ejército', () => this.elegirTipo()),
       h('p', { class: 'nota' }, `${tr('Modo')}: ${tr(M.nombre)} · ${tr('Escenario')}: ${tr(p.datosMapa.nombre)} · ${p.presupuesto} ${tr('puntos')} · ${tr(RAZA[p.razaAnfitrion].nombre)}`),
       aviso ? h('p', { class: 'error' }, aviso) : null,
-      h('div', { class: 'fila-razas' }, ...RAZAS.map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`,
+      M.asalto ? h('h3', { class: 'subtitulo' }, p.bando === 'atacar' ? 'Tu fortaleza' : 'Tu ejército') : null,
+      h('div', { class: 'fila-razas' }, ...RAZAS.filter(r => !(M.asalto && p.bando === 'atacar') || r.id === p.razaFortaleza).map(r => h('button', { class: 'tarjeta-raza', style: `--color:${r.color}`, // en el asalto, si te toca defender, la fortaleza ya está elegida
         onclick: () => {
           this.cfg.razas[1] = r.id; sonido('raza_' + r.id);
           this.componer(1, { nuevo: true, atras: () => this.razaInvitado(p), textoBoton: 'Listo', alTerminar: () => {

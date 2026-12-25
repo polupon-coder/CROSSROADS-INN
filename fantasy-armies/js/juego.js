@@ -57,10 +57,10 @@ async function iniciar(cfg) {
         ejercitos.push(r.ejercito); despliegues.push(nEj > 2 ? null : r.despliegue);
       }
     }
-    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: R ? R.semilla : cfg.semilla, equipoJugador: defiende ? 1 : 0, humanos: R ? R.inicio.humanos : cfg.humanos, plazas: cfg.plazas, repeticion: R || undefined });
+    const partida = new Partida({ tipo, modo: cfg.modo, razas: cfg.razas, mapa, dificultad: cfg.dificultad, presupuesto: cfg.presupuesto, duracion: cfg.duracion, ejercitos, despliegues, semilla: R ? R.semilla : cfg.semilla, equipoJugador: defiende ? 1 : tipo === 'anfitrion' ? cfg.equipoAnfitrion || 0 : tipo === 'invitado' ? cfg.equipo ?? 1 : 0, equipoAnfitrion: cfg.equipoAnfitrion || 0, humanos: R ? R.inicio.humanos : cfg.humanos, plazas: cfg.plazas, repeticion: R || undefined });
     const enLinea = tipo === 'anfitrion' || tipo === 'invitado';
     const base = { ...cfg, repeticion: undefined };
-    batalla = new Batalla(raiz, partida, { equipo: R ? R.equipo : defiende ? 1 : tipo === 'invitado' ? cfg.equipo ?? 1 : undefined, red: R ? null : cfg.red, repeticion: !!R, alSalir: () => { batalla = null; menu.red = null; menu.portada(); },
+    batalla = new Batalla(raiz, partida, { equipo: R ? R.equipo : defiende ? 1 : tipo === 'invitado' ? cfg.equipo ?? 1 : tipo === 'anfitrion' ? cfg.equipoAnfitrion || 0 : undefined, red: R ? null : cfg.red, repeticion: !!R, alSalir: () => { batalla = null; menu.red = null; menu.portada(); },
       alRepetir: enLinea || (R && (cfg.tipo === 'anfitrion' || cfg.tipo === 'invitado')) ? null : () => iniciar(base),
       alVerRepeticion: tipo === 'invitado' ? null : g => iniciar({ ...base, red: null, repeticion: g }) });
     window.__fa = { partida, batalla };

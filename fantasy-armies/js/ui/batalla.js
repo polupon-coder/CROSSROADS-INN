@@ -654,11 +654,12 @@ export class Batalla {
   }
   // ---------- despliegue por turnos: cada bando coloca una tropa cada vez ----------
   iniciarTurnos() {
-    this.porTurnos = this.tipo === 'ia' || this.tipo === 'local';
+    this.enLineaDespl = this.tipo === 'anfitrion' || this.tipo === 'invitado'; // en línea cada jugador coloca las suyas a la vez, sin esperar turno
+    this.porTurnos = this.tipo === 'ia' || this.tipo === 'local' || this.enLineaDespl;
     if (!this.porTurnos) return;
-    for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada && f.equipo < 2) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
-    this.turnoDespl = this.tipo === 'ia' ? this.equipo : 0;
-    this.pilaColoc = [[], []];
+    for (const f of this.mundo.formaciones) if (!f.esGeneral && !f.prefijada && (this.enLineaDespl ? f.equipo === this.equipo : f.equipo < 2)) f.colocada = false; // el general y los arqueros de la muralla ya están en su puesto
+    this.turnoDespl = this.tipo === 'local' ? 0 : this.equipo;
+    this.pilaColoc = this.mundo.equipos.map(() => []);
     this.btnBatalla.disabled = true;
     // deshacer colocación (abajo a la derecha, simétrico al botón de girar)
     this.btnDeshacer = h('button', { class: 'rotador deshacer', title: 'Deshacer colocación', onclick: () => { sonido('clic'); this.deshacerColocacion(); } });
@@ -669,8 +670,8 @@ export class Batalla {
   }
   pendientes(e) { return this.mundo.formaciones.filter(f => f.equipo === e && f.colocada === false); }
   prepararTurno() {
-    const quedan = [this.pendientes(0).length, this.pendientes(1).length];
-    if (!quedan[0] && !quedan[1]) {
+    const quedan = this.mundo.equipos.map((_, e) => this.pendientes(e).length);
+    if (quedan.every(n => !n)) {
       this.turnoDespl = -1; this.btnBatalla.disabled = false;
       if (this.tipo === 'local' && this.equipo !== 0) this.cambiarJugador();
       this.textoTurno('');
@@ -678,7 +679,8 @@ export class Batalla {
       this.btnBatalla.classList.add('btn-batalla-centro'); this.capa.append(this.btnBatalla); this.panelDespliegue.remove(); if (this.btnCompletar) this.btnCompletar.remove(); this.firmaSel = null; // todo colocado: botón solo, en el centro
       this.seleccion.clear(); this.firmaSel = null; return;
     }
-    if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
+    if (this.enLineaDespl) this.turnoDespl = this.equipo;
+    else if (!quedan[this.turnoDespl]) this.turnoDespl = 1 - this.turnoDespl;
     const e = this.turnoDespl;
     if (this.tipo === 'ia' && e !== this.equipo) { // turno del bot: coloca una tropa a la vista
       this.textoTurno('El rival coloca una tropa…');
@@ -705,7 +707,7 @@ export class Batalla {
   }
   // Quita la última tropa que colocaste y vuelve a ser tu turno con ella.
   deshacerColocacion() {
-    if (!this.porTurnos || this.partida.fase !== 'despliegue') return;
+    if (!this.porTurnos || this.partida.fase !== 'despliegue' || this.listoYo) return;
     const e = this.equipo;
     if (this.turnoDespl !== e && !(this.turnoDespl === -1 && this.tipo !== 'local')) return;
     const f = this.pilaColoc[e].pop(); if (!f) return;
@@ -713,7 +715,7 @@ export class Batalla {
     if (this.turnoDespl === -1) { this.btnBatalla.classList.remove('btn-batalla-centro'); this.btnBatalla.remove(); this.btnBatalla.disabled = true; }
     this.turnoDespl = e; this.prepararTurno(); this.firmaSel = null;
   }
-  finTurnoDespl() { this.turnoDespl = 1 - this.turnoDespl; this.prepararTurno(); }
+  finTurnoDespl() { if (!this.enLineaDespl) this.turnoDespl = 1 - this.turnoDespl; this.prepararTurno(); }
   // Guía de colocación: tu zona parpadea con borde discontinuo y una flecha va del panel a ella.
   actualizarGuiaColocar() {
     const t = performance.now() / 1000, mio = this.equipo, pulso = 0.5 + 0.5 * Math.sin(t * 5);
@@ -752,7 +754,7 @@ export class Batalla {
   colocarRestoAuto() {
     for (const e of this.mundo.equipos.map((_, i) => i)) {
       const ant = this.equipo; this.equipo = e;
-      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); }
+      for (const f of this.pendientes(e)) { const q = this.sitioLibre(f, f.pos.x, f.pos.z, f.dir, this.pendientes(e)); if (q) f.colocar(q.x, q.z, f.dir); for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z); f.colocada = true; if (e === ant || this.tipo === 'local') this.pilaColoc[e].push(f); if (this.tipo === 'invitado') this.red.enviar({ t: 'colocar', fi: this.mundo.formaciones.indexOf(f), x: f.pos.x, z: f.pos.z, dir: f.dir, cols: f.cols }); }
       this.equipo = ant;
     }
     this.prepararTurno();
@@ -768,7 +770,7 @@ export class Batalla {
       return;
     }
     if (this.tipo === 'anfitrion' || this.tipo === 'invitado') {
-      this.listoYo = true; this.btnBatalla.disabled = true; this.elEspera.classList.remove('oculto');
+      this.listoYo = true; this.btnBatalla.disabled = true; this.elEspera.classList.remove('oculto'); if (this.btnBatalla.classList.contains('btn-batalla-centro')) this.btnBatalla.textContent = tr('Esperando jugadores…'); if (this.btnDeshacer) this.btnDeshacer.remove();
       if (this.tipo === 'invitado') this.red.enviar({ t: 'listo' });
       else this.comprobarListos();
       return;
@@ -808,7 +810,7 @@ export class Batalla {
       // cada invitado manda con su plaza («de»); su ejército es el que le tocó al empezar
       const plazas = this.partida.config.plazas || { 1: 1 }, eqDe = msg => plazas[msg.de] ?? (msg.de == null ? 1 : -1);
       this.listosRed = new Set();
-      grabarEventos(this.mundo, this.eventosRed);
+      grabarEventos(this.mundo, { push: x => this.eventosRed.push(x) }); // el búfer se vacía en cada envío: se apunta siempre al actual
       r.on('rival', ({ conectado, plaza }) => {
         if (conectado) return;
         const e = plazas[plaza]; if (e == null || !this.mundo.humanos.includes(e)) return;
@@ -816,15 +818,24 @@ export class Batalla {
         this.partida.comando({ c: 'bot', eq: e }); // un bot sigue con su ejército
         this.listosRed.delete(e); this.comprobarListos();
       });
-      r.on('orden', msg => { const e = eqDe(msg), f = this.mundo.formaciones[msg.fi]; if (!f || f.equipo !== e) return; const o = { ...msg.o }; if (o.objetivo != null) o.objetivo = this.mundo.formaciones[o.objetivo]; this.partida.comando({ c: 'orden', f, o, e: msg.e }); });
+      r.on('orden', msg => { const e = eqDe(msg), f = this.mundo.formaciones[msg.fi]; if (!f || f.equipo !== e) return; const o = { ...msg.o }; if (o.objetivo != null) o.objetivo = this.mundo.formaciones[o.objetivo]; if (o.est != null) { o.est = (this.mapa.fortaleza?.estructuras || []).find(q => q.id === o.est); if (!o.est) return; } this.partida.comando({ c: 'orden', f, o, e: msg.e }); });
       r.on('colocar', msg => {
         const e = eqDe(msg), f = this.mundo.formaciones[msg.fi];
         if (!f || f.equipo !== e || this.partida.fase !== 'despliegue') return;
         const z = this.mapa.zonas.despliegue[e];
-        if (msg.x < z.x - 1 || msg.x > z.x + z.w + 1 || msg.z < z.z - 1 || msg.z > z.z + z.h + 1) return;
+        if (msg.x < z.x - 1 || msg.x > z.x + z.w + 1 || msg.z < z.z - 1 || msg.z > z.z + z.h + 1 || f.prefijada) return;
+        if (f.fija && this.mundo.adarve) this.mundo.adarve.bajar(f);
         f.cols = msg.cols; f.colocar(msg.x, msg.z, msg.dir);
         for (const m of f.miembros) m.y = this.mapa.alturaPaso(m.x, m.z);
       });
+      r.on('adarve', msg => { // el defensor sube tiradores a la muralla durante el despliegue
+        const e = eqDe(msg), f = this.mundo.formaciones[msg.fi], A = this.mundo.adarve;
+        if (!A || !f || f.equipo !== e || this.partida.fase !== 'despliegue' || !A.puedeSubir(f)) return;
+        const est = A.estructuras.find(q => q.id === msg.est); if (!est || (f.fija && f.puestoMuro === est.id)) return;
+        if (f.fija) A.bajar(f);
+        A.subir(f, est);
+      });
+      r.on('aceite', msg => { const A = this.mundo.adarve; if (A && this.partida.fase === 'batalla' && eqDe(msg) === A.defensor) A.aceite(A.defensor); });
       r.on('pausa', msg => this.alternarPausa(!!msg.v, true));
       r.on('gema', msg => { const e = eqDe(msg); if (e >= 0) this.partida.comando({ c: 'gema', eq: e, i: msg.i, x: msg.x, z: msg.z }); });
       r.on('esp', msg => { const e = eqDe(msg); if (e >= 0) this.partida.comando({ c: 'esp', eq: e, cat: msg.cat, x: msg.x || 0, z: msg.z || 0 }); });
@@ -897,7 +908,7 @@ export class Batalla {
     m.on('habilidadActivada', ({ f }) => { this.aviso(`${tr(f.equipo === this.equipo ? 'Tu general usa' : 'El general enemigo usa')} ${tr(f.habilidad.nombre)}`, f.equipo === this.equipo ? 'bueno' : 'malo', 'ico_activada'); sonido('especial'); });
     m.on('estructura', ({ e }) => {
       const t = e.tipo === 'puerta' ? '¡Puerta derribada!' : e.tipo === 'torre' ? '¡Torre derribada!' : '¡Brecha en la muralla!';
-      this.aviso(t, 'bueno', 'ico_fortaleza'); sonido('explosion', vol(e.x, e.z)); sonido('caida', 1);
+      this.aviso(t, this.mundo.adarve && this.equipo === this.mundo.adarve.defensor ? 'malo' : 'bueno', 'ico_fortaleza'); sonido('explosion', vol(e.x, e.z)); sonido('caida', 1);
       if (this.vistaFortaleza) this.vistaFortaleza.derribar(e);
     });
     m.on('golpeEstructura', ({ s, e }) => {
@@ -1146,6 +1157,7 @@ export class Batalla {
         const nueva = f.colocada === false;
         if (f.fija) A.bajar(f);
         A.subir(f, e);
+        if (this.tipo === 'invitado') this.red.enviar({ t: 'adarve', fi: this.mundo.formaciones.indexOf(f), est: e.id });
         if (nueva) { f.colocada = true; this.pilaColoc[f.equipo].push(f); this.finTurnoDespl(); }
       }
       else this.ordenar(f, { tipo: 'adarve', est: e }, encolar);
@@ -1637,7 +1649,7 @@ export class Batalla {
       // defendiendo: aceite hirviendo desde lo alto de la puerta principal (una sola vez)
       if (A && this.equipo === A.defensor) {
         this.btnAceite = h('button', { class: 'btn-aceite', onpointerdown: ev => ev.stopPropagation(), onpointerup: ev => ev.stopPropagation(),
-          onclick: ev => { ev.stopPropagation(); if (this.partida.fase === 'batalla' && A.aceiteUtil() && A.aceite(this.equipo)) this.firmaSel = null; } });
+          onclick: ev => { ev.stopPropagation(); if (this.partida.fase !== 'batalla' || !A.aceiteUtil()) return; if (this.tipo === 'invitado') { this.red.enviar({ t: 'aceite' }); A.aceiteUsado = true; this.firmaSel = null; } else if (A.aceite(this.equipo)) this.firmaSel = null; } });
         this.btnAceite.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2c1 4 6 7 6 12a6 6 0 0 1-12 0c0-3 2-5 3-7 .5 2 1.5 3 3 3-1-3 0-6 0-8z" fill="currentColor"/></svg>';
         this.btnAceite.style.display = 'none'; this.capa.append(this.btnAceite); // esquina inferior izquierda
       }
