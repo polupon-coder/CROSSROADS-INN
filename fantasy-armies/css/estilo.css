@@ -907,3 +907,15 @@ h1, h2, h3, h4 { font-family: var(--titulo); font-weight: 600; letter-spacing: .
 /* aro de los ataques especiales más fino */
 .boton-esp { border-width: 1px; }
 .boton-esp.listo { box-shadow: 0 0 6px rgba(240,181,69,.3); }
+
+/* presentación de los ejércitos antes de la batalla */
+.batalla.en-cine .hud { display: none; }
+.capa-cine { position: absolute; inset: 0; z-index: 30; cursor: pointer; }
+.capa-cine .banda { position: absolute; left: 0; right: 0; height: 11%; background: #000; animation: banda-cine .6s ease-out both; }
+.capa-cine .banda.arriba { top: 0; transform-origin: top; }
+.capa-cine .banda.abajo { bottom: 0; transform-origin: bottom; }
+@keyframes banda-cine { from { transform: scaleY(0); } }
+.rotulo-cine { position: absolute; left: 4%; bottom: 14%; display: flex; align-items: center; gap: .6em; opacity: 0; font-family: Forum, serif; font-size: clamp(22px, 4.2vh, 40px); color: #f1d48a; text-shadow: 0 2px 8px #000; letter-spacing: .06em; }
+.rotulo-cine img { height: 2.6em; filter: drop-shadow(0 3px 6px #000); }
+.rotulo-cine.visible { animation: rotulo-cine 3.6s ease-out both; }
+@keyframes rotulo-cine { 0% { opacity: 0; transform: translateX(-20px); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }

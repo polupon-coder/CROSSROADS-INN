@@ -13,8 +13,16 @@ setTimeout(subirMapasPropios, 1500);
 
 const raiz = document.getElementById('app');
 // escala de la interfaz: en pantallas grandes (p. ej. ordenador a pantalla completa) crece con la ventana
-const escalaUI = () => document.documentElement.style.setProperty('--ui', Math.max(1, Math.min(innerWidth / 1150, innerHeight / 720, 2.2)).toFixed(3));
+// En ordenador, si se amplía el navegador (Ctrl +) la interfaz se encoge para que los botones del borde sigan dentro de la pantalla.
+const ESCRITORIO = matchMedia('(pointer: fine)').matches;
+const escalaUI = () => {
+  const k = Math.min(innerWidth / 1150, innerHeight / 720, 2.2), ampliado = ESCRITORIO && (innerWidth < 1150 || innerHeight < 640);
+  document.documentElement.style.setProperty('--ui', (ampliado ? Math.max(0.55, Math.min(1, k * 1.08)) : Math.max(1, k)).toFixed(3));
+};
 escalaUI(); addEventListener('resize', escalaUI);
+// el gesto de pellizcar del ratón táctil (o Ctrl + rueda) sobre los botones ampliaba la página y los sacaba de la pantalla: en la batalla acerca la cámara
+addEventListener('wheel', e => { if (e.ctrlKey && document.querySelector('#app.batalla')) e.preventDefault(); }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange']) addEventListener(ev, e => e.preventDefault());
 const DUELO_LISTO = new Set(['humanos', 'elfos', 'silvanos', 'bestiales', 'gnomos', 'orcos', 'enanos']);
 // altura de cada campeón en pantalla (en vh), proporcional a la talla de su raza
 const TALLA = { humanos: 42, elfos: 41, orcos: 47, bestiales: 46, silvanos: 50, enanos: 34, gnomos: 30 }; // ilustraciones disponibles en assets/ui/duelo

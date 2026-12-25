@@ -206,12 +206,12 @@ export class Batalla {
   // =================== bucle ===================
   cuadro() {
     const ahora = performance.now(), dt = Math.min(0.1, (ahora - this.ultimo) / 1000); this.ultimo = ahora;
-    this.cam.actualizar(dt);
+    if (this.cine) this.actualizarCine(dt); else this.cam.actualizar(dt);
     if (this.meridianos && this.yawEsfera !== this.cam.yaw) { // la esfera del botón de giro sigue a la cámara
       const y = this.yawEsfera = this.cam.yaw; this.meridianos[0].setAttribute('rx', (9.6 * Math.abs(Math.cos(y))).toFixed(2)); this.meridianos[1].setAttribute('rx', (9.6 * Math.abs(Math.sin(y))).toFixed(2));
     }
-    this.escena.terreno.ajustarLOD(this.cam.dist);
-    this.ajustarDesenfoque();
+    this.escena.terreno.ajustarLOD(this.cine ? this.cam.min : this.cam.dist);
+    if (!this.cine) this.ajustarDesenfoque();
     // historial de fuerza de cada ejército para la gráfica final
     if (this.partida.fase === 'batalla' && !this.mundo.terminado) {
       this.historia ||= [];
@@ -762,7 +762,7 @@ export class Batalla {
 
   comenzarBatalla() {
     if (this.porTurnos && this.turnoDespl !== -1) return;
-    if (this.porTurnos && this.tipo === 'local') { this.arrancar(); return; }
+    if (this.porTurnos && this.tipo === 'local') { this.presentacion(() => this.arrancar()); return; }
     if (this.tipo === 'local' && this.equipo === 0 && !this.j2Desplegado) {
       this.j2Desplegado = true; this.cambiarJugador();
       this.panelDespliegue.querySelector('h3').textContent = tr('Despliegue · Jugador 2');
@@ -776,7 +776,107 @@ export class Batalla {
       return;
     }
     if (this.tipo === 'local' && this.equipo === 1) this.cambiarJugador();
-    this.arrancar();
+    this.presentacion(() => this.arrancar());
+  }
+
+  // =================== presentación de los ejércitos ===================
+  // Antes de la batalla, una toma por ejército: cámara a la altura de una persona, delante de su primera
+  // fila, en travelling lateral por todo el frente; el tuyo primero. Un toque la salta.
+  presentacion(alFin) {
+    if (this.cine) return;
+    if (this.repeticion || this._cineVisto) { alFin(); return; }
+    this._cineVisto = true;
+    const m = this.mundo, P = this.partida;
+    const orden = [this.equipo, ...m.equipos.map((_, e) => e).filter(e => e !== this.equipo)];
+    const tomas = [];
+    for (const e of orden) {
+      const S = m.formaciones.filter(f => f.equipo === e && f.viva && !f.prefijada && f.colocada !== false).flatMap(f => f.miembros.filter(q => q.vivo));
+      if (!S.length || !m.equipos[e] || !RAZA[m.equipos[e].raza]) continue;
+      const d = P.direccionEquipo(e), fx = Math.sin(d), fz = Math.cos(d), lx = Math.cos(d), lz = -Math.sin(d);
+      const cx = S.reduce((s, q) => s + q.x, 0) / S.length, cz = S.reduce((s, q) => s + q.z, 0) / S.length;
+      let fr = -Infinity, l0 = Infinity, l1 = -Infinity; const ab = [];
+      for (const q of S) { const a = (q.x - cx) * fx + (q.z - cz) * fz, b = (q.x - cx) * lx + (q.z - cz) * lz; ab.push(a, b); fr = Math.max(fr, a); l0 = Math.min(l0, b); l1 = Math.max(l1, b); }
+      const ancho = Math.max(8, l1 - l0), dur = Math.min(5, 3.2 + ancho / 40), sentido = tomas.length % 2 ? -1 : 1;
+      tomas.push({ e, ab, cx, cz, fx, fz, lx, lz, fr, l0: l0 + ancho * 0.12, l1: l1 - ancho * 0.12, dur, sentido });
+    }
+    if (!tomas.length) { alFin(); return; }
+    for (const T of tomas) this.encuadrarToma(T);
+    if (this.nEquipos > 2) for (const t of tomas) t.dur = Math.max(2.4, t.dur * 0.7); // con muchos ejércitos, tomas más cortas
+    const C = this.escena.camara;
+    this.cine = { tomas, k: -1, t: 0, alFin, fov: C.fov, near: C.near };
+    C.fov = 40; C.near = 0.3; C.updateProjectionMatrix();
+    const f = this.escena.escena.fog; f.near = 70; f.far = 260;
+    this.seleccion.clear(); this.firmaSel = null;
+    if (this.zonasDespliegue) this.zonasDespliegue.visible = false;
+    this.raiz.classList.add('en-cine');
+    this.capaCine = h('div', { class: 'capa-cine', onpointerdown: e => { e.preventDefault(); this.terminarCine(); } },
+      h('div', { class: 'banda arriba' }), h('div', { class: 'banda abajo' }), this.rotuloCine = h('div', { class: 'rotulo-cine' }));
+    this.raiz.append(this.capaCine);
+    this.siguienteToma();
+  }
+  siguienteToma() {
+    const c = this.cine; c.k++; c.t = 0;
+    if (c.k >= c.tomas.length) return this.terminarCine();
+    const T = c.tomas[c.k], R = RAZA[this.mundo.equipos[T.e].raza];
+    this.rotuloCine.innerHTML = '';
+    this.rotuloCine.append(h('img', { src: `assets/ui/${R.estandarte}.webp` }), h('span', {}, tr(R.nombre)));
+    this.rotuloCine.classList.remove('visible'); void this.rotuloCine.offsetWidth; this.rotuloCine.classList.add('visible');
+    sonido('raza_' + R.id);
+  }
+  // Punto de cámara y de mira de una toma para la posición lateral l
+  puntoCine(T, l, dist, alto) {
+    const M = this.mapa;
+    let x = T.cx + T.fx * (T.fr + dist) + T.lx * l, z = T.cz + T.fz * (T.fr + dist) + T.lz * l;
+    x = Math.min(Math.max(x, 2), M.ancho - 2); z = Math.min(Math.max(z, 2), M.alto - 2);
+    const tx = T.cx + T.fx * (T.fr - 4) + T.lx * (l * 0.9), tz = T.cz + T.fz * (T.fr - 4) + T.lz * (l * 0.9);
+    return { x, y: Math.max(M.alturaPaso(x, z), M.altura(x, z)) + alto, z, tx, ty: M.alturaPaso(tx, tz) + 1.6, tz };
+  }
+  // ¿Se ve la primera fila desde ahí? (sin casas, rocas, árboles ni lomas por medio, ni la cámara dentro de nada)
+  vistaLibre(T, l, dist, alto) {
+    const P = this.puntoCine(T, l, dist, alto), M = this.mapa;
+    let fr = -Infinity; for (let i = 0; i < T.ab.length; i += 2) if (Math.abs(T.ab[i + 1] - l) < 5) fr = Math.max(fr, T.ab[i]); // primera fila de ese tramo
+    if (fr === -Infinity) fr = T.fr;
+    const fx = T.cx + T.fx * fr + T.lx * l, fz = T.cz + T.fz * fr + T.lz * l, fy = M.alturaPaso(fx, fz) + 1.4;
+    const dx = fx - P.x, dy = fy - P.y, dz = fz - P.z, d = Math.hypot(dx, dy, dz);
+    for (let k = 0; k <= 6; k++) { const s = k / 6 * 0.9, qx = P.x + dx * s, qz = P.z + dz * s; if (M.fueraDeObstaculos(qx, qz, k ? 0.4 : 2.4) || M.alturaPaso(qx, qz) > P.y + dy * s - 0.5) return false; }
+    const R = this._rayo ||= new THREE.Raycaster(); R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(dx / d, dy / d, dz / d)); R.near = 0; R.far = d - 1;
+    const objs = (this.escena.terreno.objetos?.children || []).filter(o => !o.userData.lodLejos);
+    if (this.vistaFortaleza) objs.push(this.vistaFortaleza.grupo);
+    if (R.intersectObjects(objs, true).length) return false;
+    for (const sg of [1, -1]) { R.set(new THREE.Vector3(P.x, P.y, P.z), new THREE.Vector3(T.lx * sg, 0, T.lz * sg)); R.far = 3.5; if (R.intersectObjects(objs, true).length) return false; } // nada pegado a los lados
+    // dentro de un objeto: el rayo inverso choca con su cara de fuera
+    R.set(new THREE.Vector3(P.x, P.y + 6, P.z), new THREE.Vector3(0, -1, 0)); R.far = 6; return !R.intersectObjects(objs, true).length;
+  }
+  // Elige, para cada toma, el tramo despejado más largo del frente (y si no hay, una cámara más cercana o más alta)
+  encuadrarToma(T) {
+    const N = 16, ancho = T.l1 - T.l0;
+    for (const [dist, alto] of [[9 + Math.min(5, ancho * 0.05), 1.7], [6, 1.7], [9, 4], [7, 8], [12, 14]]) {
+      const ok = []; for (let i = 0; i < N; i++) ok.push(this.vistaLibre(T, T.l0 + ancho * i / (N - 1), dist, alto));
+      let mejor = null; for (let i = 0; i < N;) { if (!ok[i]) { i++; continue; } let j = i; while (j + 1 < N && ok[j + 1]) j++; if (!mejor || j - i > mejor[1] - mejor[0]) mejor = [i, j]; i = j + 1; }
+      if (mejor && mejor[1] - mejor[0] >= Math.min(5, N - 1)) { const a = T.l0; T.l0 = a + ancho * mejor[0] / (N - 1); T.l1 = a + ancho * mejor[1] / (N - 1); T.dist = dist; T.alto = alto; return; }
+    }
+    T.dist = 12; T.alto = 14;
+  }
+  actualizarCine(dt) {
+    const c = this.cine, T = c.tomas[c.k]; if (!T) return;
+    c.t += dt;
+    const u = Math.min(1, c.t / T.dur), s = u * u * (3 - 2 * u);
+    const l = T.sentido > 0 ? T.l0 + (T.l1 - T.l0) * s : T.l1 + (T.l0 - T.l1) * s;
+    const P = this.puntoCine(T, l, T.dist, T.alto), C = this.escena.camara;
+    C.position.set(P.x, P.y, P.z); C.lookAt(P.tx, P.ty, P.tz);
+    if (u >= 1) this.siguienteToma();
+  }
+
+  terminarCine() {
+    const c = this.cine; if (!c) return;
+    this.cine = null;
+    const C = this.escena.camara; C.fov = c.fov; C.near = c.near; C.updateProjectionMatrix();
+    if (this.cam.alCambiar) this.cam.alCambiar(this.cam.dist);
+    if (this.zonasDespliegue) this.zonasDespliegue.visible = true;
+    this.raiz.classList.remove('en-cine');
+    if (this.capaCine) { this.capaCine.remove(); this.capaCine = null; }
+    this._firmaDes = null;
+    c.alFin();
   }
   arrancar() {
     if (this.partida.fase === 'batalla') return;
@@ -852,16 +952,16 @@ export class Batalla {
         aplicarInstantanea(this.partida, est, this.equipo);
         if (est.p !== this.pausa) { this.pausa = est.p; this.btnPausa.textContent = est.p ? '▶' : '⏸'; this.elPausa.classList.toggle('oculto', !est.p); this.raiz.classList.toggle('en-pausa', est.p); }
         if (est.v !== this.velocidad) { this.velocidad = est.v; for (const b of this.velos) b.classList.toggle('activo', +b.dataset.v === est.v); }
-        if (est.fase === 'batalla' && this.partida.fase !== 'batalla') this.arrancar();
+        if (est.fase === 'batalla' && this.partida.fase !== 'batalla' && !this.cine && !this._cineVisto) this.presentacion(() => this.arrancar());
         if (est.fin) this.fin(est.fin);
       });
-      r.on('empieza', () => this.arrancar());
+      r.on('empieza', () => this.presentacion(() => this.arrancar()));
     }
   }
   // el anfitrión arranca cuando todos los jugadores que siguen conectados han desplegado
   comprobarListos() {
     if (this.tipo !== 'anfitrion' || !this.listoYo || this.partida.fase !== 'despliegue') return;
-    if (this.mundo.humanos.every(e => e === this.equipo || this.listosRed.has(e))) { this.red.enviar({ t: 'empieza' }); this.arrancar(); }
+    if (this.mundo.humanos.every(e => e === this.equipo || this.listosRed.has(e))) { this.red.enviar({ t: 'empieza' }); this.presentacion(() => this.arrancar()); }
   }
 
   // =================== eventos del mundo ===================

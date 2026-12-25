@@ -11,6 +11,8 @@ import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 import { listoLOD, geometriaLigera } from './lod.js';
 import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
 import { LLUVIA_TROPAS } from './clima.js';
+// matiz del suelo del mapa que tiñe muy ligeramente a las tropas (luz rebotada del terreno)
+export const TINTE_SUELO = { value: new THREE.Vector3(1, 1, 1) };
 
 const COLOR_EQUIPO = COLORES_EQUIPO.map(c => new THREE.Color(c)); // jugador, rivales… y goblins (el último)
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Vector3(), tmpP = new THREE.Vector3(), EJE_Y = new THREE.Vector3(0, 1, 0), EJE_X = new THREE.Vector3(1, 0, 0);
@@ -164,13 +166,35 @@ export class Escena {
     window.addEventListener('resize', () => this.redimensionar());
   }
 
-  async cargar() { await Promise.all([this.terreno.construirObjetos(), this.terreno.construirDecorado()]); }
+  async cargar() { await Promise.all([this.terreno.construirObjetos(), this.terreno.construirDecorado()]); this.medirTonoSuelo(); }
+  // Color medio del suelo tal como se ve (con el tono propio del mapa): se dibuja solo el terreno desde arriba
+  // en una imagen diminuta y se promedia; las tropas toman un matiz muy leve de ese color.
+  medirTonoSuelo() {
+    try {
+      const T = this.terreno, M = this.mapa, R = this.renderer, E = this.escena, N = 24;
+      const cam = new THREE.OrthographicCamera(-M.ancho / 2, M.ancho / 2, M.alto / 2, -M.alto / 2, 1, 2000);
+      cam.position.set(M.ancho / 2, 600, M.alto / 2); cam.up.set(0, 0, -1); cam.lookAt(M.ancho / 2, 0, M.alto / 2);
+      const ocultos = []; E.traverse(o => { if ((o.isMesh || o.isPoints || o.isSprite || o.isLine) && o !== T.malla && o.visible) { o.visible = false; ocultos.push(o); } });
+      const rt = new THREE.WebGLRenderTarget(N, N), niebla = E.fog; rt.texture.colorSpace = THREE.SRGBColorSpace; // mismos valores que en pantalla E.fog = null;
+      const antes = R.getRenderTarget(); R.setRenderTarget(rt); R.render(E, cam); R.setRenderTarget(antes);
+      E.fog = niebla; for (const o of ocultos) o.visible = true;
+      const px = new Uint8Array(N * N * 4); R.readRenderTargetPixels(rt, 0, 0, N, N, px); rt.dispose();
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let i = 0; i < px.length; i += 4) { if (px[i] + px[i + 1] + px[i + 2] < 15) continue; r += px[i]; g += px[i + 1]; b += px[i + 2]; n++; }
+      if (!n) return;
+      r /= n; g /= n; b /= n; const lum = (0.299 * r + 0.587 * g + 0.114 * b) || 1, k = 0.14; // muy ligero
+      const t = [r, g, b].map(c => 1 + (Math.min(1.6, Math.max(0.5, c / lum)) - 1) * k);
+      const l2 = 0.299 * t[0] + 0.587 * t[1] + 0.114 * t[2]; // sin oscurecer ni aclarar: solo el matiz
+      TINTE_SUELO.value.set(t[0] / l2, t[1] / l2, t[2] / l2);
+      this.tonoSuelo = [r, g, b].map(Math.round);
+    } catch (e) { TINTE_SUELO.value.set(1, 1, 1); }
+  }
 
   redimensionar() {
     const w = this.lienzo.parentElement.clientWidth || window.innerWidth, h = this.lienzo.parentElement.clientHeight || window.innerHeight;
     // resolución limitada a ~2,6 Mpx (en pantallas grandes de ordenador el coste se disparaba) y escalada por la calidad
     const pr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.6e6 / (w * h))) * this.calidad;
-    this.renderer.setPixelRatio(Math.max(0.6, pr));
+    this.renderer.setPixelRatio(Math.max(0.5, pr));
     this.renderer.setSize(w, h); this.camara.aspect = w / h; this.camara.updateProjectionMatrix();
     this.tamLienzo = { w, h }; // tamaño del lienzo en la página (solo cambia aquí): leerlo en cada proyección forzaba a recalcular la página
   }
@@ -180,7 +204,10 @@ export class Escena {
     a.t += dt; a.n++; if (a.t < a.espera) return;
     const fps = a.n / a.t; a.t = 0; a.n = 0; a.espera = 2;
     const antes = this.calidad;
-    if (fps < 42 && this.calidad > 0.6) this.calidad = Math.max(0.6, this.calidad - 0.15);
+    if (fps < 42 && this.calidad > 0.5) this.calidad = Math.max(0.5, this.calidad - 0.15);
+    else if (fps < 38 && !this._sombraBaja) { // ya a la resolución mínima y aún lento (gráfica integrada): mapa de sombras más ligero
+      this._sombraBaja = true; const s = this.sol.shadow; s.mapSize.set(2048, 2048); if (s.map) { s.map.dispose(); s.map = null; } this.renderer.shadowMap.needsUpdate = true;
+    }
     else if (fps > 58 && this.calidad < 1) this.calidad = Math.min(1, this.calidad + 0.1);
     if (this.calidad !== antes) this.redimensionar();
   }
@@ -1020,11 +1047,12 @@ function contrasteTropa(mat) {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
-      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;')
+      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;')
       .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
+outgoingLight *= uTinteSuelo;
 #include <opaque_fragment>`);
-    sh.uniforms.uLluviaT = LLUVIA_TROPAS;
+    sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO;
   };
   mat.customProgramCacheKey = () => 'ctr|' + k0;
   mat.needsUpdate = true;
