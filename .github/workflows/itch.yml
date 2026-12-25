@@ -1,0 +1,41 @@
+name: Subir FANTASY ARMIES a itch.io
+
+on:
+  push:
+    branches: [main]
+    paths: ['fantasy-armies/**']
+  workflow_dispatch:
+
+concurrency:
+  group: itch
+  cancel-in-progress: true
+
+jobs:
+  itch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar carpeta del juego
+        run: |
+          cd fantasy-armies
+          git ls-files \
+            | grep -vE '^(servidor\.js|package\.json|package-lock\.json|README\.md|sw-app\.js|editor\.html|exportar-mapas\.html|test/|shots/|herramientas/)' \
+            > ../lista.txt
+          mkdir -p ../dist
+          rsync -a --files-from=../lista.txt ./ ../dist/
+          echo "Archivos: $(wc -l < ../lista.txt)"
+
+      - name: Instalar butler
+        run: |
+          curl -sSfL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          ./butler/butler -V
+
+      - name: Subir a itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ]; then echo "Falta el secreto BUTLER_API_KEY"; exit 1; fi
+          ./butler/butler push dist polupon/fantasy-armies:html5 --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
