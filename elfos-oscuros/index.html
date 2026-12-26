@@ -37,7 +37,6 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .mini>i{position:absolute;inset:0;display:grid;place-items:center;background:url(ui/casilla.png) center/100% 100%;font:500 17px/1 Alegreya,Georgia,serif}
 #skill>i{background-image:url(ui/daga.png)}#skill.cd i::before{content:"";position:absolute;inset:4%;background:#14101fd9;clip-path:inset(0 0 calc(var(--k)*100%) 0)}#skill i span{position:relative;text-shadow:0 0 5px #000}
 #skill.on i{filter:drop-shadow(0 0 2px var(--teal)) drop-shadow(0 0 6px var(--teal))}#skill.on{color:var(--teal)}
-.lock{width:30px;height:28px;margin-bottom:4px;color:var(--dim)}.lock i{opacity:.7}.lock svg{width:13px;height:13px}
 #plan i{background:url(ui/pausa.png) center/100% 100%}#plan svg{display:none}body.plan #plan i{background-image:url(ui/casilla.png);filter:drop-shadow(0 0 5px var(--teal))}body.plan #plan svg{display:block;width:21px;height:21px;fill:var(--bronze);stroke:var(--bronze)}
 #end,#menu,#brief{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(#0d0a1666,#0d0a1666),url(ui/fondo.webp) center/cover;padding:14px;overflow:auto}#end.on,#menu.on,#brief.on{display:grid}
 .card{--f:url(ui/panel.png);max-width:460px;width:100%;padding:26px 26px 24px}
@@ -77,9 +76,7 @@ body.gr #menu .card{max-width:min(780px,100%);display:grid;grid-template-columns
 <button id="set" class="mini" aria-label="Ajustes y ayuda" title="Ajustes y ayuda (H)"></button>
 <div id="der" class="lado"><button id="orb" class="mini" aria-label="Orbitar la cámara: arrastra para girar, toca para un cuarto de vuelta" title="Orbitar (arrastra, o toca para girar)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12.4" r="2" fill="currentColor"/><path d="M20 9.300c1.300.800 2 1.700 2 2.700 0 2.500-4.500 4.500-10 4.500S2 14.500 2 12s4.500-4.500 10-4.500l3.500.250"/><path d="m13.200 5.400 2.500 2.350-2.700 2"/></svg></button></div>
 <div id="pj"><div id="life"><button id="face" aria-label="Centrar en el héroe" title="Centrar (C)"></button><div id="hp" role="img"><i></i></div></div><i id="llave" role="img" aria-label="Tienes la llave" title="Tienes la llave" hidden><svg viewBox="0 0 24 24"><circle cx="7.500" cy="12" r="4"/><path d="M11.500 12H21v4M17 12v3"/></svg></i>
-<button id="skill" class="mini slot"><i><span></span></i></button>
-<button class="mini slot lock" disabled><i><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></i></button>
-<button class="mini slot lock" disabled><i><svg viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></i></button></div>
+<button id="skill" class="mini slot"><i><span></span></i></button></div>
 <div id="menu" role="dialog" aria-label="Ajustes y ayuda"><div class="card frame"><button id="hx" class="ic" aria-label="Cerrar"></button><h1>Cómo se juega</h1><div id="goal"><b><svg viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12z"/><path class="v" d="m8 12 3 3 5-6"/></svg><span id="meta"></span></b><div id="tip"></div></div><ul>
 <li><b>Un toque en el suelo:</b> va en sigilo. <b>Dos toques:</b> corre y hace ruido.</li>
 <li><b>Zona roja:</b> te ven siempre. <b>Zona rayada:</b> solo si corres.</li>
