@@ -29,8 +29,8 @@ NIVELES.m1 = {
   // Lo que se ve mientras está preso: su celda entera y el pasillo de enfrente, que se apaga hacia los lados
   preso: (x, y) => { const s = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, d = Math.abs(x - 9.5); return y < 8.4 ? 1 - s(2.9, 3.6, d) : (1 - s(2.6, 5.4, d)) * (1 - s(12, 13.6, y)); }, calabozo: [7.6, 11.4, 7.5], dentro: (x, y) => x < 24 && y < 30,
   meta: ['Atrapa al carcelero con tu cadena', 'Abre tu celda', 'Sal de las mazmorras', 'Llega al Puente del Arpa'],
-  consejo: ['Pulsa Encadenar y toca al carcelero cuando pase ante tus barrotes.', 'Tienes las llaves. Toca la puerta de tu celda.', 'Tira de la palanca para alzar el rastrillo, o busca el desagüe del suroeste.', 'Cruza la plaza y el canal. El puente está al sureste.'],
-  conLlave: 'Tienes las llaves de la celda',
+  consejo: ['Pulsa Encadenar y toca al carcelero cuando pase ante tus barrotes.', 'Tienes la llave. Pulsa su botón para abrir la celda.', 'Tira de la palanca para alzar el rastrillo, o busca el desagüe del suroeste.', 'Cruza la plaza y el canal. El puente está al sureste.'],
+  conLlave: 'Tienes la llave: púlsala para abrir',
   historia: 'La casa Ossarn ha pasado a cuchillo a la casa Velkyr. Solo han dejado vivo a su Guerrero: al tercer toque de campana lo sacrificarán en la catedral. Creen que unos barrotes bastan para detenerlo.',
   gana: 'La Ladrona se une a ti',
   exit: { x0: 58, x1: 61.6, y0: 37.6, y1: 42.4 },
@@ -43,12 +43,14 @@ NIVELES.m1 = {
     { ok: () => false }
   ],
   portada: [9.5, 5.35, 0, 17, 0, 1.5, 9], cepo: [9.5, 1.08, 3.5],   // cenital: el héroe tirado en el suelo de su celda, encadenado del cuello a la argolla
+  // Ratas [x, y] y corros de cucarachas [x, y, cuántas]
+  ratas: [[11, 4.3], [2.6, 9.6], [15.5, 11.4], [20, 14.6], [3, 16.4], [13, 23], [21, 6.6], [30, 14.5], [41, 27], [51, 32.5], [24, 34.5]],
+  cucarachas: [[7.9, 3.9, 6], [11, 6.7, 6], [8.3, 9.7, 6], [16, 10.5, 5], [20.3, 6.4, 5], [20, 16, 6], [5, 22, 7], [10, 19.2, 5], [13, 24, 6], [4, 26, 5]],
   cosas: [{ id: 'celda', n: 'Puerta de la celda', x: 9.5, y: 7.4, dir: NL, z: 1.6, reja: 'A', pide: 'llave', no: 'Está cerrada. El carcelero lleva las llaves.', dice: 'Ladrona: «Yo salgo sola. Nos vemos en el puente»' }, { id: 'torno', n: 'Palanca del rastrillo', x: 20.5, y: 25.4, dir: EL, z: 1.4, reja: 'B', dice: 'El rastrillo se alza, y se ha oído', ruido: 7 }, { id: 'campana', n: 'Cuerda de la campana', x: 56.5, y: 16.6, dir: NL, z: 1.8, dice: 'Cuerda cortada: la campana no sonará' }],
   elfos: [{ id: 'es', name: 'Guerrero', x: 9.5, y: 4.6, dir0: SL, skill: 'chain', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Ladrona', x: 15.5, y: 6.6, dir0: SL, aux: true, cap: true }],
   vecinos: [['v1', 36.4, 9.5, .15], ['v5', 37.7, 9.6, 2.9], ['v4', 33.6, 17.7, 1.1], ['v2', 57, 20.4, 1.8], ['v9', 46.6, 9.4, 1.9], ['vk', 38.7, 38.4, 1.3], ['v8', 42.6, 38.4, .5], ['vm', 43.9, 38.7, 3.5], ['v7', 9.6, 35.5, -1.2], ['v6', 15.6, 34.4, -2], ['v3', 60.5, 32.6, 1.9], ['vj', 52.5, 43.5, 3.6]],
   guardias: [
     { id: 'd1', kind: 'cc', name: 'El carcelero', llave: true, sp: .8, wp: [{ x: 20.5, y: 10.4, look: [[WL, 1.4]] }, { x: 9.5, y: 10.4, look: [[NL, 2.2]] }, { x: 2.8, y: 10.6, look: [[SL, 1.4]] }, { x: 9.5, y: 10.4, look: [[NL, 1.6]] }] },
-    { id: 'd2', kind: 'rc', name: 'El recluta', wp: [{ x: 12.6, y: 11.4, look: [[WL, 4], [EL, 2]] }] },
     { id: 'd3', kind: 'ce', name: 'El centinela del rastrillo', wp: [{ x: 21.6, y: 21.5, look: [[WL, 4], [SL + .3, 2.6], [WL, 2], [NL - .3, 2.4]] }] },
     { id: 'd4', kind: 'ln', name: 'La patrulla', wp: [{ x: 3, y: 17.5, look: [[SL, 1.6]] }, { x: 11.5, y: 17.6, look: [[EL, 1.2]] }, { x: 14.5, y: 21.5, look: [[SL, 1.6]] }, { x: 8.5, y: 26.2, look: [[WL, 1.4]] }] },
     { id: 'g1', kind: 'ln', name: 'La patrulla de la plaza', wp: [{ x: 31.5, y: 12.6, look: [[SL, 2]] }, { x: 57.5, y: 12.6, look: [[SL, 2]] }] },
@@ -66,15 +68,16 @@ NIVELES.m1 = {
   ],
   mapa: ['###########################..........##############...........', '###########################........#.################.........', '###########################.......####################........', '#.....#.....#.....#########........##################.........', '#.....#.....#.....##..#####........##################.........', '#.....#.....#.....#..c#####........##################.........', '#.....#.....#.....#....#####.......##################.........', '#.....#.....#.....#....#####......####################........', '#XXXXX#XXAXX#XXXXX#....#####.......##cc##c#cc#c##cc##.........', '#......................####...................................', '#......................####...................................', '#......................####..............#....#...............', '##....................#####...........cc.#....#...............', '##################...######........#...............s..........', '##################...######.s...........########...s.c#c.c#c..', '#......c##...#.........####.ss..........########.....c#c.c#c..', '##......cc...c.........####......cc.....########....cc........', '#...................cc#####.............########....c.........', '#....##.........##....#####.c...........########..c...........', '#....##.........##.....####.............########..c...........', '#.c....................B321.............########..............', '#.c........#...........B321.............########........cc....', '#......................B321.#####.......########...........s..', '###..##.........##..c..####.#####..........................ss.', '###..##.........##.....####..####...ssc..........c..s.........', '#.s.......cccc.......#.####..###....scc..........c............', '#.s..................c.####~~~~~~...~~~~~~~~~~~~~~~~~...~~~~~~', '###..######################~~~~~~...~~~~~~~~~~~~~~~~~...~~~~~~', '###..######################~~~~~~...~~~~~~~~~~~~~~~~~...~~~~~~', '###33######################...................................', '###22######################.#.c...#...c.#......c.........###..', '###11####################################.s..########.ss.###..', '..........###......###......#ccccc#ccccc#.ss..#ccccc#.....#...', '.s..........cc..............#ccccc#ccccc#.....#ccccc#.........', '.s...cc............sc.#.....#ccccc#ccccc#.....#ccccc#..cc..###', '.....c#....#..c.cc.#####....#ccccc#ccccc#.....#ccccc#......###', '.....c#....#..c...#######...#ccccc#ccccc#.....#ccccc#......###', '......#..c#.......#######..c#############....########.......##', '.....##..##..#....#######......ccc#ccc......c..c..c...........', '......#.....###...#######.....................................', '......#............#####c.ss..................................', '......#.###.........c.#c..s......###..............c...........', '.....##########................cc####c............c.........c#', '.....c#########c.................###cc.....ss..#...........###', '............................................s.......c.....####', '||||||||||||||||||||||||||||||||||||||||||||||||||||||||||####'] /*mapa*/
 };
+M1.cepoLibre = (x, y) => y === 3 && [3, 9, 15].includes(x);   // junto a las argollas no caen pedruscos
 // Pavimento de cada casilla: irregular en la roca y las calles, con filete de bronce en la plaza y bajo el gran brasero, y diagonal entre ambos
-M1.piso = (x, y) => M1.den(x, y) ? (x > 7 && x < 16 && y > 15 && y < 24 ? 'bronce' : 'irregular') : y < 26 && x > 26 ? (x > 31 && x < 56 && y > 7 && y < 24 ? 'bronce' : 'diagonal') : y > 35 && x > 51 ? 'diagonal' : 'irregular';
+M1.piso = (x, y) => M1.den(x, y) ? 'irregular' : y < 26 && x > 26 ? (x > 31 && x < 56 && y > 7 && y < 24 ? 'bronce' : 'diagonal') : y > 35 && x > 51 ? 'diagonal' : 'irregular';
 // Tono del suelo por zonas
 M1.tono = (x, y) => M1.den(x, y) ? (y < 9 ? ['#6d6580', 1] : y < 13 ? ['#7f7592', 1.05] : M1.piso(x, y) === 'bronce' ? ['#8f7f9c', 1.08] : ['#746b88', 1.05]) : y < 26 ? (x > 42 && x < 46 && y < 15 ? ['#95506a', 1.05] : ['#857a96', 1.05]) : y > 35 && x > 55 ? ['#837696', 1.05] : ['#6c6684', 1];
 M1.monta = async g => {
   const Q = Math.PI / 2, P = (k, G, i, x, z, ry = 0, sc = 1, y = 2) => pon(k, G, i, x, y, z, ry, sc), D = [], C = 2, F = '#ff7a3c', VI = '#7a4cff', HM = 8.6;
   // zona: dentro (mazmorra) o fuera (ciudad); solo se dibuja aquella en la que está el héroe
   let zona = 'dentro'; const T = (fn, o = {}) => tramo(g, fn, { [zona]: 1, ...o }), alza = async (fn, o) => { const q = await T(fn, o); if (o?.huella) D.push(q); return q; };
-  g.add(...suelos(), ...suelos(1)); const mueve = g.userData.mueve = [];
+  g.add(...suelos(), ...suelos(1), losas()); const mueve = g.userData.mueve = [];
   // --- Mazmorras: excavadas en la roca. Cada zona de roca es un sólido aparte, para rebajar solo la que tapa
   const B = M1.base(), pil = (x, y) => M1.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1));
   const hueco = (x, y) => x >= 1 && x < 18 && y === 8 && 'XA'.includes(B[y][x]) ? 3.5 : x >= 18 && x < 21 && (y === 13 || y === 14) ? 5 : x >= 23 && x < 27 && y >= 20 && y < 23 ? 4.6 : x >= 3 && x < 5 && y >= 27 && y < 32 ? 3.8 : 0;
@@ -112,7 +115,7 @@ M1.monta = async g => {
   }, { huella: 1 });
   const cosas = (k, d) => { for (const [x, y] of M1.setas) if (!!M1.den(x, y) === d) k.setal(x, y, d ? 0 : 2); for (const [x, y] of M1.cajas) if (!!M1.den(x, y) === d && !M1.muebles.some(m => m[0] === x && m[1] === y)) k.bultos(x, y, d ? 0 : 2); };
   await T(async k => {
-    for (const x of [6.5, 12.5]) await P(k, 'fuegos', 1, x, 9.12, 0, 1, 1.05); for (const x of [7.6, 11.2, 5, 13.6]) for (const s of [0, .5]) k.chain([x + s, 2.4, 3.45], [x + s + .1, .9, 3.6], .05, .09);
+    for (const x of [6.5, 12.5]) await P(k, 'fuegos', 1, x, 9.12, 0, 1, 1.05);
     k.crystals(3, 0, 28.6, 5, .5); k.lichen(4.6, 0, 27.4, 1.2); await P(k, 'mazmorra', 1, 11.5, 11.2, 0, .9, .01); cosas(k, true);
   }, { mudo: 1 });
   // Cadenas: una argolla en la pared de cada celda, con su cadena y un collar. La del héroe se mueve (js/cadena.js); las otras yacen abiertas en el suelo
