@@ -1,6 +1,6 @@
 // Ratas y cucarachas: solo ambiente. Van pegadas a las paredes, se paran a olisquear y huyen de quien se acerque
 const PLAGA = { r: [], c: [] };
-const pisable = (x, y) => { if (x < .3 || y < .3 || x > W - .3 || y > H - .3) return false; const i = ix(x, y); return !TALL[i] && !LOW[i] && !WAT[i] && !STA[i]; };
+const pisable = (x, y) => { if (x < WX + .3 || y < .3 || x > WR - .3 || y > H - .3) return false; const i = ix(x, y); return !TALL[i] && !LOW[i] && !WAT[i] && !STA[i]; };
 const paso_ = (a, x, y, r) => pisable(x, y) && pisable(x + r, y) && pisable(x - r, y) && pisable(x, y + r) && pisable(x, y - r) && Math.abs(FL[ix(x, y)] - a.z) < .05;
 async function plagaInit(yo) {
   PLAGA.r = []; PLAGA.c = []; PLAGA.on = !!NIV.ratas; if (!PLAGA.on) return; await loadFigure('rt'); if (yo && !yo()) return;

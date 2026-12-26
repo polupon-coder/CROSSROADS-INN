@@ -1,7 +1,7 @@
 // Simulación. Todo el estado está en S (JSON plano), para poder rebobinar.
 let S, FX = [];
 const hooks = { say() {}, sound() {} };
-const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ix = (x, y) => (y | 0) * W + (x | 0);
+const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, ix = (x, y) => (y | 0) * W + Math.floor(x) - WX;
 const ang = (a, b) => { let d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
 const dist = (a, b) => hyp(a.x - b.x, a.y - b.y), to = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const who = id => S.elves.find(e => e.id === id) || S.guards.find(g => g.id === id) || S.cosas.find(c => c.id === id);
@@ -15,7 +15,7 @@ function newGame() {
   FX = [];
 }
 const cerrada = i => REJ[i] && !S.rejas[REJ[i]], free = i => !TALL[i] && !LOW[i] && !WAT[i] && !cerrada(i);
-const walk = (x, y) => x > 0 && y > 0 && x < W && y < H && free(ix(x, y));
+const walk = (x, y) => x > WX && y > 0 && x < WR && y < H && free(ix(x, y));
 // 0 tapado, 1 despejado, 2 despejado solo por encima de un bloque bajo. za y zb: altura de los ojos y del blanco
 function clear(ax, ay, bx, by, high, za = 1.5, zb = 1) {
   const n = Math.ceil(hyp(bx - ax, by - ay) / .12), a = ix(ax, ay), b = ix(bx, by); let r = 1;
@@ -42,8 +42,8 @@ function findPath(a, x, y) {
       const q = d[c] + hyp(u, v); if (q < d[n]) { d[n] = q; from[n] = c; mete(q + hyp(nx - gx, ny - gy), n); }
     }
   }
-  const p = [{ x: clamp(x, (x | 0) + .25, (x | 0) + .75), y: clamp(y, (y | 0) + .25, (y | 0) + .75) }];
-  for (let i = from[g]; i !== s && i >= 0; i = from[i]) p.unshift({ x: i % W + .5, y: (i / W | 0) + .5 });
+  const p = [{ x: clamp(x, Math.floor(x) + .25, Math.floor(x) + .75), y: clamp(y, (y | 0) + .25, (y | 0) + .75) }];
+  for (let i = from[g]; i !== s && i >= 0; i = from[i]) p.unshift({ x: i % W + .5 + WX, y: (i / W | 0) + .5 });
   const out = []; let cur = a, i = 0;
   while (i < p.length) { let j = i; for (let k = p.length - 1; k > i; k--) if (straight(cur, p[k])) { j = k; break; } out.push(p[j]); cur = p[j]; i = j + 1; }
   return out;
@@ -66,7 +66,9 @@ function seeRate(g, e) {
 }
 const awake = g => g.st !== 'dead' && g.st !== 'stun' && g.st !== 'off', vivo_ = g => g.st !== 'dead' && g.st !== 'off';
 function noise(x, y, r) { FX.push({ k: 'ring', x, y, r, d: .7, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && hyp(g.x - x, g.y - y) < r) suspect(g, x, y); }
-function pisadas(e) { FX.push({ k: 'ring', x: e.x, y: e.y, r: 1.3, d: .5, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && dist(g, e) < g.oido) { g.oye = S.t; suspect(g, e.x, e.y); } }
+// Ruido de los pasos, en metros: andando apenas se oye, corriendo mucho y en sigilo nada
+const RUIDO = { anda: 2, corre: 5 };
+function pisadas(e, r) { FX.push({ k: 'ring', x: e.x, y: e.y, z: e.z, r, d: e.run ? .8 : .7, c: 2, o: e.run ? .5 : .42 }); if (!S.preso) for (const g of S.guards) if (awake(g) && g.st !== 'alert' && dist(g, e) < r * g.oido / 5) { g.oye = S.t; suspect(g, e.x, e.y); } }
 function suspect(g, x, y) { if (g.st === 'search') { g.tx = x; g.ty = y; return; } if (g.st !== 'sus') { hooks.sound('sus'); g.t = .9; g.go = false; } g.st = 'sus'; g.tx = x; g.ty = y; if (g.go) g.path = near(g, x, y); }
 function search(g, x, y) { if (!awake(g) || g.st === 'alert') return; g.st = 'search'; g.t = 11; g.tx = x; g.ty = y; g.path = near(g, x, y); g.wt = 0; }
 function near(g, x, y) { for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (walk(x + u, y + v)) { const p = findPath(g, x + u, y + v); if (p) return p; } return null; }
@@ -109,7 +111,7 @@ function wound(e) { e.hp--; e.hurt = .4; hooks.sound('hurt'); FX.push({ k: 'hit'
 function kill(g, e) { g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; if (g.llave && !S.llave) { S.llave = true; hooks.sound('key'); hooks.say(NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); FX.push({ k: 'hit', x: g.x, y: g.y, z: g.z + 1.1, d: .35, c: 2 }); }
 
 // ---------- Órdenes: {k:'move'|'kill'|'drag'|'chain'|'dagger'|'swap'} ----------
-function order(e, o) { if (e.hp <= 0 || e.dash || e.tiron) return; if (o.k in SKILLS && e.cd > 0) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag; if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
+function order(e, o) { if (e.hp <= 0 || e.dash || e.tiron) return; if (o.k in SKILLS && e.cd > 0) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag && !(S.sigilo && !e.aux); if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
 const reach = (a, b, r) => dist(a, b) <= r && clear(a.x, a.y, b.x, b.y, true) > 0;
 function ready(e, o) {
   if (o.k === 'swap') return reach(e, who(o.a), SKILLS.swap.r) && reach(e, who(o.b), SKILLS.swap.r);
@@ -159,14 +161,14 @@ function stepElf(e, dt) {
   for (const k of ['cd', 'act', 'hurt']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
   if (e.tiron) return tirar(e, dt);
   if (e.dash) { const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
-    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }); kill(g, e); } e.act = .3; e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: (g.x | 0) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
-  const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : 2.1;
+    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }); kill(g, e); } e.act = .3; e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
+  const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.7 : 2.3; e.sig = S.sigilo ? 1 : 0;
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && who(o.t).st === 'dead') { e.order = null; e.path = null; }
     else if (ready(e, o)) perform(e, o);
     else { const g = who(o.k === 'swap' ? (reach(e, who(o.a), SKILLS.swap.r) ? o.b : o.a) : o.t); if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .3; e.path = near(e, g.x, g.y); if (S.preso && !e.path) { const c = NIV.calabozo; e.path = findPath(e, clamp(g.x, c[0], c[1]), c[2]); if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) e.path = null; e.dir += ang(to(e, g), e.dir) * .3; if (o.k !== 'chain' && o.k !== 'hueso') { hooks.say('La reja está cerrada'); e.order = null; } } else if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) { hooks.say(`${e.name} no llega hasta ahí`); e.order = null; e.path = null; } } if (e.path) follow(e, sp, dt); }
   } else if (e.path && follow(e, sp, dt)) { e.order = null; e.run = false; }
-  if (e.mov && e.run && (e.nt -= dt) <= 0) { e.nt = .38; pisadas(e); hooks.sound('step'); }
+  if (e.mov && !e.drag && !S.sigilo && (e.nt -= dt) <= 0) { e.nt = e.run ? .38 : .62; pisadas(e, e.run ? RUIDO.corre : RUIDO.anda); if (e.run) hooks.sound('step'); }
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
 function step(dt) {
