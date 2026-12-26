@@ -1,5 +1,5 @@
 // Los doce vecinos de la ciudad: gente corriente, sin armas. Cada cual espera a su manera, pasea, huye y se asusta.
-Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera' });
+Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera', vp: 'cautivo' });
 // Posturas de brazos: ángulos resueltos para que las manos lleguen a su sitio
 const MANOS = {
   juntas: { aR: [-.15, 1.15, -.09], fR: [-.57], hR: [-.35, .19, .3], aL: [-.13, -1.1, .13], fL: [-.64], hL: [-.31, -.2, -.37] },
@@ -28,6 +28,7 @@ const PIES = {
   vecino('v4', 'cruzados', 'ancho', { amp: .38, wide: .07, roll: .06, tw: .22 }, { y: .1 });
   vecino('v5', 'juntas', 'firme', { amp: .3, ramp: .6 }, { idle: t => ({ head: [-.04, .22 + wob(t, .3, .17) * .25, .1] }) });
   vecino('v6', 'bolsillos', 'cruce', { amp: .44, bob: .035, roll: .05 }, { idle: t => ({ head: [-.03, -.2 + wob(t, .6, .3) * .35, -.12], tapL: Math.max(0, S_(t * 4)) * .2 * (S_(t * .3) > .3 ? 1 : 0) }) });
+  vecino('vp', 'juntas', 'firme', { cr: .2, lean: .8, amp: .2, ramp: .36, sn: [.1, .06, -.3], tw: .06, bob: .01, rl: .5 }, { idle: t => ({ torso: [.4 + S_(t * 1.1) * .025, wob(t, .2, .1) * .1, .03], head: [-.02 + S_(t * .4) * .1, wob(t, .27, .12) * .5, S_(t * .3) * .06], lL: [-.12, .2, .04], sL: [.2], lR: [-.06, -.2, -.04], sR: [.16] }) });
   vecino('v7', 'espalda', 'firme', { cr: .22, lean: .9, amp: .24, ramp: .42, sn: [.1, .06, -.3], tw: .08, bob: .01, rl: .5 }, { idle: t => ({ torso: [.42 + S_(t * 1.2) * .02, .06, 0], head: [-.2 + S_(t * .5) * .06, wob(t, .3, .14) * .4, S_(t * .3) * .05], lL: [-.1, .2, .04], sL: [.16], lR: [-.02, -.2, -.04], sR: [.1] }) });
   vecino('v8', 'sueltos', 'peso', { amp: .38, tw: .2 }, { y: -.35, mira: .35 });
   vecino('v9', 'bolsillos', 'cruce', { amp: .42, roll: .05, tw: .2 }, { y: -.3 });
