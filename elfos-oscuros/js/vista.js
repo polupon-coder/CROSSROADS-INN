@@ -1,0 +1,154 @@
+// Dibujo en 3D: cámara, conos de visión, planes y efectos.
+const view = { cam: null, tx: W / 2, tz: H / 2, dist: 30, user: false };
+let R, scene, camera, chars = {}, cones = {}, marks = {}, gem = {}, dots, ringSel, ringRange, world, fxLive = [], tint;
+// Medida útil de la pantalla. En un móvil en vertical la página se gira para jugar siempre en horizontal
+let VW = 1, VH = 1, ROT = false; const fv = () => (NIV.ciudad ? 17 : 13) * Math.PI / 180;
+function medida() { const w = window.innerWidth, h = window.innerHeight, b = document.body; ROT = h > w && matchMedia('(pointer:coarse)').matches; VW = ROT ? h : w; VH = ROT ? w : h; b.classList.toggle('rot', ROT); b.classList.toggle('ap', VH <= 480 && VW >= 560); b.classList.toggle('mv', VW <= 430); b.classList.toggle('gr', VW >= 760 || VH <= 480); b.style.setProperty('--vw', VW / 100 + 'px'); b.style.setProperty('--W', VW + 'px'); b.style.setProperty('--H', VH + 'px'); }
+const punto = e => ROT ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
+const YAW0 = 0, PITCH0 = .93; Object.assign(view, { yaw: YAW0, pitch: PITCH0, goal: null });
+const basic = (color, opacity, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, ...o });
+const COLS = { es: '#5fe0cc', as: '#d8486c', he: '#8fa6f5' };
+
+function initView(cv) { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NoToneMapping; camera = new THREE.PerspectiveCamera(26, 1, 1, 320); }
+// Monta el nivel actual. La ciudad se pide y se levanta por tramos, así que tarda un poco
+const PX0 = matchMedia('(pointer:coarse)').matches ? 1.4 : 1.75; let turno = 0;
+async function montaNivel(aviso = () => {}) {
+  const yo = ++turno, C = !!NIV.ciudad; view.listo = false; for (const k of ['user', 'side', 'ty', 'name', 'skin', 'mira']) view[k] = undefined; Object.assign(view, { yaw: YAW0, pitch: C ? .86 : PITCH0, vuelo: null, goal: null, sigue: true, tx: S.elves[0].x, tz: S.elves[0].y });
+  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; await Promise.all(['rock', 'brick', 'tile', 'roof', 'wood', 'plain'].map(k => pmat(k).map).filter(Boolean).map(t => t.image?.complete === false || !t.image ? new Promise(ok => { let n = 0; const e = () => t.image?.complete || n++ > 60 ? ok() : setTimeout(e, 50); e(); }) : 0)); G = new THREE.Group(); await M1.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id)])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
+  if (scene) scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh) m.geometry.dispose(); }); chars = {}; cones = {}; marks = {}; gem = {}; fxLive = [];
+  scene = new THREE.Scene(); if (C) { scene.background = new THREE.Color('#08060d'); scene.fog = new THREE.Fog('#08060d', 40, 90); scene.add(view.bov = boveda()); }
+  scene.add(new THREE.HemisphereLight(C ? '#b9b4ea' : '#cfc8ee', C ? '#3a2438' : '#2c2444', C ? .5 : 1));
+  const s = new THREE.DirectionalLight('#dfe2ff', C ? 1.85 : 2.1); s.position.set(13, 17, 15); s.target.position.set(W / 2, 0, H / 2); s.castShadow = true; s.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048); Object.assign(s.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 }); s.shadow.bias = -.0012; s.shadow.normalBias = C ? .06 : .03; scene.add(s, s.target); view.sol = s;
+  const c = new THREE.DirectionalLight('#7f86e0', C ? .34 : .5); c.position.set(-10, 8, -4); scene.add(c);
+  world = G || scenery(); scene.add(world); if (C) vistaInit();
+  if (!C) {
+  // Resplandor frío bajo la maqueta
+  const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'), gr = x.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(140,125,215,.34)'); gr.addColorStop(1, 'rgba(140,125,215,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(W * 2.6, H * 2.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(k), transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.set(W / 2 - 1, -4.5, H / 2 - 1); scene.add(sh);
+  }
+  const ex = new THREE.Mesh(new THREE.PlaneGeometry(EXIT.x1 - EXIT.x0, EXIT.y1 - (EXIT.y0 || 1.05)), basic('#b59cf5', .22)); ex.rotation.x = -Math.PI / 2; ex.position.set((EXIT.x0 + EXIT.x1) / 2, (C ? FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] : 0) + .05, (EXIT.y1 + (EXIT.y0 || 1.05)) / 2); scene.add(ex); view.exit = ex; const mk = view.mark = new THREE.Mesh(new THREE.OctahedronGeometry(.2, 0), new THREE.MeshPhongMaterial({ color: '#c9b4ff', emissive: '#7a62c8', flatShading: true })); mk.scale.y = 1.7; scene.add(mk);
+  for (const e of ELVES) { scene.add(chars[e.id] = character(e.id)); if (e.aux) continue; const m = new THREE.Mesh(new THREE.RingGeometry(.36, .43, 6), basic(COLS[e.id], .8)); m.rotation.x = -Math.PI / 2; scene.add(marks[e.id] = m); }
+  const oct = new THREE.OctahedronGeometry(.17, 0);
+  for (const g of GUARDS) { scene.add(chars[g.id] = window.FIGURAS?.[FIG[g.kind]] ? figure(g.kind) : character('gu')); if (!C) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NR * 12 * 3), 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NR * 12 * 4), 4).setUsage(THREE.DynamicDrawUsage)); const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; scene.add(cones[g.id] = m); } const q = new THREE.Mesh(oct, new THREE.MeshBasicMaterial({ color: '#fff' })); q.scale.y = 1.6; scene.add(gem[g.id] = q); }
+  poblar(yo);
+  dots = new THREE.InstancedMesh(new THREE.CircleGeometry(.075, 6).rotateX(-Math.PI / 2), basic('#fff', .95, { depthTest: false }), 240); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots);
+  ringSel = new THREE.Mesh(new THREE.RingGeometry(.47, .55, 6), basic('#fff', 1)); ringSel.rotation.x = -Math.PI / 2; scene.add(ringSel);
+  ringRange = new THREE.Mesh(new THREE.RingGeometry(.985, 1, 72), basic('#fff', .7, { depthTest: false })); ringRange.rotation.x = -Math.PI / 2; scene.add(ringRange);
+  for (const g of GUARDS) if (!window.FIGURAS?.[FIG[g.kind]]) loadFigure(g.kind).then(() => { if (yo === turno && chars[g.id]?.userData.kind === 'gu') uniforme(g.id, g.kind); }, () => {});
+  if (C) for (const m of G.userData.huellas) delete m.userData.huella;
+  view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
+}
+// Vecinos del nivel: figuras que solo se ven, fuera de la simulación. Llegan después, sin hacer esperar
+let gente = [];
+function poblar(yo) { gente = []; for (const [k, x, y, dir] of NIV.vecinos || []) loadFigure(k).then(() => { if (yo !== turno) return; const m = figure(k); m.visible = false; for (const h of m.userData.gh) h.visible = false; scene.add(m); gente.push({ m, base: dir, x, y, z: FL[ix(x, y)], dir, mov: 0, ph: 0, act: 0, hp: 3, pose: 'idle', id: k, t: gente.length * .37 }); }, () => {}); }
+function vecindario(t, dt, cerca, solo) {
+  const h = S.elves[0]; for (const v of gente) {
+    v.m.visible = !solo && !view.den && Math.hypot(v.x - view.tx, v.y - view.tz) < cerca; if (!v.m.visible) continue;
+    const jaleo = S.guards.some(g => (g.st === 'alert' || g.st === 'search') && Math.hypot(g.x - v.x, g.y - v.y) < 9), d = Math.hypot(h.x - v.x, h.y - v.y), q = jaleo || d < 5 && !NIV.dentro(h.x, h.y) ? Math.atan2(h.y - v.y, h.x - v.x) : v.base, e = Math.atan2(Math.sin(q - v.dir), Math.cos(q - v.dir));
+    v.dir += clamp(e, -.9, .9) * Math.min(1, dt * 3); v.act = 0; if (jaleo) { v.t += dt; if (v.t > 1.3) { v.t = 0; v.act = 1; } } // Se apartan un paso si alguien pasa pegado
+    let ox = 0, oy = 0; for (const a of [h, ...S.guards]) { if (a.st === 'off' || a.st === 'dead') continue; const X = v.x - a.x, Y = v.y - a.y, D = Math.hypot(X, Y); if (D < .8) { ox += X / (D || 1) * (.8 - D); oy += Y / (D || 1) * (.8 - D); } }
+    if (!inB(v.x + ox, v.y + oy) || Math.abs(FL[ix(v.x + ox, v.y + oy)] - v.z) > .05) ox = oy = 0; const s = Math.min(1, dt * 7); v.ox = (v.ox || 0) + (ox - (v.ox || 0)) * s; v.oy = (v.oy || 0) + (oy - (v.oy || 0)) * s;
+    pose(v.m, { ...v, x: v.x + v.ox, y: v.y + v.oy }, t + v.x, dt);
+  }
+}
+const NR = 44;
+function drawCone(g) {
+  const m = cones[g.id]; m.visible = awake(g); if (!m.visible) return;
+  const P = m.geometry.attributes.position, K = m.geometry.attributes.color, hi = g.z > .6, y = .045, hot = g.st === 'alert' ? 1 : g.det; let n = 0;
+  const ray = k => { const a = g.dir - FOV + 2 * FOV * k / NR, c = Math.cos(a), s = Math.sin(a), own = ix(g.x, g.y); let r1 = 0, r2 = 0, soft = false; for (let r = .1; r <= g.R; r += .1) { const x = g.x + c * r, z = g.y + s * r; if (x < 0 || z < 0 || x >= W || z >= H) break; const i = ix(x, z); if (i !== own && TALL[i]) break; if (i !== own && LOW[i] && !hi) soft = true; if (!soft && r <= g.near) r1 = r; r2 = r; } return [c, s, r1, r2]; };
+  const v = (q, r, a) => { P.setXYZ(n, g.x + q[0] * r, y, g.y + q[1] * r); K.setXYZW(n++, .82 + hot * .16, .1, .27 - hot * .12, a); };
+  const quad = (p, q, a0, a1, b0, b1, al, be) => { v(p, a0, al); v(q, b0, al); v(q, b1, be); v(p, a0, al); v(q, b1, be); v(p, a1, be); };
+  let p = ray(0); for (let k = 1; k <= NR; k++) { const q = ray(k), A = .62 + hot * .2; quad(p, q, 0, p[2], 0, q[2], A, A * .72); const st = k % 4 < 2 ? .34 : .14; quad(p, q, p[2], p[3], q[2], q[3], st, st * .7); p = q; }
+  P.needsUpdate = K.needsUpdate = true;
+}
+function camUpdate() {
+  camera.fov = fv() * 360 / Math.PI; camera.near = view.vuelo?.quieto ? view.dist - NIV.portada[6] : 1;
+  camera.aspect = VW / VH; view.side ? camera.setViewOffset(VW, VH, -view.side, 0, VW, VH) : camera.clearViewOffset(); camera.updateProjectionMatrix();
+  const { yaw: a, pitch: b, dist: d } = view; if (scene?.fog) { scene.fog.near = d + 9; scene.fog.far = d + 95; } camera.position.set(view.tx + Math.sin(a) * Math.cos(b) * d, Math.sin(b) * d, view.tz + Math.cos(a) * Math.cos(b) * d); camera.position.y += view.ty || 0; camera.lookAt(view.tx, view.ty || 0, view.tz); camera.updateMatrixWorld();
+}
+function fit() { medida(); if (!view.listo) return; R.setPixelRatio(Math.min(devicePixelRatio || 1, NIV.ciudad ? view.px || PX0 : 2)); R.setSize(VW, VH, false); frame_(); }
+// Encuadra la maqueta entera en el hueco libre, con cualquier giro; si la persona ha hecho zoom o ha movido la vista, se respeta
+function frame_() {
+  const wide = VH <= 480 && VW >= 560; view.side = 0; if (NIV.ciudad) { if (view.vuelo?.quieto) return camUpdate(); if (!view.user) { const T = 2 * Math.tan(fv()); view.dist = clamp(Math.max((wide ? 16.5 : 21) / T, 15 / T / ((VW - 130) / VH)), 24, 66); view.min = view.dist * .85; } view.fit = 70; return camUpdate(); } if (view.user) return camUpdate();
+  const top = wide ? 8 : VW < 500 ? 96 : 64, bot = wide ? 8 : 24, v = new V3(), room = VW - 150; let lo = 14, hi = 90, mid = 0;
+  view.tx = W / 2; view.tz = H / 2;
+  for (let k = 0; k < 12; k++) { view.dist = (lo + hi) / 2; camUpdate(); let a = 1e9, b = -1e9, l = 1e9, r = -1e9; for (const x of [0, W]) for (const z of [0, H]) for (const y of [-.3, x === 0 || z === 0 ? 2.5 : .5]) { v.set(x, y, z).project(camera); const X = (v.x + 1) / 2 * VW, Y = (1 - v.y) / 2 * VH; a = Math.min(a, Y); b = Math.max(b, Y); l = Math.min(l, X); r = Math.max(r, X); } mid = (a + b) / 2; if (b - a > VH - top - bot || r - l > room) lo = view.dist; else hi = view.dist; }
+  view.dist = view.fit = hi; view.min = hi * .75; const px = VH / (2 * Math.tan(fv()) * view.dist), k = (mid - (top + VH - bot) / 2) / px / Math.sin(view.pitch); view.tx += Math.sin(view.yaw) * k; view.tz += Math.cos(view.yaw) * k; camUpdate();
+}
+function orbit(da, db = 0) { if (GAL.on) { GAL.goal = null; GAL.yaw += da; GAL.pitch = clamp(GAL.pitch + db, -.12, 1.35); return; } view.goal = null; view.yaw += da; view.pitch = clamp(view.pitch + db, .5, 1.4); frame_(); }
+function quarter() { if (GAL.on) { GAL.goal = (GAL.goal ?? GAL.yaw) + Math.PI / 2; return; } const q = Math.PI / 2, base = view.goal ?? view.yaw; view.goal = Math.round((base - YAW0) / q) * q + YAW0 + q; }
+// En la ciudad la cámara acompaña al héroe; si se arrastra el mapa, espera a la siguiente orden
+function acompana(dt) {
+  const e = S.elves[0], m = view.mira;
+  if (!m && !view.sigue) return; const X = m ? m.x : e.x, Z = (m ? m.y : e.y) + (S.preso && !m ? 2.4 : 0), k = 1 - Math.exp(-dt * (m ? 5 : 3.2)); view.tx += (X - view.tx) * k; view.tz += (Z - view.tz) * k; if (m && Math.hypot(X - view.tx, Z - view.tz) < .3) view.mira = null; camUpdate();
+}
+// Vuelo de cámara para presentar la ciudad: [x, z, altura, distancia, giro, inclinación, segundos]. Un toque lo salta
+const calma = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function vuelo(L) { if (calma()) return; view.vuelo = { L, i: 0, t: 0, a: [view.tx, view.tz, view.ty || 0, view.dist, view.yaw, view.pitch] }; view.vuelo.lejos = true; view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; document.body.classList.add('cine'); if (L[0][6] === 0) { view.vuelo.a = L[0].slice(0, 6); view.vuelo.i = 1; } }
+// Portada: encuadre fijo y de frente. Lo que queda por delante del corte no se dibuja: [x, z, altura, distancia, giro, inclinación, corte]
+function encuadraPortada(F) { view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; view.vuelo = { quieto: true }; [view.tx, view.tz, view.ty, view.dist, view.yaw, view.pitch] = F; document.body.classList.add('cine'); }
+function finVuelo() { if (!view.vuelo) return; view.vuelo = null; Object.assign(view, view.antes, { ty: 0, sigue: true, mira: null }); const e = S.elves[0]; view.tx = e.x; view.tz = e.y; document.body.classList.remove('cine'); frame_(); acompana(9); }
+function vuela(dt) {
+  if (view.vuelo.quieto) { camUpdate(); return alrededor(dt); }
+  const v = view.vuelo, e = S.elves[0], fin = v.i === v.L.length - 1, q = v.L[v.i], b = q === 'heroe' || q[0] === 'heroe' ? [e.x, e.y, e.z, view.antes.dist, view.antes.yaw, view.antes.pitch, q[1]] : q; v.t += dt; const u = Math.min(1, v.t / b[6]), k = u * u * (3 - 2 * u), m = j => v.a[j] + (b[j] - v.a[j]) * k;
+  view.tx = m(0); view.tz = m(1); view.ty = m(2); view.dist = m(3); view.yaw = m(4); view.pitch = m(5); v.cerca = fin ? k : 0; camUpdate(); alrededor(dt); if (u >= 1) { if (fin) finVuelo(); else { v.a = b.slice(0, 6); v.i++; v.t = 0; } }
+}
+// Corte macizo: lo que tapa al personaje se rebaja a la altura de una puerta y se cierra con su sección. La roca de la mazmorra siempre está seccionada
+const enDen = (x, z) => !!NIV.dentro && NIV.dentro(x, z), TAPA_Y = 8.3;
+function tapa(q, y) { const o = q.userData, k = y.toFixed(1); if (!(k in o.tapas)) { const t = o.tapas[k] = seccion(q, y, o.roca); if (t) q.add(t); } return o.tapas[k]; }
+function rebaja(q, y) { const o = q.userData; if (o.y === y) return; o.y = y; for (const k in o.tapas) if (o.tapas[k]) o.tapas[k].visible = false; if (y) { const t = tapa(q, y); if (t) t.visible = true; } o.uC.value = y || 999; for (const s of o.luces) s.visible = s.position.y < (y || 999); }
+function oculta(p, d, o, y0) { const { x0, z0, w, h, A } = o.alt, t1 = (o.caja.max.y - p[1]) / d.y; for (let t = Math.max(.3, (y0 - p[1]) / d.y); t < t1; t += .5) { const x = Math.floor(p[0] + d.x * t - x0), z = Math.floor(p[2] + d.z * t - z0); if (x >= 0 && z >= 0 && x < w && z < h && A[z * w + x] > p[1] + d.y * t + .2) return true; } return false; }
+function cortes(dt) {
+  const e = S.elves[0], v = view.vuelo, D = v?.lejos ? false : enDen(e.x, e.y), bajo = D ? (e.z < .6 ? 2.3 : 3.9) : e.z < 1.9 ? 3.2 : 4.3, P = [], d = new V3(), quiero = !v || v.cerca > .35;
+  if (view.den !== D) { view.den = D; view.bov.visible = !D; for (const q of world.children) q.visible = D ? !q.userData.fuera : !q.userData.dentro; view.tc = 0; }
+  if ((view.tc = (view.tc || 0) - dt) > 0) return; view.tc = .12;
+  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && !v ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && M1.den(X, Z) === D)) P.push([X, e.z + .3, Z, r]); }
+  for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && e.z < .6 && o.baja || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : 1; if (n > 1) break; } }
+    if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? TAPA_Y : 0); }
+}
+// Las secciones que más se usan se preparan mientras se lee la historia
+async function preparaTapas(yo) { for (const q of world.children) { const o = q.userData; if (!o.uC || (!o.dentro && o.caja.min.x > 62)) continue; for (const y of o.dentro ? [o.baja || 2.3, ...(o.roca === 2 ? [TAPA_Y] : [])] : [4.3]) { if (yo !== turno) return; if (!o.dentro && o.roca && o.alt.w < 26) continue; tapa(q, y); await new Promise(r => setTimeout(r, 8)); } } }
+// Bóveda de la caverna: cristales lejanos que brillan como estrellas
+function boveda() { const n = 420, p = [], c = [], q = new THREE.Color(); for (let i = 0; i < n; i++) { const a = i * 2.39996, y = Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1), r = 150; p.push(W / 2 + Math.cos(a) * r * Math.sqrt(1 - y * y * .8), -14 + y * 130, H / 2 + Math.sin(a) * r * Math.sqrt(1 - y * y * .8)); q.set(i % 7 ? '#6a58b8' : '#c46a7a').multiplyScalar(.35 + (i * 7 % 10) / 12); c.push(q.r, q.g, q.b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, vertexColors: true, fog: false, map: glowMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); }
+function alrededor(dt) {
+  const u = world.userData;
+  cortes(dt); for (const [k, q, eje, de, a] of u.mueve || []) { const [o, c] = eje.split('.'); q[o][c] += ((S.rejas[k] ? a : de) - q[o][c]) * Math.min(1, dt * 2.4); }
+  const l = view.sol, c = Math.round(view.tx / 2) * 2, z = Math.round(view.tz / 2) * 2, s = clamp(view.dist * .52, 17, 28); l.target.position.set(c, 0, z); l.position.set(c + 9, 21, z + 12); if (view.sr !== s) { view.sr = s; Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 60 }).updateProjectionMatrix(); }
+  if (PMAT.water) WATER.uniforms.t.value += dt;
+}
+function stepView(dt) {
+  if (view.vuelo) return vuela(dt);
+  if (NIV.ciudad) acompana(dt);
+  if (view.goal !== null) { const d = view.goal - view.yaw; if (Math.abs(d) < .004) { view.yaw = view.goal; view.goal = null; } else view.yaw += d * Math.min(1, dt * 9); frame_(); }
+  if (NIV.ciudad) return alrededor(dt); const { gN, gO } = world.userData, k = Math.min(1, dt * 9); gN.scale.y += ((Math.cos(view.yaw) < -.05 ? .17 : 1) - gN.scale.y) * k; gO.scale.y += ((Math.sin(view.yaw) < -.05 ? .17 : 1) - gO.scale.y) * k;
+}
+const screen_ = (x, y, z) => { const v = new V3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH }; };
+const ray_ = new THREE.Raycaster();
+function ground(px, py) { ray_.setFromCamera(new THREE.Vector2(px / VW * 2 - 1, 1 - py / VH * 2), camera); const o = ray_.ray.origin, d = ray_.ray.direction; for (const h of NIV.ciudad ? ALTURAS : [PH, 0]) { const t = (h - o.y) / d.y, x = o.x + d.x * t, y = o.z + d.z * t; if (x > 0 && y > 0 && x < W && y < H && FL[ix(x, y)] === h && (!NIV.ciudad || (view.den ? M1.den(x, y) : !enDen(x, y) || x >= 24))) return { x, y }; } return null; }
+function pick(px, py, f) { let b = null, m = Math.max(26, VH / view.dist * 1.15); for (const a of [...S.elves, ...S.guards, ...S.cosas]) { if (a.st === 'off' || a.aux || a.hecho || (NIV.ciudad && enDen(a.x, a.y) !== view.den)) continue; if (f ? !f(a) : false) continue; if (a.n) { if (f) continue; const p = screen_(a.x, a.z + FL[ix(a.x, a.y)] - .6, a.y), d = Math.hypot(p.x - px, p.y - py); if (d < m * 1.25 && d < (b ? m : 1e9)) { m = d; b = a; } continue; } const dead = a.st === 'dead', p = screen_(a.x, a.z + (dead ? .15 : .85), a.y), d = Math.hypot(p.x - px, (p.y - py) * .75) + (dead ? 8 : 0); if (d < m) { m = d; b = a; } } return b; }
+
+const FXG = { slash: new THREE.RingGeometry(.55, .95, 14, 1, 0, 2.4), ring: new THREE.RingGeometry(.96, 1, 48), cadena: new THREE.CylinderGeometry(.045, .045, 1, 5).rotateX(Math.PI / 2), beam: new THREE.CylinderGeometry(.45, .45, 3, 6, 1, true), hit: new THREE.OctahedronGeometry(.2, 0), bolt: new THREE.BoxGeometry(.06, .06, .7), trail: new THREE.PlaneGeometry(.5, .5) };
+function spawn(f) { const col = f.k === 'beam' ? '#cdb9ff' : f.k === 'trail' ? '#b49af0' : f.k === 'slash' ? '#eef0ff' : f.k === 'cadena' ? '#8fe8dc' : ['#eceaff', '#e0305a', '#d4c4ff'][f.c || 0], m = new THREE.Mesh(FXG[f.k], basic(col, .9)); m.userData = { ...f, t: 0 }; m.renderOrder = 8; m.position.set(f.x, (f.z || 0) + (f.k === 'beam' ? 1.5 : f.k === 'ring' ? .06 : f.k === 'slash' ? 1 : f.k === 'trail' ? .8 : 0), f.y); if (f.k === 'ring' || f.k === 'slash') m.rotation.x = -Math.PI / 2; if (f.k === 'slash') m.rotation.z = -f.a - 1.2; if (f.k === 'trail') m.rotation.y = -f.a; if (f.k === 'bolt') m.lookAt(f.X, f.Z, f.Y); if (f.k === 'cadena') { m.lookAt(f.X, f.Z, f.Y); m.scale.z = Math.hypot(f.X - f.x, f.Y - f.y, f.Z - f.z); m.position.set((f.x + f.X) / 2, (f.z + f.Z) / 2, (f.y + f.Y) / 2); } scene.add(m); fxLive.push(m); }
+function stepFx(dt) { for (const f of FX) spawn(f); FX.length = 0; fxLive = fxLive.filter(m => { const u = m.userData, k = (u.t += dt) / u.d; if (k >= 1) { scene.remove(m); m.material.dispose(); return false; } m.material.opacity = .9 * (1 - k); if (u.k === 'ring') m.scale.setScalar(.2 + u.r * Math.sqrt(k)); if (u.k === 'hit') m.scale.setScalar(1 + k * 3); if (u.k === 'slash') m.scale.setScalar(.8 + k * .5); if (u.k === 'beam') m.scale.set(1 - k * .8, 1 + k, 1 - k * .8); if (u.k === 'bolt') m.position.set(u.x + (u.X - u.x) * k, u.z + (u.Z - u.z) * k, u.y + (u.Y - u.y) * k); return true; }); }
+
+const M4 = new THREE.Matrix4(), hid = new THREE.Matrix4().makeScale(0, 0, 0);
+function planDots(sel) {
+  let n = 0; const col = new THREE.Color(), put = (x, z, y, s = 1) => { if (n < 240) { M4.makeScale(s, s, s).setPosition(x, z + .1, y); dots.setMatrixAt(n, M4); dots.setColorAt(n++, col); } };
+  const line = (a, b) => { const d = dist(a, b), k = Math.max(1, Math.round(d / .38)); for (let i = 1; i <= k; i++) { const x = a.x + (b.x - a.x) * i / k, y = a.y + (b.y - a.y) * i / k; put(x, inB(x, y) ? FL[ix(x, y)] : 0, y); } };
+  for (const e of S.elves) { if (e.aux) continue; col.set(COLS[e.id]); let c = e; if (e.path && e.order) for (const p of e.path) { line(c, p); c = p; } const o = e.order; if (!o) continue; if (o.k === 'move') put(o.x, FL[ix(o.x, o.y)], o.y, 2.6); else if (o.k === 'swap') { line(who(o.a), who(o.b)); for (const q of [o.a, o.b]) put(who(q).x, who(q).z, who(q).y, 5); } else { const g = who(o.t); if (!e.path) line(e, g); put(g.x, g.n ? FL[ix(g.x, g.y)] : g.z, g.y, 5.5); } }
+  for (let i = n; i < 240; i++) dots.setMatrixAt(i, hid); dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+}
+const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+function render(t, dt, sel, aim) {
+  for (const k in chars) for (const h of chars[k].userData.gh) h.visible = !view.vuelo && !(chars[k].userData.w?.fall > .2);
+  const solo = !!view.vuelo?.quieto, cerca = NIV.ciudad ? (view.vuelo ? 60 : view.dist * Math.tan(fv()) * 1.5 + 8) : 1e9; for (const a of [...S.elves, ...S.guards]) { const c = chars[a.id]; if (!c) continue; c.visible = a.st !== 'off' && (!solo || a === S.elves[0]) && Math.hypot(a.x - view.tx, a.y - view.tz) < cerca * (VW > VH ? 1.5 : 1.15) && (!NIV.ciudad || enDen(a.x, a.y) === view.den); if (c.visible) pose(c, a, t, dt); }
+  if (gente.length) vecindario(t, dt, cerca, solo);
+  for (const e of S.elves) { if (e.aux) continue; marks[e.id].position.set(e.x, e.z + .05, e.y); marks[e.id].visible = e.hp > 0 && !solo; }
+  const s = who(sel); ringSel.position.set(s.x, s.z + .055, s.y); ringSel.rotation.z = t * .6; ringSel.visible = !solo;
+  ringRange.visible = !!aim; if (aim) { ringRange.position.set(s.x, s.z + .07, s.y); ringRange.scale.setScalar(SKILLS[aim.k].r); ringRange.material.color.set(COLS[sel]); }
+  if (NIV.ciudad) vistaPinta(solo ? [] : S.guards); for (const g of S.guards) { if (!NIV.ciudad) drawCone(g); const q = gem[g.id], v = awake(g) && (g.det > .02 || g.st !== 'patrol'), pickable = aim && g.st !== 'off' && (aim.k === 'swap' || g.st !== 'dead'); q.visible = !!(v || pickable) && (!NIV.ciudad || enDen(g.x, g.y) === view.den); q.position.set(g.x, g.z + (g.st === 'dead' ? .8 : 2.5) + Math.sin(t * 4) * .05, g.y); q.rotation.y = t * 2; const f = .7 + g.det * .7; q.scale.set(f, f * 1.6, f); q.material.color.set(pickable && !v ? '#f2efff' : g.st === 'alert' ? '#ff2350' : g.det > .5 || g.st === 'search' ? '#e8658a' : '#d9ccff'); }
+  if (world.userData.presas) world.userData.presas.visible = solo;
+  world.userData.fires?.forEach((l, i) => l.intensity = 9 + Math.sin(t * 7 + i * 2) * .9 + Math.sin(t * 13 + i) * .5); view.exit.material.opacity = .2 + Math.sin(t * 2) * .07;
+  view.exit.visible = !NIV.pasos || S.paso === NIV.pasos.length - 1; view.mark.visible = !view.vuelo; const de = destino(); view.mark.position.set(de.x, (NIV.ciudad ? de.z : 1.15) + Math.sin(t * 2.2) * .12, NIV.ciudad ? de.y : 1.55); view.mark.scale.set(1, 1.7, 1); if (NIV.ciudad) view.mark.scale.multiplyScalar(1.5); view.mark.rotation.y = t * 1.4;
+  planDots(sel); stepFx(dt); R.render(scene, camera);
+}
