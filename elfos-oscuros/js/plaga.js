@@ -5,7 +5,7 @@ const paso_ = (a, x, y, r) => pisable(x, y) && pisable(x + r, y) && pisable(x - 
 async function plagaInit(yo) {
   PLAGA.r = []; PLAGA.c = []; PLAGA.on = !!NIV.ratas; if (!PLAGA.on) return; await loadFigure('rt'); if (yo && !yo()) return;
   const az = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-  NIV.ratas.forEach(([x, y], i) => { const m = figure('rt'); m.scale.multiplyScalar(1.15); for (const h of m.userData.gh || []) h.visible = false; if (NIV.dentro(x, y)) velar(m); world.add(m); PLAGA.r.push({ m, x, y, z: FL[ix(x, y)], dir: az(i) * 6.28, mov: 0, run: false, ph: 0, act: 0, t: az(i + 9) * 3, bx: x, by: y }); });
+  NIV.ratas.forEach(([x, y], i) => { const m = figure('rt'); m.scale.multiplyScalar(.6); for (const h of m.userData.gh || []) h.visible = false; if (NIV.dentro(x, y)) velar(m); world.add(m); PLAGA.r.push({ m, x, y, z: FL[ix(x, y)], dir: az(i) * 6.28, mov: 0, run: false, ph: 0, act: 0, t: az(i + 9) * 3, bx: x, by: y }); });
   // Cucaracha: caparazón por segmentos, cabeza, antenas y dos juegos de patas que se alternan
   const C = new THREE.Color(), hace = L => { const p = [], c = []; for (const [T, col] of L) { C.set(col); for (const v of T) { p.push(...v); c.push(C.r, C.g, C.b); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; };
   const S_ = [[-.5, .02, .03], [-.42, .15, .1], [-.2, .21, .15], [.06, .21, .16], [.12, .2, .15], [.3, .16, .12], [.34, .1, .08], [.46, .07, .05], [.5, .02, .03]], cu = [], tono = ['#3a1a20', '#5a262a', '#6b2f2c', '#5a262a', '#7a3a30', '#8a4a38', '#3a1a20', '#2c1518'];
@@ -15,7 +15,7 @@ async function plagaInit(yo) {
   const patas = q => { const L = []; for (const [i, x] of [[0, .24], [1, .02], [2, -.18]]) for (const s of [-1, 1]) if ((i + (s > 0)) % 2 === q) { const k = [x + [.12, 0, -.14][i], .13, s * .33], f = [x + [.24, -.04, -.34][i], .0, s * .5]; palo(L, [x, .07, s * .13], k, .024, '#4a2424'); palo(L, k, f, .02, '#4a2424'); } return hace(L); };
   const M = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: 50, specular: '#5e444c' }); M.userData.copias = 1; velo(M); const D = NIV.cucarachas, n = D.reduce((s, d) => s + d[2], 0);
   PLAGA.g = [hace(cu), patas(0), patas(1)].map(g => { const m = new THREE.InstancedMesh(g, M, n); m.frustumCulled = false; m.userData.dentro = 1; m.castShadow = false; m.receiveShadow = true; world.add(m); return m; });
-  let i = 0; for (const [x, y, k] of D) for (let j = 0; j < k; j++, i++) { let a, b, v = 0; do { a = x + (az(i * 3 + v) - .5) * 2.4; b = y + (az(i * 3 + 1 + v) - .5) * 2.4; v += 17; } while (!paso_({ z: 0 }, a, b, .12) && v < 400); PLAGA.c.push({ x: a, y: b, z: 0, dir: az(i * 3 + 2) * 6.28, t: az(i) * 4, v: 0, ph: 0, s: .17 + az(i + 50) * .09 }); }
+  let i = 0; for (const [x, y, k] of D) for (let j = 0; j < k; j++, i++) { let a, b, v = 0; const h = FL[ix(x, y)]; do { a = x + (az(i * 3 + v) - .5) * 2.4; b = y + (az(i * 3 + 1 + v) - .5) * 2.4; v += 17; } while (!paso_({ z: h }, a, b, .12) && v < 400); PLAGA.c.push({ x: a, y: b, z: h, dir: az(i * 3 + 2) * 6.28, t: az(i) * 4, v: 0, ph: 0, s: .085 + az(i + 50) * .045 }); }
 }
 // Un paso: elige rumbo, corre un tramo y se para. Si topa, gira hacia donde haya sitio
 function anda(a, dt, r, miedo, lento, rapido, quieto) {
@@ -28,5 +28,5 @@ const pM = new THREE.Matrix4(), pQ = new THREE.Quaternion(), pV = new THREE.Vect
 function plagaMueve(t, dt) {
   if (!PLAGA.on || !PLAGA.g) return; dt = Math.min(dt, .05);
   for (const a of PLAGA.r) { const d = enDen(a.x, a.y); a.m.visible = d === view.den && Math.hypot(a.x - view.tx, a.y - view.tz) < 24; if (!a.m.visible) continue; anda(a, dt, .16, 2, 1, 3.2, 1.8); a.mov = a.v; a.run = a.v > 2; pose(a.m, { ...a, z: a.z + .02 }, t + a.bx, dt); }
-  if (!view.den) return; PLAGA.c.forEach((a, i) => { anda(a, dt, .08, 1.5, .9, 2.3, 2.6); pE.setScalar(a.s); pV.set(a.x, .035, a.y); for (let k = 0; k < 3; k++) { pQ.setFromAxisAngle(pY, -a.dir + (k && a.v > 0 ? Math.sin(a.ph * 60 + k * Math.PI) * .22 : 0)); PLAGA.g[k].setMatrixAt(i, pM.compose(pV, pQ, pE)); } }); for (const g of PLAGA.g) g.instanceMatrix.needsUpdate = true;
+  if (!view.den) return; PLAGA.c.forEach((a, i) => { anda(a, dt, .08, 1.5, .9, 2.3, 2.6); pE.setScalar(a.s); pV.set(a.x, a.z + .04, a.y); for (let k = 0; k < 3; k++) { pQ.setFromAxisAngle(pY, -a.dir + (k && a.v > 0 ? Math.sin(a.ph * 60 + k * Math.PI) * .22 : 0)); PLAGA.g[k].setMatrixAt(i, pM.compose(pV, pQ, pE)); } }); for (const g of PLAGA.g) g.instanceMatrix.needsUpdate = true;
 }

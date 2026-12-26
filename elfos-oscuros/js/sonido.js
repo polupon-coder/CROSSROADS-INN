@@ -5,7 +5,7 @@ let AC; const SND = { sus: [[330, .12, 'triangle'], [440, .16, 'triangle', .1]],
 const SUENA = {
   sus: [['aviso-viento', .5, .9]], alert: [['corneta', .42, 1, 0, 1.7], ['espadas', .3, 1]], cry: [['grito-carga', .38, 1, 0, 1.8]], bell: [['cuerno-guerra', .4, 1, .5]],
   hurt: [['espadas', .5, .95], ['grito', .6, .85]], kill: [['tajo', .5, .95], ['salto', .6, .75, .32]], throw: [['flecha-vuelo', 1, 1.1], ['desenvainar', .3, 1.4]], cuerda: [['tajo', .35, 1.25]],
-  dash: [['desenvainar', .5, .8], ['espadas2', .4, 1.3, .06, 1.1]], swap: [['portal', .5]], key: [['campanillas', .5]], freeA: [['desenvainar', .4, .6], ['rodar', .3, .8, .15, 1.2], ['salto', .5, .6, 1]], freeB: [['rodar', .5, .7], ['rocas', .5, .8, .2]],
+  dash: [['desenvainar', .5, .8], ['espadas2', .4, 1.3, .06, 1.1]], swap: [['portal', .5]], key: [['campanillas', .5]], freeA: [['desenvainar', .4, .6], ['rodar', .3, .8, .15, 1.2], ['salto', .5, .6, 1]], freeD: [['desenvainar', .4, .7], ['rodar', .3, .9, .15, 1.2]], freeE: [['rodar', .3, .7]], freebaul: [['salto', .4, .7], ['desenvainar', .5, .7, .35], ['espadas', .35, .8, .6]], freeB: [['rodar', .5, .7], ['rocas', .5, .8, .2]],
   win: [['victoria', .5]], lose: [['caida', .5, .8], ['corneta-grave', .4, .9, .5]], plan: [['magia-blanca', .22, .8]], go: [['magia-blanca', .22, 1.25]], ya: [['acorde-runa', .5]], paso: [['arpegio-especial', .4]], vuelo: [['rafaga', .45]], clic: [['nota-soplo', .2, 1.25]]
 };
 const SO = { bytes: {}, buf: {}, bucle: {}, pis: {}, pasos: [], tenso: 0 };

@@ -1,6 +1,6 @@
 // Los siete personajes: carga del modelo con esqueleto y movimientos propios de cada uno.
 // Ángulos: x negativo levanta hacia delante; «abre» separa el brazo del cuerpo.
-const FIG = { es: 'guerrero', as: 'asesino', la: 'ladrona', al: 'alquimista', he: 'hechicera', ni: 'nigromante', ca: 'cambiaformas' };
+const FIG = { es: 'guerrero', ep: 'preso', as: 'asesino', la: 'ladrona', al: 'alquimista', he: 'hechicera', ni: 'nigromante', ca: 'cambiaformas' };
 const both = (x, abre, f, y = 0) => ({ aL: [x, -y, abre], aR: [x, y, -abre], fL: [f], fR: [f] });
 const S_ = Math.sin, wob = (t, a, b) => S_(t * a) * .6 + S_(t * b + 1.3) * .4;
 // cr: agachado; lean: inclinación; amp/ramp: zancada en sigilo y corriendo; sn/ru: brazos [giro, abre, codo]; tw: giro de hombros; roll: balanceo; bob: rebote
@@ -27,6 +27,9 @@ const STYLE = {
     idle: t => ({ torso: [.14 + S_(t * 1.9) * .05, 0, S_(t * .5) * .03], head: [-.08 - S_(t * 1.9) * .03, wob(t, .6, .29) * .35, S_(t * .37) * .12], aL: [-.12, -.15, .26 + S_(t * 1.9) * .04], aR: [-.12, .15, -.26 - S_(t * 1.9) * .04], fL: [-.6 + S_(t * 1.9) * .06], fR: [-.6 + S_(t * 1.9 + .4) * .06], hL: [.3], hR: [.3], lL: [-.14, .25, .12], sL: [.26], lR: [-.02, -.25, -.12], sR: [.2], c: .1 }),
     atk: [[.3, { ...both(-2.75, -.1, -.95), torso: [-.38, 0, 0], head: [-.1, 0, 0], c: .1, step: -.2 }], [.36, { ...both(-2.8, -.1, -1), torso: [-.4, 0, 0], c: .1, step: -.2 }], [.5, { ...both(-.95, -.14, -.15), torso: [.9, 0, 0], head: [-.4, 0, 0], c: .95, step: .7 }], [.72, { ...both(-.85, -.12, -.2), torso: [.88, 0, 0], head: [-.4, 0, 0], c: 1, step: .7 }]] }
 };
+STYLE.ep = STYLE.es;                                             // el Guerrero sin armadura se mueve igual
+// Silueta de quien queda tapado: lila muy apagado, que solo aclara lo oscuro
+const sombraLila = () => new THREE.MeshBasicMaterial({ color: '#3b2f5c', depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 const FIGC = {};
 function glowMap() { if (FIGC.glow) return FIGC.glow; const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(.22, 'rgba(255,255,255,.75)'); g.addColorStop(.5, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return FIGC.glow = new THREE.CanvasTexture(k); }
 function loadFigure(kind) { // el Guerrero viene con la página; los demás se piden al verlos
@@ -60,7 +63,7 @@ function figure(kind) {
   if (STYLE[kind].pose) return bicho(kind);
   const D = figureData(FIG[kind]), map = D.map, list = [], b = {}, B = {};
   for (const [n, up, x, y, z] of D.bones) { const o = new THREE.Bone(), u = D.bones[up]; o.position.set(x - (u ? u[2] : 0), y - (u ? u[3] : 0), z - (u ? u[4] : 0)); if (u) list[up].add(o); list.push(o); b[n] = o; B[n] = [x, y, z]; }
-  const root = new THREE.Group(), mat = matFigura(38), ghost = new THREE.MeshBasicMaterial({ color: COLS[kind] || '#8fa6f5', depthFunc: THREE.GreaterDepth, depthWrite: false }); root.add(b.hip); root.updateMatrixWorld(true);
+  const root = new THREE.Group(), mat = matFigura(38), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(list), m = new THREE.SkinnedMesh(D.g, mat), h = new THREE.SkinnedMesh(D.g, ghost); for (const o of [m, h]) { o.frustumCulled = false; root.add(o); o.bind(sk, new THREE.Matrix4()); } m.castShadow = true; m.renderOrder = 3; h.renderOrder = 2; if (STYLE[kind].arm) root.remove(h);
   const st = STYLE[kind]; let orb = null; if (st.orb) { orb = new THREE.Mesh(new THREE.OctahedronGeometry(.032, 0), new THREE.MeshBasicMaterial({ color: '#f4efff' })); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: st.orb, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(.42); orb.add(halo); orb.renderOrder = halo.renderOrder = 6; root.add(orb); }
   const leg = s => ({ th: [B['s' + s][1] - B['l' + s][1], B['s' + s][2] - B['l' + s][2]], sh: [B['t' + s][1] - B['s' + s][1], B['t' + s][2] - B['s' + s][2]] });

@@ -68,7 +68,7 @@ function character(kind) {
   // Piernas
   const leg = G ? '#5d6070' : kind === 'he' ? '#2c2d4a' : '#3a3a58', Th = P().loft([[.02, .09 * w, .1], [-.18, .092 * w, .1], [-.4, .062, .068]], 6, leg);
   const Sh = P().loft([[.03, .066, .075], [-.05, .08, .085], [-.14, .068, .078], [-.36, .05, .055]], 6, G ? arm : leg).loft([[-.02, .083, .09], [-.055, .083, .09]], 6, G ? METAL : '#22233a').loft([[-.33, .055, .06], [-.41, .06, .09, 0, .025], [-.455, .065, .125, 0, .05]], 6, '#22233a');
-  const root = new THREE.Group(), hip = new THREE.Group(), solid = [], ghost = new THREE.MeshBasicMaterial({ color: G ? '#a23452' : K.acc, depthFunc: THREE.GreaterDepth, depthWrite: false });
+  const root = new THREE.Group(), hip = new THREE.Group(), solid = [], ghost = sombraLila();
   const add = (part, parent, x, y, z) => { const g = new THREE.Group(), m = new THREE.Mesh(part.geo(), MAT.char), h = new THREE.Mesh(m.geometry, ghost); m.castShadow = true; m.renderOrder = 3; h.renderOrder = 2; g.add(m, h); g.position.set(x, y, z); parent.add(g); solid.push(m); return g; };
   hip.position.y = .9; root.add(hip); b.hip = hip;
   b.torso = add(T, hip, 0, .04, 0); b.skirt = add(S1, hip, 0, .02, 0); b.head = add(Hd, b.torso, 0, .62, .01);

@@ -136,11 +136,18 @@ function tirar(e, dt) {
 // Cosas del escenario que se tocan: rejas, tornos y la cuerda de la campana
 function usar(e, c) {
   e.dir = c.dir ?? e.dir; if (c.hecho) return; if (c.pide && !S[c.pide]) return hooks.say(c.no);
-  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (S.preso) S.preso = false; } else hooks.sound('cuerda'); if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
+  if (c.forzar) { const l = who('la'); if (l.order?.t !== c.id) { l.order = { k: 'forzar', t: c.id, n: 1 }; l.path = null; l.rp = 0; hooks.say('La Ladrona se pone con la cerradura'); } return; } hecho(e, c);
+}
+function hecho(e, c) {
+  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (S.preso) S.preso = false; } else hooks.sound('cuerda'); if (c.libera) { who(c.libera).cap = false; S.libre = true; } if (c.da) { S[c.da] = true; e.hp = 3; FX.push({ k: 'beam', x: e.x, y: e.y, z: e.z, d: .6 }); } if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve
 function sigue(e, dt) {
-  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = S.elves[0], d = dist(e, h);
+  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = S.elves[0], d = dist(e, h); for (const k of ['cd', 'act']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
+  // Encargos: lanzar la daga o forzar una cerradura
+  const o = e.order; if (o) { const g = who(o.t), llega = o.k === 'dagger' ? ready(e, o) : dist(e, g) < 1.1;
+    if (g.st === 'dead' || g.hecho) { e.order = e.path = null; } else if (llega) { e.path = null; if (o.k === 'dagger') return perform(e, o); e.dir += ang(g.dir, e.dir) * Math.min(1, dt * 8); if (o.n > .3 && o.n - dt <= .3) hooks.sound('key'); if ((o.n -= dt) > 0) { e.act = .3; return; } if (g.da && d > 2.6) return; e.order = null; hecho(h, g); return; }
+    else { if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .4; e.path = near(e, g.x, g.y); if (!e.path) { e.order = null; return; } } e.run = dist(e, g) > 3; follow(e, e.run ? 4.6 : 2.3, dt); return; } }
   if ((e.rp = (e.rp || 0) - dt) <= 0) { e.rp = .35; e.path = d > 1.7 ? findPath(e, h.x, h.y) : null; } if (e.path && d > 1.3) { e.run = d > 4.5 || (h.run && h.mov > 0 && d > 2); follow(e, e.run ? 4.6 : 2.3, dt); }
 }
 function stepElf(e, dt) {
