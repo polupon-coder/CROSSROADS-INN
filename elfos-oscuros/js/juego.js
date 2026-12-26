@@ -32,8 +32,8 @@ async function abre(id) {
   usaNivel(id); newGame(); hist = []; Object.assign(UI, { plan: false, aim: null, look: false, sel: 'es', tip: 0, moved: false, paso: 0 }); $('#menu').classList.remove('on'); buildUI(); document.body.classList.toggle('ciudad', !!NIV.ciudad); $('#hs').textContent = NIV.ciudad ? 'Sala de pruebas' : 'Misión 1';
   if (!NIV.ciudad) { $('#brief').classList.remove('on'); return montaNivel(); }
   // Portada: solo el héroe en su celda, centrado, y un botón
-  const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; pon('carga', 'Cargando');
-  b.onclick = () => abre(id); try { if (!await montaNivel()) return; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
+  const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
+  b.onclick = () => abre(id); try { if (!await montaNivel()) return; await logo; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
   encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; B.classList.add('sale'); setTimeout(() => { finVuelo(); B.className = ''; }, 420); }; B.onclick = e => { if (e.target === B && !b.disabled && !b.className) b.click(); };
 }
 // Flecha en el borde cuando el objetivo no se ve

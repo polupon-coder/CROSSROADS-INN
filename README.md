@@ -11,7 +11,7 @@ Es una página en español e inglés: sale en el idioma del navegador y se cambi
 | FANTASY ARMIES | [`fantasy-armies/`](fantasy-armies/README.md) | salas en línea en `cloudflare/worker.js` |
 | BLACK CITY | [`black-city/`](black-city/) | no (estático) |
 | BLIZZARD | [`blizzard/`](blizzard/) | no (estático) |
-| ELFOS OSCUROS (en pruebas, sin tarjeta en la portada) | [`elfos-oscuros/`](elfos-oscuros/) | no (estático) |
+| DARKEDGE (en pruebas, sin tarjeta en la portada) | [`elfos-oscuros/`](elfos-oscuros/) | no (estático) |
 | PIRATAS | [`piratas/`](piratas/README.md) | `piratas/src/server.js` (Socket.IO) |
 | MANA | [`mana/`](mana/README.md) (inglés: `/mana/en/`) | `mana/servidor/servidor.js` |
 | REGIUM | [`regium/`](regium/README.md) | `regium/src/server` (Socket.IO); la web es `regium/dist/client` |
