@@ -22,8 +22,9 @@ function usaNivel(id) {
 }
 // locked: habilidades que se desbloquean más adelante
 const SKILLS = {
-  chain: { name: 'Encadenar', r: 6, cd: 16, tip: 'Toca a un guardia. Si hay otro cerca, caen los dos.' },
-  dagger: { name: 'Daga de la Ladrona', r: 6.5, cd: 14, tip: 'Toca a un guardia a la vista.' },
+  hueso: { name: 'Hueso afilado', r: 2.3, cd: 3, tip: 'Golpea a quien pase a tu lado.' },
+  chain: { name: 'Encadenar', r: 4.5, cd: 16, tip: 'Toca a un guardia. Si hay otro cerca, caen los dos.' },
+  dagger: { name: 'Daga de la Ladrona', r: 5, cd: 14, tip: 'Toca a un guardia a la vista.' },
   swap: { name: 'Intercambiar', r: 8, cd: 14, tip: 'Toca al primer personaje: elfo o guardia.', tip2: 'Ahora toca al segundo.' }
 };
 usaNivel('sala');

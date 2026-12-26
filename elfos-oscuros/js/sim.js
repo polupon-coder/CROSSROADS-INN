@@ -11,7 +11,7 @@ const rnd = () => (S.seed = S.seed * 16807 % 2147483647) / 2147483647;
 function newGame() {
   S = { niv: NIV.id, t: 0, mode: 'play', seed: 77, paso: 0, llave: false, rejas: {}, preso: !!NIV.preso, sono: false, cosas: (NIV.cosas || []).map(c => ({ ...c })), stats: { alerts: 0, kills: 0, rew: 0 },
     elves: ELVES.map(e => ({ ...e, elf: true, z: FL[ix(e.x, e.y)], dir: e.dir0 ?? NL, hp: 3, run: false, mov: 0, ph: 0, path: null, order: null, cd: 0, act: 0, hurt: 0, dash: null, drag: null, nt: 0 })),
-    guards: GUARDS.map(g => ({ R: 7, near: 4.2, ...g, x: g.wp[0].x, y: g.wp[0].y, z: g.alt ?? FL[ix(g.wp[0].x, g.wp[0].y)], dir: g.wp[0].look[0][0], st: g.reserva ? 'off' : 'patrol', wi: 0, li: 0, wt: 0, t: 0, det: 0, mov: 0, ph: 0, path: null, tx: 0, ty: 0, tgt: null, shout: 0, hit: 0, found: false, act: 0 })) };
+    guards: GUARDS.map(g => ({ R: 7, near: 4.2, oido: 5, ...g, x: g.wp[0].x, y: g.wp[0].y, z: g.alt ?? FL[ix(g.wp[0].x, g.wp[0].y)], dir: g.wp[0].look[0][0], st: g.reserva ? 'off' : 'patrol', wi: 0, li: 0, wt: 0, t: 0, det: 0, mov: 0, ph: 0, path: null, tx: 0, ty: 0, tgt: null, shout: 0, hit: 0, found: false, act: 0 })) };
   FX = [];
 }
 const cerrada = i => REJ[i] && !S.rejas[REJ[i]], free = i => !TALL[i] && !LOW[i] && !WAT[i] && !cerrada(i);
@@ -66,11 +66,13 @@ function seeRate(g, e) {
 }
 const awake = g => g.st !== 'dead' && g.st !== 'stun' && g.st !== 'off', vivo_ = g => g.st !== 'dead' && g.st !== 'off';
 function noise(x, y, r) { FX.push({ k: 'ring', x, y, r, d: .7, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && hyp(g.x - x, g.y - y) < r) suspect(g, x, y); }
+function pisadas(e) { FX.push({ k: 'ring', x: e.x, y: e.y, r: 1.3, d: .5, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && dist(g, e) < g.oido) { g.oye = S.t; suspect(g, e.x, e.y); } }
 function suspect(g, x, y) { if (g.st === 'search') { g.tx = x; g.ty = y; return; } if (g.st !== 'sus') { hooks.sound('sus'); g.t = .9; g.go = false; } g.st = 'sus'; g.tx = x; g.ty = y; if (g.go) g.path = near(g, x, y); }
 function search(g, x, y) { if (!awake(g) || g.st === 'alert') return; g.st = 'search'; g.t = 11; g.tx = x; g.ty = y; g.path = near(g, x, y); g.wt = 0; }
 function near(g, x, y) { for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (walk(x + u, y + v)) { const p = findPath(g, x + u, y + v); if (p) return p; } return null; }
 function alarm(g, e) { if (g.st === 'alert') return; g.st = 'alert'; g.det = 1; g.tgt = e.id; g.tx = e.x; g.ty = e.y; g.shout = .65; g.path = null; g.wt = 0; g.t = 0; g.hit = .5; S.stats.alerts++; hooks.sound('alert'); hooks.say(`${g.name} te ha descubierto`, 1); }
 function patrol(g) { g.st = 'patrol'; g.path = null; g.li = 0; g.wt = 0; g.tgt = null; }
+const barre = g => Math.sin(S.t * 2.3 + g.wp[0].x) * .34;
 const turn = (g, a, dt, k = 3) => { g.dir += clamp(ang(a, g.dir), -k * dt, k * dt); };
 
 function stepGuard(g, dt) {
@@ -83,14 +85,14 @@ function stepGuard(g, dt) {
   if (g.st !== 'alert') for (const o of S.guards) if (o.st === 'dead' && !o.found && zone(g, o.x, o.y) === 1) { o.found = true; hooks.sound('alert'); hooks.say(`${g.name} ha encontrado un cuerpo`, 1); cry(g, o.x, o.y); search(g, o.x, o.y); }
   switch (g.st) {
     case 'patrol': { const w = g.wp[g.wi];
-      if (dist(g, w) > .45) { if (!g.path && !(g.path = findPath(g, w.x, w.y))) { const l = w.look[g.li % w.look.length]; turn(g, l[0], dt); if ((g.wt += dt) > l[1]) { g.wt = 0; g.li++; } break; } follow(g, 1.45 * sp, dt); g.li = 0; g.wt = 0; }
-      else { const l = w.look[g.li]; turn(g, l[0], dt, 2.4); if ((g.wt += dt) > l[1]) { g.wt = 0; if (++g.li >= w.look.length) { g.li = 0; g.wi = (g.wi + 1) % g.wp.length; } } } break; }
+      if (dist(g, w) > .45) { if (!g.path && !(g.path = findPath(g, w.x, w.y))) { const l = w.look[g.li % w.look.length]; turn(g, l[0] + barre(g), dt, 5); if ((g.wt += dt) > l[1] * .65) { g.wt = 0; g.li++; } break; } follow(g, 1.45 * sp, dt); g.li = 0; g.wt = 0; }
+      else { const l = w.look[g.li]; turn(g, l[0] + barre(g), dt, 5); if ((g.wt += dt) > l[1] * .65) { g.wt = 0; if (++g.li >= w.look.length) { g.li = 0; g.wi = (g.wi + 1) % g.wp.length; } } } break; }
     case 'sus':
-      if (!g.go) { turn(g, to(g, { x: g.tx, y: g.ty }), dt, 4); if ((g.t -= dt) <= 0) { g.go = true; g.t = 3; g.path = g.high ? null : near(g, g.tx, g.ty); } }
-      else if (g.path) follow(g, 1.8 * sp, dt); else { g.dir += Math.sin(g.t * 2.6) * dt * 1.5; if ((g.t -= dt) <= 0) patrol(g); } break;
+      if (!g.go) { turn(g, to(g, { x: g.tx, y: g.ty }), dt, 7); if ((g.t -= dt) <= 0) { g.go = true; g.t = 3; g.path = g.high ? null : near(g, g.tx, g.ty); } }
+      else if (g.path) follow(g, 1.8 * sp, dt); else { g.dir += Math.sin(g.t * 3.6) * dt * 2.6; if ((g.t -= dt) <= 0) patrol(g); } break;
     case 'search': g.t -= dt; if (g.t <= 0) { patrol(g); break; }
-      if (g.high) { turn(g, to(g, { x: g.tx, y: g.ty }) + Math.sin(g.t * 1.5) * .6, dt); break; }
-      if (g.path) follow(g, 2.5 * sp, dt); else { g.dir += Math.sin(g.t * 2.2) * dt * 1.8; if ((g.wt -= dt) <= 0) { g.wt = 1.3; const x = g.tx + (rnd() - .5) * 7, y = g.ty + (rnd() - .5) * 7; if (walk(x, y)) g.path = findPath(g, x, y); } } break;
+      if (g.high) { turn(g, to(g, { x: g.tx, y: g.ty }) + Math.sin(g.t * 2.4) * .7, dt, 5); break; }
+      if (g.path) follow(g, 2.5 * sp, dt); else { g.dir += Math.sin(g.t * 3.2) * dt * 2.8; if ((g.wt -= dt) <= 0) { g.wt = 1.3; const x = g.tx + (rnd() - .5) * 7, y = g.ty + (rnd() - .5) * 7; if (walk(x, y)) g.path = findPath(g, x, y); } } break;
     case 'alert': { const e = who(g.tgt), v = seeRate(g, e) || (e.hp > 0 && dist(g, e) < 1.4 ? 1 : 0); if (!v && best) { g.tgt = best.id; break; }
       if (g.shout > 0) { turn(g, to(g, { x: g.tx, y: g.ty }), dt, 6); if ((g.shout -= dt) <= 0) cry(g, g.tx, g.ty); break; }
       if (v) { g.tx = e.x; g.ty = e.y; g.t = 0; } else g.t += dt; g.hit -= dt;
@@ -111,7 +113,7 @@ function order(e, o) { if (e.hp <= 0 || e.dash || e.tiron) return; if (o.k in SK
 const reach = (a, b, r) => dist(a, b) <= r && clear(a.x, a.y, b.x, b.y, true) > 0;
 function ready(e, o) {
   if (o.k === 'swap') return reach(e, who(o.a), SKILLS.swap.r) && reach(e, who(o.b), SKILLS.swap.r);
-  const g = who(o.t); if (o.k === 'use') return dist(e, g) < .45; if (o.k === 'dagger') return reach(e, g, SKILLS.dagger.r);
+  const g = who(o.t); if (o.k === 'use') return dist(e, g) < .45; if (o.k === 'dagger' || o.k === 'hueso') return reach(e, g, SKILLS[o.k].r) && Math.abs(floorOf(g) - floorOf(e)) < 2.2;
   if (Math.abs(floorOf(g) - floorOf(e)) > .6) return false; return o.k === 'chain' ? reach(e, g, SKILLS.chain.r) : dist(e, g) < 1;
 }
 function perform(e, o) {
@@ -121,9 +123,10 @@ function perform(e, o) {
     for (const q of [a, b]) { FX.push({ k: 'beam', x: q.x, y: q.y, z: q.z, d: .6 }); q.path = null; if (q.elf) { q.drag = null; if (q.order?.k === 'move') order(q, q.order); } else if (q.st !== 'dead') { q.st = 'stun'; q.t = 1.6; q.det = 0; q.tx = e.x; q.ty = e.y; } } return; }
   if (g.st === 'dead') return;
   if (o.k === 'dagger') { e.cd = SKILLS.dagger.cd; e.dir = to(e, g); FX.push({ k: 'bolt', x: e.x, y: e.y, z: e.z + 1.2, X: g.x, Y: g.y, Z: g.z + 1.1, d: .14, c: 0 }); hooks.sound('throw'); kill(g, e); return; }
-  if (o.k === 'chain') { e.cd = SKILLS.chain.cd; const n = S.guards.filter(q => q !== g && vivo_(q) && q.alt === undefined && dist(q, g) < 4.5 && Math.abs(floorOf(q) - floorOf(e)) < .6 && clear(g.x, g.y, q.x, q.y, true)).sort((a, b) => dist(a, g) - dist(b, g))[0]; const L = n ? [g.id, n.id] : [g.id]; hooks.sound('dash'); if (entreRejas(e, g)) { e.tiron = L; e.act = .8; e.dir = to(e, g); } else e.dash = L; return; }
+  if (o.k === 'chain') { e.cd = SKILLS.chain.cd; const n = S.guards.filter(q => q !== g && vivo_(q) && q.alt === undefined && dist(q, g) < 3.5 && Math.abs(floorOf(q) - floorOf(e)) < .6 && clear(g.x, g.y, q.x, q.y, true)).sort((a, b) => dist(a, g) - dist(b, g))[0]; const L = n ? [g.id, n.id] : [g.id]; hooks.sound('dash'); if (entreRejas(e, g)) { e.tiron = L; e.act = .8; e.dir = to(e, g); } else e.dash = L; return; }
   
   if (g.st === 'alert' && Math.abs(ang(to(g, e), g.dir)) < 1.2) { hooks.say(`${g.name} para el golpe: atácale por la espalda`, 1); return; }
+  if (o.k === 'hueso') { e.cd = SKILLS.hueso.cd; e.dir = to(e, g); }
   FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .28 }); kill(g, e);
 }
 // La cadena pasa entre los barrotes: arrastra a cada guardia hasta la reja y lo deja allí
@@ -139,7 +142,7 @@ function usar(e, c) {
   if (c.forzar) { const l = who('la'); if (l.order?.t !== c.id) { l.order = { k: 'forzar', t: c.id, n: 1 }; l.path = null; l.rp = 0; hooks.say('La Ladrona se pone con la cerradura'); } return; } hecho(e, c);
 }
 function hecho(e, c) {
-  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (S.preso) S.preso = false; } else hooks.sound('cuerda'); if (c.libera) { who(c.libera).cap = false; S.libre = true; } if (c.da) { S[c.da] = true; e.hp = 3; FX.push({ k: 'beam', x: e.x, y: e.y, z: e.z, d: .6 }); } if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
+  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (c.id === 'celda') S.preso = false; } else hooks.sound('cuerda'); if (c.libera) { who(c.libera).cap = false; S.libre = true; } if (c.da) { S[c.da] = true; e.cd = 0; if (c.da === 'hueso') e.skill = 'hueso'; else { e.skill = 'chain'; e.hp = 3; FX.push({ k: 'beam', x: e.x, y: e.y, z: e.z, d: .6 }); } } if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve
 function sigue(e, dt) {
@@ -161,9 +164,9 @@ function stepElf(e, dt) {
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && who(o.t).st === 'dead') { e.order = null; e.path = null; }
     else if (ready(e, o)) perform(e, o);
-    else { const g = who(o.k === 'swap' ? (reach(e, who(o.a), SKILLS.swap.r) ? o.b : o.a) : o.t); if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .3; e.path = near(e, g.x, g.y); if (S.preso && !e.path) { const c = NIV.calabozo; e.path = findPath(e, clamp(g.x, c[0], c[1]), c[2]); if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) e.path = null; e.dir += ang(to(e, g), e.dir) * .3; if (o.k !== 'chain') { hooks.say('La reja está cerrada'); e.order = null; } } else if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) { hooks.say(`${e.name} no llega hasta ahí`); e.order = null; e.path = null; } } if (e.path) follow(e, sp, dt); }
+    else { const g = who(o.k === 'swap' ? (reach(e, who(o.a), SKILLS.swap.r) ? o.b : o.a) : o.t); if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .3; e.path = near(e, g.x, g.y); if (S.preso && !e.path) { const c = NIV.calabozo; e.path = findPath(e, clamp(g.x, c[0], c[1]), c[2]); if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) e.path = null; e.dir += ang(to(e, g), e.dir) * .3; if (o.k !== 'chain' && o.k !== 'hueso') { hooks.say('La reja está cerrada'); e.order = null; } } else if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) { hooks.say(`${e.name} no llega hasta ahí`); e.order = null; e.path = null; } } if (e.path) follow(e, sp, dt); }
   } else if (e.path && follow(e, sp, dt)) { e.order = null; e.run = false; }
-  if (e.mov && e.run && (e.nt -= dt) <= 0) { e.nt = .55; noise(e.x, e.y, 3.6); hooks.sound('step'); }
+  if (e.mov && e.run && (e.nt -= dt) <= 0) { e.nt = .38; pisadas(e); hooks.sound('step'); }
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
 function step(dt) {
