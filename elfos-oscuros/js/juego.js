@@ -29,7 +29,7 @@ async function abre(id) {
   // Portada: solo el héroe en su celda, centrado, y un botón
   const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
   b.onclick = () => abre(id); try { if (!await montaNivel()) return; await logo; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
-  encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; SO.buf['acorde-runa'] ? hooks.sound('ya') : SO.ya = 1; B.classList.add('sale'); setTimeout(() => { finVuelo(); B.className = ''; }, 420); }; B.onclick = e => { if (e.target === B && !b.disabled && !b.className) b.click(); };
+  encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; SO.buf['acorde-runa'] ? hooks.sound('ya') : SO.ya = 1; B.classList.add('sale'); setTimeout(() => { despierta(); B.className = ''; }, 420); }; B.onclick = e => { if (e.target === B && !b.disabled && !b.className) b.click(); };
 }
 // Flecha en el borde cuando el objetivo no se ve
 function guia() {

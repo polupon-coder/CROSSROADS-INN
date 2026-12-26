@@ -75,11 +75,11 @@ function spring(u, k, want, dt, w = 11, z = .42) { const s = u.sp[k] || (u.sp[k]
 // a: x, y, z, dir, mov, run, ph, act, dash, hp, drag; a.pose: 'idle' fuerza la postura de descanso
 function animate(root, a, t, dt) {
   if (root.userData.bicho) return animaBicho(root, a, t, dt);
-  const u = root.userData, { b, st, w } = u, dead = a.hp <= 0 || a.st === 'dead', ease = (v, x, s) => v + (x - v) * (1 - Math.exp(-dt * s));
+  const u = root.userData, { b, st, w } = u, dead = a.hp <= 0 || a.st === 'dead' || !!a.tumbado, ease = (v, x, s) => v + (x - v) * (1 - Math.exp(-dt * s));
   const mov = a.mov > 0 && !dead, run = mov && (a.run || (st.arm && a.mov > 3)), act = a.act > 0 || !!a.dash;
   w.still = mov || act ? 0 : w.still + dt; const rest = !mov && a.pose === 'idle';
   if (act && !w.held) { w.atk = 0; } w.held = act; if (w.atk >= 0) { w.atk += dt / st.dur * (a.slow || 1); if (a.dash) w.atk = Math.min(w.atk, .3); if (w.atk >= 1) w.atk = -1; } if (dead) w.atk = -1;
-  w.mov = ease(w.mov, mov ? 1 : 0, 10); w.run = ease(w.run, run || a.dash ? 1 : 0, 8); w.fall = dead ? Math.min(1, w.fall + dt * 1.5) : Math.max(0, w.fall - dt * 4);
+  w.mov = ease(w.mov, mov ? 1 : 0, 10); w.run = ease(w.run, run || a.dash ? 1 : 0, 8); if (a.tumbado) { w.fall = 1; w.lev = 1; } else if (w.fall <= 0 || dead) w.lev = 0; w.fall = dead ? Math.min(1, w.fall + dt * 1.5) : Math.max(0, w.fall - dt * (w.lev ? .62 : 4));
   // --- Postura base: descanso, sigilo o carrera
   const P = {}; for (const j of JOINTS) P[j] = [0, 0, 0]; if (st.arm) armaBase(st, P, rest ? 'i' : run ? 'r' : 's'); const put = (o, k = 1) => { for (const j in o) if (P[j]) for (let i = 0; i < 3; i++) P[j][i] += ((o[j][i] || 0) - P[j][i]) * k; };
   const amp = run ? st.ramp : st.amp, len = -(u.legs.L.th[0] + u.legs.L.sh[0]) * 1.08, ph = (a.ph || 0) * Math.PI / (2 * len * Math.sin(amp) * (run ? 1.32 : 1.04)), A = amp * w.mov, s0 = S_(ph), c0 = Math.cos(ph), br = S_(t * 1.7) * .02, lunge = a.dash ? 1 : 0;
@@ -99,14 +99,16 @@ function animate(root, a, t, dt) {
     kw = smooth(0, K[0][0], x) * (1 - smooth(K[K.length - 1][0], 1, x)); put(m, kw); if (!m.head) P.head = P.head.map((v, n) => v + ((n === 0 ? -P.torso[0] * .7 : n === 1 ? -P.torso[1] * .8 : 0) - v) * kw); c += ((m.c ?? c) - c) * kw; step = (m.step || 0) * kw;
   }
   if (lunge) step = 1;
-  if (dead) { const f = w.fall; put({ torso: [st.fall * .12, .15, .1], head: [.12, .5, .15], aL: [-.3, 0, .75], aR: [.1, 0, -.95], fL: [-.6], fR: [-.35], hip: [0, 0, 0] }, Math.min(1, f * 1.6)); if (st.arm) put({ aR: [.16, 0, -.55], fR: [-.06], hR: [0, 0, 0], aL: [.14, 0, .7], fL: [-.12], hL: [0, 0, 0] }, Math.min(1, f * 1.6)); c = S_(Math.min(1, f * 1.25) * Math.PI) * .85; }
+  if (dead) { const f = w.fall; put({ torso: [st.fall * .12, .15, .1], head: [.12, .5, .15], aL: [-.3, 0, .75], aR: [.1, 0, -.95], fL: [-.6], fR: [-.35], hip: [0, 0, 0] }, Math.min(1, f * 1.6)); if (st.arm) put({ aR: [.16, 0, -.55], fR: [-.06], hR: [0, 0, 0], aL: [.14, 0, .7], fL: [-.12], hL: [0, 0, 0] }, Math.min(1, f * 1.6)); c = S_(Math.min(1, f * 1.25) * Math.PI) * .85; if (a.tumbado) { c = 0; put({ torso: [-.04 + S_(t * 1.5) * .025, .06, .07], head: [.1, .75, .12], aL: [-.62, 0, .3], fL: [-1.5], hL: [-.2], aR: [-.12, 0, -1.25], fR: [-.95], hR: [.2] }); } }
+  // Levantarse: se incorpora apoyando las manos, pasa por cuclillas y se pone en pie
+  if (w.lev && !dead) { const q = S_(Math.min(1, w.fall * 1.15) * Math.PI), e = smooth(0, .7, w.fall); put({ torso: [.75 * q, .1 * e, 0], head: [-.1 * q, 0, 0], aL: [.5 * q - .2, 0, .5], aR: [.6 * q - .1, 0, -.5], fL: [-.4], fR: [-.3] }, e); c = Math.max(c, 1.35 * q); }
   w.c = ease(w.c, c, kw ? 26 : 9); w.step = ease(w.step, step, 22); c = w.c;
   // --- Piernas: zancada, rodilla en el vuelo y pie que rueda del talón a la punta
   const roll = { L: 0, R: 0 };
   for (const [s, o, m] of [['R', 0, -1], ['L', Math.PI, 1]]) {
     const v = S_(ph + o), fly = Math.max(0, -Math.cos(ph + o)), stag = (s === 'L' ? -.26 : .16) * (1 - w.mov) * (rest || dead ? 0 : 1), l = P['l' + s], k = P['s' + s];
     l[0] += -c * .7 + v * A - fly * A * (run ? .35 : .22) + stag * (.4 + c * .6) - w.step * (s === 'R' ? .72 : -.5); k[0] += c * 1.12 + fly * A * (run ? 1.9 : 1.35) + (run ? .22 : .06) * w.mov + Math.max(0, stag) * .5 + (s === 'R' ? .42 : .22) * Math.abs(w.step) * (w.step > 0 ? 1 : .4);
-    l[1] += m * c * .24; l[2] += m * st.wide * (rest ? .4 : 1) + (dead ? m * .14 : 0); if (dead) { l[0] += (s === 'L' ? -.3 : .05) * w.fall; k[0] += (s === 'L' ? .6 : .12) * w.fall; }
+    l[1] += m * c * .24; l[2] += m * st.wide * (rest ? .4 : 1) + (dead ? m * .14 : 0); if (a.tumbado) { if (s === 'L') { l[0] -= .62; l[1] += .95; l[2] += .12; k[0] += 1.25; } else { l[2] += .05; k[0] += .12; } } else if (dead) { l[0] += (s === 'L' ? -.3 : .05) * w.fall; k[0] += (s === 'L' ? .6 : .12) * w.fall; }
     roll[s] = Math.max(0, v) * A * (run ? 1 : .75) * (Math.cos(ph + o) > -.5 ? 1 : .8) - Math.max(0, -v) * A * .28 * (Math.cos(ph + o) > 0 ? 1 : .3) + (st.tip && mov && !run ? st.tip * .8 : 0) + (s === 'R' ? 0 : .55) * Math.max(0, w.step) - (s === 'L' ? tap : 0) + (dead ? .5 * w.fall : 0);
   }
   const rate = kw > .05 ? 30 : lunge ? 24 : run ? 22 : 13; for (const j of JOINTS) if (j[0] !== 't' || j === 'torso') { const r = st.arm && /^[afh][LR]$/.test(j) ? w.fk[j] || (w.fk[j] = new THREE.Euler()) : b[j].rotation, q = j[0] === 'l' || j[0] === 's' ? Math.max(rate, mov ? 24 : 0) : rate; r.x = ease(r.x, P[j][0], q); r.y = ease(r.y, P[j][1], q); r.z = ease(r.z, P[j][2], q); }

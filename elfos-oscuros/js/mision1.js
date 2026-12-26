@@ -42,7 +42,7 @@ NIVELES.m1 = {
     { ok: S => !NIV.dentro(S.elves[0].x, S.elves[0].y), en: S => S.rejas.B ? [23.5, 21.5, 2.4] : [20.5, 25.6, 2.4], vuelo: [[44, -6, 17, 70, 0, .1, 3], [66, 40, 8, 62, 0, .3, 2.6], ['heroe', 1.8]], fin: S => { const l = S.elves[1]; l.x = 60.4; l.y = 39; l.z = 2; l.dir = WL; } },
     { ok: () => false }
   ],
-  portada: [9.5, 4.6, .9, 21, 0, .17, 5.3],
+  portada: [9.5, 5.35, 0, 17, 0, 1.5, 9], cepo: [9.5, 1.08, 3.5],   // cenital: el héroe tirado en el suelo de su celda, encadenado del cuello a la argolla
   cosas: [{ id: 'celda', n: 'Puerta de la celda', x: 9.5, y: 7.4, dir: NL, z: 1.6, reja: 'A', pide: 'llave', no: 'Está cerrada. El carcelero lleva las llaves.', dice: 'Ladrona: «Yo salgo sola. Nos vemos en el puente»' }, { id: 'torno', n: 'Palanca del rastrillo', x: 20.5, y: 25.4, dir: EL, z: 1.4, reja: 'B', dice: 'El rastrillo se alza, y se ha oído', ruido: 7 }, { id: 'campana', n: 'Cuerda de la campana', x: 56.5, y: 16.6, dir: NL, z: 1.8, dice: 'Cuerda cortada: la campana no sonará' }],
   elfos: [{ id: 'es', name: 'Guerrero', x: 9.5, y: 4.6, dir0: SL, skill: 'chain', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Ladrona', x: 15.5, y: 6.6, dir0: SL, aux: true, cap: true }],
   vecinos: [['v1', 36.4, 9.5, .15], ['v5', 37.7, 9.6, 2.9], ['v4', 33.6, 17.7, 1.1], ['v2', 57, 20.4, 1.8], ['v9', 46.6, 9.4, 1.9], ['vk', 38.7, 38.4, 1.3], ['v8', 42.6, 38.4, .5], ['vm', 43.9, 38.7, 3.5], ['v7', 9.6, 35.5, -1.2], ['v6', 15.6, 34.4, -2], ['v3', 60.5, 32.6, 1.9], ['vj', 52.5, 43.5, 3.6]],
@@ -115,16 +115,13 @@ M1.monta = async g => {
     for (const x of [6.5, 12.5]) await P(k, 'fuegos', 1, x, 9.12, 0, 1, 1.05); for (const x of [7.6, 11.2, 5, 13.6]) for (const s of [0, .5]) k.chain([x + s, 2.4, 3.45], [x + s + .1, .9, 3.6], .05, .09);
     k.crystals(3, 0, 28.6, 5, .5); k.lichen(4.6, 0, 27.4, 1.2); await P(k, 'mazmorra', 1, 11.5, 11.2, 0, .9, .01); cosas(k, true);
   }, { mudo: 1 });
-  // Cadenas: argollas en la roca con grilletes que cuelgan o quedan tirados por el suelo
-  const HR = '#c9bfd6', aro = (k, x, y, z, r, t, N = 12) => k.tube(Array.from({ length: N + 1 }, (_, i) => [x + r * Math.sin(i / N * 6.2832), y + r * Math.cos(i / N * 6.2832), z]), t, HR, 'plain', 5), argolla = (k, x, y, z) => { k.box(x - .2, x + .2, y - .2, y + .2, z - .5, z, { b: .03, c: IN.sl, e: IN.br }); aro(k, x, y - .12, z + .06, .17, .05); }, cad = (k, a, b, g = 0, s = .27) => k.chain(a, b, g, s, HR);
+  // Cadenas: una argolla en la pared de cada celda, con su cadena y un collar. La del héroe se mueve (js/cadena.js); las otras yacen abiertas en el suelo
+  const HR = '#a79db8', aro = (k, x, y, z, r, t, N = 10) => k.tube(Array.from({ length: N + 1 }, (_, i) => [x + r * Math.sin(i / N * 6.2832), y + r * Math.cos(i / N * 6.2832), z]), t, HR, 'plain', 5), argolla = (k, x, y, z) => { k.box(x - .11, x + .11, y - .11, y + .11, z - .5, z, { b: .02, c: IN.sl, e: IN.br }); aro(k, x, y - .05, z + .035, .07, .018); }, cad = (k, ...L) => { for (let i = 1; i < L.length; i++) k.chain(L[i - 1], L[i], 0, .078, HR); };
   await T(k => {
-    for (const c of [3.5, 9.5, 15.5]) { for (const s of [-1, 1]) { const x = c + s * 1.3, w = c + s * 1.9; argolla(k, x, 2.75, 3.44); cad(k, [x, 2.5, 3.56], [x, 1.2, 3.56]); aro(k, x, .98, 3.56, .2, .06);
-      cad(k, [w, .1, 4], [w - s * .35, .08, 5.1]); cad(k, [w - s * .35, .08, 5.1], [w - s * .05, .08, 6]); k.lathe([[.02, .17], [.02, .25], [.16, .25], [.16, .17]], 10, { x: w, z: 6.25, c: HR, cap: false }); }
-      cad(k, [c - 1.3, 2.62, 3.6], [c + 1.3, 2.62, 3.6], .15); }
-    for (const x of [5.2, 11.1]) for (const s of [-.6, .6]) { argolla(k, x + s, 1.2, 15.42); cad(k, [x + s, .95, 15.54], [x + s, .4, 15.56]); aro(k, x + s, .24, 15.56, .2, .06); }
+    for (const c of [3.5, 9.5, 15.5]) argolla(k, c, 1.2, 3.44);
+    for (const [c, s] of [[3.5, 1], [15.5, -1]]) { cad(k, [c, 1.08, 3.5], [c, .06, 3.56], [c + s * .5, .03, 3.9], [c + s * .75, .03, 4.6], [c + s * .3, .03, 5.1], [c - s * .3, .03, 4.9], [c - s * .55, .03, 5.4]); k.lathe([[.01, .1], [.01, .115], [.07, .115], [.07, .1]], 10, { x: c - s * .6, z: 5.52, c: HR, cap: false }); }
+    for (const x of [5.2, 11.1]) for (const s of [-.6, .6]) { argolla(k, x + s, 1.5, 15.42); cad(k, [x + s, 1.38, 15.5], [x + s, .85, 15.52]); aro(k, x + s, .76, 15.52, .09, .02); }
   }, { mudo: 1 });
-  // En la portada el Guerrero está encadenado a la pared por las muñecas
-  g.userData.presas = await T(k => { for (const s of [-1, 1]) { const x = 9.5 + s * 1.95; argolla(k, x, 3.2, 3.44); cad(k, [x, 3, 3.56], [9.5 + s * .5, 1.12, 4.66], .06, .24); } }, { mudo: 1 });
   // --- La prisión vista desde la ciudad: un peñón macizo con las dos bocas
   zona = 'fuera'; await T(k => cosas(k, false), { mudo: 1 });
   const boca = (x, y) => x >= 23 && x < 27 && y >= 20 && y < 23 ? 6.2 : x >= 3 && x < 5 && y >= 29 && y < 32 ? 4.8 : 0;
