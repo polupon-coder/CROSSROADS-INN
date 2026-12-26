@@ -15,7 +15,7 @@ hooks.sound = k => { if (!AC || UI.mute) return; for (const [f, d, type, at = 0,
 addEventListener('pointerdown', () => { try { AC = AC || new (window.AudioContext || webkitAudioContext)(); AC.resume(); } catch { } }, true);
 
 // ---------- Interfaz ----------
-function buildUI() { const e = ELVES[0]; const nm = view.name || e.name; $('#face').setAttribute('aria-label', `Centrar en ${nm}`); $('#face').style.backgroundImage = view.skin && view.skin !== 'es' ? `url(ui/retrato-${FIG[view.skin]}.webp)` : ''; document.querySelectorAll('.lock').forEach((b, i) => { b.title = `${e.locked[i]}: se desbloquea más adelante`; b.setAttribute('aria-label', b.title); }); }
+function buildUI() { const e = ELVES[0]; const nm = view.name || e.name; $('#face').setAttribute('aria-label', `Centrar en ${nm}`); $('#face').style.backgroundImage = `url(ui/retrato-${FIG[view.skin || 'es']}.webp)`; document.querySelectorAll('.lock').forEach((b, i) => { b.title = `${e.locked[i]}: se desbloquea más adelante`; b.setAttribute('aria-label', b.title); }); }
 function syncUI() {
   const e = who(UI.sel), k = SKILLS[e.skill], s = $('#skill'), hp = $('#hp'); hp.className = e.hp < 3 ? 'low' : ''; hp.setAttribute('aria-label', `Vida ${e.hp} de 3`); hp.firstChild.style.clipPath = `inset(0 ${[100, 62, 33, 0][Math.max(0, e.hp)]}% 0 0)`;
   s.style.setProperty('--k', 1 - e.cd / k.cd); s.className = 'mini slot' + (UI.aim ? ' on' : e.cd > 0 ? ' cd' : ''); s.title = `${k.name} (Q)`; s.children[0].firstChild.textContent = e.cd > 0 ? Math.ceil(e.cd) : ''; s.setAttribute('aria-label', UI.aim ? 'Cancelar' : k.name); s.classList.toggle('late', !!S.preso && !S.llave && !UI.aim && !(e.cd > 0) && !e.order); $('#goal').className = S.mode === 'win' ? 'ok' : '';
