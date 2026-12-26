@@ -136,7 +136,7 @@ function tirar(e, dt) {
 // Cosas del escenario que se tocan: rejas, tornos y la cuerda de la campana
 function usar(e, c) {
   e.dir = c.dir ?? e.dir; if (c.hecho) return; if (c.pide && !S[c.pide]) return hooks.say(c.no);
-  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free'); if (S.preso) S.preso = false; } else hooks.sound('throw'); if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
+  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (S.preso) S.preso = false; } else hooks.sound('cuerda'); if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve
 function sigue(e, dt) {

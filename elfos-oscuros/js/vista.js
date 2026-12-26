@@ -20,7 +20,7 @@ async function montaNivel(aviso = () => {}) {
   scene.add(new THREE.HemisphereLight(C ? '#b9b4ea' : '#cfc8ee', C ? '#3a2438' : '#2c2444', C ? .5 : 1));
   const s = new THREE.DirectionalLight('#dfe2ff', C ? 1.85 : 2.1); s.position.set(13, 17, 15); s.target.position.set(W / 2, 0, H / 2); s.castShadow = true; s.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048); Object.assign(s.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 50 }); s.shadow.bias = -.0012; s.shadow.normalBias = C ? .06 : .03; scene.add(s, s.target); view.sol = s;
   const c = new THREE.DirectionalLight('#7f86e0', C ? .34 : .5); c.position.set(-10, 8, -4); scene.add(c);
-  world = G || scenery(); scene.add(world); if (C) vistaInit();
+  world = G || scenery(); scene.add(world); if (C) { vistaInit(); nieblaInit(); for (const q of world.children) if (!q.userData.fuera) velar(q); }
   if (!C) {
   // Resplandor frío bajo la maqueta
   const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'), gr = x.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(140,125,215,.34)'); gr.addColorStop(1, 'rgba(140,125,215,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
@@ -51,6 +51,32 @@ function vecindario(t, dt, cerca, solo) {
     pose(v.m, { ...v, x: v.x + v.ox, y: v.y + v.oy }, t + v.x, dt);
   }
 }
+// ---------- Lo descubierto ----------
+// En la mazmorra todo empieza a oscuras. Preso: solo su celda y el trozo de pasillo de delante. Libre: lo que alcanza a ver, y queda descubierto
+const NIE = { n: 3, on: { value: 0 }, tex: { value: null }, wh: { value: new THREE.Vector2(1, 1) } };
+function nieblaInit() { const [w, h] = NIV.oscuro.map(v => v * NIE.n); NIE.w = w; NIE.h = h; NIE.vis = new Float32Array(w * h); NIE.fin = new Float32Array(w * h); NIE.cur = new Float32Array(w * h); NIE.d = new Uint8Array(w * h * 4); const t = NIE.tex.value = new THREE.DataTexture(NIE.d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; NIE.wh.value.set(...NIV.oscuro); NIE.t = 0; NIE.ya = false; }
+const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+function niebla(dt) {
+  NIE.on.value = view.den ? 1 : 0; if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
+  if ((NIE.t -= dt) <= 0) { NIE.t = .12;
+    for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n, y = (j + .5) / n;
+      if (S.preso) { vis[i] = NIV.preso(x, y); continue; }
+      const D = Math.hypot(x - e.x, y - e.y), v = 1 - suave(7.4, 10, D); if (v <= vis[i]) continue;
+      // Rayo hasta ese punto: un muro se ve por su cara, no lo que hay detrás
+      let hondo = 0, ok = 1; for (let r = .3; r < D; r += .3) { const q = ix(e.x + (x - e.x) * r / D, e.y + (y - e.y) * r / D); if (TALL[q]) { if ((hondo += .3) > 1.1) { ok = 0; break; } } else if (hondo) { ok = 0; break; } } if (ok) vis[i] = v; }
+    for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { let s = 0, m = 0; for (let b = Math.max(0, j - 1); b <= Math.min(h - 1, j + 1); b++) for (let a = Math.max(0, k - 1); a <= Math.min(w - 1, k + 1); a++) { s += vis[b * w + a]; m++; } fin[i] = s / m; } }
+  const q = NIE.ya ? 1 - Math.exp(-Math.max(dt, .001) * 3.4) : 1; NIE.ya = true; let c = 0; for (let i = 0; i < cur.length; i++) { const u = fin[i] - cur[i]; if (Math.abs(u) > .002) { cur[i] += u * q; d[i * 4] = cur[i] * 255; c = 1; } } if (c) NIE.tex.value.needsUpdate = true;
+}
+const claro = (x, y) => !view.den || !NIE.cur || x < 0 || y < 0 || x * NIE.n >= NIE.w || y * NIE.n >= NIE.h ? 1 : NIE.cur[(y * NIE.n | 0) * NIE.w + (x * NIE.n | 0)];
+// Añade la oscuridad a un material, sea cual sea
+function velo(m) {
+  if (m.isShaderMaterial || m.userData.velo) return; m.userData.velo = 1; const antes = m.onBeforeCompile, clave = m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? antes.toString() : m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.uniforms.uNie = NIE.tex; s.uniforms.uNieOn = NIE.on; s.uniforms.uNieWH = NIE.wh;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vNi;').replace('#include <fog_vertex>', `#include <fog_vertex>\nvNi=${m.isSpriteMaterial ? 'modelMatrix[3].xz' : '(modelMatrix*vec4(transformed,1.)).xz'};`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vNi; uniform sampler2D uNie; uniform float uNieOn; uniform vec2 uNieWH;').replace('#include <fog_fragment>', '#include <fog_fragment>\nif(uNieOn>.5) '+(m.blending===THREE.AdditiveBlending?'gl_FragColor.rgb*=':'gl_FragColor.rgb=mix(vec3(.031,.024,.051),gl_FragColor.rgb,')+'smoothstep(.04,.96,texture2D(uNie,vNi/uNieWH).r)'+(m.blending===THREE.AdditiveBlending?';':');')); };
+  m.customProgramCacheKey = () => 'velo' + (m.isSpriteMaterial ? 's' : '') + m.blending + clave; m.needsUpdate = true;
+}
+const velar = g => g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) velo(m); });
 const NR = 44;
 function drawCone(g) {
   const m = cones[g.id]; m.visible = awake(g); if (!m.visible) return;
@@ -95,12 +121,12 @@ function vuela(dt) {
 }
 // Corte macizo: lo que tapa al personaje se rebaja a la altura de una puerta y se cierra con su sección. La roca de la mazmorra siempre está seccionada
 const enDen = (x, z) => !!NIV.dentro && NIV.dentro(x, z), TAPA_Y = 8.3;
-function tapa(q, y) { const o = q.userData, k = y.toFixed(1); if (!(k in o.tapas)) { const t = o.tapas[k] = seccion(q, y, o.roca); if (t) q.add(t); } return o.tapas[k]; }
+function tapa(q, y) { const o = q.userData, k = y.toFixed(1); if (!(k in o.tapas)) { const t = o.tapas[k] = seccion(q, y, o.roca); if (t) { velar(t); q.add(t); } } return o.tapas[k]; }
 function rebaja(q, y) { const o = q.userData; if (o.y === y) return; o.y = y; for (const k in o.tapas) if (o.tapas[k]) o.tapas[k].visible = false; if (y) { const t = tapa(q, y); if (t) t.visible = true; } o.uC.value = y || 999; for (const s of o.luces) s.visible = s.position.y < (y || 999); }
 function oculta(p, d, o, y0) { const { x0, z0, w, h, A } = o.alt, t1 = (o.caja.max.y - p[1]) / d.y; for (let t = Math.max(.3, (y0 - p[1]) / d.y); t < t1; t += .5) { const x = Math.floor(p[0] + d.x * t - x0), z = Math.floor(p[2] + d.z * t - z0); if (x >= 0 && z >= 0 && x < w && z < h && A[z * w + x] > p[1] + d.y * t + .2) return true; } return false; }
 function cortes(dt) {
   const e = S.elves[0], v = view.vuelo, D = v?.lejos ? false : enDen(e.x, e.y), bajo = D ? (e.z < .6 ? 2.3 : 3.9) : e.z < 1.9 ? 3.2 : 4.3, P = [], d = new V3(), quiero = !v || v.cerca > .35;
-  if (view.den !== D) { view.den = D; view.bov.visible = !D; for (const q of world.children) q.visible = D ? !q.userData.fuera : !q.userData.dentro; view.tc = 0; }
+  if (view.den !== D) { view.den = D; view.bov.visible = !D; world.traverse(m => { if (m.material?.isShaderMaterial && m.material.uniforms.t === WATER.uniforms.t) m.visible = !D; }); for (const q of world.children) q.visible = D ? !q.userData.fuera : !q.userData.dentro; view.tc = 0; }
   if ((view.tc = (view.tc || 0) - dt) > 0) return; view.tc = .12;
   if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && !v ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && M1.den(X, Z) === D)) P.push([X, e.z + .3, Z, r]); }
   for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && e.z < .6 && o.baja || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : 1; if (n > 1) break; } }
@@ -125,7 +151,7 @@ function stepView(dt) {
 const screen_ = (x, y, z) => { const v = new V3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH }; };
 const ray_ = new THREE.Raycaster();
 function ground(px, py) { ray_.setFromCamera(new THREE.Vector2(px / VW * 2 - 1, 1 - py / VH * 2), camera); const o = ray_.ray.origin, d = ray_.ray.direction; for (const h of NIV.ciudad ? ALTURAS : [PH, 0]) { const t = (h - o.y) / d.y, x = o.x + d.x * t, y = o.z + d.z * t; if (x > 0 && y > 0 && x < W && y < H && FL[ix(x, y)] === h && (!NIV.ciudad || (view.den ? M1.den(x, y) : !enDen(x, y) || x >= 24))) return { x, y }; } return null; }
-function pick(px, py, f) { let b = null, m = Math.max(26, VH / view.dist * 1.15); for (const a of [...S.elves, ...S.guards, ...S.cosas]) { if (a.st === 'off' || a.aux || a.hecho || (NIV.ciudad && enDen(a.x, a.y) !== view.den)) continue; if (f ? !f(a) : false) continue; if (a.n) { if (f) continue; const p = screen_(a.x, a.z + FL[ix(a.x, a.y)] - .6, a.y), d = Math.hypot(p.x - px, p.y - py); if (d < m * 1.25 && d < (b ? m : 1e9)) { m = d; b = a; } continue; } const dead = a.st === 'dead', p = screen_(a.x, a.z + (dead ? .15 : .85), a.y), d = Math.hypot(p.x - px, (p.y - py) * .75) + (dead ? 8 : 0); if (d < m) { m = d; b = a; } } return b; }
+function pick(px, py, f) { let b = null, m = Math.max(26, VH / view.dist * 1.15); for (const a of [...S.elves, ...S.guards, ...S.cosas]) { if (a.st === 'off' || a.aux || a.hecho || (NIV.ciudad && (enDen(a.x, a.y) !== view.den || claro(a.x, a.y) < .2))) continue; if (f ? !f(a) : false) continue; if (a.n) { if (f) continue; const p = screen_(a.x, a.z + FL[ix(a.x, a.y)] - .6, a.y), d = Math.hypot(p.x - px, p.y - py); if (d < m * 1.25 && d < (b ? m : 1e9)) { m = d; b = a; } continue; } const dead = a.st === 'dead', p = screen_(a.x, a.z + (dead ? .15 : .85), a.y), d = Math.hypot(p.x - px, (p.y - py) * .75) + (dead ? 8 : 0); if (d < m) { m = d; b = a; } } return b; }
 
 const FXG = { slash: new THREE.RingGeometry(.55, .95, 14, 1, 0, 2.4), ring: new THREE.RingGeometry(.96, 1, 48), cadena: new THREE.CylinderGeometry(.045, .045, 1, 5).rotateX(Math.PI / 2), beam: new THREE.CylinderGeometry(.45, .45, 3, 6, 1, true), hit: new THREE.OctahedronGeometry(.2, 0), bolt: new THREE.BoxGeometry(.06, .06, .7), trail: new THREE.PlaneGeometry(.5, .5) };
 function spawn(f) { const col = f.k === 'beam' ? '#cdb9ff' : f.k === 'trail' ? '#b49af0' : f.k === 'slash' ? '#eef0ff' : f.k === 'cadena' ? '#8fe8dc' : ['#eceaff', '#e0305a', '#d4c4ff'][f.c || 0], m = new THREE.Mesh(FXG[f.k], basic(col, .9)); m.userData = { ...f, t: 0 }; m.renderOrder = 8; m.position.set(f.x, (f.z || 0) + (f.k === 'beam' ? 1.5 : f.k === 'ring' ? .06 : f.k === 'slash' ? 1 : f.k === 'trail' ? .8 : 0), f.y); if (f.k === 'ring' || f.k === 'slash') m.rotation.x = -Math.PI / 2; if (f.k === 'slash') m.rotation.z = -f.a - 1.2; if (f.k === 'trail') m.rotation.y = -f.a; if (f.k === 'bolt') m.lookAt(f.X, f.Z, f.Y); if (f.k === 'cadena') { m.lookAt(f.X, f.Z, f.Y); m.scale.z = Math.hypot(f.X - f.x, f.Y - f.y, f.Z - f.z); m.position.set((f.x + f.X) / 2, (f.z + f.Z) / 2, (f.y + f.Y) / 2); } scene.add(m); fxLive.push(m); }
@@ -140,15 +166,16 @@ function planDots(sel) {
 }
 const inB = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
 function render(t, dt, sel, aim) {
+  if (NIV.ciudad) niebla(dt);
   for (const k in chars) for (const h of chars[k].userData.gh) h.visible = !view.vuelo && !(chars[k].userData.w?.fall > .2);
-  const solo = !!view.vuelo?.quieto, cerca = NIV.ciudad ? (view.vuelo ? 60 : view.dist * Math.tan(fv()) * 1.5 + 8) : 1e9; for (const a of [...S.elves, ...S.guards]) { const c = chars[a.id]; if (!c) continue; c.visible = a.st !== 'off' && (!solo || a === S.elves[0]) && Math.hypot(a.x - view.tx, a.y - view.tz) < cerca * (VW > VH ? 1.5 : 1.15) && (!NIV.ciudad || enDen(a.x, a.y) === view.den); if (c.visible) pose(c, a, t, dt); }
+  const solo = !!view.vuelo?.quieto, cerca = NIV.ciudad ? (view.vuelo ? 60 : view.dist * Math.tan(fv()) * 1.5 + 8) : 1e9; for (const a of [...S.elves, ...S.guards]) { const c = chars[a.id]; if (!c) continue; c.visible = a.st !== 'off' && (!solo || a === S.elves[0]) && Math.hypot(a.x - view.tx, a.y - view.tz) < cerca * (VW > VH ? 1.5 : 1.15) && (!NIV.ciudad || enDen(a.x, a.y) === view.den && claro(a.x, a.y) > .05); if (c.visible) { if (NIV.ciudad && !c.userData.velo) { c.userData.velo = 1; velar(c); } pose(c, a, t, dt); } }
   if (gente.length) vecindario(t, dt, cerca, solo);
   for (const e of S.elves) { if (e.aux) continue; marks[e.id].position.set(e.x, e.z + .05, e.y); marks[e.id].visible = e.hp > 0 && !solo; }
   const s = who(sel); ringSel.position.set(s.x, s.z + .055, s.y); ringSel.rotation.z = t * .6; ringSel.visible = !solo;
   ringRange.visible = !!aim; if (aim) { ringRange.position.set(s.x, s.z + .07, s.y); ringRange.scale.setScalar(SKILLS[aim.k].r); ringRange.material.color.set(COLS[sel]); }
-  if (NIV.ciudad) vistaPinta(solo ? [] : S.guards); for (const g of S.guards) { if (!NIV.ciudad) drawCone(g); const q = gem[g.id], v = awake(g) && (g.det > .02 || g.st !== 'patrol'), pickable = aim && g.st !== 'off' && (aim.k === 'swap' || g.st !== 'dead'); q.visible = !!(v || pickable) && (!NIV.ciudad || enDen(g.x, g.y) === view.den); q.position.set(g.x, g.z + (g.st === 'dead' ? .8 : 2.5) + Math.sin(t * 4) * .05, g.y); q.rotation.y = t * 2; const f = .7 + g.det * .7; q.scale.set(f, f * 1.6, f); q.material.color.set(pickable && !v ? '#f2efff' : g.st === 'alert' ? '#ff2350' : g.det > .5 || g.st === 'search' ? '#e8658a' : '#d9ccff'); }
+  if (NIV.ciudad) vistaPinta(solo ? [] : S.guards); for (const g of S.guards) { if (!NIV.ciudad) drawCone(g); const q = gem[g.id], v = awake(g) && (g.det > .02 || g.st !== 'patrol'), pickable = aim && g.st !== 'off' && (aim.k === 'swap' || g.st !== 'dead'); q.visible = !!(v || pickable) && (!NIV.ciudad || enDen(g.x, g.y) === view.den && claro(g.x, g.y) > .2); q.position.set(g.x, g.z + (g.st === 'dead' ? .8 : 2.5) + Math.sin(t * 4) * .05, g.y); q.rotation.y = t * 2; const f = .7 + g.det * .7; q.scale.set(f, f * 1.6, f); q.material.color.set(pickable && !v ? '#f2efff' : g.st === 'alert' ? '#ff2350' : g.det > .5 || g.st === 'search' ? '#e8658a' : '#d9ccff'); }
   if (world.userData.presas) world.userData.presas.visible = solo;
   world.userData.fires?.forEach((l, i) => l.intensity = 9 + Math.sin(t * 7 + i * 2) * .9 + Math.sin(t * 13 + i) * .5); view.exit.material.opacity = .2 + Math.sin(t * 2) * .07;
-  view.exit.visible = !NIV.pasos || S.paso === NIV.pasos.length - 1; view.mark.visible = !view.vuelo; const de = destino(); view.mark.position.set(de.x, (NIV.ciudad ? de.z : 1.15) + Math.sin(t * 2.2) * .12, NIV.ciudad ? de.y : 1.55); view.mark.scale.set(1, 1.7, 1); if (NIV.ciudad) view.mark.scale.multiplyScalar(1.5); view.mark.rotation.y = t * 1.4;
+  view.exit.visible = !NIV.pasos || S.paso === NIV.pasos.length - 1; const de = destino(); view.mark.visible = !view.vuelo && (!NIV.ciudad || claro(de.x, de.y) > .2); view.mark.position.set(de.x, (NIV.ciudad ? de.z : 1.15) + Math.sin(t * 2.2) * .12, NIV.ciudad ? de.y : 1.55); view.mark.scale.set(1, 1.7, 1); if (NIV.ciudad) view.mark.scale.multiplyScalar(1.5); view.mark.rotation.y = t * 1.4;
   planDots(sel); stepFx(dt); R.render(scene, camera);
 }

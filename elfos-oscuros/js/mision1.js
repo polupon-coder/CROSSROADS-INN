@@ -25,7 +25,9 @@ const M1 = {
 };
 // Vecinos: gente de la calle que ni ayuda ni avisa. Solo se ven; se giran a mirarte y se encogen si hay jaleo
 NIVELES.m1 = {
-  titulo: 'La noche de las campanas', ciudad: true, preso: true, calabozo: [7.6, 11.4, 7.5], dentro: (x, y) => x < 24 && y < 30,
+  titulo: 'La noche de las campanas', ciudad: true, oscuro: [28, 33],
+  // Lo que se ve mientras está preso: su celda entera y el pasillo de enfrente, que se apaga hacia los lados
+  preso: (x, y) => { const s = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, d = Math.abs(x - 9.5); return y < 8.4 ? 1 - s(2.9, 3.6, d) : (1 - s(2.6, 5.4, d)) * (1 - s(12, 13.6, y)); }, calabozo: [7.6, 11.4, 7.5], dentro: (x, y) => x < 24 && y < 30,
   meta: ['Atrapa al carcelero con tu cadena', 'Abre tu celda', 'Sal de las mazmorras', 'Llega al Puente del Arpa'],
   consejo: ['Pulsa Encadenar y toca al carcelero cuando pase ante tus barrotes.', 'Tienes las llaves. Toca la puerta de tu celda.', 'Tira de la palanca para alzar el rastrillo, o busca el desagüe del suroeste.', 'Cruza la plaza y el canal. El puente está al sureste.'],
   conLlave: 'Tienes las llaves de la celda',

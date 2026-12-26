@@ -9,11 +9,6 @@ const TIPS = [
 let hist = [], histT = 0, sayT = 0;
 hooks.say = (m, bad) => { const s = $('#say'); s.textContent = m; s.className = 'frame on' + (bad ? ' bad' : ''); sayT = 2.6; };
 
-// ---------- Sonido ----------
-let AC; const SND = { sus: [[330, .12, 'triangle'], [440, .16, 'triangle', .1]], alert: [[620, .12, 'sawtooth'], [620, .12, 'sawtooth', .14], [820, .25, 'sawtooth', .28]], cry: [[240, .3, 'sawtooth']], hurt: [[130, .22, 'square']], kill: [[190, .1, 'square'], [80, .28, 'sine', .04]], throw: [[1300, .07, 'triangle'], [500, .1, 'triangle', .05]], dash: [[300, .25, 'sawtooth', 0, 1100]], swap: [[420, .4, 'sine', 0, 1250], [1250, .4, 'sine', 0, 420]], step: [[95, .05, 'sine']], win: [[392, .3, 'triangle'], [523, .3, 'triangle', .15], [784, .6, 'triangle', .3]], bell: [[196, 1.6, 'triangle'], [392, 1.1, 'sine', .02], [196, 1.6, 'triangle', .9], [392, 1.1, 'sine', .92], [196, 1.8, 'triangle', 1.8]], key: [[880, .1, 'triangle'], [1320, .22, 'triangle', .09]], free: [[150, .5, 'sawtooth', 0, 90], [523, .3, 'triangle', .35], [784, .5, 'triangle', .5]], lose: [[220, .4, 'sawtooth', 0, 110], [110, .8, 'sine', .3]], plan: [[500, .2, 'sine', 0, 250]], go: [[250, .2, 'sine', 0, 620]] };
-hooks.sound = k => { if (!AC || UI.mute) return; for (const [f, d, type, at = 0, to_] of SND[k] || []) { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at; o.type = type; o.frequency.setValueAtTime(f, t); if (to_) o.frequency.exponentialRampToValueAtTime(to_, t + d); g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(.0005, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d); } };
-addEventListener('pointerdown', () => { try { AC = AC || new (window.AudioContext || webkitAudioContext)(); AC.resume(); } catch { } }, true);
-
 // ---------- Interfaz ----------
 function buildUI() { const e = ELVES[0]; const nm = view.name || e.name; $('#face').setAttribute('aria-label', `Centrar en ${nm}`); $('#face').style.backgroundImage = `url(ui/retrato-${FIG[view.skin || 'es']}.webp)`; document.querySelectorAll('.lock').forEach((b, i) => { b.title = `${e.locked[i]}: se desbloquea más adelante`; b.setAttribute('aria-label', b.title); }); }
 function syncUI() {
@@ -23,7 +18,7 @@ function syncUI() {
   while (UI.tip < TIPS.length - 1 && TIPS[UI.tip][1]()) UI.tip++;
   const C = NIV.ciudad, meta = NIV.meta[C ? S.paso : 0]; if ($('#meta').textContent !== meta) $('#meta').textContent = meta;
   $('#tip').textContent = UI.aim ? (UI.aim.a ? k.tip2 : k.tip) : UI.plan ? 'Tiempo parado. Da una orden y toca el botón de seguir.' : C ? NIV.consejo[S.paso] : TIPS[UI.tip][0];
-  $('#llave').hidden = !S.llave || S.rejas.A; if (C && UI.paso !== S.paso) { if (UI.paso !== undefined && S.paso > UI.paso && NIV.pasos[UI.paso].vuelo && S.mode === 'play') vuelo(NIV.pasos[UI.paso].vuelo); UI.paso = S.paso; }
+  $('#llave').hidden = !S.llave || S.rejas.A; if (C && UI.paso !== S.paso) { if (UI.paso !== undefined && S.paso > UI.paso && NIV.pasos[UI.paso].vuelo && S.mode === 'play') { hooks.sound('vuelo'); vuelo(NIV.pasos[UI.paso].vuelo); } else if (UI.paso !== undefined && S.paso > UI.paso && S.paso > 1) hooks.sound('paso'); UI.paso = S.paso; }
   const over = S.mode !== 'play', E = $('#end'); if (over && !E.classList.contains('on')) { const win = S.mode === 'win', m = Math.floor(S.t / 60), s2 = String(Math.floor(S.t % 60)).padStart(2, '0'), st = S.stats; E.querySelector('h1').textContent = win ? (C ? 'Misión 1 superada' : 'Escenario superado') : `Ha caído ${S.why === 'Hechicera' ? 'la' : 'el'} ${S.why}`; E.querySelector('p').textContent = win ? `${C ? NIV.gana + ' para la próxima misión. ' : ''}Tiempo ${m}:${s2}. Guardias abatidos: ${st.kills} de ${S.guards.filter(g => g.st !== 'off').length}. Veces descubiertos: ${st.alerts}. Rebobinados: ${st.rew}.` : 'Rebobina unos segundos y prueba otra cosa, o empieza de nuevo.'; $('#e1').textContent = win ? 'Jugar otra vez' : 'Rebobinar'; $('#e2').textContent = win ? 'Seguir mirando' : 'Empezar de nuevo'; }
   E.classList.toggle('on', over && !UI.look);
 }
@@ -34,11 +29,11 @@ async function abre(id) {
   // Portada: solo el héroe en su celda, centrado, y un botón
   const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
   b.onclick = () => abre(id); try { if (!await montaNivel()) return; await logo; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
-  encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; B.classList.add('sale'); setTimeout(() => { finVuelo(); B.className = ''; }, 420); }; B.onclick = e => { if (e.target === B && !b.disabled && !b.className) b.click(); };
+  encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; SO.buf['acorde-runa'] ? hooks.sound('ya') : SO.ya = 1; B.classList.add('sale'); setTimeout(() => { finVuelo(); B.className = ''; }, 420); }; B.onclick = e => { if (e.target === B && !b.disabled && !b.className) b.click(); };
 }
 // Flecha en el borde cuando el objetivo no se ve
 function guia() {
-  const f = $('#guia'); if (!NIV.ciudad || view.vuelo || S.mode !== 'play' || $('#brief').classList.contains('on')) { f.hidden = true; return; }
+  const f = $('#guia'); if (!NIV.ciudad || S.preso || view.vuelo || S.mode !== 'play' || $('#brief').classList.contains('on')) { f.hidden = true; return; }
   const d = destino(), p = screen_(d.x, d.z, d.y), w = VW, h = VH, x0 = 96, y0 = 60, x1 = w - 96, y1 = h - 40; if (p.x > x0 - 20 && p.x < x1 + 20 && p.y > y0 - 40 && p.y < y1 + 60) { f.hidden = true; return; }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = p.x - cx, dy = p.y - cy, k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(dx)), (y1 - y0) / 2 / Math.max(1, Math.abs(dy))); f.hidden = false; f.style.transform = `translate(${cx + dx * k - 24}px,${cy + dy * k - 24}px)`; f.firstElementChild.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
 }
@@ -73,7 +68,7 @@ orb.onclick = () => { if (!od?.was) quarter(); od = null; };
 orb.addEventListener('contextmenu', e => e.preventDefault());
 $('#face').onclick = () => { view.sigue = true; view.mira = null; if (!NIV.ciudad) { view.user = false; frame_(); } };
 $('#skill').onclick = toggleAim; $('#plan').onclick = togglePlan; $('#rew').onclick = rewind; $('#set').onclick = () => $('#menu').classList.add('on'); $('#hx').onclick = () => $('#menu').classList.remove('on'); $('#hr').onclick = restart; $('#hs').onclick = () => abre(NIV.ciudad ? 'sala' : 'm1'); $('#guia').onclick = () => { const d = destino(); view.sigue = false; view.mira = { x: d.x, y: d.y }; };
-$('#snd').onclick = () => { UI.mute = !UI.mute; $('#snd').setAttribute('aria-checked', !UI.mute); };
+$('#snd').onclick = () => mudo(!UI.mute); try { if (localStorage.getItem('darkedge-mudo')) mudo(true); } catch { } sonidoPrepara();
 $('#e1').onclick = () => S.mode === 'win' ? restart() : rewind(); $('#e2').onclick = () => S.mode === 'win' ? UI.look = true : restart();
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if ($('#brief').classList.contains('on')) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); $('#b1').click(); } return; } if (view.vuelo && !GAL.on) { e.preventDefault(); return finVuelo(); } const k = e.key.toLowerCase(); if (GAL.on) { if (k === 'escape') galClose(); else if (k === 'arrowleft') orbit(-.12); else if (k === 'arrowright') orbit(.12); else if (k === 'arrowup') orbit(0, .07); else if (k === 'arrowdown') orbit(0, -.07); return; } if (k === ' ') { e.preventDefault(); togglePlan(); } else if (k === 'q') toggleAim(); else if (k === 'c') $('#face').click(); else if (k === 'arrowleft') orbit(-.12); else if (k === 'arrowright') orbit(.12); else if (k === 'arrowup') orbit(0, .07); else if (k === 'arrowdown') orbit(0, -.07); else if (k === 'r') rewind(); else if (k === 'm') $('#snd').click(); else if (k === 'h') $('#menu').classList.toggle('on'); else if (k === 'escape') { UI.aim = null; $('#menu').classList.remove('on'); } });
 addEventListener('keyup', e => { if (e.key === ' ' && e.target.tagName === 'BUTTON') e.preventDefault(); });
@@ -92,7 +87,7 @@ function boot(saved) {
     if (live) { acc += dt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; if ((histT -= 1 / 60) <= 0) { histT = 1; if (S.mode === 'play') hist.push(JSON.stringify(S)); if (hist.length > 60) hist.shift(); } } }
     if (sayT > 0 && (sayT -= dt) <= 0) $('#say').className = 'frame';
     if (GAL.on) { galFrame(time, dt); requestAnimationFrame(frame); return; }
-    if (!view.listo) { requestAnimationFrame(frame); return; } ritmo(dt); guia(); stepView(dt); render(time, UI.plan ? dt * .001 : dt, UI.sel, UI.aim); syncUI(); requestAnimationFrame(frame);
+    if (!view.listo) { requestAnimationFrame(frame); return; } ritmo(dt); guia(); stepView(dt); sonidoFondo(dt, live); render(time, UI.plan ? dt * .001 : dt, UI.sel, UI.aim); syncUI(); requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame); window.claude?.hot?.snapshot?.(() => ({ S, UI }));
 }
