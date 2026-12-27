@@ -60,12 +60,12 @@ function vecindario(t, dt, cerca, solo) {
 }
 // ---------- Lo descubierto ----------
 // En la mazmorra todo empieza a oscuras. Preso: solo su celda y el trozo de pasillo de delante. Libre: lo que alcanza a ver, y queda descubierto
-const NIE = { n: 3, on: { value: 0 }, tex: { value: null }, wh: { value: new THREE.Vector2(1, 1) }, x0: { value: 0 } };
+const NIE = { n: 3, on: { value: 0 }, tex: { value: null }, wh: { value: new THREE.Vector2(1, 1) }, x0: { value: 0 }, gan: { value: 1 } };
 function nieblaInit() { const B = M1.B0 || M1.base(); NIE.muro = Uint8Array.from(TALL, (t, i) => { const x = i % W + WX, y = i / W | 0; return t && M1.den(x, y) && B[y][x - WX] === '#' && !M1.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1)) ? 1 : 0; }); // la roca tapa; los muebles y las columnas, no
   const [w, h] = NIV.oscuro.map(v => v * NIE.n); NIE.w = w; NIE.h = h; NIE.vis = new Float32Array(w * h); NIE.fin = new Float32Array(w * h); NIE.cur = new Float32Array(w * h); NIE.d = new Uint8Array(w * h * 4); const t = NIE.tex.value = new THREE.DataTexture(NIE.d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; NIE.wh.value.set(...NIV.oscuro); NIE.x0.value = WX; NIE.t = 0; NIE.ya = false; }
 const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 function niebla(dt) {
-  NIE.on.value = view.den ? 1 : 0; if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
+  NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((view.tumba ? 1.38 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
   if ((NIE.t -= dt) <= 0) { NIE.t = .12;
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n + WX, y = (j + .5) / n;
       if (S.preso) { vis[i] = NIV.preso(x, y) * (view.tumba ? 1 - suave(7.7, 8.5, y) : 1); continue; }
@@ -79,9 +79,9 @@ const claro = (x, y) => !view.den || !NIE.cur || x < WX || y < 0 || (x - WX) * N
 // Añade la oscuridad a un material, sea cual sea
 function velo(m) {
   if (m.isShaderMaterial || m.userData.velo) return; m.userData.velo = 1; const antes = m.onBeforeCompile, clave = m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? antes.toString() : m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.uniforms.uNie = NIE.tex; s.uniforms.uNieOn = NIE.on; s.uniforms.uNieWH = NIE.wh; s.uniforms.uNieX = NIE.x0;
+  m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.uniforms.uNie = NIE.tex; s.uniforms.uNieOn = NIE.on; s.uniforms.uNieWH = NIE.wh; s.uniforms.uNieX = NIE.x0; s.uniforms.uGan = NIE.gan;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vNi;').replace('#include <fog_vertex>', `#include <fog_vertex>\nvNi=${m.isSpriteMaterial ? 'modelMatrix[3].xz' : m.userData.copias ? '(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz' : '(modelMatrix*vec4(transformed,1.)).xz'};`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vNi; uniform sampler2D uNie; uniform float uNieOn; uniform vec2 uNieWH; uniform float uNieX;').replace('#include <fog_fragment>', '#include <fog_fragment>\nif(uNieOn>.5) '+(m.blending===THREE.AdditiveBlending||m.userData.luz?'gl_FragColor.rgb*=':'gl_FragColor.rgb=mix(vec3(.031,.024,.051),gl_FragColor.rgb,')+'smoothstep(.04,.96,texture2D(uNie,vec2(vNi.x-uNieX,vNi.y)/uNieWH).r*smoothstep(uNieX-.9,uNieX+.3,vNi.x))'+(m.blending===THREE.AdditiveBlending||m.userData.luz?';':');')); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vNi; uniform sampler2D uNie; uniform float uNieOn; uniform vec2 uNieWH; uniform float uNieX; uniform float uGan;').replace('#include <fog_fragment>', '#include <fog_fragment>\ngl_FragColor.rgb*=uGan;\nif(uNieOn>.5) '+(m.blending===THREE.AdditiveBlending||m.userData.luz?'gl_FragColor.rgb*=':'gl_FragColor.rgb=mix(vec3(.031,.024,.051),gl_FragColor.rgb,')+'smoothstep(.04,.96,texture2D(uNie,vec2(vNi.x-uNieX,vNi.y)/uNieWH).r*smoothstep(uNieX-.9,uNieX+.3,vNi.x))'+(m.blending===THREE.AdditiveBlending||m.userData.luz?';':');')); };
   m.customProgramCacheKey = () => 'velo' + (m.isSpriteMaterial ? 's' : m.userData.copias ? 'c' : '') + m.blending + clave; m.needsUpdate = true;
 }
 // El Guerrero empieza en harapos y con un hueso; su figura cambia al recuperar la armadura
@@ -134,15 +134,16 @@ function vuela(dt) {
 // Corte macizo: lo que tapa al personaje se rebaja a la altura de una puerta y se cierra con su sección. La roca de la mazmorra siempre está seccionada
 const enDen = (x, z) => !!NIV.dentro && NIV.dentro(x, z), TAPA_Y = 8.3;
 function tapa(q, y) { const o = q.userData, k = y.toFixed(1); if (!(k in o.tapas)) { const t = o.tapas[k] = seccion(q, y, o.roca); if (t) { velar(t); q.add(t); } } return o.tapas[k]; }
-function rebaja(q, y) { const o = q.userData; if (o.y === y) return; o.y = y; for (const k in o.tapas) if (o.tapas[k]) o.tapas[k].visible = false; if (y) { const t = tapa(q, y); if (t) t.visible = true; } o.uC.value = y || 999; for (const s of o.luces) s.visible = s.position.y < (y || 999); }
+function rebaja(q, y) { const o = q.userData; if (o.y === y) return; const s_ = o.uC.sale.value; if (o.y && (!y || y > o.y)) s_.set(o.y, 0); else s_.set(999, 1); o.y = y;  /* al volver a crecer, sale de la oscuridad poco a poco */ for (const k in o.tapas) if (o.tapas[k]) o.tapas[k].visible = false; if (y) { const t = tapa(q, y); if (t) t.visible = true; } o.uC.value = y || 999; for (const s of o.luces) s.visible = s.position.y < (y || 999); }
 function oculta(p, d, o, y0) { const { x0, z0, w, h, A } = o.alt, t1 = (o.caja.max.y - p[1]) / d.y; for (let t = Math.max(.3, (y0 - p[1]) / d.y); t < t1; t += .5) { const x = Math.floor(p[0] + d.x * t - x0), z = Math.floor(p[2] + d.z * t - z0); if (x >= 0 && z >= 0 && x < w && z < h && A[z * w + x] > p[1] + d.y * t + .2) return true; } return false; }
 function cortes(dt) {
   const e = S.elves[0], v = view.vuelo, D = v?.lejos ? false : enDen(e.x, e.y), bajo = D ? (e.z < -.6 ? -.1 : 2.3) : e.z < 1.9 ? 3.2 : 4.3, P = [], d = new V3(), quiero = !v || v.quieto || v.alza || v.cerca > .35;
   if (view.den !== D) { view.den = D; view.bov.visible = !D; world.traverse(m => { if (m.material?.isShaderMaterial && m.material.uniforms.t === WATER.uniforms.t) m.visible = !D; }); for (const q of world.children) q.visible = D ? !q.userData.fuera : !q.userData.dentro; view.tc = 0; }
+  for (const q of world.children) { const s = q.userData.uC?.sale.value; if (s && s.y < 1) s.y = Math.min(1, s.y + dt / 1.1); }
   if ((view.tc = (view.tc || 0) - dt) > 0) return; view.tc = .12;
-  // Lo que queda por delante se recorta aunque aún esté a oscuras; lo del fondo, solo si tapa algo que se ve
+  // Bajo tierra solo se recorta lo que queda por delante; lo del fondo se ve entero
   let cx = camera.position.x - view.tx, cz = camera.position.z - view.tz; const cl = Math.hypot(cx, cz) || 1; cx /= cl; cz /= cl;
-  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && M1.den(X, Z) === D && (r < 2 || !D || claro(X, Z) > .12 || (X - e.x) * cx + (Z - e.y) * cz > -1.5))) P.push([X, e.z + .3, Z, r]); }
+  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && M1.den(X, Z) === D && (r < 2 || !D || (X - x) * cx + (Z - z) * cz > -1.5))) P.push([X, e.z + .3, Z, r]); }
   for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : 1; if (n > 1) break; } }
     if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); }
 }
