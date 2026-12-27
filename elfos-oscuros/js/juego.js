@@ -22,10 +22,11 @@ function syncUI() {
   $('#tip').textContent = UI.aim ? (UI.aim.a ? k.tip2 : SKILLS[UI.aim.k].tip) : UI.plan ? 'Tiempo parado. Da una orden y toca el botón de seguir.' : C ? NIV.consejo[S.paso] : TIPS[UI.tip][0];
   const u = accion(), U = $('#usa'); U.hidden = !u; if (u) { U.className = 'mini slot ' + u.id + (e.order?.t === u.id ? ' on' : ''); const tx = u.id === 'celda' ? 'Abrir la celda con la llave (E)' : u.id === 'hueso' ? 'Recoger el hueso (E)' : `Usar: ${u.n} (E)`; if (U.title !== tx) { U.title = tx; U.setAttribute('aria-label', tx); } } if (C && UI.paso !== S.paso) { if (UI.paso !== undefined && S.paso > UI.paso && NIV.pasos[UI.paso].vuelo && S.mode === 'play') { hooks.sound('vuelo'); vuelo(NIV.pasos[UI.paso].vuelo); } else if (UI.paso !== undefined && S.paso > UI.paso && S.paso > 1) hooks.sound('paso'); UI.paso = S.paso; }
   const over = S.mode !== 'play', E = $('#end'); if (over && !E.classList.contains('on')) { const win = S.mode === 'win', m = Math.floor(S.t / 60), s2 = String(Math.floor(S.t % 60)).padStart(2, '0'), st = S.stats; E.querySelector('h1').textContent = win ? (C ? 'Misión 1 superada' : 'Escenario superado') : `Ha caído ${S.why === 'Hechicera' ? 'la' : 'el'} ${S.why}`; E.querySelector('p').textContent = win ? `${C ? NIV.gana + ' para la próxima misión. ' : ''}Tiempo ${m}:${s2}. Guardias abatidos: ${st.kills} de ${S.guards.filter(g => g.st !== 'off').length}. Veces descubiertos: ${st.alerts}. Reintentos: ${st.rew}.` : 'Reintenta desde unos segundos antes, o empieza de nuevo.'; $('#e1').textContent = win ? 'Jugar otra vez' : 'Reintentar'; $('#e2').textContent = win ? 'Seguir mirando' : 'Empezar de nuevo'; }
-  E.classList.toggle('on', over && !UI.look);
+  E.classList.toggle('on', over && !UI.look); E.classList.toggle('muere', S.mode === 'lose');
 }
 // ---------- Niveles ----------
 async function abre(id) {
+  new Image().src = 'ui/muerte.webp';
   usaNivel(id); newGame(); hist = []; Object.assign(UI, { plan: false, aim: null, look: false, sel: 'es', tip: 0, moved: false, paso: 0 }); $('#menu').classList.remove('on'); buildUI(); document.body.classList.toggle('ciudad', !!NIV.ciudad); $('#hs').textContent = NIV.ciudad ? 'Sala de pruebas' : 'Misión 1';
   if (!NIV.ciudad) { $('#brief').classList.remove('on'); return montaNivel(); }
   // Portada con el logo y un botón; al pulsar se ve al héroe desde arriba, encogido en su celda, y despierta
