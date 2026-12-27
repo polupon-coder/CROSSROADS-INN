@@ -25,12 +25,14 @@ function syncUI() {
   E.classList.toggle('on', over && !UI.look); E.classList.toggle('muere', S.mode === 'lose');
 }
 // ---------- Niveles ----------
+// La portada en movimiento: se funde sobre la imagen fija cuando arranca y se para al entrar en el juego
+function portadaVideo(B) { const v = $('#pv'); if (!v || portadaVideo.on) return v?.play().catch(() => {}); portadaVideo.on = 1; v.muted = true; v.addEventListener('playing', () => v.classList.add('va')); new MutationObserver(() => { const ve = B.classList.contains('on') && !B.classList.contains('cenital'); if (ve && v.paused) v.play().catch(() => {}); else if (!ve && !v.paused) v.pause(); }).observe(B, { attributes: true, attributeFilter: ['class'] }); v.play().catch(() => {}); }
 async function abre(id) {
   new Image().src = 'ui/muerte.webp';
   usaNivel(id); newGame(); hist = []; Object.assign(UI, { plan: false, aim: null, look: false, sel: 'es', tip: 0, moved: false, paso: 0 }); $('#menu').classList.remove('on'); buildUI(); document.body.classList.toggle('ciudad', !!NIV.ciudad); $('#hs').textContent = NIV.ciudad ? 'Sala de pruebas' : 'Misión 1';
   if (!NIV.ciudad) { $('#brief').classList.remove('on'); return montaNivel(); }
   // Portada con el logo y un botón; al pulsar se ve al héroe desde arriba, encogido en su celda, y despierta
-  const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
+  const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; portadaVideo(B); pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
   b.onclick = () => abre(id); try { if (!await montaNivel()) return; await logo; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
   encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; SO.buf['acorde-runa'] ? hooks.sound('ya') : SO.ya = 1; B.classList.add('sale'); setTimeout(() => { if (B.classList.contains('sale')) B.className = 'on cenital'; }, 520); setTimeout(alza, 3000); };
   const alza = () => { if (B.className !== 'on cenital') return; B.classList.add('ido'); despierta(); setTimeout(() => { if (B.classList.contains('ido')) B.className = ''; }, 700); };
