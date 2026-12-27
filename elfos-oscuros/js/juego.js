@@ -22,20 +22,28 @@ function syncUI() {
   $('#tip').textContent = UI.aim ? (UI.aim.a ? k.tip2 : SKILLS[UI.aim.k].tip) : UI.plan ? 'Tiempo parado. Da una orden y toca el botón de seguir.' : C ? NIV.consejo[S.paso] : TIPS[UI.tip][0];
   const u = accion(), U = $('#usa'); U.hidden = !u; if (u) { U.className = 'mini slot ' + u.id + (e.order?.t === u.id ? ' on' : ''); const tx = u.id === 'celda' ? 'Abrir la celda con la llave (E)' : u.id === 'hueso' ? 'Recoger el hueso (E)' : `Usar: ${u.n} (E)`; if (U.title !== tx) { U.title = tx; U.setAttribute('aria-label', tx); } } if (C && UI.paso !== S.paso) { if (UI.paso !== undefined && S.paso > UI.paso && NIV.pasos[UI.paso].vuelo && S.mode === 'play') { hooks.sound('vuelo'); vuelo(NIV.pasos[UI.paso].vuelo); } else if (UI.paso !== undefined && S.paso > UI.paso && S.paso > 1) hooks.sound('paso'); UI.paso = S.paso; }
   const over = S.mode !== 'play', E = $('#end'); if (over && !E.classList.contains('on')) { const win = S.mode === 'win', m = Math.floor(S.t / 60), s2 = String(Math.floor(S.t % 60)).padStart(2, '0'), st = S.stats; E.querySelector('h1').textContent = win ? (C ? 'Misión 1 superada' : 'Escenario superado') : `Ha caído ${S.why === 'Hechicera' ? 'la' : 'el'} ${S.why}`; E.querySelector('p').textContent = win ? `${C ? NIV.gana + ' para la próxima misión. ' : ''}Tiempo ${m}:${s2}. Guardias abatidos: ${st.kills} de ${S.guards.filter(g => g.st !== 'off').length}. Veces descubiertos: ${st.alerts}. Reintentos: ${st.rew}.` : 'Reintenta desde unos segundos antes, o empieza de nuevo.'; $('#e1').textContent = win ? 'Jugar otra vez' : 'Reintentar'; $('#e2').textContent = win ? 'Seguir mirando' : 'Empezar de nuevo'; }
-  E.classList.toggle('on', over && !UI.look); E.classList.toggle('muere', S.mode === 'lose');
+  E.classList.toggle('on', over && !UI.look); muerteVideo(S.mode === 'lose' && over && !UI.look); E.classList.toggle('muere', S.mode === 'lose');
 }
 // ---------- Niveles ----------
+// Vídeo en memoria: así se repite sin cortes y funciona aunque el servidor no lo sirva por trozos
+async function traeVideo(v) { const u = v.dataset.v || v.getAttribute('src'); if (v.pedido) return v.pedido; return v.pedido = (async () => { try { const r = await fetch(u); if (!r.ok) throw 0; v.src = URL.createObjectURL(await r.blob()); } catch { v.src = u; } v.preload = 'auto'; v.load(); })(); }
+// Muerte: el héroe se apaga una vez y luego queda el vapor, en bucle. El segundo empieza justo donde acaba el primero
+function muerteVideo(on) {
+  if (muerteVideo.on === on) return; muerteVideo.on = on; const m = $('#mu'), a = $('#m1'), b = $('#m2'), va = v => () => { if (muerteVideo.on) v.classList.add('va'); };
+  if (!a.lista) { a.lista = 1; a.addEventListener('playing', va(a)); b.addEventListener('playing', va(b)); a.addEventListener('ended', () => { if (muerteVideo.on) b.play().catch(() => {}); }); }
+  clearTimeout(muerteVideo.t); for (const v of [a, b]) { v.pause(); v.classList.remove('va'); try { v.currentTime = 0; } catch { } } m.classList.remove('fija'); if (!on) return;
+  const fija = () => { if (muerteVideo.on) m.classList.add('fija'); }; muerteVideo.t = setTimeout(async () => { await Promise.all([traeVideo(a), traeVideo(b)]); if (muerteVideo.on) a.play().catch(fija); }, 900);
+}
 // La portada en movimiento: se funde sobre la imagen fija cuando arranca y se para al entrar en el juego
-function portadaVideo(B) { const v = $('#pv'); if (!v || portadaVideo.on) return v?.play().catch(() => {}); portadaVideo.on = 1; v.muted = true; v.addEventListener('playing', () => v.classList.add('va')); new MutationObserver(() => { const ve = B.classList.contains('on') && !B.classList.contains('cenital'); if (ve && v.paused) v.play().catch(() => {}); else if (!ve && !v.paused) v.pause(); }).observe(B, { attributes: true, attributeFilter: ['class'] }); v.play().catch(() => {}); }
+function portadaVideo(B) { const v = $('#pv'); if (!v || portadaVideo.on) return v?.play().catch(() => {}); portadaVideo.on = 1; v.muted = true; v.addEventListener('error', () => { if (!v.pedido) traeVideo(v).then(() => v.play()).catch(() => {}); }); v.addEventListener('playing', () => v.classList.add('va')); new MutationObserver(() => { const ve = B.classList.contains('on') && !B.classList.contains('cenital'); if (ve && v.paused) v.play().catch(() => {}); else if (!ve && !v.paused) v.pause(); }).observe(B, { attributes: true, attributeFilter: ['class'] }); v.play().catch(() => {}); }
 async function abre(id) {
-  new Image().src = 'ui/muerte.webp';
   usaNivel(id); newGame(); hist = []; Object.assign(UI, { plan: false, aim: null, look: false, sel: 'es', tip: 0, moved: false, paso: 0 }); $('#menu').classList.remove('on'); buildUI(); document.body.classList.toggle('ciudad', !!NIV.ciudad); $('#hs').textContent = NIV.ciudad ? 'Sala de pruebas' : 'Misión 1';
   if (!NIV.ciudad) { $('#brief').classList.remove('on'); return montaNivel(); }
   // Portada con el logo y un botón; al pulsar se ve al héroe desde arriba, encogido en su celda, y despierta
   const b = $('#b1'), B = $('#brief'), pon = (c, t) => { b.className = c; b.disabled = c === 'carga'; b.setAttribute('aria-label', t); }; B.className = 'on'; portadaVideo(B); pon('carga', 'Cargando'); const logo = new Promise(ok => setTimeout(ok, 1500));
   b.onclick = () => abre(id); try { if (!await montaNivel()) return; await logo; } catch (e) { console.error(e); return pon('mal', 'No ha cargado. Reintentar'); }
   encuadraPortada(NIV.portada); B.classList.add('listo'); pon('', 'Jugar'); b.onclick = () => { b.disabled = true; SO.buf['acorde-runa'] ? hooks.sound('ya') : SO.ya = 1; B.classList.add('sale'); setTimeout(() => { if (B.classList.contains('sale')) B.className = 'on cenital'; }, 520); setTimeout(alza, 3000); };
-  const alza = () => { if (B.className !== 'on cenital') return; B.classList.add('ido'); despierta(); setTimeout(() => { if (B.classList.contains('ido')) B.className = ''; }, 700); };
+  const alza = () => { if (B.className !== 'on cenital') return; B.classList.add('ido'); despierta(); setTimeout(() => { if (B.classList.contains('ido')) B.className = ''; }, 700); setTimeout(() => { traeVideo($('#m1')); traeVideo($('#m2')); }, 6000); };
   B.onclick = e => { if (e.target !== B) return; if (B.classList.contains('cenital')) alza(); else if (!b.disabled && !b.className) b.click(); };
 }
 // Flecha en el borde cuando el objetivo no se ve
