@@ -86,11 +86,11 @@ function animate(root, a, t, dt) {
   // --- Postura base: descanso, sigilo o carrera
   const P = {}; for (const j of JOINTS) P[j] = [0, 0, 0]; if (st.arm) armaBase(st, P, rest ? 'i' : run ? 'r' : 's'); const put = (o, k = 1) => { for (const j in o) if (P[j]) for (let i = 0; i < 3; i++) P[j][i] += ((o[j][i] || 0) - P[j][i]) * k; };
   const amp = run ? st.ramp : st.amp, len = -(u.legs.L.th[0] + u.legs.L.sh[0]) * 1.08, ph = (a.ph || 0) * Math.PI / (2 * len * Math.sin(amp) * (run ? 1.32 : 1.04)), A = amp * w.mov, s0 = S_(ph), c0 = Math.cos(ph), br = S_(t * 1.7) * .02, lunge = a.dash ? 1 : 0;
-  let c = run || lunge ? .16 : a.sig === 0 ? st.cr * .5 : st.cr, step = 0, tap = 0, glow = 0;
+  let c = run || lunge ? .16 : a.sig === 0 ? st.cr * .5 : a.sig ? Math.max(1.2, st.cr * 1.5) : st.cr, step = 0, tap = 0, glow = 0;
   if (rest) { const I = st.idle(t); put(I); c = I.c || 0; tap = I.tapL || 0; glow = I.glow || 0; }
   else {
     const Q = run ? st.ru : st.sn, k = st.swing * (run ? 1.25 : .8); glow = .3;
-    put({ ...both(Q[0], Q[1], Q[2]), hip: [0, s0 * A * .16, s0 * st.roll * w.mov], torso: [(run ? st.rl || .34 : st.lean * Math.min(1, c)) + br - Math.abs(c0) * st.bob * w.mov, -s0 * A * st.tw * 1.1, -s0 * st.roll * 1.3 * w.mov] });
+    put({ ...both(Q[0], Q[1], Q[2]), hip: [0, s0 * A * .16, s0 * st.roll * w.mov], torso: [(run ? st.rl || .34 : st.lean * Math.min(1, c) * (a.sig ? 1.7 : 1)) + br - Math.abs(c0) * st.bob * w.mov, -s0 * A * st.tw * 1.1, -s0 * st.roll * 1.3 * w.mov] });
     P.aR[0] -= s0 * A * k; P.aL[0] += s0 * A * k; P.fR[0] -= Math.max(0, s0) * A * .5; P.fL[0] -= Math.max(0, -s0) * A * .5; P.hL[0] = P.hR[0] = .15;
     P.head = [-P.torso[0] * .82, -P.torso[1] - P.hip[1] * .6 + (mov ? 0 : wob(t, .55, .31) * .28), -P.torso[2] * .7];
     if (a.drag) { put({ torso: [.5, 0, 0], ...both(.55, .05, -.15), head: [-.3, 0, 0] }, .9); }

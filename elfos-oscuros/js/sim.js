@@ -65,7 +65,10 @@ function seeRate(g, e) {
   if (z === 1) return (1 / (.22 + .11 * dist(g, e))) * (loud ? 1.4 : 1); return z === 2 && loud ? 1.1 : 0;
 }
 const awake = g => g.st !== 'dead' && g.st !== 'stun' && g.st !== 'off', vivo_ = g => g.st !== 'dead' && g.st !== 'off';
-function noise(x, y, r) { FX.push({ k: 'ring', x, y, r, d: .7, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && hyp(g.x - x, g.y - y) < r) suspect(g, x, y); }
+function noise(x, y, r) { FX.push({ k: 'ring', x, y, r, d: .7, c: 0 }); for (const g of S.guards) if (awake(g) && g.st !== 'alert' && hyp(g.x - x, g.y - y) < r) { g.oye = S.t; suspect(g, x, y); } }
+// Golpes en la piedra para atraer a los guardias cercanos hasta aquí
+const LLAMA = { r: 9, cd: 4 };
+function llamar() { const e = S.elves[0]; if (S.mode !== 'play' || S.preso || S.llama > 0 || e.hp <= 0) return false; S.llama = LLAMA.cd; e.act = .3; hooks.sound('ruido'); noise(e.x, e.y, LLAMA.r); return true; }
 // Ruido de los pasos, en metros: andando apenas se oye, corriendo mucho y en sigilo nada
 const RUIDO = { anda: 2, corre: 5 };
 function pisadas(e, r) { FX.push({ k: 'ring', x: e.x, y: e.y, z: e.z, r, d: e.run ? .8 : .7, c: 2, o: e.run ? .5 : .42 }); if (!S.preso) for (const g of S.guards) if (awake(g) && g.st !== 'alert' && dist(g, e) < r * g.oido / 5) { g.oye = S.t; suspect(g, e.x, e.y); } }
@@ -148,12 +151,12 @@ function hecho(e, c) {
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve
 function sigue(e, dt) {
-  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = S.elves[0], d = dist(e, h); for (const k of ['cd', 'act']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
+  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = S.elves[0], d = dist(e, h); e.sig = S.sigilo ? 1 : 0; for (const k of ['cd', 'act']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
   // Encargos: lanzar la daga o forzar una cerradura
   const o = e.order; if (o) { const g = who(o.t), llega = o.k === 'dagger' ? ready(e, o) : dist(e, g) < 1.1;
     if (g.st === 'dead' || g.hecho) { e.order = e.path = null; } else if (llega) { e.path = null; if (o.k === 'dagger') return perform(e, o); e.dir += ang(g.dir, e.dir) * Math.min(1, dt * 8); if (o.n > .3 && o.n - dt <= .3) hooks.sound('key'); if ((o.n -= dt) > 0) { e.act = .3; return; } if (g.da && d > 2.6) return; e.order = null; hecho(h, g); return; }
     else { if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .4; e.path = near(e, g.x, g.y); if (!e.path) { e.order = null; return; } } e.run = dist(e, g) > 3; follow(e, e.run ? 4.6 : 2.3, dt); return; } }
-  if ((e.rp = (e.rp || 0) - dt) <= 0) { e.rp = .35; e.path = d > 1.7 ? findPath(e, h.x, h.y) : null; } if (e.path && d > 1.3) { e.run = d > 4.5 || (h.run && h.mov > 0 && d > 2); follow(e, e.run ? 4.6 : 2.3, dt); }
+  if ((e.rp = (e.rp || 0) - dt) <= 0) { e.rp = .35; e.path = d > 1.7 ? findPath(e, h.x, h.y) : null; } if (e.path && d > 1.3) { e.run = d > 4.5 || (h.run && h.mov > 0 && d > 2); follow(e, e.run ? 4.6 : S.sigilo ? 1.35 : 2.3, dt); }
 }
 function stepElf(e, dt) {
   if (e.aux) return sigue(e, dt);
@@ -162,7 +165,7 @@ function stepElf(e, dt) {
   if (e.tiron) return tirar(e, dt);
   if (e.dash) { const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
     if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }); kill(g, e); } e.act = .3; e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
-  const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.7 : 2.3; e.sig = S.sigilo ? 1 : 0;
+  const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.15 : 2.3; e.sig = S.sigilo ? 1 : 0;
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && who(o.t).st === 'dead') { e.order = null; e.path = null; }
     else if (ready(e, o)) perform(e, o);
@@ -172,10 +175,11 @@ function stepElf(e, dt) {
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
 function step(dt) {
-  if (S.mode !== 'play') return; S.t += dt;
+  if (S.mode !== 'play') return; S.t += dt; if (S.llama > 0) S.llama -= dt;
   for (const e of S.elves) stepElf(e, dt); for (const g of S.guards) stepGuard(g, dt);
   if (S.mode !== 'play') return; const P = NIV.pasos; while (P && S.paso < P.length - 1 && P[S.paso].ok(S)) { P[S.paso].fin?.(S); S.paso++; }
+  for (const a of NIV.avisos || []) if (!S.dichos?.[a.id] && a.ok(S)) { (S.dichos ||= {})[a.id] = 1; hooks.say(a.dice); }
   if (S.elves.every(e => e.aux || (e.x > EXIT.x0 && e.x < EXIT.x1 && e.y > EXIT.y0 && e.y < EXIT.y1))) { if (NIV.ciudad && S.guards.some(g => g.st === 'alert')) { if (S.t - (S.aviso || -9) > 4) { S.aviso = S.t; hooks.say('Te persiguen: despístalos antes de cruzar', 1); } } else { S.mode = 'win'; hooks.sound('win'); } }
 }
 // Adónde hay que ir ahora: [x, y, altura]
-function destino() { const p = NIV.pasos?.[S.paso]?.en?.(S); return p ? { x: p[0], y: p[1], z: p[2] ?? 2 } : { x: (EXIT.x0 + EXIT.x1) / 2, y: (EXIT.y0 + EXIT.y1) / 2, z: FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] + 1.6 }; }
+function destino() { const p = NIV.pasos?.[S.paso]?.en?.(S); return p ? { x: p[0], y: p[1], z: p[2] ?? 2, mudo: !!p[3] } : { x: (EXIT.x0 + EXIT.x1) / 2, y: (EXIT.y0 + EXIT.y1) / 2, z: FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] + 1.6 }; }
