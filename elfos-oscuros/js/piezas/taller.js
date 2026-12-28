@@ -5,9 +5,9 @@ const PZ = { // colores base; la textura aporta el detalle
 };
 const PSZ = { metal: 2.4, marmol: 4.2, rock: 3.4, brick: 2.7, tile: 3, irregular: 10, diagonal: 8, bronce: 8, roof: 2.5, wood: 1.7, plain: 2.4 }, PMAT = {};
 // Acabado de todo el escenario: cada cara, un tono plano que se degrada hacia sus propias aristas. bo guarda la distancia (en anchos de degradado, más 1) a las cuatro aristas más cercanas; 0 = sin degradado
-function bordes(out, T, P, tope = .3) {
+function bordes(out, T, P, tope = .3, lado) {
   const n = P.length; let ar = V(0, 0, 0), pe = 0; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; ar.add(V().crossVectors(a, b)); pe += a.distanceTo(b); } const r = ar.length() / Math.max(pe, 1e-6); if (r < .045 || n > 24) { for (const t of T) out.push(0, 0, 0, 0); return; }
-  const w = Math.min(tope, r * .85), E = P.map((a, i) => { const b = P[(i + 1) % n], d = V().subVectors(b, a), l = d.length(); return l < 1e-4 ? null : [a, d.multiplyScalar(1 / l)]; }).filter(Boolean), dis = (p, [a, d]) => { const q = V().subVectors(p, a); return q.addScaledVector(d, -q.dot(d)).length(); };
+  const w = Math.min(tope, r * .85), E = P.map((a, i) => { const b = P[(i + 1) % n], d = V().subVectors(b, a), l = d.length(); return l < 1e-4 ? null : [a, d.multiplyScalar(1 / l), lado ? lado(i) : 1]; }).filter(Boolean), dis = (p, [a, d, k]) => { const q = V().subVectors(p, a); return q.addScaledVector(d, -q.dot(d)).length() * k; };
   for (let k = 0; k < T.length; k += 3) { const c = V().add(T[k]).add(T[k + 1]).add(T[k + 2]).multiplyScalar(1 / 3), L = E.length > 4 ? E.map(e => [dis(c, e), e]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(e => e[1]) : E; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) out.push(Math.min(127, (L[j] ? dis(T[k + i], L[j]) / w : 100) + 1)); }
 }
 const conBordes = (g, L) => g.setAttribute('bo', new THREE.BufferAttribute(Int16Array.from(L, v => v / 128 * 32767), 4, true));

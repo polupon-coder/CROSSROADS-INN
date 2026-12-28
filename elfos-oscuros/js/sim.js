@@ -203,7 +203,7 @@ function hecho(e, c) {
 function forzar(e, o, dt) {
   const g = who(o.t); if (g.hecho) { e.order = e.path = null; return; }
   if (dist(e, g) >= 1.1) { if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .4; e.path = near(e, g.x, g.y); if (!e.path) { e.order = null; return; } } e.run = dist(e, g) > 3 && !S.sigilo; follow(e, e.run ? 4.6 : 2.3, dt); return; }
-  e.path = null; e.dir += ang(g.dir, e.dir) * Math.min(1, dt * 8); if (o.n > .3 && o.n - dt <= .3) hooks.sound('key'); if ((o.n -= dt) > 0) { if ((e.tg = (e.tg || 0) - dt) <= 0) { e.tg = .9; gest(e, 'hurga'); } return; }
+  e.path = null; e.dir += ang(g.dir, e.dir) * Math.min(1, dt * 8); if (o.n > .3 && o.n - dt <= .3) hooks.sound('key'); if ((o.n -= dt) > 0) { if ((e.tg = (e.tg || 0) - dt) <= 0) { e.tg = .9; gest(e, g.gesto || 'hurga'); } return; }
   if (g.da && dist(S.elves[0], g) > 2.8) return; e.order = null; e.tg = 0; hecho(e, g);
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve

@@ -37,7 +37,7 @@ async function montaNivel(aviso = () => {}) {
   const aro = new THREE.RingGeometry(.44, .52, 6).rotateX(-Math.PI / 2);   // a quién se puede apuntar
   for (const g of GUARDS) { scene.add(chars[g.id] = window.FIGURAS?.[FIG[g.kind]] ? figure(g.kind) : character('gu')); const q = new THREE.Mesh(aro, basic('#f2efff', .85)); scene.add(gem[g.id] = q); scene.add(gem['o' + g.id] = anilloOido()); }
   poblar(yo); plagaInit(() => yo === turno).catch(() => {});
-  dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(.24, .07).rotateX(-Math.PI / 2), basic('#fff', .95, { depthTest: false }), 240); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots); scene.add(view.meta = pulso(LILA));
+  dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(.066, .062).rotateX(-Math.PI / 2), basic('#fff', .95, { depthTest: false }), 1100); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots); scene.add(view.meta = pulso(LILA));
   // Única marca del personaje: un aro lila
   ringSel = new THREE.Mesh(new THREE.RingGeometry(.435, .5, 48).rotateX(-Math.PI / 2), basic('#a274ff', 1)); ringSel.renderOrder = 2; scene.add(ringSel);
   ringRange = alcanceMalla(); scene.add(ringRange);
@@ -177,13 +177,20 @@ function alcancePinta(t, dt, a, r, o) {
   const m = ringRange, u = m.userData, q = m.material.uniforms, ab = !!a; if (ab) { if (!u.on || u.a !== a.id) u.k = 0; u.r = r; u.a = a.id; u.x = a.x; u.y = a.y; u.z = a.z; } u.on = ab; u.k += ((ab ? 1 : 0) - u.k) * Math.min(1, dt * (ab ? 6 : 9)); m.visible = u.k > .02; if (!m.visible) return;
   m.position.set(u.x, u.z + .08, u.y); m.scale.setScalar(u.r * (ab ? .35 + .65 * u.k + Math.sin(Math.min(1, u.k) * Math.PI) * .06 : 1)); q.t.value = t; q.k.value = u.k; q.o.value = o; q.r.value = u.r;
 }
+// Curva suave que pasa por los puntos del camino. En cada esquina entra y sale con la misma dirección; si roza un muro, ese tramo se tensa
+function curvado(L) {
+  const A = L.filter((p, i) => !i || dist(p, L[i - 1]) > .02), n = A.length - 1; if (L.fijo || n < 2) return Object.assign(n > 0 ? A : L, { fijo: L.fijo }); const O = [A[0]], muro = (x, y) => !inB(x, y) || TALL[ix(x, y)];
+  const un = (a, b) => { const l = dist(a, b) || 1; return [(b.x - a.x) / l, (b.y - a.y) / l]; }, D = A.map((p, i) => { const u = un(A[Math.max(0, i - 1)], A[Math.max(1, i)]), v = un(A[Math.min(n - 1, i)], A[Math.min(n, i + 1)]), x = u[0] + v[0], y = u[1] + v[1], l = Math.hypot(x, y); return l < .2 ? v : [x / l, y / l]; });
+  for (let i = 0; i < n; i++) { const a = A[i], b = A[i + 1], l = dist(a, b), N = Math.max(4, Math.ceil(l * 5)), tr = m => Array.from({ length: N }, (_, j) => { const t = (j + 1) / N, u = 1 - t, h = t * t * (3 - 2 * t), p = t * u * u * m, q = -t * t * u * m; return { x: a.x + (b.x - a.x) * h + D[i][0] * p + D[i + 1][0] * q, y: a.y + (b.y - a.y) * h + D[i][1] * p + D[i + 1][1] * q }; }); let m = Math.min(l * 1.15, 6), Q = tr(m); for (let k = 0; k < 4 && Q.some(v => muro(v.x, v.y)); k++) Q = tr(m *= .65); O.push(...Q); }
+  return O;
+}
 function planDots(t) {
-  let n = 0; const col = new THREE.Color(), q = new THREE.Quaternion(), P = new V3(), E = new V3(), Y = new V3(0, 1, 0), alto = p => p.z ?? FL[ix(p.x, p.y)], trazo = (x, z, y, a, s) => { if (n >= 240) return; q.setFromAxisAngle(Y, -a); M4.compose(P.set(x, z + .1, y), q, E.set(s, 1, s)); dots.setMatrixAt(n, M4); dots.setColorAt(n++, col); };
+  let n = 0; const col = new THREE.Color(), q = new THREE.Quaternion(), P = new V3(), E = new V3(), Y = new V3(0, 1, 0), alto = p => p.z ?? FL[ix(p.x, p.y)], trazo = (x, z, y, a, s) => { if (n >= 1100) return; q.setFromAxisAngle(Y, -a); M4.compose(P.set(x, z + .1, y), q, E.set(s, 1, s)); dots.setMatrixAt(n, M4); dots.setColorAt(n++, col); };
   // Se mide desde el destino para que los trazos no salten al andar
-  const linea = L => { let d = .42 * (1 - t * 1.5 % 1); const T = L.slice(1).reduce((s, p, i) => s + dist(L[i], p), 0); let h = 0; for (let i = L.length - 1; i > 0; i--) { const a = L[i], b = L[i - 1], l = dist(a, b), g = to(b, a); for (; d < h + l; d += .42) { const k = (d - h) / (l || 1), x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; if (d > .3 && T - d > .5) trazo(x, L.fijo ? alto(a) + (alto(b) - alto(a)) * k : FL[ix(x, y)], y, g, Math.min(1, (d - .1) * 1.6, (T - d) * 1.3)); } h += l; } };
+  const linea = L => { L = curvado(L); const pa = .062, gr = 4, hu = .46; let j = 0, d0 = hu * (1 - t * 1.4 % 1) - hu, d = d0; const T = L.slice(1).reduce((s, p, i) => s + dist(L[i], p), 0); let h = 0; for (let i = L.length - 1; i > 0; i--) { const a = L[i], b = L[i - 1], l = dist(a, b), g = to(b, a); for (; d < h + l; j++, d = d0 + (j / gr | 0) * hu + j % gr * pa) { if (d < h) continue; const k = (d - h) / (l || 1), x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; if (d > .3 && T - d > .5) trazo(x, L.fijo ? alto(a) + (alto(b) - alto(a)) * k : FL[ix(x, y)], y, g, Math.min(1, (d - .1) * 1.6, (T - d) * 1.3)); } h += l; } };
   let m = null; for (const e of S.elves) { if (e.aux) continue; const o = e.order; col.set(LILA); if (!o) continue; const C = e.path ? [e, ...e.path] : null; if (C) linea(C); if (o.k === 'move') { const f = e.path?.[e.path.length - 1]; if (f) m = [f.x, f.y, FL[ix(f.x, f.y)], .5]; } else if (o.k === 'humo') { const z = FL[ix(o.x, o.y)]; if (!C) linea(Object.assign([{ x: e.x, y: e.y, z: e.z }, { x: o.x, y: o.y, z }], { fijo: 1 })); m = [o.x, o.y, z, HUMO.r * .5]; } else if (o.k === 'swap') { linea(Object.assign([who(o.a), who(o.b)], { fijo: 1 })); } else { const g = who(o.t); if (!C) linea(Object.assign([e, g].map(v => ({ x: v.x, y: v.y, z: v.n ? FL[ix(v.x, v.y)] : v.z })), { fijo: 1 })); m = [g.x, g.y, g.n ? FL[ix(g.x, g.y)] : g.z, .7]; } }
   view.meta.visible = !!m && !view.vuelo; if (view.meta.visible) pulsa(t * 1.5, m[0], m[1], m[2] + .1, m[3], view.meta);
-  for (let i = n; i < 240; i++) dots.setMatrixAt(i, hid); dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
+  for (let i = n; i < 1100; i++) dots.setMatrixAt(i, hid); dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
 }
 const inB = (x, y) => x >= WX && y >= 0 && x < WR && y < H;
 function render(t, dt, sel, aim) {

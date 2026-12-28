@@ -46,42 +46,43 @@ const M2 = {
     ['arsenal', 0, 56.45, 28.6, -Q, .95, [[56, 28], [56, 29]]], ['comedor', 0, 47.6, 32.6, 0, .95, [[46, 32], [47, 32], [48, 32]]], ['comedor', 1, 47.4, 33.5, Math.PI, 1.05, []], ['espionaje', 3, 47.1, 32.6, .2, 1, [], .75], ['espionaje', 0, 48, 32.5, .3, 1, [], .75],
     ['gemas', 6, 55.5, 26.6, .3, 1, [[55, 26]]], ['baul', 0, 42, 31.3, Q, 1, [[41, 30], [42, 30], [41, 31], [42, 31]]],
     // Los dos colosos de la puerta
-    ['coloso', 0, 46, 25.1, 0, 1, [[45, 24], [46, 24], [45, 25], [46, 25]]], ['coloso', 1, 54, 25.1, 0, 1, [[53, 24], [54, 24], [53, 25], [54, 25]]]
+    ['coloso', 0, 46, 25.1, 0, 1, [[45, 24], [46, 24], [45, 25], [46, 25]]], ['coloso', 1, 54, 25.1, 0, 1, [[53, 24], [54, 24], [53, 25], [54, 25], [53, 27]]]
   ]; })()
 };
 NIVELES.m2 = {
   n: 2, mundo: M2, inicio: { hueso: true }, titulo: 'Las mazmorras hondas', ciudad: true, sigue: 'm3', x0: 0, oscuro: [M2.w, M2.h], dentro: () => true,
-  meta: ['Encuentra a la ladrona', 'Abre la celda de Nyra', 'Recupera tu armadura y tu espada', 'Abre la puerta de las minas', 'Bajad a las minas'],
-  consejo: ['La tienen en la redonda, al este, pasada el agua. Sin armas, si te ven, no sales de esta: sigue a los guardias por detrás, o sílbales desde un pilar y espera.', 'Tienes la llave de su celda. Es la del centro.', 'Tus cosas están en un baúl, al sur de la redonda. Nyra también puede abrir la reja del osario y entrar por el otro lado.', 'La puerta de la sala del baúl baja a las minas. Nyra puede con esa cerradura.', 'Por ahí se baja a las minas.'],
+  meta: ['Busca las llaves de la ladrona', 'Abre la celda de Nyra', 'Recupera tu armadura y tu espada', 'Abre la puerta de las minas', 'Bajad a las minas'],
+  consejo: ['Están en la mesa, frente a la gran puerta de las minas, al sur de la redonda. Sin armas, si te ven, no sales de esta: sigue a los guardias por detrás, o sílbales desde un pilar y espera.', 'Tienes las llaves. Su celda está en la redonda, es la del centro. El sargento no se aparta de ella.', 'Tus cosas están en un baúl, al sur de la redonda. Nyra también puede abrir la reja del osario y entrar por el otro lado.', 'La puerta de la sala del baúl baja a las minas. Nyra sabe cómo va su palanca.', 'Por ahí se baja a las minas.'],
   gana: 'Nyra se une a ti.',
   exit: { x0: 48, x1: 52, y0: 21, y1: 22.9 }, alt: (x, y, c) => '123'.includes(c) ? -2 + c * .5 : M2.cota(x, y),
   pasos: [
-    { ok: S => S.llave2, en: () => { const h = jefe(), g = who('h3'); return h.x < 11 ? [11.6, 10.5, -.6, 1] : h.x < 34.5 ? [34.4, 13.5, -.4, 1] : [g.x, g.y, g.z + 2.7]; } },
+    { ok: S => S.llave2, en: () => { const h = jefe(); return h.x < 11 ? [11.6, 10.5, -.6, 1] : h.x < 34.5 ? [34.4, 13.5, -.4, 1] : h.y < 19 ? [43.5, 19.6, 1.6, 1] : [47.5, 31.5, 1.4]; } },
     { ok: S => S.rejas.D, en: () => [47.5, 6.7, 1.2] },
     { ok: S => S.armado, en: () => { const h = jefe(); return h.z > -1 && h.y < 19 ? [43.5, 19.6, 1.6, 1] : h.z < -1 && h.y > 21 ? [36.5, 28.5, .6, 1] : [42.2, 31.3, 1.3]; } },
-    { ok: S => S.rejas.B, en: () => [50, 25, 2] },
+    { ok: S => S.rejas.B, en: () => [53.5, 28.4, 1.6] },
     { ok: () => false }
   ],
-  avisos: [{ id: 'agua', ok: S => jefe().x > 11.4, dice: 'Aquí abajo todo gotea' }, { id: 'redonda', ok: S => !S.libre && dist(jefe(), { x: 19.5, y: 5.4 }) < 3, dice: 'Preso: «¿La ladrona? En la redonda. No deja de reírse de ellos»' },
+  avisos: [{ id: 'agua', ok: S => jefe().x > 11.4, dice: 'Aquí abajo todo gotea' }, { id: 'redonda', ok: S => !S.libre && dist(jefe(), { x: 19.5, y: 5.4 }) < 3, dice: 'Preso: «¿La ladrona? En la redonda. Las llaves, en la mesa de la puerta grande»' },
     { id: 'jaula', ok: S => dist(jefe(), { x: 47.5, y: 13 }) < 4, dice: 'Preso: «No mires abajo. Yo lo hago por los dos»' }, { id: 'ladrona', ok: S => !S.libre && dist(jefe(), { x: 47.5, y: 7.4 }) < 3.2, dice: '…si está ahí, será por algo' }, { id: 'puerta', ok: S => dist(jefe(), { x: 50, y: 26 }) < 5, dice: 'Dos gigantes guardan la boca de las minas' }, { id: 'osario', ok: S => jefe().z < -1 && jefe().y > 24.4, dice: 'Los que no aguantaron arriba acaban aquí' }],
   portada: [5, 10.6, 0, 24, 0, 1.32, 16],
   ratas: [[4.6, 9.4], [13, 9], [24, 18.6], [31, 5.8], [36.5, 13], [44, 10], [51.6, 17], [18, 27], [26, 30.5], [33, 28], [45, 30], [54, 31], [22, 12.6]],
   cucarachas: [[6.4, 11.4, 5], [13.4, 7, 6], [20.4, 2.4, 5], [31.4, 15, 5], [26.4, 6.4, 6], [43.6, 8.4, 5], [51, 15.6, 5], [16.4, 29.6, 7], [30.6, 26.4, 6], [23, 27.4, 6], [45, 27.6, 5], [51.6, 31.4, 5]],
   cosas: [
-    { id: 'reja', n: 'Celda de Nyra', x: 47.5, y: 7.45, dir: NL, z: 1.6, reja: 'D', pide: 'llave2', no: 'Está cerrada. El sargento lleva la llave.', libera: 'la', dice: 'Nyra: «Así que tú eres el principito. Tus cosas están en un baúl, aquí al lado»' },
+    { id: 'llaves', n: 'Llaves de las celdas', ico: 'llave', x: 47.5, y: 31.5, dir: SL, z: 1, reja: 'llaves', da: 'llave2', dice: 'Las llaves de las celdas' },
+    { id: 'reja', n: 'Celda de Nyra', x: 47.5, y: 7.45, dir: NL, z: 1.6, reja: 'D', pide: 'llave2', no: 'Está cerrada. Las llaves están en la mesa de la gran puerta', libera: 'la', dice: 'Nyra: «Así que tú eres el principito. Tus cosas están en un baúl, aquí al lado»' },
     { id: 'baul', n: 'Baúl', x: 43.6, y: 31.3, dir: WL, z: 1, reja: 'baul', pide: 'libre', no: 'Cerrado. Hace falta quien sepa de cerraduras.', forzar: true, da: 'armado', dice: 'Nyra: «Yo abro y tú pegas. Un trato justo»' },
     { id: 'osario', n: 'Reja del osario', ico: 'baul', x: 39.2, y: 28.5, dir: EL, z: 1.4, reja: 'A', pide: 'libre', no: 'Cerrada. Hace falta quien sepa de cerraduras.', forzar: true, dice: 'Nyra: «Por aquí no nos oirá nadie. Vivo, digo»' },
-    { id: 'puerta', n: 'Puerta de las minas', ico: 'baul', x: 50, y: 25.6, dir: NL, z: 1.4, reja: 'B', pide: 'armado', no: 'Antes, tu armadura y tu espada', forzar: true, tarda: 3, ruido: 6, dice: 'Nyra: «Huele a hierro y a sudor. Las minas de Zorath»' }],
+    { id: 'puerta', n: 'Palanca de las minas', ico: 'torno', x: 53.5, y: 28.6, dir: NL, z: 1.4, reja: 'B', pide: 'armado', no: 'Antes, tu armadura y tu espada', forzar: true, tarda: 1.9, gesto: 'acciona', tarea: 'Nyra se cuelga de la palanca', ruido: 6, dice: 'Nyra: «Huele a hierro y a sudor. Las minas de Zorath»' }],
   elfos: [{ id: 'es', name: 'Draek', x: 3.8, y: 10.5, dir0: EL, skill: 'hueso', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Nyra', x: 47.4, y: 4, dir0: SL, skill: 'dagger', aux: true, cap: true }],
   vecinos: [['p3', 13.4, 2.3, SL - .2], ['p2', 19.5, 3.42, SL], ['p1', 52.6, 4.4, SL + .4], ['p1', 47.5, 13, SL + .3, { z: 1.2 }]],
   guardias: [
     { id: 'h1', kind: 'ce', name: 'El centinela del agua', wp: [{ x: 26.4, y: 13, look: [[EL, 2], [WL, 1.6]] }, { x: 18, y: 13, look: [[WL, 2.4]] }] },
     { id: 'h2', kind: 'ln', name: 'La patrulla de la cisterna', wp: [{ x: 13, y: 7, look: [[SL, 1.2]] }, { x: 31, y: 6.6, look: [[SL, 1.4]] }, { x: 31.2, y: 18, look: [[WL, 1.4]] }, { x: 13, y: 19, look: [[NL, 1.4]] }] },
-    { id: 'h3', kind: 'sg', name: 'El sargento de la redonda', llave: 'llave2', conLlave: 'Tienes la llave de su celda', wp: [{ x: 46.2, y: 8.4, look: [[WL, 2.6], [SL, 1.8], [EL, 2.4]] }] },
+    { id: 'h3', kind: 'sg', name: 'El sargento de la redonda', wp: [{ x: 46.2, y: 8.4, look: [[WL, 2.6], [SL, 1.8], [EL, 2.4]] }] },
     { id: 'h4', kind: 'rc', name: 'El vigilante del pozo', wp: [{ x: 43, y: 16.6, look: [[NL, 1.4]] }, { x: 51.4, y: 16.4, look: [[NL, 1.4]] }, { x: 52, y: 9, look: [[SL, 1.8]] }, { x: 51.4, y: 16.4, look: [[WL, 1.2]] }] },
     { id: 'h5', kind: 'cc', name: 'El sepulturero', sp: .8, wp: [{ x: 16.6, y: 28.6, look: [[EL, 1.8]] }, { x: 24.4, y: 28, look: [[SL, 1.6]] }, { x: 32.2, y: 28.6, look: [[EL, 1.8]] }] },
-    { id: 'h6', kind: 'gd', name: 'El Guardián del baúl', sp: .7, wp: [{ x: 50, y: 26.8, look: [[SL, 3], [WL, 2.2]] }, { x: 44.4, y: 27.4, look: [[SL, 2], [EL, 2]] }] },
-    { id: 'h7', kind: 'ce', name: 'El guardia de la puerta', wp: [{ x: 54, y: 30.4, look: [[WL, 1.8], [NL, 1.4]] }, { x: 50, y: 31.2, look: [[NL, 1.6]] }] },
+    { id: 'h6', kind: 'gd', name: 'El Guardián del baúl', sp: .7, wp: [{ x: 50, y: 26.8, look: [[SL, 3], [EL, 2.4]] }, { x: 47.4, y: 27.4, look: [[SL, 1.6], [EL, 2.4]] }] },
+    { id: 'h7', kind: 'ce', name: 'El guardia de la puerta', wp: [{ x: 54.4, y: 30, look: [[NL, 2.6], [WL, 1.2]] }, { x: 51.4, y: 29.2, look: [[NL, 2.8]] }] },
     ...[[3.4, 9.6, 'rc'], [3.4, 11.4, 'ce'], [38.6, 13, 'rc']].map(([x, y, kind], i) => ({ id: 'q' + (i + 1), kind, name: 'Otro guardia', reserva: 'den', wp: [{ x, y, look: [[EL, 3]] }] }))
   ],
   mapa: M2.mapa()
@@ -164,6 +165,9 @@ M2.monta = async g => {
   await T(async k => { for (const s of [-1, 1]) await P(k, 'fuegos', 3, gx + s * 2.6, gz + 2.7, 0, 1.9); }, { mudo: 1 });
   // Mobiliario. Lo alto se corta si tapa; lo demás va junto por zonas
   const zona = (x, z) => x < 35 ? z < 21.5 ? 0 : 1 : z < 19 ? 2 : 3; for (let q = 0; q < 4; q++) await T(async k => { for (const [G, i, x, z, a, s, , y = 0] of M2.enseres) if (zona(x, z) === q) await P(k, G, i, x, z, a, s, y + lv(x, z) + (G === 'baul' ? 0 : .02)); for (const [x, y] of M2.cajas) if (zona(x, y) === q) k.bultos(x, y, lv(x, y)); });
+  // La palanca de la gran puerta y, en la mesa, las llaves de las celdas
+  await T(k => k.at(53.5, 0, 27.5, 0, () => palancaF(k))); const vara = await T(varaF); vara.position.set(53.5, 1.14, 27.5); mueve.push(['B', vara, 'rotation.z', -.6, .6]);
+  const llv = await T(k => P(k, 'espionaje', 1, 0, 0, .5, 2.3)); llv.position.set(47.45, .79, 32.25); mueve.push(['llaves', llv, 'position.y', .79, 1.4, 6]);
   const tapa = await T(tapaT); tapa.position.set(41.54, .5, 27.3); tapa.rotation.order = 'YXZ'; tapa.rotation.y = Q; mueve.push(['baul', tapa, 'rotation.x', 0, -1.75]);
   // Fuegos: de pie en el suelo o colgados de la pared
   const FU = [[6.6, 8.6], [15.7, 5.5], [32.4, 15.4], [12.5, 11.8], [41.6, 14.8], [53.3, 12.2], [44.6, 8.4], [26.5, 24.6], [18.6, 27.4], [31.5, 26.7], [41.6, 28.4], [55.4, 30.6], [44.6, 32.6]];
