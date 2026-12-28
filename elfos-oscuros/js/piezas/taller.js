@@ -8,7 +8,7 @@ const pcol = h => PMAT['c' + h] || (PMAT['c' + h] = new THREE.Color(h));
 function pmat(k) {
   if (PMAT[k]) return PMAT[k];
   if (k === 'glow') return PMAT[k] = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  if (k === 'metal') { const map = pmat('plain').map; return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, map, flatShading: true, side: THREE.DoubleSide, shininess: 46, specular: '#5c525e', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .07 }); }
+  if (k === 'metal') { const map = pmat('plain').map; return PMAT[k] = new THREE.MeshPhongMaterial({ defines: { METAL_: 1 }, vertexColors: true, map, flatShading: true, side: THREE.DoubleSide, shininess: 46, specular: '#5c525e', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .07 }); }
   if (k === 'marmol') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, map: pmat('plain').map, flatShading: true, side: THREE.DoubleSide, shininess: 22, specular: '#54406e', emissive: '#1c1720', emissiveIntensity: .4 });
   if (k === 'gem') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: .9, emissive: '#8a62ac', emissiveIntensity: .42, shininess: 120, specular: '#e8d8ff' });
   if (k === 'glass') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .17, side: THREE.DoubleSide, depthWrite: false, flatShading: true, shininess: 90, specular: '#9aa0d8' });
