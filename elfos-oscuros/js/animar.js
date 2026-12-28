@@ -53,11 +53,11 @@ function facetada(D, raw) {
 }
 // Material de las figuras: relieve fino, brillo según el material, piel que deja pasar algo de luz y un filo claro que las separa del fondo
 function matFigura(brillo, map, piel, mate = piel) {
-  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: mate ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: mate === 'b' ? '#060508' : mate ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, LUX.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;' + (piel ? 'attribute float piel;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
-      vRe=position; ${piel ? 'vPi=piel;' : ''} { vec4 e=step(abs(skinIndex-2.),vec4(.1))+step(abs(skinIndex-5.),vec4(.1))+step(abs(skinIndex-8.),vec4(.1)); ${piel ? '' : 'vPi=dot(e,skinWeight);'} }`);
+      vRe=position; ${piel ? 'vPi=piel;' : ''} { vec4 e=step(abs(skinIndex-2.),vec4(.1))+step(abs(skinIndex-5.),vec4(.1))+step(abs(skinIndex-8.),vec4(.1)); ${piel ? '' : mate === 'b' ? 'vPi=0.;' : 'vPi=dot(e,skinWeight);'} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;\n' + LUX_F).replace('#include <lights_phong_pars_fragment>', LUX_PBR)
       .replace('#include <map_fragment>', map ? `#include <map_fragment>
         { vec3 q=pow(max(diffuseColor.rgb*vColor,vec3(0.)),vec3(.4545)); float l=max(dot(q,vec3(.3,.59,.11)),1e-4), n=(l<.5?.5*pow(l/.5,1.42):1.-.5*pow((1.-l)/.5,1.45))*1.02; q*=n/l; float g=dot(q,vec3(.3,.59,.11)); q=clamp(g+(q-g)*1.28,0.,1.); diffuseColor.rgb=pow(q,vec3(2.2)); }` : '')
@@ -67,16 +67,16 @@ function matFigura(brillo, map, piel, mate = piel) {
         { float b=lD.b*${map ? '.0014' : mate ? '.0022' : '.006'}*(1.-lP*.7)${map ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
       .replace('#include <opaque_fragment>', `
         { vec3 lV=normalize(vViewPosition); float nv=clamp(dot(normal,lV),0.,1.), ru=mix(.28,.75,lD.a)+lP*.2; vec3 r=inverseTransformDirection(reflect(-lV,normal),viewMatrix); float fr=.05+.6*pow(1.-nv,4.);
-          outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${mate ? '.16' : '.6'};
+          outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${mate === 'b' ? '0.' : mate ? '.16' : '.6'};
           #if NUM_DIR_LIGHTS > 0
           float tr=pow(clamp(dot(lV,-normalize(directionalLights[0].direction+normal*.35)),0.,1.),3.), en=clamp(dot(normal,directionalLights[0].direction)*.5+.5,0.,1.); outgoingLight+=diffuseColor.rgb*lP*uLux*(vec3(1.,.3,.26)*(tr*1.5+en*en*.42+(1.-nv)*.3)); /* la piel deja pasar luz */
           #endif
         }
       #include <opaque_fragment>
       { float l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.66,1.3,smoothstep(.0,.24,l)); gl_FragColor.rgb += diffuseColor.rgb*.22;
-        float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * .2; }`);
+        float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * ${mate === 'b' ? '.03' : '.2'}; }`);
   };
-  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : '') + (mate ? 'm' : ''); return m;
+  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : '') + (mate === 'b' ? 'b' : mate ? 'm' : ''); return m;
 }
 // Armas de metal oscuro: se apagan los vértices que cuelgan de los huesos del arma y, en los héroes, lo que sobresale de la mano
 const HEROES_ = ['guerrero', 'preso', 'asesino', 'hechicera', 'ladrona', 'alquimista', 'cambiaformas', 'nigromante'];

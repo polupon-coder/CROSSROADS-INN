@@ -50,12 +50,6 @@ async function abre(id, sola) {
   const alza = () => { if (B.className !== 'on cenital') return; B.classList.add('ido'); despierta(); setTimeout(() => { if (B.classList.contains('ido')) B.className = ''; }, 700); setTimeout(() => { traeVideo($('#m2')); }, 6000); };
   B.onclick = e => { if (e.target !== B && e.target.id !== 'dv') return; if (B.classList.contains('despierta')) B.salta(); else if (B.classList.contains('cenital')) alza(); else if (!b.disabled && !b.className) b.click(); };
 }
-// Flecha en el borde cuando el objetivo no se ve
-function guia() {
-  const f = $('#guia'); if (!NIV.ciudad || S.preso || view.vuelo || S.mode !== 'play' || $('#brief').classList.contains('on')) { f.hidden = true; return; }
-  const d = destino(), p = screen_(d.x, d.z, d.y), w = VW, h = VH, x0 = 96, y0 = 60, x1 = w - 96, y1 = h - 40; if (p.x > x0 - 20 && p.x < x1 + 20 && p.y > y0 - 40 && p.y < y1 + 60) { f.hidden = true; return; }
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dx = p.x - cx, dy = p.y - cy, k = Math.min((x1 - x0) / 2 / Math.max(1, Math.abs(dx)), (y1 - y0) / 2 / Math.max(1, Math.abs(dy))); f.hidden = false; f.style.transform = `translate(${cx + dx * k - 24}px,${cy + dy * k - 24}px)`; f.firstElementChild.style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
-}
 // Lo que se puede usar ahora: la puerta de la celda si tienes la llave, o la palanca o la cuerda que tengas cerca
 // A quién alcanza el arma de mano ahora mismo
 function alAlcance() { const e = who(UI.sel), k = SKILLS[e.skill]; return S.guards.filter(g => vivo_(g) && ready(e, { k: 'hueso', t: g.id })).sort((a, b) => dist(a, e) - dist(b, e))[0]; }
@@ -93,7 +87,7 @@ orb.addEventListener('pointermove', e => { if (!od) return; const P = punto(e), 
 for (const k of ['pointerup', 'pointercancel']) orb.addEventListener(k, e => { orb.classList.remove('on'); od = od && { was: od.on }; });
 orb.onclick = () => { if (!od?.was) quarter(); od = null; };
 orb.addEventListener('contextmenu', e => e.preventDefault());
-$('#skill').onclick = toggleAim; $('#sig').onclick = toggleSigilo; $('#rui').onclick = haceRuido; $('#usa').onclick = usa; $('#plan').onclick = togglePlan; $('#rew').onclick = rewind; $('#set').onclick = () => $('#menu').classList.add('on'); $('#hx').onclick = () => $('#menu').classList.remove('on'); $('#hr').onclick = restart; $('#guia').onclick = () => { const d = destino(); view.sigue = false; view.mira = { x: d.x, y: d.y }; };
+$('#skill').onclick = toggleAim; $('#sig').onclick = toggleSigilo; $('#rui').onclick = haceRuido; $('#usa').onclick = usa; $('#plan').onclick = togglePlan; $('#rew').onclick = rewind; $('#set').onclick = () => $('#menu').classList.add('on'); $('#hx').onclick = () => $('#menu').classList.remove('on'); $('#hr').onclick = restart;
 $('#snd').onclick = () => mudo(!UI.mute); try { if (localStorage.getItem('darkedge-mudo')) mudo(true); } catch { } sonidoPrepara();
 $('#e1').onclick = () => S.mode !== 'win' ? rewind() : NIVELES[NIV.sigue] ? pasa(NIV.sigue) : restart(); $('#e2').onclick = () => S.mode === 'win' && !NIVELES[NIV.sigue] ? UI.look = true : restart(); for (const b of document.querySelectorAll('#mis button')) b.onclick = () => { $('#menu').classList.remove('on'); b.dataset.m === NIV.id ? restart() : pasa(b.dataset.m); };
 addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if ($('#brief').classList.contains('on')) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); /despierta|cenital/.test($('#brief').className) ? $('#brief').click() : $('#b1').click(); } return; } if (view.vuelo && !GAL.on) { e.preventDefault(); return finVuelo(); } const k = e.key.toLowerCase(); if (GAL.on) { if (k === 'escape') galClose(); else if (k === 'arrowleft') orbit(-.12); else if (k === 'arrowright') orbit(.12); else if (k === 'arrowup') orbit(0, .07); else if (k === 'arrowdown') orbit(0, -.07); return; } if (k === ' ') { e.preventDefault(); togglePlan(); } else if (k === 'q') toggleAim(); else if (k === 'w' || k === 'tab') { e.preventDefault(); const L = S.elves.filter(q => !q.cap); select(L[(L.findIndex(q => q.id === UI.sel) + 1) % L.length].id); } else if (/^[1-7]$/.test(k)) { const q = S.elves[k - 1]; if (q && !q.cap) select(q.id); } else if (k === 's') toggleSigilo(); else if (k === 'f') haceRuido(); else if (k === 'e') usa(); else if (k === 'c') $('.cara.on .face')?.click(); else if (k === 'arrowleft') orbit(-.12); else if (k === 'arrowright') orbit(.12); else if (k === 'arrowup') orbit(0, .07); else if (k === 'arrowdown') orbit(0, -.07); else if (k === 'r') rewind(); else if (k === 'm') $('#snd').click(); else if (k === 'h') $('#menu').classList.toggle('on'); else if (k === 'escape') { UI.aim = null; $('#menu').classList.remove('on'); } });
@@ -113,7 +107,7 @@ function boot(saved) {
     const kt = tempo(dt); if (live) { acc += dt * kt; while (acc >= 1 / 60) { step(1 / 60); acc -= 1 / 60; if ((histT -= 1 / 60) <= 0) { histT = 1; if (S.mode === 'play') hist.push(JSON.stringify(S)); if (hist.length > 60) hist.shift(); } } }
     if (sayT > 0 && (sayT -= dt) <= 0) $('#say').className = '';
     if (GAL.on) { galFrame(time, dt); requestAnimationFrame(frame); return; }
-    if (!view.listo) { requestAnimationFrame(frame); return; } ritmo(dt); guia(); stepView(dt); sonidoFondo(dt, live); render(time, UI.plan ? dt * .001 : dt * kt, UI.sel, UI.aim); syncUI(); requestAnimationFrame(frame);
+    if (!view.listo) { requestAnimationFrame(frame); return; } ritmo(dt);  stepView(dt); sonidoFondo(dt, live); render(time, UI.plan ? dt * .001 : dt * kt, UI.sel, UI.aim); syncUI(); requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame); window.claude?.hot?.snapshot?.(() => ({ S, UI }));
 }
