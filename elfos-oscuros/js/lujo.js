@@ -35,8 +35,8 @@ Object.assign(LUX.u, { uRef: { value: null }, uRes: { value: new THREE.Vector2(1
 function luxMat(m, s) {
   Object.assign(s.uniforms, LUX.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
   if (!figu) s.fragmentShader = fg.replace('#include <common>', '#include <common>\n' + LUX_F).replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
-      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=vec4(.5,.5,.5,.55); float xF=step(.62,abs(xN.y)), xW=xF*uRefOn*smoothstep(.56,.7,texture2D(uDet,vPo.xz*.058+.13).b)*smoothstep(.45,.15,abs(vPo.y-uRefY));
-      #ifdef METAL_
+      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=vec4(.5,.5,.5,.55); float xF=step(.62,abs(xN.y)), xW=0.;
+      #if defined(METAL_)||defined(CHARCO)
       float xC=1.;
       #else
       float xC=mix(.3,xW*.5,xF);
@@ -53,7 +53,6 @@ function luxMat(m, s) {
 const LUX_V = `uniform vec4 uFar; uniform vec3 uFarC; uniform sampler2D uRef; uniform vec2 uRes; uniform float uRefOn, uRefY;`;
 const luxFin = k => `{ vec4 xq=texture2D(uNie,vec2(vPo.x-uNieX,vPo.z)/uNieWH); vec3 xn=normalize(cross(dFdx(vPo),dFdy(vPo))); float xp=step(.6,xn.y);
   if(uNieOn>.5) gl_FragColor.rgb*=mix(1.,mix(.42,1.,xq.b),xp${k === 'f' ? '*0.' : ''});
-  ${k === 'e' ? `if(uRefOn>.004&&xp>.5){ float xw=uRefOn*smoothstep(.56,.7,texture2D(uDet,vPo.xz*.058+.13).b)*(uNieOn>.5?smoothstep(.5,.95,xq.b):.8)*smoothstep(.45,.15,abs(vPo.y-uRefY)); vec2 xu=gl_FragCoord.xy/uRes+(xD.rg-.5)*.012; vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y)); gl_FragColor.rgb*=1.-xw*.3; gl_FragColor.rgb+=(xr.rgb*xr.a*.34+vec3(.018,.02,.036))*xw; }` : ''}
   ${k === 'e' ? `if(xp>.5&&uNieOn>.5){ float xg=dot(gl_FragColor.rgb,vec3(.3,.59,.11)); gl_FragColor.rgb=mix(vec3(xg),gl_FragColor.rgb,.84); }` : ''}
   vec3 xl=uFar.xyz-vPo; float xd=length(xl), xi=uFar.w*xq.g/(1.+xd*xd*.16)*(.3+.7*max(0.,dot(${k === 'f' ? 'inverseTransformDirection(normal,viewMatrix)' : 'xn'},xl/xd))); xFar=pow(max(diffuseColor.rgb,vec3(.012)),vec3(.62))*uFarC*xi; }`;
 // ---------- Partículas y luz volumétrica ----------
