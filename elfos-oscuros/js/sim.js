@@ -197,7 +197,7 @@ function usar(e, c) {
   if (c.forzar) { const l = who(c.forzar === true ? 'la' : c.forzar); if (l.order?.t !== c.id) { l.order = { k: 'forzar', t: c.id, n: c.tarda || 1 }; l.path = null; l.rp = 0; hooks.say(c.tarea || 'Nyra se pone con la cerradura'); } return; } hecho(e, c);
 }
 function hecho(e, c) {
-  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (c.id === 'celda') S.preso = false; } else hooks.sound('cuerda'); if (c.libera) { who(c.libera).cap = false; if (c.libera === 'al') S.malvek = true; else S.libre = true; } if (c.chispas) for (let i = 0; i < 3; i++) FX.push({ k: 'chispas', x: c.chispas[0] + (i - 1) * .5, y: c.chispas[1], z: c.chispas[2], n: 18, suelo: floorOf(e) + .03 }); if (c.da) { const h = S.elves[0]; S[c.da] = true; if (c.da === 'hueso') { h.cd = 0; h.skill = 'hueso'; } else if (c.da === 'armado') { h.cd = 0; h.skill = 'chain'; h.hp = 3; FX.push({ k: 'beam', x: h.x, y: h.y, z: h.z, d: .6 }); } } if (c.dial) habla(c.dial, c.daDial); else if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
+  c.hecho = true; if (c.reja) { S.rejas[c.reja] = true; hooks.sound('free', c.reja); if (c.id === 'celda') S.preso = false; } else hooks.sound('cuerda'); if (c.libera) { who(c.libera).cap = false; if (c.libera === 'al') S.malvek = true; else S.libre = true; } if (c.chispas) for (let i = 0; i < 3; i++) FX.push({ k: 'chispas', x: c.chispas[0] + (i - 1) * .5, y: c.chispas[1], z: c.chispas[2], n: 18, suelo: floorOf(e) + .03 }); if (c.da) { const h = S.elves[0]; S[c.da] = true; if (c.da === 'hueso') { h.cd = 0; h.skill = 'hueso'; } else if (c.da === 'armado') { h.cd = 0; h.skill = 'chain'; h.hp = 3; FX.push({ k: 'beam', x: h.x, y: h.y, z: h.z, d: .6 }); } } if (c.dial) habla(c.dial, c.daDial, c.en); else if (c.dice) hooks.say(c.dice); if (c.ruido) noise(e.x, e.y, c.ruido);
 }
 // Forzar una cerradura lleva su tiempo, de rodillas ante ella. d: distancia
 function forzar(e, o, dt) {
@@ -238,14 +238,14 @@ function stepElf(e, dt) {
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
 // Conversación: una frase tras otra con el tiempo parado. da: lo que queda dicho al acabar
-function habla(L, da) { S.dial = { L, i: 0, t: 0, da }; for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
+function habla(L, da, en) { S.dial = { L, i: 0, t: 0, da, en }; for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
 function frase() { const D = S.dial, m = D.L[D.i]; D.t = Math.max(2.4, 1.2 + m.length * .055); hooks.say(m); }
 function sigueCharla() { const D = S.dial; if (!D) return; if (++D.i < D.L.length) return frase(); S.dial = null; if (D.da) S[D.da] = true; hooks.calla?.(); }
 function step(dt) {
   if (S.mode !== 'play') return; if (S.dial) { if ((S.dial.t -= dt) <= 0) sigueCharla(); return; } S.t += dt; if (S.llama > 0) S.llama -= dt;
   for (const e of S.elves) stepElf(e, dt); stepHumo(dt); stepLid(dt); for (const g of S.guards) stepGuard(g, dt); NIV.tick?.(dt);
   if (S.mode !== 'play') return; const P = NIV.pasos; while (P && S.paso < P.length - 1 && P[S.paso].ok(S)) { P[S.paso].fin?.(S); S.paso++; }
-  for (const a of NIV.avisos || []) if (!S.dichos?.[a.id] && a.ok(S)) { (S.dichos ||= {})[a.id] = 1; if (a.dial) { habla(a.dial, a.da); if (a.cine) hooks.cine?.(a.cine); break; } hooks.say(a.dice); }
+  for (const a of NIV.avisos || []) if (!S.dichos?.[a.id] && a.ok(S)) { (S.dichos ||= {})[a.id] = 1; if (a.dial) { habla(a.dial, a.da, a.en); if (a.gira) { const v = who(a.gira); v.dir = to(v, jefe()); } if (a.cine) hooks.cine?.(a.cine); break; } hooks.say(a.dice); }
   if (S.elves.every(e => e.aux || (e.x > EXIT.x0 && e.x < EXIT.x1 && e.y > EXIT.y0 && e.y < EXIT.y1))) { if (NIV.ciudad && S.guards.some(g => g.st === 'alert')) { if (S.t - (S.aviso || -9) > 4) { S.aviso = S.t; hooks.say('Te persiguen: despístalos antes de cruzar', 1); } } else { S.mode = 'win'; hooks.sound('win'); } }
 }
 // Adónde hay que ir ahora: [x, y, altura]

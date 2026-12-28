@@ -106,8 +106,8 @@ function orbit(da, db = 0) { if (GAL.on) { GAL.goal = null; GAL.yaw += da; GAL.p
 function quarter() { if (GAL.on) { GAL.goal = (GAL.goal ?? GAL.yaw) + Math.PI / 2; return; } const q = Math.PI / 2, base = view.goal ?? view.yaw; view.goal = Math.round((base - YAW0) / q) * q + YAW0 + q; }
 // En la ciudad la cámara acompaña al héroe; si se arrastra el mapa, espera a la siguiente orden
 function acompana(dt) {
-  const e = jefe(), m = view.mira;
-  if (!m && !view.sigue) return; const X = m ? m.x : e.x, Z = (m ? m.y : e.y) + (S.preso && !m ? 2.4 : 0), k = 1 - Math.exp(-dt * (m ? 5 : 3.2)); view.tx += (X - view.tx) * k; view.tz += (Z - view.tz) * k; if (!m) view.ty = (view.ty || 0) + (e.z - (view.ty || 0)) * k; if (m && Math.hypot(X - view.tx, Z - view.tz) < .3) view.mira = null; camUpdate();
+  const e = jefe(), D = S.dial?.en, m = D ? { x: D[0], y: D[1] } : view.mira; /* al hablar, la cámara se desliza hacia quien habla, sin acercarse */
+  if (!m && !view.sigue) return; const X = m ? m.x : e.x, Z = (m ? m.y : e.y) + (S.preso && !m ? 2.4 : 0), k = 1 - Math.exp(-dt * (D ? 2.4 : m ? 5 : 3.2)); view.tx += (X - view.tx) * k; view.tz += (Z - view.tz) * k; if (!m) view.ty = (view.ty || 0) + (e.z - (view.ty || 0)) * k; if (m && !D && Math.hypot(X - view.tx, Z - view.tz) < .3) view.mira = null; camUpdate();
 }
 // Vuelo de cámara para presentar la ciudad: [x, z, altura, distancia, giro, inclinación, segundos]. Un toque lo salta
 const calma = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
