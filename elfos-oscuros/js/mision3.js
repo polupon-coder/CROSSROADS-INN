@@ -11,6 +11,8 @@ const M3 = {
   cota: (x, y) => M3.bajo(x, y) ? -2 : 0,
   abre: (x, y) => { x = Math.floor(x); y = Math.floor(y); const B = M3.B0 || (M3.B0 = M3.base()); return x >= 0 && y >= 0 && x < M3.w && y < M3.h && B[y][x] !== '#'; },
   recorta: () => {},
+  // Solo el laboratorio está pavimentado; lo demás es tierra y roca. vias: por ahí no asoman piedras [x0, x1, y]
+  losada: (x, y) => (x > 43 && x < 58 && y > 4 && y < 17) || (x > 39 && x < 44 && y > 5 && y < 12), vias: [[1, 36, 16.5], [58, 66, 24.5]],
   manchas: ({ HO, SA, AG }) => [[48, 24, 1.6, HO, .42, 0], [55.4, 23.4, 1.2, HO, .36, 1], [9.6, 22, 1.2, SA, .3, 0], [30.5, 34.6, 1.1, AG, .34, 1], [64.6, 22, 1.2, HO, .32, 0], [33.4, 11.4, 1.3, SA, .3, 1]],
   pilares: [[10, 10, 1.05], [34, 24, 1.05], [33, 9], [64, 28, 1.05]],
   salientes: [[6, 5], [7, 5], [6, 6], [36, 5], [35, 5], [36, 6], [6, 27], [7, 27], [6, 26], [36, 27], [35, 27], [36, 26], [17, 27], [18, 27], [13, 5], [19, 5], [6, 12], [6, 20], [36, 19], [22, 31], [22, 37], [43, 31], [33, 37], [28, 37], [57, 6], [45, 15], [46, 28], [68, 16], [68, 31], [60, 31], [40, 16], [43, 7]],
@@ -26,7 +28,7 @@ const M3 = {
     return G.map(r => r.join(''));
   },
   mapa() { const G = M3.base().map(r => [...r]); for (const [, , , , , , L, , alto] of M3.enseres) for (const [x, y] of L) G[y][x] = alto ? '#' : 'c'; for (const [x, y] of [...M3.cajas, ...M3.bajos]) G[y][x] = 'c'; for (const [x, y] of M3.altos) G[y][x] = '#'; for (const [x, y] of [[10, 16], [11, 16]]) G[y][x] = 'E'; return G.map(r => r.join('')); },
-  piso: () => 'irregular', tono: (x, y) => y > 30 && x < 47 ? ['#565c80', 1.05] : x > 44 && y < 17 ? ['#6a6070', 1.05] : x > 45 ? ['#665a5c', 1.02] : ['#695a59', 1],
+  piso: () => 'irregular', tono: (x, y) => y > 30 && x < 47 ? ['#565468', 1.05] : x > 44 && y < 17 ? ['#686676', 1.06] : x > 45 ? ['#655850', 1.02] : ['#68594f', 1],
   // Bultos bajos, y máquinas que tapan del todo
   cajas: [[8, 23], [9, 23], [30, 26], [31, 26], [33, 13], [34, 13], [61, 20], [62, 20], [67, 25], [67, 26], [61, 28], [48, 14]],
   bajos: [[33, 16], [34, 16], [35, 16], [20, 8], [23, 8]], altos: [[24, 5], [25, 5], [26, 5], [27, 5], [28, 5], [24, 6], [25, 6], [26, 6], [27, 6], [28, 6], [50, 20], [51, 20], [52, 20]],
@@ -160,7 +162,7 @@ function engranajeT(k, r, n, c) { k.at(0, 0, 0, 0, () => { k.dentadaZ(0, 0, 0, r
 M3.monta = async g => {
   const Q = Math.PI / 2, B = M3.B0 = M3.base(), F = '#ff7a3c', VI = '#7a4cff', CI = '#5a8cff', HM_ = 8.6, FO = -2, mueve = g.userData.mueve = [], anima = g.userData.anima = []; g.userData.huellas = [];
   const T = (fn, o = {}) => tramo(g, fn, { dentro: 1, ...o }), P = (k, G, i, x, z, ry = 0, sc = 1, y = 0) => pon(k, G, i, x, y, z, ry, sc), lv = (x, z) => altura(Math.floor(x), Math.floor(z)), pil = (x, y) => M3.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1));
-  g.add(tierra());
+  g.add(tierra(), lajas(), losas());
   // Roca: cada macizo es un sólido aparte, para rebajar solo el que tapa
   const hueco = (x, y) => { const c = B[y]?.[x] ?? '#'; return c === '#' ? 0 : x === 5 && y < 19 ? 5 : x === 38 && y < 17 ? 4.2 : y === 29 && x < 30 ? 1.9 : y === 11 && x > 39 && x < 44 ? 3.95 : x === 44 && y < 17 ? 3.8 : y === 16 && x > 51 && x < 55 ? 3.95 : x === 58 ? 4.6 : y === 30 && x > 48 ? 3.8 : 0; };
   const base = (x, y) => { if (x < 0 || y < 0 || x >= M3.w || y >= M3.h) return FO; const h = hueco(x, y); return h || (B[y][x] === '#' && !pil(x, y) ? FO : null); };
