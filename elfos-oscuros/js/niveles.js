@@ -18,5 +18,8 @@ const SKILLS = {
   dagger: { name: 'Daga de Nyra', r: 5, cd: 14, tip: 'Toca a un guardia a la vista.' },
   trampa: { name: 'Trampa explosiva', r: 2.5, cd: 9, tip: 'Toca el suelo: Malvek la entierra ahí y salta al pisarla un enemigo.' },
   humo: { name: 'Bomba de humo', r: 7, cd: 18, tip: 'Toca el suelo o a un guardia: dentro del humo nadie ve.' },
+  alza: { name: 'Levantar a un caído', r: 6.5, cd: 20, tip: 'Toca un cuerpo: se levanta y pelea por vosotros. También abre lo que solo obedece a los muertos.' },
+  sombra: { name: 'Paso de sombra', r: 7.5, cd: 11, tip: 'Toca a un guardia y saldrás a su espalda, o toca el suelo para cruzar: agua, rejas y huecos no estorban.' },
+  paso: { name: 'Paso de sombra', r: 7.5, cd: 11, tip: '' },
   swap: { name: 'Intercambiar', r: 8, cd: 14, tip: 'Toca al primer personaje: elfo o guardia.', tip2: 'Ahora toca al segundo.' }
 };

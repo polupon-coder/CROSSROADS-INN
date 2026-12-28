@@ -58,7 +58,7 @@ const ZO7 = excava({
   }
 });
 NIVELES.m7 = {
-  n: 7, mundo: ZO7, libre: true, trio: 1, cura: 8, opacas: 'E', titulo: 'El nido', ciudad: true, x0: 0, oscuro: [ZO7.w, ZO7.h], dentro: () => true, inicio: { malvek: true, polvora: true }, ojo: [15, 20],
+  n: 7, mundo: ZO7, libre: true, trio: 1, cura: 8, opacas: 'E', titulo: 'El nido', sigue: 'm8', ciudad: true, x0: 0, oscuro: [ZO7.w, ZO7.h], dentro: () => true, inicio: { malvek: true, polvora: true }, ojo: [15, 20],
   meta: ['Cruza el nido', 'Nyra: revienta los cristales del paso', 'Rompe la coraza de la bestia', 'Draek: acaba con ella', 'Hacia la luz'],
   consejo: ['Las arañas van en grupo. Las trampas y las explosiones pueden con varias a la vez.', 'Cierran el paso al este. La daga los alcanza de lejos.', 'Solo ceden las explosiones: tres. Atráela a un cristal que late y que Nyra lo reviente, o hazla pisar una trampa.', 'Sin coraza ya sangra. Es cosa de Draek.', 'Al este entra luz.'],
   gana: 'La bestia ha caído.', exit: { x0: 64.4, x1: 68, y0: 21.6, y1: 25.4 }, alt: () => 0,
