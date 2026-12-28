@@ -51,9 +51,9 @@ function poblar(yo) { gente = []; for (const [k, x, y, dir] of NIV.vecinos || []
 function vecindario(t, dt, cerca, solo) {
   const h = S.elves[0]; for (const v of gente) {
     v.m.visible = !solo && v.den === !!view.den && Math.hypot(v.x - view.tx, v.y - view.tz) < cerca; if (!v.m.visible) continue;
-    const jaleo = S.guards.some(g => (g.st === 'alert' || g.st === 'search') && Math.hypot(g.x - v.x, g.y - v.y) < 9), d = Math.hypot(h.x - v.x, h.y - v.y), q = jaleo || d < (v.den ? 7 : 5) && v.den === !!NIV.dentro(h.x, h.y) ? Math.atan2(h.y - v.y, h.x - v.x) : v.base, e = Math.atan2(Math.sin(q - v.dir), Math.cos(q - v.dir));
+    const fa = STYLE[v.id]?.faena, jaleo = !fa && S.guards.some(g => (g.st === 'alert' || g.st === 'search') && Math.hypot(g.x - v.x, g.y - v.y) < 9), d = Math.hypot(h.x - v.x, h.y - v.y), q = !fa && (jaleo || d < (v.den ? 7 : 5) && v.den === !!NIV.dentro(h.x, h.y)) ? Math.atan2(h.y - v.y, h.x - v.x) : v.base, e = Math.atan2(Math.sin(q - v.dir), Math.cos(q - v.dir));
     v.dir += clamp(e, -.9, .9) * Math.min(1, dt * 3); v.act = 0; if (jaleo) { v.t += dt; if (v.t > 1.3) { v.t = 0; v.act = 1; } } // Se apartan un paso si alguien pasa pegado
-    let ox = 0, oy = 0; for (const a of [h, ...S.guards]) { if (a.st === 'off' || a.st === 'dead') continue; const X = v.x - a.x, Y = v.y - a.y, D = Math.hypot(X, Y); if (D < .8) { ox += X / (D || 1) * (.8 - D); oy += Y / (D || 1) * (.8 - D); } }
+    let ox = 0, oy = 0; if (!fa) for (const a of [h, ...S.guards]) { if (a.st === 'off' || a.st === 'dead') continue; const X = v.x - a.x, Y = v.y - a.y, D = Math.hypot(X, Y); if (D < .8) { ox += X / (D || 1) * (.8 - D); oy += Y / (D || 1) * (.8 - D); } }
     if (!inB(v.x + ox, v.y + oy) || Math.abs(FL[ix(v.x + ox, v.y + oy)] - v.z) > .05) ox = oy = 0; const s = Math.min(1, dt * 7); v.ox = (v.ox || 0) + (ox - (v.ox || 0)) * s; v.oy = (v.oy || 0) + (oy - (v.oy || 0)) * s;
     pose(v.m, { ...v, x: v.x + v.ox, y: v.y + v.oy }, t + v.x, dt);
   }

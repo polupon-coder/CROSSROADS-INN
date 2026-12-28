@@ -52,8 +52,8 @@ function facetada(D, raw) {
   const g = new THREE.BufferGeometry(), A = (a, k, z) => new THREE.BufferAttribute(a, k, z); g.setAttribute('position', A(p, 3)); g.setAttribute('color', A(c, 3)); g.setAttribute('skinIndex', A(si, 4)); g.setAttribute('skinWeight', A(sw, 4, true)); suaviza(P, X, p, c, g); g.computeBoundingSphere(); return { g, bones: D.bones };
 }
 // Material de las figuras: relieve fino, brillo según el material, piel que deja pasar algo de luz y un filo claro que las separa del fondo
-function matFigura(brillo, map, piel) {
-  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: piel ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
+function matFigura(brillo, map, piel, mate = piel) {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: mate ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, LUX.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;' + (piel ? 'attribute float piel;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -64,10 +64,10 @@ function matFigura(brillo, map, piel) {
       .replace('#include <color_fragment>', map ? '' : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 lN=normalize(cross(dFdx(vRe),dFdy(vRe))); vec4 lD=luxPlano(vRe,lN,3.1); float lA=dot(diffuseColor.rgb,vec3(.3,.59,.11)); float lP=vPi*smoothstep(.015,.05,lA)*(1.-smoothstep(.3,.5,lA));
-        { float b=lD.b*${map ? '.0014' : '.006'}*(1.-lP*.7)${map ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
+        { float b=lD.b*${map ? '.0014' : mate ? '.0022' : '.006'}*(1.-lP*.7)${map ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
       .replace('#include <opaque_fragment>', `
         { vec3 lV=normalize(vViewPosition); float nv=clamp(dot(normal,lV),0.,1.), ru=mix(.28,.75,lD.a)+lP*.2; vec3 r=inverseTransformDirection(reflect(-lV,normal),viewMatrix); float fr=.05+.6*pow(1.-nv,4.);
-          outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${piel ? '.16' : '.6'};
+          outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${mate ? '.16' : '.6'};
           #if NUM_DIR_LIGHTS > 0
           float tr=pow(clamp(dot(lV,-normalize(directionalLights[0].direction+normal*.35)),0.,1.),3.), en=clamp(dot(normal,directionalLights[0].direction)*.5+.5,0.,1.); outgoingLight+=diffuseColor.rgb*lP*uLux*(vec3(1.,.3,.26)*(tr*1.5+en*en*.42+(1.-nv)*.3)); /* la piel deja pasar luz */
           #endif
@@ -76,7 +76,7 @@ function matFigura(brillo, map, piel) {
       { float l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.66,1.3,smoothstep(.0,.24,l)); gl_FragColor.rgb += diffuseColor.rgb*.22;
         float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * .2; }`);
   };
-  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : ''); return m;
+  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : '') + (mate ? 'm' : ''); return m;
 }
 function figureData(n) {
   if (FIGC[n]) return FIGC[n]; const D = FIGURAS[n], raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(), q = new Int16Array(raw(D.pos)), sh = new Uint8Array(raw(D.sh || '')), A = (a, k, norm) => new THREE.BufferAttribute(a, k, norm), col = new Float32Array(q.length);
@@ -88,7 +88,7 @@ function figure(kind) {
   if (STYLE[kind].pose) return bicho(kind);
   const D = figureData(FIG[kind]), map = D.map, list = [], b = {}, B = {};
   for (const [n, up, x, y, z] of D.bones) { const o = new THREE.Bone(), u = D.bones[up]; o.position.set(x - (u ? u[2] : 0), y - (u ? u[3] : 0), z - (u ? u[4] : 0)); if (u) list[up].add(o); list.push(o); b[n] = o; B[n] = [x, y, z]; }
-  const root = new THREE.Group(), mat = matFigura(38, map, D.piel), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
+  const root = new THREE.Group(), mat = matFigura(38, map, D.piel, D.piel || !!STYLE[kind].vecino), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(list), m = new THREE.SkinnedMesh(D.g, mat), h = new THREE.SkinnedMesh(D.g, ghost); for (const o of [m, h]) { o.frustumCulled = false; root.add(o); o.bind(sk, new THREE.Matrix4()); } m.castShadow = true; m.renderOrder = 3; h.renderOrder = 2; if (STYLE[kind].arm) root.remove(h);
   const st = STYLE[kind]; let orb = null; if (st.orb) { orb = new THREE.Mesh(new THREE.OctahedronGeometry(.032, 0), new THREE.MeshBasicMaterial({ color: '#f4efff' })); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: st.orb, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(.42); orb.add(halo); orb.renderOrder = halo.renderOrder = 6; root.add(orb); }
   const leg = s => ({ th: [B['s' + s][1] - B['l' + s][1], B['s' + s][2] - B['l' + s][2]], sh: [B['t' + s][1] - B['s' + s][1], B['t' + s][2] - B['s' + s][2]] });

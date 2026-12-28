@@ -1,5 +1,5 @@
 // Los doce vecinos de la ciudad: gente corriente, sin armas. Cada cual espera a su manera, pasea, huye y se asusta.
-Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera', vp: 'cautivo' });
+Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera', vp: 'cautivo', z1: 'picador', z2: 'carretillero', z3: 'porteadora', z4: 'seleccionadora', z5: 'viejo', z6: 'cautiva' });
 // Posturas de brazos: ángulos resueltos para que las manos lleguen a su sitio
 const MANOS = {
   juntas: { aR: [-.15, 1.15, -.09], fR: [-.57], hR: [-.35, .19, .3], aL: [-.13, -1.1, .13], fL: [-.64], hL: [-.31, -.2, -.37] },
@@ -35,4 +35,13 @@ const PIES = {
   vecino('vm', 'cadera', 'peso', { amp: .46, roll: .05, tw: .24 }, { y: .3 });
   vecino('vk', 'cruzados', 'ancho', { amp: .36, wide: .09, roll: .07, bob: .03 }, { y: .15 });
   vecino('vj', 'sueltos', 'peso', { amp: .52, ramp: .98, swing: .9, tw: .26, roll: .04, bob: .03 }, { mira: .5 });
+  // Esclavos de las minas: cada uno en su faena. No huyen: se encogen
+  const pica = t => { const u = (t * .42) % 1, k = u < .5 ? smooth(0, .5, u) : 1 - smooth(.5, .62, u), g = u > .6 && u < .72 ? 1 : 0; return { torso: [.5 - k * .62 + g * .06, -.12 + k * .3, 0], head: [-.2 + k * .3, .1 - k * .25, 0], hip: [0, .12, 0], aR: [-.75 - k * 1.55, .1, .1], fR: [-.5 - k * .9], hR: [.3 - k * .5, 0, 0], aL: [-.95 - k * 1.3, -.55, -.35], fL: [-.45 - k * 1.05], hL: [0, 0, 0], lL: [-.42 - (1 - k) * .1, .2, .12], sL: [.42 + (1 - k) * .14], lR: [.2, -.25, -.12], sR: [.22 + (1 - k) * .1] }; };
+  const quieto = { dur: 1.6, sn: [.1, .06, -.3] };
+  vecino('z1', 'sueltos', 'ancho', quieto, { idle: pica }); STYLE.z1.faena = 1;
+  vecino('z2', 'sueltos', 'ancho', quieto, { idle: t => ({ torso: [.34 + S_(t * 1.3) * .02, wob(t, .2, .1) * .05, 0], head: [-.1, wob(t, .3, .14) * .3, 0], aR: [-.62, 0, -.04], fR: [-.1], hR: [.5], aL: [-.62, 0, .04], fL: [-.1], hL: [.5], lL: [-.36, .1, .06], sL: [.3], lR: [.28, -.1, -.06], sR: [.16] }) }); STYLE.z2.faena = 1;
+  vecino('z3', 'sueltos', 'firme', { ...quieto, lean: 1.6, cr: .2, amp: .2, ramp: .36 }, { idle: t => ({ torso: [.3 + S_(t * 1.1) * .025, wob(t, .2, .1) * .06, .02], head: [-.08, wob(t, .27, .12) * .35, 0], aR: [-.5, .5, -.2], fR: [-2.05], hR: [-.2], aL: [-.5, -.5, .2], fL: [-2.05], hL: [-.2], lL: [-.3, .15, .04], sL: [.3], lR: [.12, -.15, -.02], sR: [.16] }) });
+  vecino('z4', 'sueltos', 'firme', quieto, { idle: t => ({ torso: [.16 + S_(t * 1.1) * .02, .1, 0], head: [.22 + S_(t * .4) * .06, -.05 + wob(t, .23, .11) * .15, .05], aR: [-.62, .5, .12], fR: [-1.75], hR: [-.3 + S_(t * .5) * .15, .3 + S_(t * .5) * .3, 0], aL: [-.62, -.6, -.12], fL: [-1.65], hL: [-.3], lL: [-1.5, .18, .1], sL: [1.55], lR: [.12, -.1, -.03], sR: [1.45], tR: [.5] }) }); STYLE.z4.faena = 1;
+  vecino('z5', 'sueltos', 'firme', quieto, { idle: t => ({ torso: [.42 + S_(t * .9) * .025, .04, 0], head: [.42 + S_(t * .35) * .1, wob(t, .2, .1) * .12, .04], aR: [-1.12, .55, .3], fR: [-.8], hR: [.1, 0, 0], aL: [-1.12, -.55, -.3], fL: [-.75], hL: [.1], lL: [-2.15, .16, .12], sL: [1.75], lR: [-2.1, -.16, -.12], sR: [1.68] }) }); STYLE.z5.faena = 1;
+  vecino('z6', 'juntas', 'firme', { ...quieto, amp: .26, ramp: .5 }, { idle: t => ({ torso: [.1 + S_(t * 1.1) * .02, 0, 0], head: [.2 + S_(t * .4) * .06, -.12 + wob(t, .22, .1) * .3, .06], aR: [-.42, .75, .06], fR: [-.5], hR: [-.1, .1, .1], aL: [-.42, -.75, -.06], fL: [-.5], hL: [-.1, -.1, -.1] }) });
 }
