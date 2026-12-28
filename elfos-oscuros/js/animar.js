@@ -52,19 +52,19 @@ function facetada(D, raw) {
   const g = new THREE.BufferGeometry(), A = (a, k, z) => new THREE.BufferAttribute(a, k, z); g.setAttribute('position', A(p, 3)); g.setAttribute('color', A(c, 3)); g.setAttribute('skinIndex', A(si, 4)); g.setAttribute('skinWeight', A(sw, 4, true)); suaviza(P, X, p, c, g); g.computeBoundingSphere(); return { g, bones: D.bones };
 }
 // Material de las figuras: relieve fino, brillo según el material, piel que deja pasar algo de luz y un filo claro que las separa del fondo
-function matFigura(brillo, map, piel, mate = piel) {
-  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: mate === 'b' ? '#060508' : mate ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
+function matFigura(brillo, map, piel, mate = piel, rel) {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: mate === 'b' ? '#060508' : mate ? '#1b1a22' : '#3a3d55', ...(map ? rel ? { map, normalMap: rel } : { map, alphaTest: .5 } : {}) });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, LUX.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;' + (piel ? 'attribute float piel;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
       vRe=position; ${piel ? 'vPi=piel;' : ''} { vec4 e=step(abs(skinIndex-2.),vec4(.1))+step(abs(skinIndex-5.),vec4(.1))+step(abs(skinIndex-8.),vec4(.1)); ${piel ? '' : mate === 'b' ? 'vPi=0.;' : 'vPi=dot(e,skinWeight);'} }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;\n' + LUX_F).replace('#include <lights_phong_pars_fragment>', LUX_PBR)
       .replace('#include <map_fragment>', map ? `#include <map_fragment>
-        { vec3 q=pow(max(diffuseColor.rgb*vColor,vec3(0.)),vec3(.4545)); float l=max(dot(q,vec3(.3,.59,.11)),1e-4), n=(l<.5?.5*pow(l/.5,1.42):1.-.5*pow((1.-l)/.5,1.45))*1.02; q*=n/l; float g=dot(q,vec3(.3,.59,.11)); q=clamp(g+(q-g)*1.28,0.,1.); diffuseColor.rgb=pow(q,vec3(2.2)); }` : '')
+        { vec3 q=pow(max(diffuseColor.rgb*vColor,vec3(0.)),vec3(.4545)); float l=max(dot(q,vec3(.3,.59,.11)),1e-4), n=(l<.5?.5*pow(l/.5,${rel ? '1.12' : '1.42'}):1.-.5*pow((1.-l)/.5,1.45))*1.02; q*=n/l; float g=dot(q,vec3(.3,.59,.11)); q=clamp(g+(q-g)*1.28,0.,1.); diffuseColor.rgb=pow(q,vec3(2.2)); }` : '')
       .replace('#include <color_fragment>', map ? '' : '#include <color_fragment>')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         vec3 lN=normalize(cross(dFdx(vRe),dFdy(vRe))); vec4 lD=luxPlano(vRe,lN,3.1); float lA=dot(diffuseColor.rgb,vec3(.3,.59,.11)); gRug=mix(.7,1.35,lD.a); float lP=vPi*smoothstep(.015,.05,lA)*(1.-smoothstep(.3,.5,lA));
-        { float b=lD.b*${map ? '.0014' : mate ? '.0022' : '.006'}*(1.-lP*.7)${map ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
+        { float b=lD.b*${map ? '.0014' : mate ? '.0022' : '.006'}*(1.-lP*.7)${map && !rel ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
       .replace('#include <opaque_fragment>', `
         { vec3 lV=normalize(vViewPosition); float nv=clamp(dot(normal,lV),0.,1.), ru=mix(.28,.75,lD.a)+lP*.2; vec3 r=inverseTransformDirection(reflect(-lV,normal),viewMatrix); float fr=.05+.6*pow(1.-nv,4.);
           outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${mate === 'b' ? '0.' : mate ? '.16' : '.6'};
@@ -73,10 +73,10 @@ function matFigura(brillo, map, piel, mate = piel) {
           #endif
         }
       #include <opaque_fragment>
-      { float l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.66,1.3,smoothstep(.0,.24,l)); gl_FragColor.rgb += diffuseColor.rgb*.22;
+      { float l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.66,1.3,smoothstep(.0,.24,l)); gl_FragColor.rgb += diffuseColor.rgb*${rel ? '.32' : '.22'};
         float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * ${mate === 'b' ? '.03' : '.2'}; }`);
   };
-  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : '') + (mate === 'b' ? 'b' : mate ? 'm' : ''); return m;
+  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (rel ? 'r' : '') + (piel ? 'p' : '') + (mate === 'b' ? 'b' : mate ? 'm' : ''); return m;
 }
 // Armas de metal oscuro: se apagan los vértices que cuelgan de los huesos del arma y, en los héroes, lo que sobresale de la mano
 const HEROES_ = ['guerrero', 'preso', 'asesino', 'hechicera', 'ladrona', 'alquimista', 'cambiaformas', 'nigromante'];
@@ -93,29 +93,29 @@ function sinEspada(r) {
 }
 function katana() {
   if (KAT.g) return new THREE.Mesh(KAT.g, KAT.m); const p = [], c = [], C = new THREE.Color(), pt = (s, a, e) => [0, 1, 2].map(n => KAT.o[n] + KAT.d[n] * s + KAT.u[n] * a + (n ? 0 : e)), tri = (A, B, D, col) => { C.set(col); for (const v of [A, B, D]) { p.push(...v); c.push(C.r, C.g, C.b); } }, quad = (A, B, D, E, col) => { tri(A, B, D, col); tri(A, D, E, col); };
-  const L = 1.04, N = 14, cu = u => .235 * u * u - .03 * u, an = u => u < .72 ? .046 + .022 * suave(.2, .72, u) : .068 * Math.sqrt(Math.max(0, 1 - ((u - .72) / .28) ** 2.2)), sec = i => { const u = i / N, s = .06 + u * L, a = cu(u), w = an(u), e = .0085 * (1 - u * .55); return [pt(s, a + .012 * (1 - u), 0), pt(s + w * .1, a - w * .34, e), pt(s + w * .2, a - w * .74, e * .42), pt(s + w * .25, a - w, 0), pt(s + w * .2, a - w * .74, -e * .42), pt(s + w * .1, a - w * .34, -e)]; };
+  const L = .72, N = 14, cu = u => .15 * u * u - .02 * u, an = u => u < .72 ? .038 + .016 * suave(.2, .72, u) : .054 * Math.sqrt(Math.max(0, 1 - ((u - .72) / .28) ** 2.2)), sec = i => { const u = i / N, s = .06 + u * L, a = cu(u), w = an(u), e = .0085 * (1 - u * .55); return [pt(s, a + .012 * (1 - u), 0), pt(s + w * .1, a - w * .34, e), pt(s + w * .2, a - w * .74, e * .42), pt(s + w * .25, a - w, 0), pt(s + w * .2, a - w * .74, -e * .42), pt(s + w * .1, a - w * .34, -e)]; };
   const T = ['#35323f', '#3f3b4c', '#a39dbb', '#a39dbb', '#3f3b4c', '#35323f']; for (let i = 0; i < N; i++) { const A = sec(i), B = sec(i + 1); for (let k = 0; k < 6; k++) quad(A[k], A[(k + 1) % 6], B[(k + 1) % 6], B[k], T[k]); }
   const tubo = (Z, col) => { const n = 10; for (let j = 0; j < Z.length - 1; j++) for (let i = 0; i < n; i++) { const q = (z, k) => { const a = k / n * 6.2832; return pt(z[0], z[1] * Math.cos(a) * 1.25 + (z[2] || 0), z[1] * Math.sin(a)); }; quad(q(Z[j], i), q(Z[j], i + 1), q(Z[j + 1], i + 1), q(Z[j + 1], i), typeof col === 'function' ? col(j, i) : col); } };
   tubo([[.04, .0], [.04, .02, -.012], [.075, .021, -.012], [.075, 0]], '#8a6248'); /* casquillo */ tubo([[.018, 0], [.018, .046], [.024, .052], [.034, .052], [.04, .046], [.04, 0]], (j, i) => j === 2 ? '#a87a55' : '#2b2632'); /* guarda redonda */
-  const M = 13; tubo(Array.from({ length: M + 1 }, (_, j) => [.018 - .3 * j / M, .0185 + (j % 2) * .0022 + .003 * Math.abs(j / M - .5), -.02 * (j / M) ** 2]), (j, i) => (i + j) % 2 ? '#241a2c' : '#4b2e46'); tubo([[-.275, .0, -.02], [-.275, .023, -.02], [-.305, .024, -.022], [-.318, .012, -.023], [-.318, 0, -.023]], '#8a6248');
+  const M = 13; tubo(Array.from({ length: M + 1 }, (_, j) => [.018 - .23 * j / M, .0185 + (j % 2) * .0022 + .003 * Math.abs(j / M - .5), -.02 * (j / M) ** 2]), (j, i) => (i + j) % 2 ? '#241a2c' : '#4b2e46'); tubo([[-.205, .0, -.02], [-.205, .023, -.02], [-.235, .024, -.022], [-.248, .012, -.023], [-.248, 0, -.023]], '#8a6248');
   const g = KAT.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); KAT.m = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: 62, specular: '#7d7796' }); KAT.a = new V3(...pt(.45, .03, 0)); KAT.z = new V3(...pt(.06 + L, cu(1), 0)); return new THREE.Mesh(g, KAT.m);
 }
 function figureData(n) {
   if (FIGC[n]) return FIGC[n]; const D = FIGURAS[n], raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(), q = new Int16Array(raw(D.pos)), sh = new Uint8Array(raw(D.sh || '')), A = (a, k, norm) => new THREE.BufferAttribute(a, k, norm), col = new Float32Array(q.length);
   if (D.col) return FIGC[n] = armasOscuras(n, facetada(D, raw));
   if (D.cv) new Uint8Array(raw(D.cv)).forEach((v, i) => col[i] = (v / 255) ** 2); else sh.forEach((v, i) => col.fill(v / 255, i * 3, i * 3 + 3)); if (D.pi) g.setAttribute('piel', A(new Uint8Array(raw(D.pi)), 1, true)); g.setAttribute('position', A(Float32Array.from(q, v => v / 32767 * 2.4), 3)); g.setAttribute('normal', A(Float32Array.from(new Int8Array(raw(D.nor)), v => v / 127), 3)); g.setAttribute('color', A(col, 3)); g.setAttribute('uv', A(new Uint16Array(raw(D.uv)), 2, true)); g.setAttribute('skinIndex', A(new Uint8Array(raw(D.si)), 4)); g.setAttribute('skinWeight', A(new Uint8Array(raw(D.sw)), 4, true)); g.setIndex(A(new Uint16Array(raw(D.ix)), 1));
-  const map = new THREE.TextureLoader().load(D.tex); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; { const r = armasOscuras(n, { g, map, piel: !!D.pi, bones: D.bones }); return FIGC[n] = n === 'guerrero' ? sinEspada(r) : r; }
+  const map = new THREE.TextureLoader().load(D.tex); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; if (D.tripo) { const rel = new THREE.TextureLoader().load(D.rel); rel.anisotropy = 4; return FIGC[n] = { g, map, rel, piel: true, bones: D.bones, mano: D.mano }; } { const r = armasOscuras(n, { g, map, piel: !!D.pi, bones: D.bones }); return FIGC[n] = n === 'guerrero' ? sinEspada(r) : r; }
 }
 function figure(kind) {
   if (STYLE[kind].pose) return bicho(kind);
   const D = figureData(FIG[kind]), map = D.map, list = [], b = {}, B = {};
   for (const [n, up, x, y, z] of D.bones) { const o = new THREE.Bone(), u = D.bones[up]; o.position.set(x - (u ? u[2] : 0), y - (u ? u[3] : 0), z - (u ? u[4] : 0)); if (u) list[up].add(o); list.push(o); b[n] = o; B[n] = [x, y, z]; }
-  const root = new THREE.Group(), mat = matFigura(38, map, D.piel, D.piel || !!STYLE[kind].vecino), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
+  const root = new THREE.Group(), mat = matFigura(38, map, D.piel, D.piel || !!STYLE[kind].vecino, D.rel), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(list), m = new THREE.SkinnedMesh(D.g, mat), h = new THREE.SkinnedMesh(D.g, ghost); for (const o of [m, h]) { o.frustumCulled = false; root.add(o); o.bind(sk, new THREE.Matrix4()); } m.castShadow = true; m.renderOrder = 3; h.renderOrder = 2; if (STYLE[kind].arm) root.remove(h);
   const st = STYLE[kind]; let orb = null; if (st.orb) { orb = new THREE.Mesh(new THREE.OctahedronGeometry(.032, 0), new THREE.MeshBasicMaterial({ color: '#f4efff' })); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: st.orb, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(.42); orb.add(halo); orb.renderOrder = halo.renderOrder = 6; root.add(orb); }
   const leg = s => ({ th: [B['s' + s][1] - B['l' + s][1], B['s' + s][2] - B['l' + s][2]], sh: [B['t' + s][1] - B['s' + s][1], B['t' + s][2] - B['s' + s][2]] });
   root.scale.setScalar(1.08); root.userData = { b, skin: true, kind, st, gh: STYLE[kind].arm ? [] : [h], legs: { L: leg('L'), R: leg('R') }, orb, w: { c: .8, mov: 0, run: 0, still: 0, fall: 0, atk: -1, aw: 0, held: 0, step: 0, glow: 0 }, hy: b.hip.position.y, hz: b.hip.position.z, sp: {}, last: null };
-  if (kind === 'es') { const k = katana(); k.castShadow = true; b.hR.add(k); root.userData.filo = { b: b.hR, a: KAT.a, z: KAT.z }; }
+  if (kind === 'es') { const k = katana(), o = new V3(); if (D.mano) o.fromArray(D.mano).sub(new V3(...[0, 1, 2].map(i => KAT.o[i] - KAT.d[i] * .05))); k.position.copy(o); k.castShadow = true; b.hR.add(k); root.userData.filo = { b: b.hR, a: KAT.a.clone().add(o), z: KAT.z.clone().add(o) }; }
   if (st.arm) armas(root, B);
   return root;
 }

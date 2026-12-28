@@ -74,7 +74,7 @@ function suelo(cueva, tipo) {
   const p = [], c = [], col = new THREE.Color(), q1 = new THREE.Color(), B = MUN.base(), den = (x, y) => x >= (cueva ? WX : 0) && y >= 0 && x < WR && y < H, al = (x, y) => den(x, y) ? altura(x, y) : MUN.C, T = (x, y) => den(x, y) && TALL[ix(x, y)] ? 1 : 0, ao = (x, y) => 1 - .2 * (T(x, y) + T(x - 1, y) + T(x, y - 1) + T(x - 1, y - 1));
   const tono = (x, y, h) => { let n = 0; col.setRGB(0, 0, 0); for (const [a, b] of [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]]) { if (al(a, b) !== h) continue; const f = den(a, b) ? MUN.tono(a, b) : ['#4b4660', .8]; q1.set(f[0]).multiplyScalar(f[1] * (MUN.den(a, b) ? .8 : .66)); col.add(q1); n++; } return col.multiplyScalar(1 / Math.max(1, n)); };
   for (let y = -10; y < H; y++) for (let x = Math.min(CX0, cueva ? WX : CX0); x < CX1; x++) {
-    const d = den(x, y), a = d ? B[y][x - WX] : '.'; if ('~123'.includes(a) || !!cueva !== (d && MUN.den(x, y)) || (x >= WR && y > 27) || MUN.piso(x, y) !== tipo) continue;
+    const d = den(x, y), a = d ? B[y][x - WX] : '.'; if ('~123'.includes(a) || !!cueva !== (d && MUN.den(x, y)) || (x >= WR && y > 27) || MUN.piso(x, y) !== tipo || (d && MUN.sinBase?.(x, y))) continue;
     const h = al(x, y), e = d ? 1 : clamp(1 - Math.max(-x, x - WR, -y, 0) / 15, .25, 1);
     for (const [q, w] of [[0, 1], [1, 1], [1, 0], [0, 1], [1, 0], [0, 0]]) { p.push(x + q, cueva ? h - .042 : h, y + w); tono(x + q, y + w, h).multiplyScalar(ao(x + q, y + w) * e * (cueva ? .95 : 1)); c.push(col.r, col.g, col.b); }
   }
