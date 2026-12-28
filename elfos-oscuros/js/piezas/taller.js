@@ -13,7 +13,7 @@ function bordes(out, T, P, tope = .3, lado) {
 const conBordes = (g, L) => g.setAttribute('bo', new THREE.BufferAttribute(Int16Array.from(L, v => v / 128 * 32767), 4, true));
 function liso(m, clave) {
   const antes = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bo; varying vec4 vBo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBo=bo*128.;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBo;').replace('#include <map_fragment>', `float bD=vBo.x<.5?1.:min(min(vBo.x,vBo.y),min(vBo.z,vBo.w))-1.; diffuseColor.rgb*=.5*mix(${clave === 'metal' ? '.72' : '.6'},1.06,smoothstep(0.,1.,bD));`); };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBo;').replace('#include <map_fragment>', `float bD=vBo.x<.5?1.:min(min(vBo.x,vBo.y),min(vBo.z,vBo.w))-1.; diffuseColor.rgb*=.5*mix(${clave === 'metal' ? '.72' : clave === 'cueva' ? '.88' : '.6'},1.06,smoothstep(0.,1.,bD));`); };
   m.customProgramCacheKey = () => 'liso' + clave; return m;
 }
 const pcol = h => PMAT['c' + h] || (PMAT['c' + h] = new THREE.Color(h));

@@ -98,7 +98,7 @@ function aguaSuelta() {
     const V_ = (i, k, al) => { const a = i / n * 6.2832, l = r[i % n]; p.push(x + Math.cos(a) * (l * Math.min(k, 1) + Math.max(0, k - 1)), h + .056, y + Math.sin(a) * (l * Math.min(k, 1) + Math.max(0, k - 1))); c.push(1, 1, 1, al); };
     for (let i = 0; i < n; i++) for (const [a, al, b, be] of [[0, .9, .955, .9], [.955, .9, 1, .5], [1, .5, 1.09, 0]]) { V_(i, a, al); V_(i + 1, b, be); V_(i, b, be); if (a) { V_(i, a, al); V_(i + 1, a, al); V_(i + 1, b, be); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); g.computeVertexNormals();
-  const m = new THREE.MeshPhongMaterial({ color: '#2b3040', vertexColors: true, transparent: true, depthWrite: false, shininess: 90, specular: '#5a627c', polygonOffset: true, polygonOffsetFactor: -3 }); m.defines = { CHARCO: 1 };
+  const m = new THREE.MeshPhongMaterial({ color: '#24262f', vertexColors: true, transparent: true, depthWrite: false, shininess: 90, specular: '#5a627c', polygonOffset: true, polygonOffsetFactor: -3 }); m.defines = { CHARCO: 1 };
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
   { float wm=smoothstep(.5,.9,vColor.a), wr=smoothstep(.42,.52,vColor.a)*(1.-wm); vec2 wa=vPo.xz; float wo=sin(wa.x*4.1+uT*.6+1.6*sin(wa.y*2.3-uT*.31))*sin(wa.y*4.7-uT*.5+1.3*sin(wa.x*1.9)); vec2 xu=gl_FragCoord.xy/uRes+vec2(wo*.003,wo*.005); vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y)); float wy=uRefOn*smoothstep(.45,.15,abs(vPo.y-uRefY));
     gl_FragColor.rgb=mix(gl_FragColor.rgb*.35,gl_FragColor.rgb*(.8+.12*wo)+vec3(.006,.007,.011)+wy*xr.rgb*xr.a*.62,wm)+gl_FragColor.rgb*wr*1.5; }
@@ -125,7 +125,9 @@ function guijarros(den) {
 // Roca de cueva: grandes facetas planas
 PSZ.cueva = 4.6; pmat('cueva').specular.set('#2f2a44');
 const HM = 8.6;                                                  // altura de la roca de la mazmorra
-const piedra = (y, q) => { const v = .86 + .22 * ruido(q * 1.7, y * .8, 4) + y * .012, C = Math.sin(y * 2.1 + ruido(q * .3, y * .2, 1) * 2) > .55 ? [118, 100, 132] : [97, 85, 114]; return '#' + C.map(c => clamp(Math.round(c * v), 0, 255).toString(16).padStart(2, '0')).join(''); };
+// Cada triángulo de roca lleva su propio tono: gris, azul, lila o granate, claro u oscuro
+const TONOS = [[97, 85, 114], [97, 85, 114], [84, 86, 118], [118, 100, 132], [100, 96, 108], [108, 78, 96]];
+const piedra = (y, q) => { const az = k => { const s = Math.sin(q * 37.19 + y * 91.73 + k * 17.7) * 43758.5453; return s - Math.floor(s); }, v = (.86 + .14 * ruido(q * 1.7, y * .8, 4) + y * .012) * (.56 + .82 * az(1)), C = TONOS[az(2) * TONOS.length | 0]; return '#' + C.map(c => clamp(Math.round(c * v), 0, 255).toString(16).padStart(2, '0')).join(''); };
 // Pared de roca viva alrededor de las casillas macizas. base(x, y): desde qué altura hay roca (null = hueco); grupo(x, y): tramo al que pertenece
 function cueva(k, id, base, grupo, [X0, Y0, X1, Y1], dorso) {
   const oc = (x, z) => { const a = Math.floor(x), b = Math.floor(z); const v = base(a, b); return v === null ? 0 : v < 1 ? 1 : .5; };
