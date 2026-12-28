@@ -96,7 +96,7 @@ const sillares = (k, x0, z0, x1, z1, y, an = .34, al = .1) => { const L = Math.h
 // Agua negra de la cisterna: refleja lo que tiene encima y tiembla apenas
 const aguaNegra = () => { const m = new THREE.MeshPhongMaterial({ color: '#14161e', shininess: 40, specular: '#14161d' }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
   { vec2 wa=vPo.xz; float w1=sin(wa.x*1.9+uT*.5+1.6*sin(wa.y*1.3-uT*.31))*sin(wa.y*2.7-uT*.42+1.3*sin(wa.x*.9+uT*.23)), w2=sin(wa.x*5.1-uT*.7+2.*sin(wa.y*2.2+uT*.3))*sin(wa.y*6.3+uT*.6+1.7*sin(wa.x*1.7)), wo=w1*.62+w2*.38; vec2 xu=gl_FragCoord.xy/uRes+vec2(wo*.006,wo*.011); vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y));
-    gl_FragColor.rgb=vec3(.018,.020,.028)+vec3(.006,.007,.010)*wo+uRefOn*mix(vec3(dot(xr.rgb,vec3(.3,.59,.11))),xr.rgb,.45)*xr.a*.42+vec3(.045,.050,.068)*smoothstep(.55,1.,wo)*.4; }
+    gl_FragColor.rgb=vec3(.108,.114,.150)+vec3(.018,.020,.027)*wo+uRefOn*mix(vec3(dot(xr.rgb,vec3(.3,.59,.11))),xr.rgb,.45)*xr.a*.42+vec3(.045,.050,.068)*smoothstep(.55,1.,wo)*.4; }
   #include <fog_fragment>`); }; m.customProgramCacheKey = () => 'aguanegra'; return m; };
 // Coloso de piedra (herramientas/coloso.py) sobre su plinto. s: a qué lado de la puerta
 function colosoT(k, x, z, s) {

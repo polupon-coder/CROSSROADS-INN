@@ -69,7 +69,7 @@ function niebla(dt) {
   if ((NIE.t -= dt) <= 0) { NIE.t = .12;
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n + WX, y = (j + .5) / n;
       if (S.preso) { vis[i] = NIV.preso(x, y) * (view.tumba ? 1 - suave(7.7, 8.5, y) : 1); continue; }
-      const D = Math.hypot(x - e.x, y - e.y), v = 1 - suave(9, 12.5, D); if (v <= vis[i]) continue;
+      const D = Math.hypot(x - e.x, y - e.y), v = 1 - suave(...(NIV.ojo || [9, 12.5]), D); if (v <= vis[i]) continue;
       // Rayo hasta ese punto: un muro se ve por su cara, no lo que hay detrás
       let hondo = 0, ok = 1; for (let r = .3; r < D; r += .3) { const q = ix(e.x + (x - e.x) * r / D, e.y + (y - e.y) * r / D); if (NIE.muro[q]) { if ((hondo += .3) > 1.9) { ok = 0; break; } } else if (hondo) { ok = 0; break; } } if (ok) vis[i] = v; }
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { let s = 0, m = 0; for (let b = Math.max(0, j - 1); b <= Math.min(h - 1, j + 1); b++) for (let a = Math.max(0, k - 1); a <= Math.min(w - 1, k + 1); a++) { s += vis[b * w + a]; m++; } fin[i] = s / m; } luxFarol(w, h, n, d); }
@@ -135,8 +135,8 @@ function cortes(dt) {
   // Bajo tierra solo se recorta lo que queda por delante; lo del fondo se ve entero
   let cx = camera.position.x - view.tx, cz = camera.position.z - view.tz; const cl = Math.hypot(cx, cz) || 1; cx /= cl; cz /= cl;
   if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && MUN.den(X, Z) === D && (r < 3 || !D || Math.abs(FL[ix(X, Z)] - FL[ix(x, z)]) < 1.1) && (!D || (X - x) * cx + (Z - z) * cz > (r < 2 ? -.3 : -1.5)))) P.push([X, e.z + .3, Z, r]); }
-  for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : p[3] < 3 ? 2 : p[3] < 6 ? .9 : .4; if (n > 1.5) break; } }
-    n = n > 1.5 ? 2 : 0; /* dos rincones lejanos tapados no bastan para rebajar toda una pared */ if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); }
+  for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : p[3] < 3 ? 2 : p[3] < 6 ? .9 : .4; if (n * (o.peso || 1) > 1.5) break; } }
+    n = n * (o.peso || 1) > 1.5 ? 2 : 0; /* dos rincones lejanos tapados no bastan para rebajar toda una pared */ if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); }
 }
 // Las secciones que más se usan se preparan mientras se lee la historia
 async function preparaTapas(yo) { for (const q of world.children) { const o = q.userData; if (!o.uC || (!o.dentro && o.caja.min.x > 62)) continue; for (const y of o.dentro ? [...(o.alt_ || [2.3]), ...(o.roca === 2 ? [o.max || TAPA_Y] : [])] : [4.3]) { if (yo !== turno) return; if (!o.dentro && o.roca && o.alt.w < 26) continue; tapa(q, y); await new Promise(r => setTimeout(r, 8)); } } }
@@ -145,6 +145,7 @@ function boveda() { const n = 420, p = [], c = [], q = new THREE.Color(); for (l
 function alrededor(dt) {
   const u = world.userData;
   cortes(dt); for (const [k, q, eje, de, a, vel = 2.4] of u.mueve || []) { const [o, c] = eje.split('.'); q[o][c] += ((S.rejas[k] ? a : de) - q[o][c]) * Math.min(1, dt * vel); if (eje === 'position.y') q.visible = q.position.y < Math.max(de, a) - .12; }
+  for (const f of u.anima || []) f(dt);
   const l = view.sol, c = Math.round(view.tx / 2) * 2, z = Math.round(view.tz / 2) * 2, s = clamp(view.dist * .52, 17, 28); l.target.position.set(c, 0, z); l.position.set(c + 9, 21, z + 12); if (view.sr !== s) { view.sr = s; Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 60 }).updateProjectionMatrix(); }
   if (PMAT.water) WATER.uniforms.t.value += dt;
 }

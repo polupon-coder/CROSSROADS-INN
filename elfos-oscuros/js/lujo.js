@@ -76,7 +76,7 @@ function luxHaz(x, y, z, r, alto, c, k) {
 }
 // ---------- Montaje, paso y dibujo ----------
 function luxInit(haces) {
-  LUX.g = new THREE.Group(); scene.add(LUX.g); const F = [], v = new THREE.Vector3(); world.updateMatrixWorld(true); world.traverse(o => { if (o.isSprite) { o.getWorldPosition(v); if (MUN.den(v.x, v.z)) { F.push([v.x, v.y - .05, v.z]); o.layers.enable(1); } } });
+  LUX.g = new THREE.Group(); scene.add(LUX.g); const F = [], v = new THREE.Vector3(); world.updateMatrixWorld(true); world.traverse(o => { if (o.isSprite) { o.getWorldPosition(v); if (MUN.den(v.x, v.z) && v.y > altura(Math.floor(v.x), Math.floor(v.z)) - .6) { F.push([v.x, v.y - .05, v.z]); o.layers.enable(1); } } });
   LUX.g.add(LUX.polvo = luxMotas(LUX.q > 1 ? 420 : 200)); if (F.length) LUX.g.add(LUX.chispa = luxMotas(F.length * (LUX.q > 1 ? 9 : 5), F)); for (const h of haces) LUX.g.add(luxHaz(...h));
   scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); LUX.far = { on: 0, x: 0, y: -9, z: 0 }; LUX.golpe = 0;
 }
