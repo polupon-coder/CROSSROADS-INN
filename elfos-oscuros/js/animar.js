@@ -36,34 +36,59 @@ function loadFigure(kind) { // el Guerrero viene con la página; los demás se p
   const n = FIG[kind]; if (window.FIGURAS?.[n]) return Promise.resolve(); if (FIGC['p' + n]) return FIGC['p' + n];
   return FIGC['p' + n] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/figuras/${n}.js`; s.onload = () => ok(); s.onerror = () => { delete FIGC['p' + n]; s.remove(); no(new Error(n)); }; document.head.append(s); });
 }
-// Figura facetada: cada triángulo tiene un color plano; 'bar' sirve para el degradado hacia sus bordes
-function facetada(D, raw) {
-  const P = new Int16Array(raw(D.pos)), X = new Uint16Array(raw(D.ix)), SI = new Uint8Array(raw(D.si)), SW = new Uint8Array(raw(D.sw)), C = new Uint8Array(raw(D.col)), n = X.length, p = new Float32Array(n * 3), c = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), b = new Float32Array(n * 2), q = new THREE.Color();
-  for (let i = 0; i < n; i++) { const v = X[i], t = i / 3 | 0; if (i % 3 === 0) q.setRGB(C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255, THREE.SRGBColorSpace); for (let k = 0; k < 3; k++) p[i * 3 + k] = P[v * 3 + k] / 32767 * 2.4; c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; for (let k = 0; k < 4; k++) { si[i * 4 + k] = SI[v * 4 + k]; sw[i * 4 + k] = SW[v * 4 + k]; } if (i % 3 < 2) b[i * 2 + i % 3] = 1; }
-  const g = new THREE.BufferGeometry(), A = (a, k, z) => new THREE.BufferAttribute(a, k, z); g.setAttribute('position', A(p, 3)); g.setAttribute('color', A(c, 3)); g.setAttribute('skinIndex', A(si, 4)); g.setAttribute('skinWeight', A(sw, 4, true)); g.setAttribute('bar', A(b, 2)); g.computeVertexNormals(); return { g, bones: D.bones };
+// Normales y colores promediados entre caras vecinas que casi no doblan y se parecen de color: quita el aspecto pixelado sin borrar las aristas
+function suaviza(P, X, p, c, g) {
+  const n = X.length, m = n / 3, F = new Float32Array(n), N = new Float32Array(n), M = new Map(), R = new Float32Array(n), v = (i, k) => p[i * 3 + k]; for (let t = 0; t < m; t++) { const i = t * 3, a = [0, 1, 2].map(k => v(i + 1, k) - v(i, k)), b = [0, 1, 2].map(k => v(i + 2, k) - v(i, k)), x = a[1] * b[2] - a[2] * b[1], y = a[2] * b[0] - a[0] * b[2], z = a[0] * b[1] - a[1] * b[0], l = Math.hypot(x, y, z) || 1e-9; F.set([x, y, z], i); N.set([x / l, y / l, z / l], i); }
+  for (let i = 0; i < n; i++) { const q = X[i] * 3, k = P[q] + ',' + P[q + 1] + ',' + P[q + 2]; let L = M.get(k); if (!L) M.set(k, L = []); L.push(i / 3 | 0); } const O = new Float32Array(n * 3), K = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const t = (i / 3 | 0) * 3, q = X[i] * 3, L = M.get(P[q] + ',' + P[q + 1] + ',' + P[q + 2]); let x = 0, y = 0, z = 0, r = 0, s = 0, u = 0, w = 0; const C0 = [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]], l0 = C0[0] + C0[1] + C0[2] + .02;
+    for (const f of L) { const j = f * 3, d = N[t] * N[j] + N[t + 1] * N[j + 1] + N[t + 2] * N[j + 2]; if (d > .5) { x += F[j]; y += F[j + 1]; z += F[j + 2]; } const o = j * 3, dc = (Math.abs(c[o] - C0[0]) + Math.abs(c[o + 1] - C0[1]) + Math.abs(c[o + 2] - C0[2])) / l0, h = Math.max(0, 1 - dc / 1.1) * (d > 0 ? 1 : .3); r += c[o] * h; s += c[o + 1] * h; u += c[o + 2] * h; w += h; }
+    const l = Math.hypot(x, y, z) || 1; O[i * 3] = x / l; O[i * 3 + 1] = y / l; O[i * 3 + 2] = z / l; K[i * 3] = r / w; K[i * 3 + 1] = s / w; K[i * 3 + 2] = u / w; }
+  c.set(K); g.setAttribute('normal', new THREE.BufferAttribute(O, 3));
 }
-// Material de las figuras: caras planas, sombras hondas, y un filo de luz que las separa del fondo oscuro
-function matFigura(brillo) {
-  const m = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: brillo, specular: '#3a3d55' });
+// Figura sin textura: cada triángulo trae su color
+function facetada(D, raw) {
+  const P = new Int16Array(raw(D.pos)), X = new Uint16Array(raw(D.ix)), SI = new Uint8Array(raw(D.si)), SW = new Uint8Array(raw(D.sw)), C = new Uint8Array(raw(D.col)), n = X.length, p = new Float32Array(n * 3), c = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), q = new THREE.Color();
+  for (let i = 0; i < n; i++) { const v = X[i], t = i / 3 | 0; if (i % 3 === 0) q.setRGB(C[t * 3] / 255, C[t * 3 + 1] / 255, C[t * 3 + 2] / 255, THREE.SRGBColorSpace); for (let k = 0; k < 3; k++) p[i * 3 + k] = P[v * 3 + k] / 32767 * 2.4; c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; for (let k = 0; k < 4; k++) { si[i * 4 + k] = SI[v * 4 + k]; sw[i * 4 + k] = SW[v * 4 + k]; } }
+  const g = new THREE.BufferGeometry(), A = (a, k, z) => new THREE.BufferAttribute(a, k, z); g.setAttribute('position', A(p, 3)); g.setAttribute('color', A(c, 3)); g.setAttribute('skinIndex', A(si, 4)); g.setAttribute('skinWeight', A(sw, 4, true)); suaviza(P, X, p, c, g); g.computeBoundingSphere(); return { g, bones: D.bones };
+}
+// Material de las figuras: relieve fino, brillo según el material, piel que deja pasar algo de luz y un filo claro que las separa del fondo
+function matFigura(brillo, map, piel) {
+  const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: brillo, specular: piel ? '#1b1a22' : '#3a3d55', ...(map ? { map, alphaTest: .5 } : {}) });
   m.onBeforeCompile = s => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bar; varying vec2 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=bar;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vB;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
-      { float e = min(min(vB.x, vB.y), 1.-vB.x-vB.y)*3., l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.74,1.1,smoothstep(0.,.75,e)) * mix(.6,1.42,smoothstep(.0,.24,l)); gl_FragColor.rgb += vColor*.27;
-        float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * .22; }`);
+    Object.assign(s.uniforms, LUX.u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;' + (piel ? 'attribute float piel;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vRe=position; ${piel ? 'vPi=piel;' : ''} { vec4 e=step(abs(skinIndex-2.),vec4(.1))+step(abs(skinIndex-5.),vec4(.1))+step(abs(skinIndex-8.),vec4(.1)); ${piel ? '' : 'vPi=dot(e,skinWeight);'} }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRe; varying float vPi;\n' + LUX_F)
+      .replace('#include <map_fragment>', map ? `#include <map_fragment>
+        { vec3 q=pow(max(diffuseColor.rgb*vColor,vec3(0.)),vec3(.4545)); float l=max(dot(q,vec3(.3,.59,.11)),1e-4), n=(l<.5?.5*pow(l/.5,1.42):1.-.5*pow((1.-l)/.5,1.45))*1.02; q*=n/l; float g=dot(q,vec3(.3,.59,.11)); q=clamp(g+(q-g)*1.28,0.,1.); diffuseColor.rgb=pow(q,vec3(2.2)); }` : '')
+      .replace('#include <color_fragment>', map ? '' : '#include <color_fragment>')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec3 lN=normalize(cross(dFdx(vRe),dFdy(vRe))); vec4 lD=luxPlano(vRe,lN,3.1); float lA=dot(diffuseColor.rgb,vec3(.3,.59,.11)); float lP=vPi*smoothstep(.015,.05,lA)*(1.-smoothstep(.3,.5,lA));
+        { float b=lD.b*${map ? '.0014' : '.006'}*(1.-lP*.7)${map ? '+dot(texture2D(map,vMapUv).rgb,vec3(.3,.59,.11))*.006' : ''}; vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float de=dot(sx,r1); vec3 gr=sign(de)*(dFdx(b)*r1+dFdy(b)*r2); float lj=length(sx)+length(sy); normal=normalize(abs(de)*normal-gr*clamp(.02/lj,.0,1.)); }`)
+      .replace('#include <opaque_fragment>', `
+        { vec3 lV=normalize(vViewPosition); float nv=clamp(dot(normal,lV),0.,1.), ru=mix(.28,.75,lD.a)+lP*.2; vec3 r=inverseTransformDirection(reflect(-lV,normal),viewMatrix); float fr=.05+.6*pow(1.-nv,4.);
+          outgoingLight+=luxCielo(r,ru)*fr*(1.-lP*.6)*mix(.1,1.,smoothstep(.0,.08,lA))*uLux*${piel ? '.16' : '.6'};
+          #if NUM_DIR_LIGHTS > 0
+          float tr=pow(clamp(dot(lV,-normalize(directionalLights[0].direction+normal*.35)),0.,1.),3.), en=clamp(dot(normal,directionalLights[0].direction)*.5+.5,0.,1.); outgoingLight+=diffuseColor.rgb*lP*uLux*(vec3(1.,.3,.26)*(tr*1.5+en*en*.42+(1.-nv)*.3)); /* la piel deja pasar luz */
+          #endif
+        }
+      #include <opaque_fragment>
+      { float l = dot(gl_FragColor.rgb, vec3(.3,.59,.11)); gl_FragColor.rgb *= mix(.66,1.3,smoothstep(.0,.24,l)); gl_FragColor.rgb += diffuseColor.rgb*.22;
+        float f = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6); gl_FragColor.rgb += f * mix(vec3(.30,.34,.86), vec3(.95,.5,.32), smoothstep(-.35,.35,normal.x)) * .2; }`);
   };
-  m.customProgramCacheKey = () => 'figura'; return m;
+  m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (piel ? 'p' : ''); return m;
 }
 function figureData(n) {
   if (FIGC[n]) return FIGC[n]; const D = FIGURAS[n], raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(), q = new Int16Array(raw(D.pos)), sh = new Uint8Array(raw(D.sh || '')), A = (a, k, norm) => new THREE.BufferAttribute(a, k, norm), col = new Float32Array(q.length);
   if (D.col) return FIGC[n] = facetada(D, raw);
-  sh.forEach((v, i) => col.fill(v / 255, i * 3, i * 3 + 3)); g.setAttribute('position', A(Float32Array.from(q, v => v / 32767 * 2.4), 3)); g.setAttribute('normal', A(Float32Array.from(new Int8Array(raw(D.nor)), v => v / 127), 3)); g.setAttribute('color', A(col, 3)); g.setAttribute('uv', A(new Uint16Array(raw(D.uv)), 2, true)); g.setAttribute('skinIndex', A(new Uint8Array(raw(D.si)), 4)); g.setAttribute('skinWeight', A(new Uint8Array(raw(D.sw)), 4, true)); g.setIndex(A(new Uint16Array(raw(D.ix)), 1));
-  const map = new THREE.TextureLoader().load(D.tex); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return FIGC[n] = { g, map, bones: D.bones };
+  if (D.cv) new Uint8Array(raw(D.cv)).forEach((v, i) => col[i] = (v / 255) ** 2); else sh.forEach((v, i) => col.fill(v / 255, i * 3, i * 3 + 3)); if (D.pi) g.setAttribute('piel', A(new Uint8Array(raw(D.pi)), 1, true)); g.setAttribute('position', A(Float32Array.from(q, v => v / 32767 * 2.4), 3)); g.setAttribute('normal', A(Float32Array.from(new Int8Array(raw(D.nor)), v => v / 127), 3)); g.setAttribute('color', A(col, 3)); g.setAttribute('uv', A(new Uint16Array(raw(D.uv)), 2, true)); g.setAttribute('skinIndex', A(new Uint8Array(raw(D.si)), 4)); g.setAttribute('skinWeight', A(new Uint8Array(raw(D.sw)), 4, true)); g.setIndex(A(new Uint16Array(raw(D.ix)), 1));
+  const map = new THREE.TextureLoader().load(D.tex); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return FIGC[n] = { g, map, piel: !!D.pi, bones: D.bones };
 }
 function figure(kind) {
   if (STYLE[kind].pose) return bicho(kind);
   const D = figureData(FIG[kind]), map = D.map, list = [], b = {}, B = {};
   for (const [n, up, x, y, z] of D.bones) { const o = new THREE.Bone(), u = D.bones[up]; o.position.set(x - (u ? u[2] : 0), y - (u ? u[3] : 0), z - (u ? u[4] : 0)); if (u) list[up].add(o); list.push(o); b[n] = o; B[n] = [x, y, z]; }
-  const root = new THREE.Group(), mat = matFigura(38), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
+  const root = new THREE.Group(), mat = matFigura(38, map, D.piel), ghost = sombraLila(); root.add(b.hip); root.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(list), m = new THREE.SkinnedMesh(D.g, mat), h = new THREE.SkinnedMesh(D.g, ghost); for (const o of [m, h]) { o.frustumCulled = false; root.add(o); o.bind(sk, new THREE.Matrix4()); } m.castShadow = true; m.renderOrder = 3; h.renderOrder = 2; if (STYLE[kind].arm) root.remove(h);
   const st = STYLE[kind]; let orb = null; if (st.orb) { orb = new THREE.Mesh(new THREE.OctahedronGeometry(.032, 0), new THREE.MeshBasicMaterial({ color: '#f4efff' })); const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap(), color: st.orb, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(.42); orb.add(halo); orb.renderOrder = halo.renderOrder = 6; root.add(orb); }
   const leg = s => ({ th: [B['s' + s][1] - B['l' + s][1], B['s' + s][2] - B['l' + s][2]], sh: [B['t' + s][1] - B['s' + s][1], B['t' + s][2] - B['s' + s][2]] });
@@ -81,29 +106,31 @@ function animate(root, a, t, dt) {
   const u = root.userData, { b, st, w } = u, dead = a.hp <= 0 || a.st === 'dead' || !!a.tumbado, ease = (v, x, s) => v + (x - v) * (1 - Math.exp(-dt * s));
   const mov = a.mov > 0 && !dead, run = mov && (a.run || (st.arm && a.mov > 3)), act = a.act > 0 || !!a.dash;
   w.still = mov || act ? 0 : w.still + dt; const rest = !mov && a.pose === 'idle';
-  if (act && !w.held) { w.atk = 0; } w.held = act; if (w.atk >= 0) { w.atk += dt / st.dur * (a.slow || 1); if (a.dash) w.atk = Math.min(w.atk, .3); if (w.atk >= 1) w.atk = -1; } if (dead) w.atk = -1;
-  w.mov = ease(w.mov, mov ? 1 : 0, 10); w.run = ease(w.run, run || a.dash ? 1 : 0, 8); if (a.tumbado) { w.fall = 1; w.lev = 1; } else if (w.fall <= 0 || dead) w.lev = 0; w.fall = dead ? Math.min(1, w.fall + dt * 1.5) : Math.max(0, w.fall - dt * (w.lev ? (mov || a.prisa ? 1.1 : .22) : 4));
+  if (act && !w.held) { w.atk = 0; w.K = null; } w.held = act; if (w.gn === undefined) w.gn = a.ges ? a.ges.n : 0; if (a.ges && a.ges.n !== w.gn) { w.gn = a.ges.n; w.K = gesto(u.kind, st, a.ges.k); w.atk = 0; } if (w.atk >= 0) { w.atk += dt / (w.K ? w.K.d : st.dur) * (a.slow || 1); if (a.dash) w.atk = Math.min(w.atk, .3); if (w.atk >= 1) w.atk = -1; } if (dead) w.atk = -1; w.ko = dead && !a.tumbado ? (w.ko || 0) + dt : 0; let giro = 0, salto = 0, lado = 0;
+  w.mov = ease(w.mov, mov ? 1 : 0, 10); w.run = ease(w.run, run || a.dash ? 1 : 0, 8); if (a.tumbado) { w.fall = 1; w.lev = 1; } else if (w.fall <= 0 || dead) w.lev = 0; w.fall = dead ? (w.ko < .2 && !a.tumbado && w.fall < .01 ? 0 : Math.min(1, w.fall + dt * (1.1 + w.fall * 1.6))) : Math.max(0, w.fall - dt * (w.lev ? (mov || a.prisa ? 1.1 : .22) : 4));
   // Levantarse, por fases: enc = encogido en el suelo, ech = cuerpo echado, cuc = en cuclillas
   const lp = 1 - w.fall, lev = w.lev && !dead, enc = a.tumbado ? 1 : lev ? 1 - smooth(.14, .52, lp) : 0, ech = lev ? 1 - smooth(.2, .6, lp) : w.fall ** 2.2, cuc = lev ? smooth(.2, .5, lp) * (1 - smooth(.6, 1, lp)) : 0;
   // --- Postura base: descanso, sigilo o carrera
   const P = {}; for (const j of JOINTS) P[j] = [0, 0, 0]; if (st.arm) armaBase(st, P, rest ? 'i' : run ? 'r' : 's'); const put = (o, k = 1) => { for (const j in o) if (P[j]) for (let i = 0; i < 3; i++) P[j][i] += ((o[j][i] || 0) - P[j][i]) * k; };
   const amp = run ? st.ramp : st.amp, len = -(u.legs.L.th[0] + u.legs.L.sh[0]) * 1.08, ph = (a.ph || 0) * Math.PI / (2 * len * Math.sin(amp) * (run ? 1.32 : 1.04)), A = amp * w.mov, s0 = S_(ph), c0 = Math.cos(ph), br = S_(t * 1.7) * .02, lunge = a.dash ? 1 : 0;
-  let c = run || lunge ? .16 : a.sig === 0 ? st.cr * .5 : a.sig ? Math.max(1.2, st.cr * 1.5) : st.cr, step = 0, tap = 0, glow = 0;
+  let c = run || lunge ? .16 : a.sig === 0 ? st.cr * .5 : a.sig ? 1.56 : st.cr, step = 0, tap = 0, glow = 0;
   if (rest) { const I = st.idle(t); put(I); c = I.c || 0; tap = I.tapL || 0; glow = I.glow || 0; }
   else {
     const Q = run ? st.ru : st.sn, k = st.swing * (run ? 1.25 : .8); glow = .3;
-    put({ ...both(Q[0], Q[1], Q[2]), hip: [0, s0 * A * .16, s0 * st.roll * w.mov], torso: [(run ? st.rl || .34 : st.lean * Math.min(1, c) * (a.sig ? 1.7 : 1)) + br - Math.abs(c0) * st.bob * w.mov, -s0 * A * st.tw * 1.1, -s0 * st.roll * 1.3 * w.mov] });
+    put({ ...both(Q[0], Q[1], Q[2]), hip: [0, s0 * A * .16, s0 * st.roll * w.mov], torso: [(run ? st.rl || .34 : (a.sig ? .34 : st.lean * Math.min(1, c))) + br - Math.abs(c0) * st.bob * w.mov, -s0 * A * st.tw * 1.1, -s0 * st.roll * 1.3 * w.mov] });
     P.aR[0] -= s0 * A * k; P.aL[0] += s0 * A * k; P.fR[0] -= Math.max(0, s0) * A * .5; P.fL[0] -= Math.max(0, -s0) * A * .5; P.hL[0] = P.hR[0] = .15;
     P.head = [-P.torso[0] * .82, -P.torso[1] - P.hip[1] * .6 + (mov ? 0 : wob(t, .55, .31) * .28), -P.torso[2] * .7];
+    if (!run && !a.drag) { if (a.guar && !st.arm) { put(GUARDIA(t)); if (!a.sig) c = .62; } else if (a.sig && !st.arm) put(SIGILO(s0, A, t)); }
     if (a.drag) { put({ torso: [.5, 0, 0], ...both(.55, .05, -.15), head: [-.3, 0, 0] }, .9); }
   }
   // --- Golpe por fotogramas clave
   let kw = 0; if (w.atk >= 0) {
-    const K = st.atk, x = w.atk; let i = 0; while (i < K.length && K[i][0] < x) i++;
+    const K = w.K ? w.K.k : st.atk, x = w.atk; let i = 0; while (i < K.length && K[i][0] < x) i++;
     const p = K[Math.max(0, i - 1)], q = K[Math.min(K.length - 1, i)], f = p === q ? 1 : smooth(p[0], q[0], x) ** .8, m = {}; for (const j in { ...p[1], ...q[1] }) { const v = p[1][j] ?? (P[j] && st.arm ? P[j] : q[1][j]), z = q[1][j] ?? v; m[j] = typeof v === 'number' ? v + (z - v) * f : [0, 1, 2].map(n => (v[n] || 0) + ((z[n] || 0) - (v[n] || 0)) * f); }
-    kw = smooth(0, K[0][0], x) * (1 - smooth(K[K.length - 1][0], 1, x)); put(m, kw); if (!m.head) P.head = P.head.map((v, n) => v + ((n === 0 ? -P.torso[0] * .7 : n === 1 ? -P.torso[1] * .8 : 0) - v) * kw); c += ((m.c ?? c) - c) * kw; step = (m.step || 0) * kw;
+    kw = smooth(0, K[0][0], x) * (1 - smooth(K[K.length - 1][0], 1, x)); put(m, kw); if (!m.head) P.head = P.head.map((v, n) => v + ((n === 0 ? -P.torso[0] * .7 : n === 1 ? -P.torso[1] * .8 : 0) - v) * kw); c += ((m.c ?? c) - c) * kw; step = (m.step || 0) * kw; giro = m.giro || 0; salto = (m.salto || 0) * kw; lado = (m.lado || 0) * kw;
   }
   if (lunge) step = 1;
+  if (dead && !a.tumbado && w.fall < .5) { put({ torso: [-.5, .3, .12], head: [-.6, -.2, .15], aL: [-.35, 0, 1.1], aR: [-.1, 0, -1.1], fL: [-.7], fR: [-.6], R: [.42, -.2, .1], Ru: [.8, .4, .2] }, Math.min(1, w.ko / .13) * (1 - w.fall * 2)); }
   if (dead) { const f = w.fall; put({ torso: [st.fall * .12, .15, .1], head: [.12, .5, .15], aL: [-.3, 0, .75], aR: [.1, 0, -.95], fL: [-.6], fR: [-.35], hip: [0, 0, 0] }, Math.min(1, f * 1.6)); if (st.arm) put({ aR: [.16, 0, -.55], fR: [-.06], hR: [0, 0, 0], aL: [.14, 0, .7], fL: [-.12], hL: [0, 0, 0] }, Math.min(1, f * 1.6)); c = S_(Math.min(1, f * 1.25) * Math.PI) * .85; if (a.tumbado) { c = 0; put({ torso: [1.12 + S_(t * 1.5) * .03, 0, 0], head: [.72 + S_(t * 1.5 - .6) * .02, 0, .06], aL: [-.62, 0, -.2], fL: [-1.35], hL: [-.3], aR: [-1.1, 0, .3], fR: [-2], hR: [-.35] }); } }
   if (lev) { const al = smooth(0, .16, lp) * (1 - smooth(.3, .5, lp)); put({ torso: [.78, .06, 0], head: [-.12, .1, 0], aL: [-.75, 0, .3], aR: [-.55, 0, -.3], fL: [-.55], fR: [-.7], hL: [-.3], hR: [-.3] }, Math.max(cuc, enc)); put({ torso: [1.12 - al * .2, 0, 0], head: [.72 - al * .75, al * .2, .06], aL: [-.62, 0, -.2], fL: [-1.35], hL: [-.3], aR: [-1.1 + al * .25, 0, .3], fR: [-2 + al * .5], hR: [-.35] }, enc); c = c * (1 - Math.max(cuc, enc)) + 1.95 * cuc * (1 - enc); }
   w.c = ease(w.c, c, kw ? 26 : 9); w.step = ease(w.step, step, 22); c = w.c;
@@ -119,7 +146,7 @@ function animate(root, a, t, dt) {
   let reach = -9; for (const s of ['L', 'R']) { const g = u.legs[s], h = b['l' + s].rotation, k = h.x + b['s' + s].rotation.x, r = b['t' + s].rotation; r.x = ease(r.x, -k + roll[s], 26); const e = k + r.x, drop = -(g.th[0] * Math.cos(h.x) - g.th[1] * S_(h.x) + g.sh[0] * Math.cos(k) - g.sh[1] * S_(k)) + Math.max(.14 * S_(e), -.06 * S_(e)); r.y = -h.y * .5; reach = Math.max(reach, drop); }
   const full = -(u.legs.L.th[0] + u.legs.L.sh[0]), hop = run ? Math.max(0, Math.cos(ph * 2)) * (.03 + st.bob) * w.mov : 0; w.hy = ease(w.hy ?? 0, (reach - full) * (w.lev ? 1 - ech : 1), 40); b.hip.position.y = u.hy + w.hy + hop + (st.float ? st.float * (1 + S_(t * 1.6)) * (rest ? .6 : .3) : 0); b.hip.position.z = u.hz - c * .07 + w.step * .1;
   if (st.arm) empuna(u, P, t, dt, rate);
-  const f = ech; root.position.set(a.x, (a.z || 0) + (st.fall < 0 ? .27 : .2) * f, a.y); root.rotation.set(0, Math.PI / 2 - a.dir, 0); root.rotateX(st.fall * f * 1.5); if (w.lev) { root.rotateY(1.38 * f); root.position.y += .03 * f; }
+  const f = ech; root.position.set(a.x, (a.z || 0) + (st.fall < 0 ? .27 : .2) * f, a.y); root.rotation.set(0, Math.PI / 2 - a.dir + giro, 0); if (salto || lado) { root.position.y += salto; root.position.x += Math.sin(a.dir) * lado; root.position.z -= Math.cos(a.dir) * lado; } root.rotateX(st.fall * f * 1.5); if (w.lev) { root.rotateY(1.38 * f); root.position.y += .03 * f; }
   // --- Pelo y faldones con inercia
   const L_ = u.last, yaw = -a.dir; let turn = L_ ? Math.atan2(S_(yaw - L_), Math.cos(yaw - L_)) / Math.max(dt, .008) : 0; u.last = yaw; turn = clamp(turn, -9, 9) * .045; const wind = (run ? .5 : mov ? .16 : 0) + lunge * .5 + S_(t * 1.4) * .02, pit = b.torso.rotation.x + b.head.rotation.x, air = 1 - f;
   b.h1.rotation.x = clamp(spring(u, 'h1', (-pit * .55 + wind * .55 + (run ? Math.abs(c0) * .14 : 0)) * air, dt, 10, .3), -.5, .9); b.h1.rotation.z = clamp(spring(u, 'h1z', (turn * .8 - b.torso.rotation.z) * air, dt, 9, .3), -.5, .5); b.h2.rotation.x = clamp(spring(u, 'h2', (-pit * .3 + wind * .6) * air, dt, 7.5, .25), -.6, 1); b.h2.rotation.z = clamp(spring(u, 'h2z', turn * air, dt, 7, .25), -.5, .5);
@@ -129,7 +156,7 @@ function animate(root, a, t, dt) {
   // --- Destello mágico o frasco
   if (u.orb && st.arm) orbeVara(root, u, t, dt, dead);
   else if (u.orb) {
-    const o = u.orb, x = w.atk; w.glow = ease(w.glow, x < 0 ? glow : 0, 5); root.updateMatrixWorld(true); const pL = b.hL.getWorldPosition(new V3()), pR = b.hR.getWorldPosition(new V3()), hold = u.kind === 'al' ? (x >= 0 && x < st.rel ? pR : pL).clone() : pL.clone().add(pR).multiplyScalar(.5); root.worldToLocal(hold);
+    const o = u.orb, x = w.K ? -1 : w.atk; w.glow = ease(w.glow, x < 0 ? glow : 0, 5); root.updateMatrixWorld(true); const pL = b.hL.getWorldPosition(new V3()), pR = b.hR.getWorldPosition(new V3()), hold = u.kind === 'al' ? (x >= 0 && x < st.rel ? pR : pL).clone() : pL.clone().add(pR).multiplyScalar(.5); root.worldToLocal(hold);
     if (u.kind === 'al') hold.add(new V3(0, x >= 0 ? .02 : .13, .07)); else hold.z += .12; let k = w.glow; if (x >= 0 && x < st.rel) { k = u.kind === 'al' ? 1 : .4 + 2 * x / st.rel; o.userData.from = hold.clone(); } else if (x >= st.rel) { const q = (x - st.rel) / (1 - st.rel) * 1.5, F = o.userData.from || hold; hold.copy(F); hold.z += q * 2.4; hold.y += u.kind === 'al' ? q * .9 - q * q * 1.9 : -q * .35; k = q > 1 ? 0 : (u.kind === 'al' ? 1 : 2.2) * (1 - q * q); }
     o.position.copy(hold); o.rotation.set(t * 2, t * 3, 0); o.scale.setScalar(Math.max(.001, k * (1 + S_(t * 9) * .06) * (dead ? 0 : 1))); o.visible = k > .03 && !dead;
   }
