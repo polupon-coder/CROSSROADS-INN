@@ -76,7 +76,7 @@ NIVELES.m1 = {
     { id: 'torno', n: 'Torno del rastrillo', x: 20.5, y: 25.4, dir: EL, z: 1.4, reja: 'B', pide: 'llave3', no: 'El torno tiene un candado. ¿Dónde estará la llave?', dice: 'El rastrillo se alza, y se ha oído', ruido: 7 }],
   elfos: [{ id: 'es', name: 'Draek', x: 9.5, y: 4.6, dir0: SL, skill: 'chain', locked: ['Desviar', 'Duelo'] }],
   vecinos: [['p3', 2.2, 5.1, SL + .2], ['p1', 17.7, 5.4, SL + .5], ['p2', 13, 13.42, NL], ['p2', -18.5, 7.42, SL], ['p1', -18, 4.5, SL - .4], ['p3', -16.6, 14.9, NL - .3],
-    ['pm', -1.62, 5.95, NL, { hp: 0, z: .66 }], ['z1', -27.35, 10.1, Math.PI], ['z4', -20.6, 11.25, -1.9], ['z5', -14.3, 11.55, -1.5]],
+    ['pm', -1.62, 6.12, SL, { hp: 0, z: .60, atado: 1 }], ['z1', -27.35, 10.1, Math.PI], ['z4', -20.6, 11.25, -1.9], ['z5', -14.3, 11.55, -1.5]],
   guardias: [
     { id: 'd1', kind: 'cc', name: 'El carcelero', llave: true, sp: .8, wp: [{ x: 20.5, y: 10.4, look: [[WL, 1.4]] }, { x: 9.5, y: 9.42, look: [[NL, 2.6]] }, { x: 2.8, y: 10.5, look: [[WL, 1.2]] }, { x: 9.5, y: 9.42, look: [[NL, 2]] }] },
     { id: 'd3', kind: 'ce', name: 'El guardia de la galería', wp: [{ x: 6.6, y: 20, look: [[WL, 1.8]] }, { x: 12.6, y: 19.9, look: [[EL, 1.2]] }, { x: 12.8, y: 24, look: [[EL, 2.4]] }, { x: 7.4, y: 24.1, look: [[NL, 1]] }] },

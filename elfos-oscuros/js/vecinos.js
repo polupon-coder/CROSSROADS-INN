@@ -1,5 +1,5 @@
 // Los doce vecinos de la ciudad: gente corriente, sin armas. Cada cual espera a su manera, pasea, huye y se asusta.
-Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera', vp: 'cautivo', z1: 'picador', z2: 'carretillero', z3: 'porteadora', z4: 'seleccionadora', z5: 'viejo', z6: 'cautiva', p1: 'cautiva', p2: 'cautivo', p3: 'viejo', pm: 'cautivo' });
+Object.assign(FIG, { v1: 'tendera', v2: 'tratante', v3: 'tejedora', v4: 'herrero', v5: 'tintorera', v6: 'aprendiz', v7: 'anciano', v8: 'cantora', v9: 'galan', vm: 'mecanica', vk: 'cocinero', vj: 'mensajera', vp: 'cautivo', z1: 'picador', z2: 'carretillero', z3: 'porteadora', z4: 'seleccionadora', z5: 'viejo', z6: 'cautiva', p1: 'cautiva', p2: 'cautivo', p3: 'viejo', pm: 'muerto' });
 // Posturas de brazos: ángulos resueltos para que las manos lleguen a su sitio
 const MANOS = {
   juntas: { aR: [-.15, 1.15, -.09], fR: [-.57], hR: [-.35, .19, .3], aL: [-.13, -1.1, .13], fL: [-.64], hL: [-.31, -.2, -.37] },

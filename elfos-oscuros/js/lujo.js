@@ -35,18 +35,16 @@ Object.assign(LUX.u, { uRef: { value: null }, uRes: { value: new THREE.Vector2(1
 function luxMat(m, s) {
   Object.assign(s.uniforms, LUX.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
   if (!figu) s.fragmentShader = fg.replace('#include <common>', '#include <common>\n' + LUX_F).replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
-      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=uLux>.5?luxPlano(vPo,xN,.42):vec4(.5,.5,.5,.6); float xF=step(.62,abs(xN.y)), xW=xF*uRefOn*smoothstep(.56,.7,texture2D(uDet,vPo.xz*.058+.13).b)*smoothstep(.45,.15,abs(vPo.y-uRefY));
+      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=vec4(.5,.5,.5,.55); float xF=step(.62,abs(xN.y)), xW=xF*uRefOn*smoothstep(.56,.7,texture2D(uDet,vPo.xz*.058+.13).b)*smoothstep(.45,.15,abs(vPo.y-uRefY));
       #ifdef METAL_
       float xC=1.;
       #else
       float xC=mix(.3,xW*.5,xF);
       #endif
-      diffuseColor.rgb*=mix(mix(.72,.95,xF),mix(1.24,1.04,xF),xD.b); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC; gRug=mix(.62,1.4,xD.a);`).replace('#include <lights_phong_pars_fragment>', LUX_PBR).replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC; gRug=mix(.62,1.4,xD.a);`).replace('#include <lights_phong_pars_fragment>', LUX_PBR).replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
       #ifdef METAL_
       material.specularColor=mix(specular,diffuseColor.rgb*2.4,.6); material.diffuseColor*=.72;
       #endif`)
-    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal=normalize(normal+(viewMatrix*vec4(luxNormal(xN,xD.rg*2.-1.),0.)).xyz*mix(.62,.07,xF)*uLux);`)
     .replace('#include <opaque_fragment>', `if(uLux>.5){ vec3 xV=normalize(vViewPosition), xR=inverseTransformDirection(reflect(-xV,normal),viewMatrix); float xE=.03+.5*pow(1.-clamp(dot(normal,xV),0.,1.),4.); outgoingLight+=luxCielo(xR,xD.a)*xE*xC*mix(1.25,.2,xD.a)*mix(vec3(.6),diffuseColor.rgb*5.,.45)*smoothstep(.002,.05,dot(diffuseColor.rgb,vec3(.3,.59,.11))); }
       #include <opaque_fragment>`);
   return figu ? 'f' : 'e';

@@ -4,17 +4,28 @@ const PZ = { // colores base; la textura aporta el detalle
   st: '#5a5766', sl: '#7b7789', fl: '#6a6677', dk: '#33303d', ed: '#a5a1b4', br: '#b98d6c', bd: '#7d5f4d', ro: '#565266', rk: '#4b4660', rt: '#746c94', re: '#a89fba', wd: '#5e4a45', wl: '#75605c', ir: '#45404b', cl: '#8a2f44', mu: '#d9cfd8', gr: '#4a4654'
 };
 const PSZ = { metal: 2.4, marmol: 4.2, rock: 3.4, brick: 2.7, tile: 3, irregular: 10, diagonal: 8, bronce: 8, roof: 2.5, wood: 1.7, plain: 2.4 }, PMAT = {};
+// Acabado de todo el escenario: cada cara, un tono plano que se degrada hacia sus propias aristas. bo guarda la distancia (en anchos de degradado, más 1) a las cuatro aristas más cercanas; 0 = sin degradado
+function bordes(out, T, P, tope = .3) {
+  const n = P.length; let ar = V(0, 0, 0), pe = 0; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; ar.add(V().crossVectors(a, b)); pe += a.distanceTo(b); } const r = ar.length() / Math.max(pe, 1e-6); if (r < .045 || n > 24) { for (const t of T) out.push(0, 0, 0, 0); return; }
+  const w = Math.min(tope, r * .85), E = P.map((a, i) => { const b = P[(i + 1) % n], d = V().subVectors(b, a), l = d.length(); return l < 1e-4 ? null : [a, d.multiplyScalar(1 / l)]; }).filter(Boolean), dis = (p, [a, d]) => { const q = V().subVectors(p, a); return q.addScaledVector(d, -q.dot(d)).length(); };
+  for (let k = 0; k < T.length; k += 3) { const c = V().add(T[k]).add(T[k + 1]).add(T[k + 2]).multiplyScalar(1 / 3), L = E.length > 4 ? E.map(e => [dis(c, e), e]).sort((a, b) => a[0] - b[0]).slice(0, 4).map(e => e[1]) : E; for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) out.push(Math.min(127, (L[j] ? dis(T[k + i], L[j]) / w : 100) + 1)); }
+}
+const conBordes = (g, L) => g.setAttribute('bo', new THREE.BufferAttribute(Int16Array.from(L, v => v / 128 * 32767), 4, true));
+function liso(m, clave) {
+  const antes = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { antes.call(m, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bo; varying vec4 vBo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBo=bo*128.;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBo;').replace('#include <map_fragment>', `float bD=vBo.x<.5?1.:min(min(vBo.x,vBo.y),min(vBo.z,vBo.w))-1.; diffuseColor.rgb*=.5*mix(${clave === 'metal' ? '.72' : '.6'},1.06,smoothstep(0.,1.,bD));`); };
+  m.customProgramCacheKey = () => 'liso' + clave; return m;
+}
 const pcol = h => PMAT['c' + h] || (PMAT['c' + h] = new THREE.Color(h));
 function pmat(k) {
   if (PMAT[k]) return PMAT[k];
   if (k === 'glow') return PMAT[k] = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  if (k === 'metal') { const map = pmat('plain').map; return PMAT[k] = new THREE.MeshPhongMaterial({ defines: { METAL_: 1 }, vertexColors: true, map, flatShading: true, side: THREE.DoubleSide, shininess: 46, specular: '#5c525e', emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .07 }); }
-  if (k === 'marmol') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, map: pmat('plain').map, flatShading: true, side: THREE.DoubleSide, shininess: 22, specular: '#54406e', emissive: '#1c1720', emissiveIntensity: .4 });
+  if (k === 'metal') { return PMAT[k] = liso(new THREE.MeshPhongMaterial({ defines: { METAL_: 1 }, vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: 46, specular: '#5c525e', emissive: '#ffffff', emissiveIntensity: .034 }), k); }
+  if (k === 'marmol') return PMAT[k] = liso(new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: 22, specular: '#54406e', emissive: '#1c1720', emissiveIntensity: .4 }), k);
   if (k === 'gem') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, opacity: .9, emissive: '#8a62ac', emissiveIntensity: .42, shininess: 120, specular: '#e8d8ff' });
   if (k === 'glass') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .17, side: THREE.DoubleSide, depthWrite: false, flatShading: true, shininess: 90, specular: '#9aa0d8' });
   if (k === 'tela') return PMAT[k] = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, shininess: 9, specular: '#3c2430', emissive: '#1a0e14', emissiveIntensity: .5 });
-  const map = new THREE.CanvasTexture(SUELOS.img[k] || TEXTURAS[k in SUELOS ? 'tile' : k]); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 8;
-  return PMAT[k] = paint(.05, { map, shininess: k === 'plain' ? 34 : 14, specular: k === 'plain' ? '#4a4450' : '#2a2838', emissive: '#1b1822', emissiveIntensity: .35 });
+  return PMAT[k] = liso(paint(.05, { shininess: k === 'plain' ? 34 : 14, specular: k === 'plain' ? '#4a4450' : '#2a2838', emissive: '#1b1822', emissiveIntensity: .35 }), k);
 }
 // Agua: flujo animado con hebras claras y espuma
 const WATER = { uniforms: { t: { value: 0 } }, transparent: true, side: THREE.DoubleSide, vertexShader: 'attribute vec3 w; varying vec2 u; varying float f,al; varying vec3 q; void main(){ u=uv; f=w.x; al=w.y; q=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -32,20 +43,22 @@ const WATER = { uniforms: { t: { value: 0 } }, transparent: true, side: THREE.Do
 const V = (x, y, z) => new V3(x, y, z), UP = V(0, 1, 0), rect = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 const ring = (n, r, rot = 0, cx = 0, cz = 0, rz = r) => Array.from({ length: n }, (_, i) => { const a = rot + i / n * Math.PI * 2; return [cx + r * Math.sin(a), cz + rz * Math.cos(a)]; });
 const spline = (P, n, closed) => new THREE.CatmullRomCurve3(P.map(p => p.isVector3 ? p : V(...p)), !!closed, 'centripetal').getPoints(n);
+const SINBORDE = { glow: 1, gem: 1, glass: 1, tela: 1 };
 class Taller {
   constructor(seed = 7) { this.b = {}; this.M = new THREE.Matrix4(); this.s = seed; this.halo = []; this.w = { p: [], u: [], f: [] }; this.extra = []; this.ao = [0, 2.4, .7]; this.off = 0; }
   r(a = 0, b = 1) { this.s = (this.s * 16807 + 11) % 2147483647; return a + (b - a) * ((this.s >> 4) % 100003) / 100003; }
   at(x, y, z, ry, fn, rx = 0, rz = 0, sc = 1) { const m = this.M; this.M = m.clone().multiply(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof sc === 'number' ? V(sc, sc, sc) : V(...sc))); fn(); this.M = m; return this; }
+  fijo(a, b) { const s = Math.sin((a.x + b.x) * 12.9 + (a.y + b.y) * 37.7 + (a.z + b.z) * 78.2) * 43758.5453; return s - Math.floor(s); }
   // Cara plana: abanico, o triangulación si o.tri
   f(mat, P, c, o = {}) {
     if (mat === 'plain') { if (this.met) mat = 'metal'; else if (this.pul) mat = 'marmol'; }
     P = P.map(p => p.isVector3 ? p : V(...p)); const n = V(0, 0, 0); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); } if (n.length() < 1e-9) return this; n.normalize();
-    const B = this.b[mat] || (this.b[mat] = { p: [], c: [], u: [] }), flat = Math.abs(n.y) > .8, tx = flat ? V(1, 0, 0) : V(0, 1, 0).cross(n).normalize(), ty = flat ? V(0, 0, 1) : n.clone().cross(tx), z = (PSZ[mat] || 1) / (this.uz || 1), q = pcol(c), [a0, a1, am] = this.ao, dn = n.y < -.5 ? .5 : 1, w = V(), uo = o.uo || 0;
+    const B = this.b[mat] || (this.b[mat] = { p: [], c: [], b: [] }), flat = Math.abs(n.y) > .8, tx = flat ? V(1, 0, 0) : V(0, 1, 0).cross(n).normalize(), ty = flat ? V(0, 0, 1) : n.clone().cross(tx), q = pcol(c), [a0, a1, am] = this.ao, W = P.map(p => p.clone().applyMatrix4(this.M)), tn = mat === 'rock' || mat === 'cueva' || mat === 'brick' ? .9 + .2 * this.fijo(W[0], W[1]) : 1, dn = (n.y < -.5 ? .5 : 1) * tn;
     const idx = o.tri ? THREE.ShapeUtils.triangulateShape(P.map(p => new THREE.Vector2(p.dot(tx), p.dot(ty))), []) : Array.from({ length: P.length - 2 }, (_, i) => [0, i + 1, i + 2]);
-    for (const t of idx) for (const i of t) { const p = P[i]; w.copy(p).applyMatrix4(this.M); const s = (am + (1 - am) * clamp((w.y - a0) / (a1 - a0), 0, 1)) * dn * (o.sh ? o.sh[i] : 1); B.p.push(w.x, w.y, w.z); B.c.push(q.r * s, q.g * s, q.b * s); o.gira ? B.u.push(p.dot(ty) / z + uo, p.dot(tx) / z + uo * 1.7) : B.u.push(p.dot(tx) / z + uo, p.dot(ty) / z + uo * 1.7); }
+    if (!SINBORDE[mat]) bordes(B.b, idx.flat().map(i => W[i]), W); for (const t of idx) for (const i of t) { const w = W[i], s = (am + (1 - am) * clamp((w.y - a0) / (a1 - a0), 0, 1)) * dn * (o.sh ? o.sh[i] : 1); B.p.push(w.x, w.y, w.z); B.c.push(q.r * s, q.g * s, q.b * s); }
     return this;
   }
-  glow(P, hot = 1, ya, yb) { const B = this.b.glow || (this.b.glow = { p: [], c: [], u: [] }), Q = P.map(p => V(...p)), y0 = ya ?? Math.min(...Q.map(p => p.y)), y1 = yb ?? Math.max(...Q.map(p => p.y)), a = pcol(hot === 2 ? '#a06cff' : hot === 3 ? '#fff0b0' : hot === 4 ? '#ffc04a' : '#ff6a34'), b = pcol(hot === 2 ? '#4a2590' : hot === 3 ? '#f08a2c' : hot === 4 ? '#d8421a' : '#8a1614'); for (let i = 1; i < Q.length - 1; i++) for (const p of [Q[0], Q[i], Q[i + 1]]) { const k = clamp((p.y - y0) / (y1 - y0 || 1), 0, 1), w = p.clone().applyMatrix4(this.M); B.p.push(w.x, w.y, w.z); B.c.push(...['r', 'g', 'b'].map(c => (a[c] + (b[c] - a[c]) * k) * (hot === 2 ? 1 : hot === 3 ? 1.25 : hot === 4 ? 1.15 : hot))); B.u.push(0, 0); } return this; }
+  glow(P, hot = 1, ya, yb) { const B = this.b.glow || (this.b.glow = { p: [], c: [], b: [] }), Q = P.map(p => V(...p)), y0 = ya ?? Math.min(...Q.map(p => p.y)), y1 = yb ?? Math.max(...Q.map(p => p.y)), a = pcol(hot === 2 ? '#a06cff' : hot === 3 ? '#fff0b0' : hot === 4 ? '#ffc04a' : '#ff6a34'), b = pcol(hot === 2 ? '#4a2590' : hot === 3 ? '#f08a2c' : hot === 4 ? '#d8421a' : '#8a1614'); for (let i = 1; i < Q.length - 1; i++) for (const p of [Q[0], Q[i], Q[i + 1]]) { const k = clamp((p.y - y0) / (y1 - y0 || 1), 0, 1), w = p.clone().applyMatrix4(this.M); B.p.push(w.x, w.y, w.z); B.c.push(...['r', 'g', 'b'].map(c => (a[c] + (b[c] - a[c]) * k) * (hot === 2 ? 1 : hot === 3 ? 1.25 : hot === 4 ? 1.15 : hot))); } return this; }
   shine(x, y, z, r = .8, c = '#ff5a30', o = .55) { this.halo.push([V(x, y, z).applyMatrix4(this.M), r, c, o]); return this; }
   // Sólido convexo con aristas biseladas y pintadas
   solid(P, F, o = {}) {
@@ -171,7 +184,7 @@ class Taller {
   nv(i, fn) { const a = this.en(i); fn(); this.en(a); return this; }
   done() { if (!this.niv) return this.monta(this); this.en(this.pl ? 0 : 1); this.en(0); const g = new THREE.Group(); this.niv[0] = this; g.userData.plantas = this.niv.map(q => q && this.monta(q)).filter(Boolean); g.userData.plantas.forEach(q => g.add(q)); return g; }
   monta(D) {
-    const g = new THREE.Group(); for (const k in D.b) { const B = D.b[k], q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); q.computeVertexNormals(); const m = new THREE.Mesh(q, pmat(k)); m.castShadow = k !== 'glow' && k !== 'glass'; m.receiveShadow = k !== 'glow'; if (k === 'glass') m.renderOrder = 3; g.add(m); }
+    const g = new THREE.Group(); for (const k in D.b) { const B = D.b[k], q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); if (B.b.length) conBordes(q, B.b); q.computeVertexNormals(); const m = new THREE.Mesh(q, pmat(k)); m.castShadow = k !== 'glow' && k !== 'glass'; m.receiveShadow = k !== 'glow'; if (k === 'glass') m.renderOrder = 3; g.add(m); }
     if (D.w.p.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(D.w.p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(D.w.u, 2)); q.setAttribute('w', new THREE.Float32BufferAttribute(D.w.f, 3)); const m = new THREE.Mesh(q, PMAT.water || (PMAT.water = new THREE.ShaderMaterial(WATER))); m.renderOrder = 1; g.add(m); }
     for (const [p, r, c, o] of D.halo) { const s = new THREE.Sprite(PMAT['h' + c + o] || (PMAT['h' + c + o] = new THREE.SpriteMaterial({ map: glowMap(), color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }))); s.position.copy(p); s.scale.setScalar(r); s.renderOrder = 4; g.add(s); } for (const e of D.extra) g.add(e); return g;
   }
