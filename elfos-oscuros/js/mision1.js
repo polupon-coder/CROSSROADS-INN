@@ -3,6 +3,10 @@
 const M1 = {
   x0: -32, w: 94, h: 46, C: 2,                                            // C: altura de la ciudad; la sala de torturas está a 0 y las celdas, en lo más hondo, a -2
   den: (x, y) => x < 27 && y < 32,
+  // Hasta dónde llega la roca, las losas del suelo y los pedruscos; cortes de las losas junto a las escaleras y manchas a mano
+  lim: [-29, 27, 0, 32], losa: [27, 31], pie: [25, 26],
+  recorta: (o, pis, corta) => { corta(1, 0, o[1] > 17 ? 24 : 26.6); corta(0, 1, 29); if (o[1] > 8.6 && o[1] < 12.4) { if (pis === -2) o[0] > -4.5 ? corta(-1, 0, -1) : corta(1, 0, -10); else { corta(1, 0, -2); corta(-1, 0, 7); } } },
+  manchas: ({ HO, SA, AG }) => [[-4, 20, 2.1, HO, .5, 0], [-9.4, 25.4, .9, SA, .34, 0], [1.8, 25.2, .8, HO, .32, 1], [-9.7, 14.6, .8, SA, .34, 1], [11.7, 10.1, .8, AG, .4, 0], [17, 25.6, .8, AG, .4, 1]],
   // Las celdas son lo más hondo: de ahí se sube a la sala de torturas, y de ella a la ciudad
   cota: (x, y) => x < 0 ? (x <= -10 && y <= 12) || (x < -14 && y <= 16) ? -2 : 0 : y <= 12 || (y <= 16 && x > 4 && (x < 16 || x > 20)) ? -2 : 0,
   abre: (x, y) => { x = Math.floor(x); y = Math.floor(y); const B = M1.B0 || (M1.B0 = M1.base()); return x >= M1.x0 && y >= 0 && M1.den(x, y) && B[y][x - M1.x0] !== '#'; },
@@ -55,7 +59,7 @@ const M1 = {
 };
 // Vecinos: gente de la calle que ni ayuda ni avisa. Solo se ven; se giran a mirarte y se encogen si hay jaleo
 NIVELES.m1 = {
-  titulo: 'La noche de las campanas', ciudad: true, x0: M1.x0, oscuro: [28 - M1.x0, 33],
+  n: 1, mundo: M1, titulo: 'La noche de las campanas', ciudad: true, sigue: 'm2', x0: M1.x0, oscuro: [28 - M1.x0, 33],
   // Lo que se ve mientras está preso: su celda entera y el pasillo de enfrente, que se apaga hacia los lados
   preso: (x, y) => { const s = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, d = Math.abs(x - 9.5); return y < 8.4 ? 1 - s(2.9, 3.6, d) : (1 - s(2.6, 5.4, d)) * (1 - s(12, 13.6, y)); }, calabozo: [7.6, 11.4, 7.72], dentro: (x, y) => (x < 24 && y < 30) || (x < 27 && y < 17),
   meta: ['Busca algo que sirva de arma', 'Quítale la llave al carcelero', 'Abre tu celda', 'Libera a la ladrona presa', 'Recupera tu armadura y tu espada', 'Salid de las mazmorras', 'Llegad al Puente del Arpa'],

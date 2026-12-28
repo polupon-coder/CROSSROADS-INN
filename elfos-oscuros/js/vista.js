@@ -19,7 +19,7 @@ function pulsa(t, x, y, z, r, m = view.mark) { m.position.set(x, z, y); m.userDa
 function anilloOido() { const m = new THREE.Mesh(new THREE.RingGeometry(.987, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b7a4f2', transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.visible = false; return m; }
 async function montaNivel(aviso = () => {}) {
   const yo = ++turno, C = !!NIV.ciudad; view.listo = false; for (const k of ['user', 'side', 'ty', 'name', 'skin', 'mira']) view[k] = undefined; Object.assign(view, { yaw: YAW0, pitch: C ? .86 : PITCH0, vuelo: null, goal: null, sigue: true, tx: S.elves[0].x, tz: S.elves[0].y, ty: S.elves[0].z });
-  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; await Promise.all(['rock', 'brick', 'tile', 'roof', 'wood', 'plain'].map(k => pmat(k).map).filter(Boolean).map(t => t.image?.complete === false || !t.image ? new Promise(ok => { let n = 0; const e = () => t.image?.complete || n++ > 60 ? ok() : setTimeout(e, 50); e(); }) : 0)); G = new THREE.Group(); await M1.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.preso ? ['ep'] : [])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
+  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; await Promise.all(['rock', 'brick', 'tile', 'roof', 'wood', 'plain'].map(k => pmat(k).map).filter(Boolean).map(t => t.image?.complete === false || !t.image ? new Promise(ok => { let n = 0; const e = () => t.image?.complete || n++ > 60 ? ok() : setTimeout(e, 50); e(); }) : 0)); G = new THREE.Group(); await MUN.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.preso ? ['ep'] : [])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
   if (scene) scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh) m.geometry.dispose(); }); chars = {}; gem = {}; fxLive = [];
   scene = new THREE.Scene(); if (C) { scene.background = new THREE.Color('#08060d'); scene.fog = new THREE.Fog('#08060d', 40, 90); scene.add(view.bov = boveda()); }
   scene.add(new THREE.HemisphereLight(C ? '#b9b4ea' : '#cfc8ee', C ? '#3a2438' : '#2c2444', C ? .5 : 1));
@@ -43,7 +43,7 @@ async function montaNivel(aviso = () => {}) {
   ringRange = new THREE.Mesh(new THREE.RingGeometry(.985, 1, 72), basic('#fff', .7, { depthTest: false })); ringRange.rotation.x = -Math.PI / 2; scene.add(ringRange);
   for (const g of GUARDS) if (!window.FIGURAS?.[FIG[g.kind]]) loadFigure(g.kind).then(() => { if (yo === turno && chars[g.id]?.userData.kind === 'gu') uniforme(g.id, g.kind); }, () => {});
   if (C) for (const m of G.userData.huellas) delete m.userData.huella;
-  if (C) luxInit(M1.haces || []); view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
+  if (C) luxInit(MUN.haces || []); view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
 }
 // Vecinos del nivel: figuras que solo se ven, fuera de la simulación. Llegan después, sin hacer esperar
 let gente = [];
@@ -61,11 +61,11 @@ function vecindario(t, dt, cerca, solo) {
 // ---------- Lo descubierto ----------
 // En la mazmorra todo empieza a oscuras. Preso: solo su celda y el trozo de pasillo de delante. Libre: lo que alcanza a ver, y queda descubierto
 const NIE = { n: 3, on: { value: 0 }, tex: { value: null }, wh: { value: new THREE.Vector2(1, 1) }, x0: { value: 0 }, gan: { value: 1 } };
-function nieblaInit() { const B = M1.B0 || M1.base(); NIE.muro = Uint8Array.from(TALL, (t, i) => { const x = i % W + WX, y = i / W | 0; return t && M1.den(x, y) && B[y][x - WX] === '#' && !M1.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1)) ? 1 : 0; }); // la roca tapa; los muebles y las columnas, no
+function nieblaInit() { const B = MUN.B0 || MUN.base(); NIE.muro = Uint8Array.from(TALL, (t, i) => { const x = i % W + WX, y = i / W | 0; return t && MUN.den(x, y) && B[y][x - WX] === '#' && !MUN.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1)) ? 1 : 0; }); // la roca tapa; los muebles y las columnas, no
   const [w, h] = NIV.oscuro.map(v => v * NIE.n); NIE.w = w; NIE.h = h; NIE.vis = new Float32Array(w * h); NIE.fin = new Float32Array(w * h); NIE.cur = new Float32Array(w * h); NIE.d = new Uint8Array(w * h * 4); const t = NIE.tex.value = new THREE.DataTexture(NIE.d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; NIE.wh.value.set(...NIV.oscuro); NIE.x0.value = WX; luxOclusion(w, h, NIE.n, NIE.d); NIE.t = 0; NIE.ya = false; }
 const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 function niebla(dt) {
-  NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((view.tumba ? 1.2 : S.preso ? .74 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
+  NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((S.preso ? .74 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
   if ((NIE.t -= dt) <= 0) { NIE.t = .12;
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n + WX, y = (j + .5) / n;
       if (S.preso) { vis[i] = NIV.preso(x, y) * (view.tumba ? 1 - suave(7.7, 8.5, y) : 1); continue; }
@@ -134,7 +134,7 @@ function cortes(dt) {
   if ((view.tc = (view.tc || 0) - dt) > 0) return; view.tc = .12;
   // Bajo tierra solo se recorta lo que queda por delante; lo del fondo se ve entero
   let cx = camera.position.x - view.tx, cz = camera.position.z - view.tz; const cl = Math.hypot(cx, cz) || 1; cx /= cl; cz /= cl;
-  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && M1.den(X, Z) === D && (r < 2 || !D || (X - x) * cx + (Z - z) * cz > -1.5))) P.push([X, e.z + .3, Z, r]); }
+  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && MUN.den(X, Z) === D && (r < 2 || !D || (X - x) * cx + (Z - z) * cz > -1.5))) P.push([X, e.z + .3, Z, r]); }
   for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : 1; if (n > 1) break; } }
     if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); }
 }
@@ -156,7 +156,7 @@ function stepView(dt) {
 }
 const screen_ = (x, y, z) => { const v = new V3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * VW, y: (1 - v.y) / 2 * VH }; };
 const ray_ = new THREE.Raycaster();
-function ground(px, py) { ray_.setFromCamera(new THREE.Vector2(px / VW * 2 - 1, 1 - py / VH * 2), camera); const o = ray_.ray.origin, d = ray_.ray.direction; for (const h of NIV.ciudad ? ALTURAS : [PH, 0]) { const t = (h - o.y) / d.y, x = o.x + d.x * t, y = o.z + d.z * t; if (x > WX && y > 0 && x < WR && y < H && FL[ix(x, y)] === h && (!NIV.ciudad || (view.den ? M1.den(x, y) : !enDen(x, y)))) return { x, y }; } return null; }
+function ground(px, py) { ray_.setFromCamera(new THREE.Vector2(px / VW * 2 - 1, 1 - py / VH * 2), camera); const o = ray_.ray.origin, d = ray_.ray.direction; for (const h of NIV.ciudad ? ALTURAS : [PH, 0]) { const t = (h - o.y) / d.y, x = o.x + d.x * t, y = o.z + d.z * t; if (x > WX && y > 0 && x < WR && y < H && FL[ix(x, y)] === h && (!NIV.ciudad || (view.den ? MUN.den(x, y) : !enDen(x, y)))) return { x, y }; } return null; }
 function pick(px, py, f) { let b = null, m = Math.max(26, VH / view.dist * 1.15); for (const a of [...S.elves, ...S.guards, ...S.cosas]) { if (a.st === 'off' || a.aux || a.hecho || (a.id === 'celda' && !S.llave) || (NIV.ciudad && (enDen(a.x, a.y) !== view.den || claro(a.x, a.y) < .2))) continue; if (f ? !f(a) : false) continue; if (a.n) { if (f) continue; const p = screen_(a.x, a.z + FL[ix(a.x, a.y)] - .6, a.y), d = Math.hypot(p.x - px, p.y - py); if (d < m * 1.25 && d < (b ? m : 1e9)) { m = d; b = a; } continue; } const dead = a.st === 'dead', p = screen_(a.x, a.z + (dead ? .15 : .85), a.y), d = Math.hypot(p.x - px, (p.y - py) * .75) + (dead ? 8 : 0); if (d < m) { m = d; b = a; } } return b; }
 
 const FXG = { slash: new THREE.RingGeometry(.55, .95, 14, 1, 0, 2.4), ring: new THREE.RingGeometry(.96, 1, 48), cadena: new THREE.CylinderGeometry(.045, .045, 1, 5).rotateX(Math.PI / 2), beam: new THREE.CylinderGeometry(.45, .45, 3, 6, 1, true), hit: new THREE.OctahedronGeometry(.2, 0), bolt: new THREE.BoxGeometry(.06, .06, .7), trail: new THREE.PlaneGeometry(.5, .5) };

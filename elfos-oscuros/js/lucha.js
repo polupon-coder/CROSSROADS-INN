@@ -25,7 +25,7 @@ const GESTOS = {
 };
 function gesto(kind, st, k) {
   if (!st.arm) return GESTOS.heroe[k] || GESTOS.heroe.tajo; if (k === 'tajo') return { d: 1, k: st.atk };
-  return GESTOS.guardia[k === 'para' ? (kind === 'ce' || kind === 'ln' ? 'escudo' : 'para1') : k] || GESTOS.guardia.alto;
+  return GESTOS.guardia[k === 'para' ? (kind === 'ln' ? 'escudo' : 'para1') : k] || GESTOS.guardia.alto;
 }
 // En guardia: con un enemigo encima, el arma por delante y el peso repartido
 const GUARDIA = t => ({ aR: [-.95 + S_(t * 2.1) * .04, 0, .12], fR: [-1.05], hR: [.05], aL: [-.55 + S_(t * 1.9) * .05, 0, .42], fL: [-1], torso: [.16 + S_(t * 2) * .02, -.38, 0] });

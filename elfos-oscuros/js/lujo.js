@@ -31,10 +31,10 @@ Object.assign(LUX.u, { uRef: { value: null }, uRes: { value: new THREE.Vector2(1
 function luxMat(m, s) {
   Object.assign(s.uniforms, LUX.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
   if (!figu) s.fragmentShader = fg.replace('#include <common>', '#include <common>\n' + LUX_F).replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
-      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=uLux>.5?luxPlano(vPo,xN,.42):vec4(.5,.5,.5,.6); float xF=step(.62,abs(xN.y)); diffuseColor.rgb*=mix(mix(.72,.88,xF),mix(1.24,1.1,xF),xD.b); specularStrength*=mix(1.9,.12,xD.a);`)
+      vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=uLux>.5?luxPlano(vPo,xN,.42):vec4(.5,.5,.5,.6); float xF=step(.62,abs(xN.y)), xC=1.-xF*smoothstep(.72,.97,normalize(cameraPosition-vPo).y); diffuseColor.rgb*=mix(mix(.72,.92,xF),mix(1.24,1.07,xF),xD.b); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC;`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal=normalize(normal+(viewMatrix*vec4(luxNormal(xN,xD.rg*2.-1.),0.)).xyz*mix(.62,.2,xF)*uLux);`)
-    .replace('#include <opaque_fragment>', `if(uLux>.5){ vec3 xV=normalize(vViewPosition), xR=inverseTransformDirection(reflect(-xV,normal),viewMatrix); float xE=.03+.5*pow(1.-clamp(dot(normal,xV),0.,1.),4.); outgoingLight+=luxCielo(xR,xD.a)*xE*mix(1.25,.2,xD.a)*mix(vec3(.6),diffuseColor.rgb*5.,.45)*smoothstep(.002,.05,dot(diffuseColor.rgb,vec3(.3,.59,.11))); }
+    .replace('#include <opaque_fragment>', `if(uLux>.5){ vec3 xV=normalize(vViewPosition), xR=inverseTransformDirection(reflect(-xV,normal),viewMatrix); float xE=.03+.5*pow(1.-clamp(dot(normal,xV),0.,1.),4.); outgoingLight+=luxCielo(xR,xD.a)*xE*xC*mix(1.25,.2,xD.a)*mix(vec3(.6),diffuseColor.rgb*5.,.45)*smoothstep(.002,.05,dot(diffuseColor.rgb,vec3(.3,.59,.11))); }
       #include <opaque_fragment>`);
   return figu ? 'f' : 'e';
 }
@@ -42,7 +42,8 @@ function luxMat(m, s) {
 const LUX_V = `uniform vec4 uFar; uniform vec3 uFarC; uniform sampler2D uRef; uniform vec2 uRes; uniform float uRefOn;`;
 const luxFin = k => `{ vec4 xq=texture2D(uNie,vec2(vPo.x-uNieX,vPo.z)/uNieWH); vec3 xn=normalize(cross(dFdx(vPo),dFdy(vPo))); float xp=step(.6,xn.y);
   if(uNieOn>.5) gl_FragColor.rgb*=mix(1.,mix(.42,1.,xq.b),xp${k === 'f' ? '*0.' : ''});
-  ${k === 'e' ? `if(uRefOn>.5&&xp>.5&&uNieOn>.5){ float xw=smoothstep(.52,.68,texture2D(uDet,vPo.xz*.058+.13).b)*smoothstep(.5,.95,xq.b); vec2 xu=gl_FragCoord.xy/uRes+(xD.rg-.5)*.012; vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y)); gl_FragColor.rgb*=1.-xw*.3; gl_FragColor.rgb+=(xr.rgb*xr.a*.34+vec3(.018,.02,.036))*xw; }` : ''}
+  ${k === 'e' ? `if(uRefOn>.004&&xp>.5&&uNieOn>.5){ float xw=uRefOn*smoothstep(.52,.68,texture2D(uDet,vPo.xz*.058+.13).b)*smoothstep(.5,.95,xq.b); vec2 xu=gl_FragCoord.xy/uRes+(xD.rg-.5)*.012; vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y)); gl_FragColor.rgb*=1.-xw*.3; gl_FragColor.rgb+=(xr.rgb*xr.a*.34+vec3(.018,.02,.036))*xw; }` : ''}
+  ${k === 'e' ? `if(xp>.5&&uNieOn>.5){ float xg=dot(gl_FragColor.rgb,vec3(.3,.59,.11)); gl_FragColor.rgb=mix(vec3(xg),gl_FragColor.rgb,.84); }` : ''}
   vec3 xl=uFar.xyz-vPo; float xd=length(xl), xi=uFar.w*xq.g/(1.+xd*xd*.16)*(.3+.7*max(0.,dot(${k === 'f' ? 'inverseTransformDirection(normal,viewMatrix)' : 'xn'},xl/xd))); xFar=pow(max(diffuseColor.rgb,vec3(.012)),vec3(.62))*uFarC*xi; }`;
 // ---------- Partículas y luz volumétrica ----------
 // Motas de polvo que flotan alrededor de la cámara y chispas que suben de cada fuego
@@ -64,7 +65,7 @@ function luxHaz(x, y, z, r, alto, c, k) {
 }
 // ---------- Montaje, paso y dibujo ----------
 function luxInit(haces) {
-  LUX.g = new THREE.Group(); scene.add(LUX.g); const F = [], v = new THREE.Vector3(); world.updateMatrixWorld(true); world.traverse(o => { if (o.isSprite) { o.getWorldPosition(v); if (M1.den(v.x, v.z)) { F.push([v.x, v.y - .05, v.z]); o.layers.enable(1); } } });
+  LUX.g = new THREE.Group(); scene.add(LUX.g); const F = [], v = new THREE.Vector3(); world.updateMatrixWorld(true); world.traverse(o => { if (o.isSprite) { o.getWorldPosition(v); if (MUN.den(v.x, v.z)) { F.push([v.x, v.y - .05, v.z]); o.layers.enable(1); } } });
   LUX.g.add(LUX.polvo = luxMotas(LUX.q > 1 ? 420 : 200)); if (F.length) LUX.g.add(LUX.chispa = luxMotas(F.length * (LUX.q > 1 ? 9 : 5), F)); for (const h of haces) LUX.g.add(luxHaz(...h));
   scene.traverse(o => { if (o.isLight) o.layers.enable(1); }); LUX.far = { on: 0, x: 0, y: -9, z: 0 }; LUX.ant = null; LUX.golpe = 0;
 }
@@ -100,9 +101,9 @@ function luxDibuja(t, dt) {
   if (!LUX.a || LUX.a.width !== w || LUX.a.height !== h) { for (const k of ['a', 'b', 'ref']) LUX[k]?.dispose(); LUX.a = luxLienzo(w, h, LUX.q > 1 ? 4 : 2); LUX.b = luxLienzo(w, h, 0); LUX.ref = luxLienzo(Math.max(2, w * (LUX.q > 1 ? .5 : .34) | 0), Math.max(2, h * (LUX.q > 1 ? .5 : .34) | 0), 0); LUX.ref.depthBuffer = true; LUX.u.uRef.value = LUX.ref.texture; LUX.ant = null;
     if (!LUX.sc) { LUX.sc = new THREE.Scene(); LUX.cam = new THREE.Camera(); LUX.m = new THREE.ShaderMaterial({ ...LENTE, uniforms: { a: { value: null }, b: { value: null }, k: { value: 0 }, g: { value: .02 }, t: { value: 0 }, r: { value: 0 }, px: { value: new THREE.Vector2() } } }); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), LUX.m); q.frustumCulled = false; LUX.sc.add(q); LUX.copia = new THREE.Vector2(); } }
   // Reflejo: las figuras y los fuegos, vistos desde debajo del suelo que pisa el personaje
-  const den = view.den && !view.vuelo?.quieto && !view.side; LUX.u.uRefOn.value = den ? 1 : 0;
+  const den = view.den && !view.vuelo?.quieto && !view.side; LUX.moja = den ? Math.min(1, (LUX.moja || 0) + dt / 2.6) : 0; /* el brillo mojado entra poco a poco */ LUX.u.uRefOn.value = LUX.moja;
   if (den) { const e = S.elves[0], y = e.z + .02, V_ = LUX.rc || (LUX.rc = Object.assign(new THREE.PerspectiveCamera(), { matrixAutoUpdate: false, matrixWorldAutoUpdate: false })), M = LUX.mm || (LUX.mm = new THREE.Matrix4()); camera.updateMatrixWorld(); V_.near = camera.near; V_.far = camera.far; V_.projectionMatrix.copy(camera.projectionMatrix); V_.projectionMatrixInverse.copy(camera.projectionMatrixInverse); V_.matrixWorldInverse.makeScale(-1, 1, 1).multiply(camera.matrixWorldInverse).multiply(M.set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1)); V_.matrixWorld.copy(V_.matrixWorldInverse).invert(); V_.layers.set(1);
-    for (const k in chars) { const c = chars[k]; if (!c.userData.capa) { c.userData.capa = 1; c.traverse(o => o.layers.enable(1)); } } const bg = scene.background, sh = R.shadowMap.autoUpdate; scene.background = null; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = false; R.setRenderTarget(LUX.ref); R.setClearColor(0, 0); R.clear(); LUX.u.uRefOn.value = 0; R.render(scene, V_); LUX.u.uRefOn.value = 1; scene.background = bg; R.shadowMap.autoUpdate = sh; }
+    for (const k in chars) { const c = chars[k]; if (!c.userData.capa) { c.userData.capa = 1; c.traverse(o => o.layers.enable(1)); } } const bg = scene.background, sh = R.shadowMap.autoUpdate; scene.background = null; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = false; R.setRenderTarget(LUX.ref); R.setClearColor(0, 0); R.clear(); LUX.u.uRefOn.value = 0; R.render(scene, V_); LUX.u.uRefOn.value = LUX.moja; scene.background = bg; R.shadowMap.autoUpdate = sh; }
   R.setRenderTarget(LUX.a); R.render(scene, camera);
   // Desenfoque: según lo que se mueve la cámara y en los golpes
   const p = camera.position, A = LUX.ant, u = LUX.m.uniforms; let k = 0; if (A) { const v = Math.hypot(p.x - A.x, p.y - A.y, p.z - A.z) / Math.max(dt, .004); k = clamp_((v - 9) / 40) * .8; } LUX.golpe = Math.max(0, (LUX.golpe || 0) - dt * 3.2); k = Math.max(k, LUX.golpe); LUX.ant = { x: p.x, y: p.y, z: p.z };

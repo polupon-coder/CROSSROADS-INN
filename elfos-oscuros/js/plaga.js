@@ -4,6 +4,7 @@ const pisable = (x, y) => { if (x < WX + .3 || y < .3 || x > WR - .3 || y > H - 
 const paso_ = (a, x, y, r) => pisable(x, y) && pisable(x + r, y) && pisable(x - r, y) && pisable(x, y + r) && pisable(x, y - r) && Math.abs(FL[ix(x, y)] - a.z) < .05;
 async function plagaInit(yo) {
   PLAGA.r = []; PLAGA.c = []; PLAGA.on = !!NIV.ratas; if (!PLAGA.on) return; await loadFigure('rt'); if (yo && !yo()) return;
+  if (!FIGC.rt_cola) { /* cola apagada: clara y al sol parecía un aro bajo la rata */ FIGC.rt_cola = 1; const D = figureData('rata'), I = D.g.attributes.skinIndex, C = D.g.attributes.color, q = D.bones.map(b => b[0].startsWith('cola')); for (let i = 0; i < C.count; i++) if (q[I.getX(i)]) { const l = (C.getX(i) + C.getY(i) + C.getZ(i)) / 3; C.setXYZ(i, l * .42, l * .34, l * .38); } C.needsUpdate = true; }
   const az = i => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
   NIV.ratas.forEach(([x, y], i) => { const m = figure('rt'); m.scale.multiplyScalar(.6); for (const h of m.userData.gh || []) h.visible = false; if (NIV.dentro(x, y)) velar(m); world.add(m); PLAGA.r.push({ m, x, y, z: FL[ix(x, y)], dir: az(i) * 6.28, mov: 0, run: false, ph: 0, act: 0, t: az(i + 9) * 3, bx: x, by: y }); });
   // Cucaracha: caparazón por segmentos, cabeza, antenas y dos juegos de patas que se alternan
