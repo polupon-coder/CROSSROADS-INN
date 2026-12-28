@@ -35,7 +35,7 @@ function gesto(kind, st, k) {
 // En guardia: con un enemigo encima, el arma por delante y el peso repartido
 const GUARDIA = t => ({ aR: [-.95 + S_(t * 2.1) * .04, 0, .12], fR: [-1.05], hR: [.05], aL: [-.55 + S_(t * 1.9) * .05, 0, .42], fL: [-1], torso: [.16 + S_(t * 2) * .02, -.38, 0] });
 // Sigilo: rodillas muy flexionadas, espalda larga y brazos algo abiertos para el equilibrio
-const SIGILO = (s, A, t) => ({ aL: [-.38 + s * A * .3, 0, .46 + S_(t * 1.6) * .02], fL: [-.9], hL: [.3, 0, .1], aR: [-.12 - s * A * .3, 0, -.52 - S_(t * 1.6) * .02], fR: [-.8], hR: [.2, 0, -.1] });
+const SIGILO = (s, A, t) => ({ aL: [-.3 + s * A * .22, 0, .95 + S_(t * 1.6) * .03], fL: [-.22], hL: [.1, 0, .3], aR: [-.1 - s * A * .22, 0, -1 - S_(t * 1.6) * .03], fR: [-.2], hR: [.1, 0, -.3] });
 // ---------- Estela del filo ----------
 const ESTELA = { n: 14, L: new Map() };
 function filo(root) {
