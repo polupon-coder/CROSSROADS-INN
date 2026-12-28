@@ -245,7 +245,7 @@ function step(dt) {
   if (S.mode !== 'play') return; if (S.dial) { if ((S.dial.t -= dt) <= 0) sigueCharla(); return; } S.t += dt; if (S.llama > 0) S.llama -= dt;
   for (const e of S.elves) stepElf(e, dt); stepHumo(dt); stepLid(dt); for (const g of S.guards) stepGuard(g, dt); NIV.tick?.(dt);
   if (S.mode !== 'play') return; const P = NIV.pasos; while (P && S.paso < P.length - 1 && P[S.paso].ok(S)) { P[S.paso].fin?.(S); S.paso++; }
-  for (const a of NIV.avisos || []) if (!S.dichos?.[a.id] && a.ok(S)) { (S.dichos ||= {})[a.id] = 1; if (a.dial) { habla(a.dial, a.da); break; } hooks.say(a.dice); }
+  for (const a of NIV.avisos || []) if (!S.dichos?.[a.id] && a.ok(S)) { (S.dichos ||= {})[a.id] = 1; if (a.dial) { habla(a.dial, a.da); if (a.cine) hooks.cine?.(a.cine); break; } hooks.say(a.dice); }
   if (S.elves.every(e => e.aux || (e.x > EXIT.x0 && e.x < EXIT.x1 && e.y > EXIT.y0 && e.y < EXIT.y1))) { if (NIV.ciudad && S.guards.some(g => g.st === 'alert')) { if (S.t - (S.aviso || -9) > 4) { S.aviso = S.t; hooks.say('Te persiguen: despístalos antes de cruzar', 1); } } else { S.mode = 'win'; hooks.sound('win'); } }
 }
 // Adónde hay que ir ahora: [x, y, altura]
