@@ -1,6 +1,6 @@
 // Los siete personajes: carga del modelo con esqueleto y movimientos propios de cada uno.
 // Ángulos: x negativo levanta hacia delante; «abre» separa el brazo del cuerpo.
-const FIG = { es: 'guerrero', ep: 'preso', as: 'asesino', la: 'ladrona', al: 'alquimista', he: 'hechicera', ni: 'nigromante', ca: 'cambiaformas' };
+const FIG = { es: 'guerrero', ep: 'preso', as: 'asesino', la: 'ladrona', lp: 'presa', al: 'alquimista', he: 'hechicera', ni: 'nigromante', ca: 'cambiaformas' };
 const both = (x, abre, f, y = 0) => ({ aL: [x, -y, abre], aR: [x, y, -abre], fL: [f], fR: [f] });
 const S_ = Math.sin, wob = (t, a, b) => S_(t * a) * .6 + S_(t * b + 1.3) * .4;
 // cr: agachado; lean: inclinación; amp/ramp: zancada en sigilo y corriendo; sn/ru: brazos [giro, abre, codo]; tw: giro de hombros; roll: balanceo; bob: rebote
@@ -27,7 +27,7 @@ const STYLE = {
     idle: t => ({ torso: [.14 + S_(t * 1.9) * .05, 0, S_(t * .5) * .03], head: [-.08 - S_(t * 1.9) * .03, wob(t, .6, .29) * .35, S_(t * .37) * .12], aL: [-.12, -.15, .26 + S_(t * 1.9) * .04], aR: [-.12, .15, -.26 - S_(t * 1.9) * .04], fL: [-.6 + S_(t * 1.9) * .06], fR: [-.6 + S_(t * 1.9 + .4) * .06], hL: [.3], hR: [.3], lL: [-.14, .25, .12], sL: [.26], lR: [-.02, -.25, -.12], sR: [.2], c: .1 }),
     atk: [[.3, { ...both(-2.75, -.1, -.95), torso: [-.38, 0, 0], head: [-.1, 0, 0], c: .1, step: -.2 }], [.36, { ...both(-2.8, -.1, -1), torso: [-.4, 0, 0], c: .1, step: -.2 }], [.5, { ...both(-.95, -.14, -.15), torso: [.9, 0, 0], head: [-.4, 0, 0], c: .95, step: .7 }], [.72, { ...both(-.85, -.12, -.2), torso: [.88, 0, 0], head: [-.4, 0, 0], c: 1, step: .7 }]] }
 };
-STYLE.ep = STYLE.es;                                             // el Guerrero sin armadura se mueve igual
+STYLE.lp = STYLE.la; STYLE.ep = STYLE.es;                                             // el Guerrero sin armadura se mueve igual
 // Silueta de quien queda tapado: lila muy apagado, que solo aclara lo oscuro
 const sombraLila = () => new THREE.MeshBasicMaterial({ color: '#3b2f5c', depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
 const FIGC = {};
@@ -79,7 +79,7 @@ function matFigura(brillo, map, piel, mate = piel, rel) {
   m.customProgramCacheKey = () => 'figura' + (map ? 'm' : '') + (rel ? 'r' : '') + (piel ? 'p' : '') + (mate === 'b' ? 'b' : mate ? 'm' : ''); return m;
 }
 // Armas de metal oscuro: se apagan los vértices que cuelgan de los huesos del arma y, en los héroes, lo que sobresale de la mano
-const HEROES_ = ['guerrero', 'preso', 'asesino', 'hechicera', 'ladrona', 'alquimista', 'cambiaformas', 'nigromante'];
+const HEROES_ = ['guerrero', 'preso', 'asesino', 'hechicera', 'ladrona', 'presa', 'alquimista', 'cambiaformas', 'nigromante'];
 function armasOscuras(n, r) {
   const { g, bones } = r, P = g.attributes.position, C = g.attributes.color, I = g.attributes.skinIndex, W_ = g.attributes.skinWeight, N = bones.map(b => b[0]), heroe = HEROES_.includes(n);
   for (let i = 0; i < P.count; i++) { let m = 0, b = 0; for (let k = 0; k < 4; k++) { const w = W_.getComponent(i, k); if (w > m) { m = w; b = I.getComponent(i, k); } } const h = N[b]; let q = 0; if (h === 'wR' || (h === 'wL' && n !== 'carcelero')) q = 1; else if (heroe && (h === 'hR' || h === 'hL')) { const o = bones[b], d = Math.hypot(P.getX(i) - o[2], P.getY(i) - o[3], P.getZ(i) - o[4]); q = clamp((d - .17) / .05, 0, 1); } if (q) { const a = 1 - q * (n === 'guerrero' || n === 'centinela' ? .84 : .62); C.setXYZ(i, C.getX(i) * a, C.getY(i) * a * (1 - q * .02), C.getZ(i) * a * (1 + q * .06)); } }

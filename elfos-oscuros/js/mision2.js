@@ -52,8 +52,8 @@ const M2 = {
 };
 NIVELES.m2 = {
   n: 2, mundo: M2, inicio: { hueso: true }, titulo: 'Las mazmorras hondas', ciudad: true, sigue: 'm3', x0: 0, oscuro: [M2.w, M2.h], dentro: () => true,
-  meta: ['Encuentra a la ladrona', 'Coge la llave de su celda', 'Abre la celda de Nyra', 'Recupera tu armadura y tu espada', 'Abre la puerta de las minas', 'Bajad a las minas'],
-  consejo: ['La tienen en la redonda, al este, pasada el agua. Sin armas, si te ven, no sales de esta: sigue a los guardias por detrás, o sílbales desde un pilar y espera.', 'La llave está en la mesa, junto al portalón de las minas, al sur de la redonda.', 'Tienes la llave. Su celda está en la redonda, es la del centro.', 'Sigue a Nyra: tus cosas están en un baúl, al sur de la redonda. También puede abrir la reja del osario y entrar por el otro lado.', 'El portalón de la sala del baúl baja a las minas. Nyra sabe cómo va su palanca.', 'Por ahí se baja a las minas.'],
+  meta: ['Encuentra a la ladrona', 'Coge la llave de su celda', 'Abre la celda de Nyra', 'Recupera tu armadura y tu espada', 'Abre el portalón de las minas', 'Bajad a las minas'],
+  consejo: ['La tienen en la redonda, al este, pasada el agua. Sin armas, si te ven, no sales de esta: sigue a los guardias por detrás, o sílbales desde un pilar y espera.', 'La llave está en la mesa, junto al portalón de las minas, al sur de la redonda.', 'Tienes la llave. Su celda está en la redonda, es la del centro.', 'Sigue a Nyra: vuestras cosas están en un baúl, al sur de la redonda. También puede abrir la reja del osario y entrar por el otro lado.', 'El portalón de la sala del baúl baja a las minas. Nyra sabe cómo va su palanca.', 'Por ahí se baja a las minas.'],
   gana: 'Nyra se une a ti.',
   guia: { id: 'la', x: 44.6, y: 30.4, fin: 'armado' }, exit: { x0: 58.2, x1: 61, y0: 29, y1: 32 }, alt: (x, y, c) => '123'.includes(c) ? -2 + c * .5 : M2.cota(x, y),
   pasos: [
@@ -73,8 +73,8 @@ NIVELES.m2 = {
   cucarachas: [[6.4, 11.4, 5], [13.4, 7, 6], [20.4, 2.4, 5], [31.4, 15, 5], [26.4, 6.4, 6], [43.6, 8.4, 5], [51, 15.6, 5], [16.4, 29.6, 7], [30.6, 26.4, 6], [23, 27.4, 6], [45, 27.6, 5], [51.6, 31.4, 5]],
   cosas: [
     { id: 'llaves', n: 'Llaves de las celdas', ico: 'llave', x: 47.5, y: 31.5, dir: SL, z: 1, reja: 'llaves', pide: 'trato', no: 'Unas llaves. ¿De qué celda serán?', da: 'llave2', dice: 'La llave de la ladrona' },
-    { id: 'reja', n: 'Celda de Nyra', x: 47.5, y: 7.45, dir: NL, z: 1.6, reja: 'D', pide: 'llave2', no: 'La llave está en la mesa, junto al portalón de las minas', libera: 'la', daDial: 'guia', dial: ['Nyra: «Nyra. Ladrona, de las buenas. Y tú eres el principito»', 'Draek: «Draek. Es lo único que recuerdo»', 'Nyra: «Pues sígueme, Draek. Sé dónde guardan tus cosas»'] },
-    { id: 'baul', n: 'Baúl', x: 43.6, y: 31.3, dir: WL, z: 1, reja: 'baul', pide: 'libre', no: 'Cerrado. Hace falta quien sepa de cerraduras.', forzar: true, da: 'armado', dice: 'Nyra: «Yo abro y tú pegas. Un trato justo»' },
+    { id: 'reja', n: 'Celda de Nyra', x: 47.5, y: 7.45, dir: NL, z: 1.6, reja: 'D', pide: 'llave2', no: 'La llave está en la mesa, junto al portalón de las minas', libera: 'la', daDial: 'guia', dial: ['Nyra: «Nyra. Ladrona, de las buenas. Y tú eres el principito»', 'Draek: «Draek. Es lo único que recuerdo»', 'Nyra: «Pues sígueme, Draek. Sé dónde guardan nuestras cosas»'] },
+    { id: 'baul', n: 'Baúl', x: 43.6, y: 31.3, dir: WL, z: 1, reja: 'baul', pide: 'libre', no: 'Cerrado. Hace falta quien sepa de cerraduras.', forzar: true, da: 'armado', dice: 'Nyra: «Mi ropa y tu espada. Yo abro y tú pegas»' },
     { id: 'osario', n: 'Reja del osario', ico: 'baul', x: 39.2, y: 28.5, dir: EL, z: 1.4, reja: 'A', pide: 'libre', no: 'Cerrada. Hace falta quien sepa de cerraduras.', forzar: true, dice: 'Nyra: «Por aquí no nos oirá nadie. Vivo, digo»' },
     { id: 'puerta', n: 'Palanca del portalón', ico: 'torno', x: 54.5, y: 32.3, dir: EL, z: 1.4, reja: 'B', pide: 'armado', no: 'Antes, tu armadura y tu espada', forzar: true, tarda: 1.9, gesto: 'acciona', tarea: 'Nyra se cuelga de la palanca', ruido: 6, dice: 'Nyra: «Huele a hierro y a sudor. Las minas de Zorath»' }],
   elfos: [{ id: 'es', name: 'Draek', x: 3.8, y: 10.5, dir0: EL, skill: 'hueso', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Nyra', x: 47.4, y: 4, dir0: SL, skill: 'dagger', aux: true, cap: true }],

@@ -19,7 +19,7 @@ function pulsa(t, x, y, z, r, m = view.mark) { m.position.set(x, z, y); m.userDa
 function anilloOido() { const m = new THREE.Mesh(new THREE.RingGeometry(.987, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b7a4f2', transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.visible = false; return m; }
 async function montaNivel(aviso = () => {}) {
   const yo = ++turno, C = !!NIV.ciudad; view.listo = false; for (const k of ['user', 'side', 'ty', 'name', 'skin', 'mira']) view[k] = undefined; Object.assign(view, { yaw: YAW0, pitch: C ? .86 : PITCH0, vuelo: null, goal: null, sigue: true, tx: S.elves[0].x, tz: S.elves[0].y, ty: S.elves[0].z });
-  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; G = new THREE.Group(); await MUN.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.libre ? [] : ['ep'])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
+  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; G = new THREE.Group(); await MUN.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.libre ? [] : ['ep', ...ELVES.some(e => e.id === 'la') ? ['lp'] : []])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
   if (scene) scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh) m.geometry.dispose(); }); chars = {}; gem = {}; fxLive = [];
   scene = new THREE.Scene(); if (C) { scene.background = new THREE.Color('#08060d'); scene.fog = new THREE.Fog('#08060d', 40, 90); scene.add(view.bov = boveda()); }
   scene.add(new THREE.HemisphereLight(C ? '#b9b4ea' : '#cfc8ee', C ? '#3a2438' : '#2c2444', C ? .5 : 1));
@@ -33,7 +33,7 @@ async function montaNivel(aviso = () => {}) {
   }
   const ex = new THREE.Mesh(new THREE.PlaneGeometry(EXIT.x1 - EXIT.x0, EXIT.y1 - (EXIT.y0 || 1.05)), basic('#b59cf5', .22)); ex.rotation.x = -Math.PI / 2; ex.position.set((EXIT.x0 + EXIT.x1) / 2, (C ? FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] : 0) + .05, (EXIT.y1 + (EXIT.y0 || 1.05)) / 2); scene.add(ex); view.exit = ex; scene.add(view.mark = pulso());
   for (const e of ELVES) { scene.add(chars[e.id] = character(e.id)); }
-  view.cuerpos = null; if (C && !NIV.libre) { const q = character('ep'); q.visible = false; scene.add(q); q.traverse(m => { if (m.isSkinnedMesh) q.userData.malla = m; }); view.cuerpos = [q, chars.es]; }
+  view.cuerpos = null; if (C && !NIV.libre) { view.cuerpos = {}; for (const [k, p] of [['es', 'ep'], ['la', 'lp']]) { if (!chars[k]) continue; const q = character(p); q.visible = false; scene.add(q); q.traverse(m => { if (m.isSkinnedMesh) q.userData.malla = m; }); view.cuerpos[k] = [q, chars[k]]; } }
   const aro = new THREE.RingGeometry(.44, .52, 6).rotateX(-Math.PI / 2);   // a quién se puede apuntar
   for (const g of GUARDS) { scene.add(chars[g.id] = window.FIGURAS?.[FIG[g.kind]] ? figure(g.kind) : character('gu')); const q = new THREE.Mesh(aro, basic('#f2efff', .85)); scene.add(gem[g.id] = q); scene.add(gem['o' + g.id] = anilloOido()); }
   poblar(yo); plagaInit(() => yo === turno).catch(() => {});
@@ -85,7 +85,7 @@ function velo(m) {
   m.customProgramCacheKey = () => 'velo' + (m.isSpriteMaterial ? 's' : m.userData.copias ? 'c' : '') + m.blending + clave; m.needsUpdate = true;
 }
 // El Guerrero empieza en harapos y con un hueso; su figura cambia al recuperar la armadura
-function viste() { if (!view.cuerpos) return; const q = view.cuerpos[S.armado ? 1 : 0], c = chars.es; if (!S.armado) { const g = q.userData.malla.geometry, n = (g.index || g.attributes.position).count - (S.hueso ? 0 : (FIGURAS.preso.hueso || 0) * 3); g.setDrawRange(0, n); } if (q === c) return; Object.assign(q.userData.w, c.userData.w); c.visible = false; chars.es = q; }
+function viste() { for (const k in view.cuerpos || {}) { const q = view.cuerpos[k][S.armado ? 1 : 0], c = chars[k]; if (!S.armado && k === 'es') { const g = q.userData.malla.geometry, n = (g.index || g.attributes.position).count - (S.hueso ? 0 : (FIGURAS.preso.hueso || 0) * 3); g.setDrawRange(0, n); } if (q === c) continue; Object.assign(q.userData.w, c.userData.w); c.visible = false; chars[k] = q; } }
 const velar = g => g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) velo(m); });
 const NR = 44;
 function camUpdate() {
