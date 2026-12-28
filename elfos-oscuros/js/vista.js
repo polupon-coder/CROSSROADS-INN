@@ -19,7 +19,7 @@ function pulsa(t, x, y, z, r, m = view.mark) { m.position.set(x, z, y); m.userDa
 function anilloOido() { const m = new THREE.Mesh(new THREE.RingGeometry(.987, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#b7a4f2', transparent: true, opacity: .06, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2; m.visible = false; return m; }
 async function montaNivel(aviso = () => {}) {
   const yo = ++turno, C = !!NIV.ciudad; view.listo = false; for (const k of ['user', 'side', 'ty', 'name', 'skin', 'mira']) view[k] = undefined; Object.assign(view, { yaw: YAW0, pitch: C ? .86 : PITCH0, vuelo: null, goal: null, sigue: true, tx: S.elves[0].x, tz: S.elves[0].y, ty: S.elves[0].z });
-  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; await Promise.all(['rock', 'brick', 'tile', 'roof', 'wood', 'plain'].map(k => pmat(k).map).filter(Boolean).map(t => t.image?.complete === false || !t.image ? new Promise(ok => { let n = 0; const e = () => t.image?.complete || n++ > 60 ? ok() : setTimeout(e, 50); e(); }) : 0)); G = new THREE.Group(); await MUN.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.preso ? ['ep'] : [])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
+  let G = null; if (C) { aviso('Tallando la ciudad…'); await loadPieces(); await cargaJs('js/ciudad.js'); if (yo !== turno) return false; await Promise.all(['rock', 'brick', 'tile', 'roof', 'wood', 'plain'].map(k => pmat(k).map).filter(Boolean).map(t => t.image?.complete === false || !t.image ? new Promise(ok => { let n = 0; const e = () => t.image?.complete || n++ > 60 ? ok() : setTimeout(e, 50); e(); }) : 0)); G = new THREE.Group(); await MUN.monta(G); if (yo !== turno) return false; aviso('Llegan los guardias…'); await Promise.all([...new Set([...GUARDS.map(g => g.kind), ...ELVES.map(e => e.id), ...(NIV.libre ? [] : ['ep'])])].map(k => loadFigure(k).catch(() => {}))); if (yo !== turno) return false; }
   if (scene) scene.traverse(m => { if (m.isMesh && !m.isSkinnedMesh) m.geometry.dispose(); }); chars = {}; gem = {}; fxLive = [];
   scene = new THREE.Scene(); if (C) { scene.background = new THREE.Color('#08060d'); scene.fog = new THREE.Fog('#08060d', 40, 90); scene.add(view.bov = boveda()); }
   scene.add(new THREE.HemisphereLight(C ? '#b9b4ea' : '#cfc8ee', C ? '#3a2438' : '#2c2444', C ? .5 : 1));
@@ -33,28 +33,28 @@ async function montaNivel(aviso = () => {}) {
   }
   const ex = new THREE.Mesh(new THREE.PlaneGeometry(EXIT.x1 - EXIT.x0, EXIT.y1 - (EXIT.y0 || 1.05)), basic('#b59cf5', .22)); ex.rotation.x = -Math.PI / 2; ex.position.set((EXIT.x0 + EXIT.x1) / 2, (C ? FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] : 0) + .05, (EXIT.y1 + (EXIT.y0 || 1.05)) / 2); scene.add(ex); view.exit = ex; scene.add(view.mark = pulso());
   for (const e of ELVES) { scene.add(chars[e.id] = character(e.id)); }
-  view.cuerpos = null; if (NIV.preso) { const q = character('ep'); q.visible = false; scene.add(q); q.traverse(m => { if (m.isSkinnedMesh) q.userData.malla = m; }); view.cuerpos = [q, chars.es]; }
+  view.cuerpos = null; if (C && !NIV.libre) { const q = character('ep'); q.visible = false; scene.add(q); q.traverse(m => { if (m.isSkinnedMesh) q.userData.malla = m; }); view.cuerpos = [q, chars.es]; }
   const aro = new THREE.RingGeometry(.44, .52, 6).rotateX(-Math.PI / 2);   // a quién se puede apuntar
   for (const g of GUARDS) { scene.add(chars[g.id] = window.FIGURAS?.[FIG[g.kind]] ? figure(g.kind) : character('gu')); const q = new THREE.Mesh(aro, basic('#f2efff', .85)); scene.add(gem[g.id] = q); scene.add(gem['o' + g.id] = anilloOido()); }
   poblar(yo); plagaInit(() => yo === turno).catch(() => {});
   dots = new THREE.InstancedMesh(new THREE.PlaneGeometry(.24, .07).rotateX(-Math.PI / 2), basic('#fff', .95, { depthTest: false }), 240); dots.frustumCulled = false; dots.renderOrder = 9; scene.add(dots); scene.add(view.meta = pulso(LILA));
   // Única marca del personaje: un aro lila
   ringSel = new THREE.Mesh(new THREE.RingGeometry(.435, .5, 48).rotateX(-Math.PI / 2), basic('#a274ff', 1)); ringSel.renderOrder = 2; scene.add(ringSel);
-  ringRange = new THREE.Mesh(new THREE.RingGeometry(.985, 1, 72), basic('#fff', .7, { depthTest: false })); ringRange.rotation.x = -Math.PI / 2; scene.add(ringRange);
+  ringRange = alcanceMalla(); scene.add(ringRange);
   for (const g of GUARDS) if (!window.FIGURAS?.[FIG[g.kind]]) loadFigure(g.kind).then(() => { if (yo === turno && chars[g.id]?.userData.kind === 'gu') uniforme(g.id, g.kind); }, () => {});
   if (C) for (const m of G.userData.huellas) delete m.userData.huella;
   if (C) luxInit(MUN.haces || []); view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
 }
 // Vecinos del nivel: figuras que solo se ven, fuera de la simulación. Llegan después, sin hacer esperar
 let gente = [];
-function poblar(yo) { gente = []; for (const [k, x, y, dir] of NIV.vecinos || []) loadFigure(k).then(() => { if (yo !== turno) return; const m = figure(k); m.visible = false; for (const h of m.userData.gh) h.visible = false; const den = !!NIV.dentro?.(x, y); if (den) velar(m); scene.add(m); gente.push({ m, den, base: dir, x, y, z: FL[ix(x, y)], dir, mov: 0, ph: 0, act: 0, hp: 3, pose: 'idle', id: k, t: gente.length * .37 }); }, () => {}); }
+function poblar(yo) { gente = []; for (const [k, x, y, dir, mas = {}] of NIV.vecinos || []) loadFigure(k).then(() => { if (yo !== turno) return; const m = figure(k); m.visible = false; for (const h of m.userData.gh) h.visible = false; const den = !!NIV.dentro?.(x, y); if (den) velar(m); scene.add(m); if (mas.hp === 0) Object.assign(m.userData.w, { fall: 1, ko: 9 }); gente.push({ m, den, base: dir, x, y, dir, mov: 0, ph: 0, act: 0, hp: 3, pose: 'idle', id: k, ...mas, z: FL[ix(x, y)] + (mas.z || 0), t: gente.length * .37 }); }, () => {}); }
 function vecindario(t, dt, cerca, solo) {
   const h = jefe(); for (const v of gente) {
     v.m.visible = !solo && v.den === !!view.den && Math.hypot(v.x - view.tx, v.y - view.tz) < cerca; if (!v.m.visible) continue;
     const fa = STYLE[v.id]?.faena, jaleo = !fa && S.guards.some(g => (g.st === 'alert' || g.st === 'search') && Math.hypot(g.x - v.x, g.y - v.y) < 9), d = Math.hypot(h.x - v.x, h.y - v.y), q = !fa && (jaleo || d < (v.den ? 7 : 5) && v.den === !!NIV.dentro(h.x, h.y)) ? Math.atan2(h.y - v.y, h.x - v.x) : v.base, e = Math.atan2(Math.sin(q - v.dir), Math.cos(q - v.dir));
     v.dir += clamp(e, -.9, .9) * Math.min(1, dt * 3); v.act = 0; if (jaleo) { v.t += dt; if (v.t > 1.3) { v.t = 0; v.act = 1; } } // Se apartan un paso si alguien pasa pegado
     let ox = 0, oy = 0; if (!fa) for (const a of [h, ...S.guards]) { if (a.st === 'off' || a.st === 'dead') continue; const X = v.x - a.x, Y = v.y - a.y, D = Math.hypot(X, Y); if (D < .8) { ox += X / (D || 1) * (.8 - D); oy += Y / (D || 1) * (.8 - D); } }
-    if (!inB(v.x + ox, v.y + oy) || Math.abs(FL[ix(v.x + ox, v.y + oy)] - v.z) > .05) ox = oy = 0; const s = Math.min(1, dt * 7); v.ox = (v.ox || 0) + (ox - (v.ox || 0)) * s; v.oy = (v.oy || 0) + (oy - (v.oy || 0)) * s;
+    if (!inB(v.x + ox, v.y + oy) || v.hp <= 0 || Math.abs(FL[ix(v.x + ox, v.y + oy)] - v.z) > .05) ox = oy = 0; const s = Math.min(1, dt * 7); v.ox = (v.ox || 0) + (ox - (v.ox || 0)) * s; v.oy = (v.oy || 0) + (oy - (v.oy || 0)) * s;
     pose(v.m, { ...v, x: v.x + v.ox, y: v.y + v.oy }, t + v.x, dt);
   }
 }
@@ -134,7 +134,7 @@ function cortes(dt) {
   if ((view.tc = (view.tc || 0) - dt) > 0) return; view.tc = .12;
   // Bajo tierra solo se recorta lo que queda por delante; lo del fondo se ve entero
   let cx = camera.position.x - view.tx, cz = camera.position.z - view.tz; const cl = Math.hypot(cx, cz) || 1; cx /= cl; cz /= cl;
-  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && MUN.den(X, Z) === D && (r < 3 || !D || Math.abs(FL[ix(X, Z)] - FL[ix(x, z)]) < 1.1) && (r < 2 || !D || (X - x) * cx + (Z - z) * cz > -1.5))) P.push([X, e.z + .3, Z, r]); }
+  if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && MUN.den(X, Z) === D && (r < 3 || !D || Math.abs(FL[ix(X, Z)] - FL[ix(x, z)]) < 1.1) && (!D || (X - x) * cx + (Z - z) * cz > (r < 2 ? -.3 : -1.5)))) P.push([X, e.z + .3, Z, r]); }
   for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : p[3] < 3 ? 2 : p[3] < 6 ? .9 : .4; if (n > 1.5) break; } }
     n = n > 1.5 ? 2 : 0; /* dos rincones lejanos tapados no bastan para rebajar toda una pared */ if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); }
 }
@@ -144,7 +144,7 @@ async function preparaTapas(yo) { for (const q of world.children) { const o = q.
 function boveda() { const n = 420, p = [], c = [], q = new THREE.Color(); for (let i = 0; i < n; i++) { const a = i * 2.39996, y = Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1), r = 150; p.push(W / 2 + Math.cos(a) * r * Math.sqrt(1 - y * y * .8), -14 + y * 130, H / 2 + Math.sin(a) * r * Math.sqrt(1 - y * y * .8)); q.set(i % 7 ? '#6a58b8' : '#c46a7a').multiplyScalar(.35 + (i * 7 % 10) / 12); c.push(q.r, q.g, q.b); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, vertexColors: true, fog: false, map: glowMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); }
 function alrededor(dt) {
   const u = world.userData;
-  cortes(dt); for (const [k, q, eje, de, a] of u.mueve || []) { const [o, c] = eje.split('.'); q[o][c] += ((S.rejas[k] ? a : de) - q[o][c]) * Math.min(1, dt * 2.4); }
+  cortes(dt); for (const [k, q, eje, de, a, vel = 2.4] of u.mueve || []) { const [o, c] = eje.split('.'); q[o][c] += ((S.rejas[k] ? a : de) - q[o][c]) * Math.min(1, dt * vel); if (eje === 'position.y') q.visible = q.position.y < Math.max(de, a) - .12; }
   const l = view.sol, c = Math.round(view.tx / 2) * 2, z = Math.round(view.tz / 2) * 2, s = clamp(view.dist * .52, 17, 28); l.target.position.set(c, 0, z); l.position.set(c + 9, 21, z + 12); if (view.sr !== s) { view.sr = s; Object.assign(l.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 60 }).updateProjectionMatrix(); }
   if (PMAT.water) WATER.uniforms.t.value += dt;
 }
@@ -165,6 +165,18 @@ function stepFx(dt) { for (const f of FX) spawn(f); FX.length = 0; fxLive = fxLi
 
 const M4 = new THREE.Matrix4(), hid = new THREE.Matrix4().makeScale(0, 0, 0);
 // Camino a trazos que avanzan hacia el destino, y destino con una pulsación
+// Alcance de un arma o una habilidad: crece desde los pies al abrirse, el borde respira con un brillo que da la vuelta y salen ondas suaves hacia fuera
+function alcanceMalla() {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: { t: { value: 0 }, k: { value: 0 }, o: { value: 1 }, r: { value: 1 }, c: { value: new THREE.Color(LILA) } },
+    vertexShader: 'varying vec2 p; void main(){ p=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: `varying vec2 p; uniform float t,k,o,r; uniform vec3 c; void main(){ float d=length(p), w=max(fwidth(d)*1.1,.03/r), b=1.-smoothstep(w*.4,w,abs(d-1.+w)), a=atan(p.y,p.x), g=pow(.5+.5*cos(a-t*1.5),7.)+pow(.5+.5*cos(a-t*1.5+3.1416),7.), e=fract(t*.42), q=exp(-pow((d-e)/(.16/sqrt(r)),2.))*step(d,e+.02)*sin(e*3.1416), n=exp(-(1.-d)*(1.-d)*r*r*3.)*step(d,1.);
+      float al=b*(.34+.5*g+.1*sin(t*3.))+q*.2+n*(.07+.13*g)+.028*step(d,1.); if(d>1.) al=b*.3; gl_FragColor=vec4(mix(c,vec3(1.),b*g*.45),clamp(al*k*o,0.,1.)); }` }));
+  m.renderOrder = 7; m.visible = false; m.frustumCulled = false; m.userData = { k: 0, r: 0 }; return m;
+}
+function alcancePinta(t, dt, a, r, o) {
+  const m = ringRange, u = m.userData, q = m.material.uniforms, ab = !!a; if (ab) { if (!u.on || u.a !== a.id) u.k = 0; u.r = r; u.a = a.id; u.x = a.x; u.y = a.y; u.z = a.z; } u.on = ab; u.k += ((ab ? 1 : 0) - u.k) * Math.min(1, dt * (ab ? 6 : 9)); m.visible = u.k > .02; if (!m.visible) return;
+  m.position.set(u.x, u.z + .08, u.y); m.scale.setScalar(u.r * (ab ? .35 + .65 * u.k + Math.sin(Math.min(1, u.k) * Math.PI) * .06 : 1)); q.t.value = t; q.k.value = u.k; q.o.value = o; q.r.value = u.r;
+}
 function planDots(t) {
   let n = 0; const col = new THREE.Color(), q = new THREE.Quaternion(), P = new V3(), E = new V3(), Y = new V3(0, 1, 0), alto = p => p.z ?? FL[ix(p.x, p.y)], trazo = (x, z, y, a, s) => { if (n >= 240) return; q.setFromAxisAngle(Y, -a); M4.compose(P.set(x, z + .1, y), q, E.set(s, 1, s)); dots.setMatrixAt(n, M4); dots.setColorAt(n++, col); };
   // Se mide desde el destino para que los trazos no salten al andar
@@ -180,7 +192,7 @@ function render(t, dt, sel, aim) {
   const solo = !!view.vuelo?.quieto, alza = solo || !!view.vuelo?.alza, cerca = NIV.ciudad ? (view.vuelo ? 60 : view.dist * Math.tan(fv()) * 1.5 + 8) : 1e9; for (const a of [...S.elves, ...S.guards]) { const c = chars[a.id]; if (!c) continue; c.visible = a.st !== 'off' && (!solo || a === S.elves[0]) && Math.hypot(a.x - view.tx, a.y - view.tz) < cerca * (VW > VH ? 1.5 : 1.15) && (!NIV.ciudad || enDen(a.x, a.y) === view.den && claro(a.x, a.y) > .05); if (c.visible) { if (NIV.ciudad && !c.userData.velo) { c.userData.velo = 1; velar(c); } const w = c.userData.w; if (a === S.elves[0] && w && NIV.cepo && (view.tumba || w.lev)) pose(c, { ...a, tumbado: view.tumba, prisa: !view.vuelo, x: a.x - .32 * suave(0, 1, w.fall), y: a.y + 1.62 * suave(0, 1, w.fall), dir: a.dir + .2 * w.fall }, t, dt); else pose(c, a, t, dt); } } if (NIV.ciudad) { cadenaMueve(dt); plagaMueve(t, dt); }
   if (gente.length) vecindario(t, dt, cerca, solo);
   const s = who(sel); ringSel.position.set(s.x, s.z + .075, s.y); ringSel.scale.setScalar(1 + .05 * Math.sin(t * 3.4)); ringSel.visible = !alza && s.hp > 0;
-  const mano = !aim && !alza && !!S.preso && !!S.hueso && !S.llave; ringRange.visible = !!aim || mano; ringRange.material.opacity = mano ? .3 : .7; if (mano) { ringRange.position.set(s.x, s.z + .08, s.y); ringRange.scale.setScalar(SKILLS.hueso.r); } if (aim) { const s = who(aim.de || sel); ringRange.position.set(s.x, s.z + .07, s.y); ringRange.scale.setScalar(SKILLS[aim.k].r); ringRange.material.color.set(COLS[aim.de || sel]); }
+  const mano = !aim && !alza && s.skill === 'hueso' && !!S.hueso && (S.preso ? !S.llave : !S.armado && S.guards.some(g => vivo_(g) && g.st !== 'alert' && dist(g, s) < 5.5 && Math.abs(floorOf(g) - floorOf(s)) < 2.2)); alcancePinta(t, dt, aim ? who(aim.de || sel) : mano ? s : null, aim ? SKILLS[aim.k].r : SKILLS.hueso.r, aim ? 1 : .62);
   if (NIV.ciudad) vistaPinta(alza ? [] : S.guards); for (const g of S.guards) { const o_ = gem['o' + g.id], h_ = jefe(), d_ = dist(g, h_); o_.visible = !alza && awake(g) && (!NIV.ciudad || enDen(g.x, g.y) === view.den && claro(g.x, g.y) > .2); if (o_.visible) { o_.position.set(g.x, (g.high ? FL[ix(h_.x, h_.y)] : g.z) + .08, g.y); o_.scale.setScalar(g.oido); const f_ = S.t - (g.oye ?? -9) < .5 ? .5 : (h_.run && h_.mov ? .24 : d_ < g.oido + 1.5 ? .15 : .08) * (.7 + .3 * Math.sin(t * 2.1 + g.wp[0].x)); o_.material.opacity += (f_ - o_.material.opacity) * Math.min(1, dt * 8); } const q = gem[g.id]; q.visible = !!(aim && g.st !== 'off' && (aim.k === 'swap' || g.st !== 'dead')) && (!NIV.ciudad || enDen(g.x, g.y) === view.den && claro(g.x, g.y) > .2); if (q.visible) { q.position.set(g.x, g.z + .08, g.y); q.rotation.y = t * .8; } }
   world.userData.fires?.forEach((l, i) => l.intensity = 9 + Math.sin(t * 7 + i * 2) * .9 + Math.sin(t * 13 + i) * .5); view.exit.material.opacity = .2 + Math.sin(t * 2) * .07;
   view.exit.visible = !NIV.pasos || S.paso === NIV.pasos.length - 1; const de = destino(), so = S.guards.some(g => g.st !== 'dead' && dist(g, de) < .1); view.mark.visible = !view.vuelo && !so && !de.mudo && (!NIV.ciudad || claro(de.x, de.y) > .2); if (view.mark.visible) pulsa(t, de.x, de.y, (NIV.ciudad ? FL[ix(de.x, de.y)] : 0) + .1, S.preso && !S.hueso ? .75 : 1.05);

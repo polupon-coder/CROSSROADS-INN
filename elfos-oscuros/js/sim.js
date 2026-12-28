@@ -9,7 +9,7 @@ const FOV = .56, floorOf = a => a.alt ?? FL[ix(a.x, a.y)];
 const rnd = () => (S.seed = S.seed * 16807 % 2147483647) / 2147483647;
 
 function newGame() {
-  S = { niv: NIV.id, t: 0, mode: 'play', seed: 77, paso: 0, llave: false, rejas: {}, preso: !!NIV.preso, humos: [], libre: !!NIV.libre, armado: !!NIV.libre, sono: false, cosas: (NIV.cosas || []).map(c => ({ ...c })), stats: { alerts: 0, kills: 0, rew: 0 },
+  S = { niv: NIV.id, t: 0, mode: 'play', seed: 77, paso: 0, llave: false, rejas: {}, preso: !!NIV.preso, humos: [], libre: !!NIV.libre, armado: !!NIV.libre, sono: false, ...NIV.inicio, cosas: (NIV.cosas || []).map(c => ({ ...c })), stats: { alerts: 0, kills: 0, rew: 0 },
     elves: ELVES.map(e => ({ ...e, elf: true, z: FL[ix(e.x, e.y)], dir: e.dir0 ?? NL, hp: 3, run: false, mov: 0, ph: 0, path: null, order: null, cd: 0, act: 0, hurt: 0, dash: null, drag: null, nt: 0 })),
     guards: GUARDS.map(g => ({ R: 7, near: 4.2, oido: 5, ...g, x: g.wp[0].x, y: g.wp[0].y, z: g.alt ?? FL[ix(g.wp[0].x, g.wp[0].y)], dir: g.wp[0].look[0][0], st: g.reserva ? 'off' : 'patrol', wi: 0, li: 0, wt: 0, t: 0, det: 0, mov: 0, ph: 0, path: null, tx: 0, ty: 0, tgt: null, shout: 0, hit: 0, found: false, act: 0 })) };
   FX = [];
@@ -131,7 +131,7 @@ function refuerza() { const e = jefe(); if (S.ref || S.armado || !NIV.dentro?.(e
 function campana(x, y) { const c = S.cosas.find(q => q.id === 'campana'); if (!c || c.hecho || S.sono || NIV.dentro?.(x, y)) return; S.sono = true; hooks.sound('bell'); hooks.say('Suena la campana: llegan refuerzos', 1); FX.push({ k: 'ring', x: c.x, y: c.y, r: 14, d: 1.4, c: 1 }); for (const g of S.guards) if (g.st === 'off' && g.reserva !== 'den') { g.st = 'patrol'; search(g, x, y); g.t = 16; } }
 // ---------- Lucha cuerpo a cuerpo ----------
 // Cada cual ataca por turnos: los golpes se paran o se esquivan hasta que uno entra. S.lid: quién lucha con quién
-const LID = { paso: .86, he: .36, gu: .42 }, gest = (a, k) => { a.ges = { k, n: S.gn = (S.gn || 0) + 1 }; }, conArma = () => !NIV.preso || !!S.armado;
+const LID = { paso: .86, he: .36, gu: .42 }, gest = (a, k) => { a.ges = { k, n: S.gn = (S.gn || 0) + 1 }; }, conArma = () => !!S.armado;
 function choca(a, b, fuerte) { FX.push({ k: 'chispas', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: Math.max(a.z, b.z) + 1.3, suelo: Math.min(a.z, b.z) + .03 }); hooks.sound('choque'); hooks.golpe?.(fuerte ? .7 : .45); }
 function corta(a, b) { FX.push({ k: 'chispas', x: b.x, y: b.y, z: b.z + 1.15, n: 16, a: to(a, b), abre: 1.6, col: '#c9b6ff', s: .06, r: .7, suelo: b.z + .03 }); }
 function lucha(e, g) { if (S.lid) return; S.lid = { g: g.id, t: 0, n: 0, hp: conArma() ? 2 : 3 }; e.order = e.path = null; e.run = false; g.path = null; g.gol = 0; noise(e.x, e.y, 5.5); }

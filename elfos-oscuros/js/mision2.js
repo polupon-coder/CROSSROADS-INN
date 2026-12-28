@@ -1,117 +1,173 @@
-// Misión 2: las minas de Zorath. Draek y Nyra bajan a buscar a Malvek, el viejo boticario, que sabe cómo abrir el montacargas.
-// Arriba (0): la boca, la galería, el laboratorio, la sala de máquinas y el muelle. Abajo (-2): el tajo y la gruta de cristales.
+// Misión 2: las mazmorras hondas. Más abajo de las celdas hay una cisterna, la redonda donde tienen a Nyra, un osario y la sala del baúl.
+// La puerta de esa sala baja a las minas. Arriba (0): la entrada, la redonda y la sala del baúl. Abajo (-2): la cisterna y el osario.
 const M2 = {
-  w: 70, h: 40, C: 0, den: () => true, lim: [0, 70, 0, 40], losa: [69, 39], pie: [68, 38],
-  bajo: (x, y) => (x >= 18 && x <= 39 && y >= 10 && y <= 30) || (x >= 21 && x <= 46 && y > 30),
-  cota: (x, y) => M2.bajo(x, y) ? -2 : 0,
+  w: 62, h: 38, C: 0, den: () => true, lim: [0, 58, 0, 36], losa: [61, 37], pie: [60, 36], puerta: [50, 24], pozo: [47.5, 13, 2.35],
+  cota: (x, y) => x >= 11 && x <= 34 ? -2 : y < 21 || y > 23 || x < 48 ? 0 : -2,
   abre: (x, y) => { x = Math.floor(x); y = Math.floor(y); const B = M2.B0 || (M2.B0 = M2.base()); return x >= 0 && y >= 0 && x < M2.w && y < M2.h && B[y][x] !== '#'; },
-  // Las losas se cortan en el borde de cada escalera
-  recorta: (o, pis, corta) => { const [x, y] = o; if (x < 24 && y > 16 && y < 23) pis ? corta(-1, 0, -21) : corta(1, 0, 18); if (x > 32 && x < 44 && y > 11 && y < 17.6) pis ? corta(1, 0, 37) : corta(-1, 0, -40); if (x > 40 && x < 51 && y > 31.4 && y < 37.4) pis ? corta(1, 0, 44) : corta(-1, 0, -47); },
-  manchas: ({ HO, SA, AG }) => [[48, 24, 1.6, HO, .42, 0], [55.4, 23.4, 1.2, HO, .36, 1], [28.4, 19, 1, SA, .3, 0], [30.5, 34.6, 1.1, AG, .34, 1], [64.6, 22, 1.2, HO, .32, 0]],
-  pilares: [[25, 15], [32, 22], [31, 14, .9], [64, 28, 1.05]],
-  salientes: [[21, 11], [36, 11], [36, 27], [21, 27], [22, 31], [22, 37], [43, 31], [33, 37], [28, 37], [2, 17], [57, 6], [45, 15], [46, 28], [68, 16], [68, 31], [60, 31], [40, 16], [43, 7]],
+  // Las losas se cortan en el borde de cada escalera, del agua y del pozo
+  recorta: (o, pis, corta) => {
+    const [x, y] = o; if (x < 14 && y > 7 && y < 13) pis ? corta(-1, 0, -11) : corta(1, 0, 8); if (x > 32 && x < 41 && y > 10.6 && y < 16) pis ? corta(1, 0, 35) : corta(-1, 0, -38); if (x > 32 && x < 40 && y > 25.6 && y < 31) pis ? corta(1, 0, 35) : corta(-1, 0, -38);
+    if (pis && y < 21) for (const [a, b] of [[9, 12], [14, 17]]) { const q = [[a - y, 0, 1, a], [y - b, 0, -1, -b], [16 - x, 1, 0, 16], [x - 28, -1, 0, -28]].sort((u, v) => v[0] - u[0])[0]; if (q[0] < 1.6) corta(q[1], q[2], q[3]); }
+    if (x > 47.4 && x < 52.6 && y > 20 && y < 26) corta(0, -1, -24);
+    const [px, pz, pr] = M2.pozo, X = px - x, Z = pz - y, D = Math.hypot(X, Z); if (D < pr + 1.4 && D > .1) corta(X / D, Z / D, (px * X + pz * Z) / D - pr);
+  },
+  manchas: ({ HO, SA, AG }) => [[13.4, 13, 1.3, AG, .4, 0], [30.6, 13, 1.2, AG, .36, 1], [22, 7, 1.1, AG, .34, 0], [22, 18.8, 1.2, AG, .36, 1], [44, 16, .9, HO, .32, 0], [43.4, 29, 1, HO, .32, 1], [47.4, 26.6, 1, HO, .4, 0], [52.6, 26.6, 1, HO, .4, 1], [24.4, 27, 1.2, HO, .36, 0]],
+  // Grutas: x inicial y final, y inicial y final, fila de la reja
+  grutas: [[12, 14, 1, 3, 4], [18, 21, 1, 3, 4], [25, 28, 1, 3, 4], [41, 43, 3, 5, 6], [45, 49, 2, 5, 6], [51, 53, 3, 5, 6]],
+  pilares: [[15, 8], [30, 8], [15, 19], [30, 19], [21, 29, .9], [29, 28, 1]],
+  salientes: [[2, 8], [7, 12], [11, 5], [33, 5], [33, 6], [11, 20], [12, 20], [33, 20], [32, 20], [11, 16], [33, 9], [25, 20], [18, 1], [28, 1], [45, 2], [49, 2], [46, 18], [47, 18], [53, 18], [41, 7], [13, 24], [14, 24], [13, 25], [13, 32], [14, 32], [17, 24], [24, 24], [25, 24], [34, 24], [33, 24], [34, 25], [34, 32], [33, 32], [32, 32], [13, 28], [27, 32], [26, 32], [19, 32], [29, 24], [34, 31], [41, 25], [41, 33], [56, 33], [43, 33], [56, 25], [55, 33]],
   base() {
     const G = Array.from({ length: M2.h }, () => Array(M2.w).fill('#')), R = (x0, y0, x1, y1, c = '.') => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) G[y][x] = c; };
-    R(2, 17, 8, 21); R(9, 18, 17, 20); R(12, 15, 14, 17); R(18, 18, 18, 20, '3'); R(19, 18, 19, 20, '2'); R(20, 18, 20, 20, '1');  // boca, galería con su recodo y escalera al tajo
-    R(21, 11, 36, 27); R(37, 13, 37, 15, '1'); R(38, 13, 38, 15, '2'); R(39, 13, 39, 15, '3'); R(40, 12, 43, 16);                   // el tajo y la subida al laboratorio
-    R(40, 11, 43, 11, 'X'); G[11][41] = 'D'; R(40, 7, 43, 10); R(44, 7, 44, 10); R(45, 6, 57, 15); R(52, 16, 54, 16, 'A'); R(52, 17, 54, 19); R(46, 20, 57, 28);       // laboratorio y sala de máquinas
-    R(27, 28, 29, 30); R(22, 31, 43, 37); R(44, 33, 44, 35, '1'); R(45, 33, 45, 35, '2'); R(46, 33, 46, 35, '3'); R(47, 32, 51, 36); R(49, 29, 51, 31); // por la gruta de los cristales también se llega
-    R(58, 23, 58, 25, 'B'); R(59, 23, 59, 25); R(60, 16, 68, 31);                                                                   // el muelle del montacargas
+    R(2, 8, 7, 12); R(8, 9, 8, 11, '3'); R(9, 9, 9, 11, '2'); R(10, 9, 10, 11, '1');                                      // entrada y escalera a la cisterna
+    R(11, 5, 33, 20); R(16, 9, 27, 11, '~'); R(16, 14, 27, 16, '~');                                                    // cisterna: dos aguas y una calzada entre ellas
+    for (const [a, b, c, d, z] of M2.grutas) { R(a, c, b, d); R(a, z, b, z, 'X'); } G[6][47] = 'D';
+    R(34, 12, 34, 14); R(35, 12, 35, 14, '1'); R(36, 12, 36, 14, '2'); R(37, 12, 37, 14, '3'); R(38, 12, 40, 14); R(41, 7, 53, 18); // subida a la redonda
+    const [px, pz, pr] = M2.pozo; for (let y = 9; y < 17; y++) for (let x = 43; x < 53; x++) if (Math.hypot(x + .5 - px, y + .5 - pz) < pr + .1) G[y][x] = '~';
+    R(42, 19, 44, 24); R(41, 25, 56, 33);                                                                              // paso y sala del baúl
+    R(48, 24, 51, 24, 'B'); R(48, 23, 51, 23, '3'); R(48, 22, 51, 22, '2'); R(48, 21, 51, 21, '1');                      // la gran puerta y la escalera de las minas
+    R(20, 21, 22, 23); R(13, 24, 34, 32); R(35, 27, 35, 29, '1'); R(36, 27, 36, 29, '2'); R(37, 27, 37, 29, '3'); R(38, 27, 39, 29); R(40, 27, 40, 29, 'A'); // osario, y su escalera a la sala del baúl
     for (const [x, y] of M2.salientes) G[y][x] = '#'; for (const [x, y] of M2.pilares) R(x - 1, y - 1, x, y, '#');
     return G.map(r => r.join(''));
   },
   mapa() { const G = M2.base().map(r => [...r]); for (const [, , , , , , L, , alto] of M2.enseres) for (const [x, y] of L) G[y][x] = alto ? '#' : 'c'; for (const [x, y] of M2.cajas) G[y][x] = 'c'; return G.map(r => r.join('')); },
-  piso: () => 'irregular', tono: (x, y) => y > 30 && x < 47 ? ['#62668c', 1.05] : M2.bajo(x, y) ? ['#6d6973', 1.05] : x > 44 && y < 17 ? ['#77718a', 1.05] : ['#696973', 1.05],
-  cajas: [[6, 17], [23, 22], [24, 22], [34, 18], [35, 18], [26, 12], [33, 25], [61, 20], [62, 20], [67, 25], [67, 26], [61, 28], [48, 14]],
+  piso: () => 'irregular', tono: (x, y) => x > 10 && x < 35 ? y > 21 ? ['#6f6a72', 1.05] : ['#5b647c', 1.02] : x > 40 && y < 19 ? ['#6d6a7e', 1.05] : ['#696973', 1.05],
+  cajas: [[3, 12], [32, 17], [32, 18], [12, 6], [56, 31], [56, 32], [55, 32], [20, 24], [16, 27]],
   // [grupo, pieza, x, z, giro, escala, casillas que ocupa, altura sobre el suelo, si tapa del todo]
   enseres: (() => { const Q = Math.PI / 2; return [
-    ...[10.4, 16.6].map(x => ['galerias', 0, x, 19.5, Q, 1.22, []]), ...[3.4, 5.65, 7.9, 10.15, 12.4, 14.65, 16.6].map(x => ['galerias', 1, x, 19.5, Q, 1, [], -.1]), ['galerias', 2, 13.6, 19.5, Q, 1, [[13, 19], [14, 19]]],
-    ['ingenios', 4, 3.1, 18, .5, 1.1, [[2, 18], [3, 18]]], ['fundicion', 5, 5, 21.45, Math.PI, .95, [[4, 21], [5, 21]]], ['gemas', 6, 7.5, 21.4, .3, 1.05, [[7, 21]]],
-    // El tajo: vías hasta la gruta, vagonetas, vetas y soportes
-    ...[12.2, 14.45, 16.7, 18.95, 21.2, 23.45, 25.7, 27.95, 30.2, 32.45].map(z => ['galerias', 1, 28.5, z, 0, 1, [], -.1]), ['galerias', 2, 28.5, 16.2, 0, 1, [[28, 15], [28, 16]]], ['galerias', 2, 28.5, 23.4, 0, 1, [[28, 22], [28, 23]]], ['galerias', 0, 28.5, 28.6, 0, 1.12, []],
-    ['gemas', 5, 23.4, 11.6, 0, 1.25, [[22, 11], [23, 11], [24, 11]], 0, 1], ['fundicion', 3, 34.4, 11.7, 0, 1.15, [[33, 11], [34, 11], [35, 11]], 0, 1], ['cantera', 1, 35.8, 21.6, 1.3, 1, [[35, 21], [36, 21], [36, 22]], 0, 1], ['cantera', 3, 23.6, 26.7, .1, 1.05, [[22, 26], [23, 26], [24, 26]]], ['gemas', 6, 26.5, 19.4, .4, 1.05, [[26, 19]]], ['ingenios', 2, 21.5, 14, Q, 1, [[21, 13], [21, 14]]], ['galerias', 4, 31.4, 26.6, 0, 1.1, [[30, 26], [31, 26], [32, 26]], 0, 1],
-    // Laboratorio de refinado
-    ['laboratorio', 0, 50.5, 7.5, 0, 1.15, [[49, 7], [50, 7], [51, 7]]], ['laboratorio', 1, 47.2, 6.42, 0, 1.2, [[46, 6], [47, 6]], 0, 1], ['laboratorio', 1, 48.6, 6.42, 0, 1.2, [[48, 6]], 0, 1], ['laboratorio', 1, 53.6, 6.42, 0, 1.2, [[53, 6]], 0, 1], ['laboratorio', 1, 55, 6.42, 0, 1.2, [[54, 6], [55, 6]], 0, 1], ['fundicion', 2, 52.6, 8.5, -.6, 1, [[52, 8]], 0, 1],
-    ['alquimia', 4, 56.5, 9.6, -Q, 1.3, [[56, 9]]], ['laboratorio', 5, 56.4, 13.4, .4, 1.15, [[56, 13]]], ['laboratorio', 3, 55.6, 13.9, .2, 1.1, []], ['laboratorio', 4, 48.6, 9.4, 0, 1, []], ['laboratorio', 2, 46.6, 9.3, .8, 1, [[46, 9]]], ['gemas', 6, 45.5, 12.5, .2, 1, [[45, 12]]], ['gemas', 0, 57.4, 11.6, .4, .9, [[57, 11]], 0, 1],
-    // Sala de máquinas
-    ['fundicion', 0, 48.1, 21.5, 0, 1.55, [[46, 20], [47, 20], [48, 20], [49, 20], [46, 21], [47, 21], [48, 21], [49, 21]], 0, 1], ['ingenios', 1, 55.8, 21.1, 0, 1.75, [[54, 20], [55, 20], [56, 20], [57, 20], [54, 21], [55, 21], [56, 21], [57, 21]], 0, 1], ['fundicion', 1, 47, 25.2, .5, 1.1, [[46, 25], [47, 25]]], ['ingenios', 0, 51, 23.6, 0, 1.2, [[50, 23], [51, 23]]], ['galerias', 4, 55.8, 28.2, 0, 1.15, [[54, 28], [55, 28], [56, 28]], 0, 1], ['gemas', 6, 47.4, 27.5, -.2, 1.05, [[47, 27]]], ['fundicion', 4, 57.4, 26.5, 0, 1, [[57, 26]]],
-    // Gruta de los cristales
-    ['gemas', 4, 24.2, 32.2, .4, 1.5, [[23, 31], [24, 31], [23, 32], [24, 32]], 0, 1], ['gemas', 0, 33, 32, -.3, 1.5, [[32, 31], [33, 31], [32, 32], [33, 32]], 0, 1], ['gemas', 5, 40.6, 31.8, 0, 1.4, [[39, 31], [40, 31], [41, 31], [40, 32]], 0, 1], ['gemas', 1, 36.4, 36.7, 1, 1.5, [[35, 36], [36, 36], [37, 36]]], ['gemas', 3, 25.6, 36.6, .3, 1.3, [[25, 36], [26, 36]]], ['cantera', 4, 30.6, 36.9, .4, 1.2, [[30, 36], [31, 36]]], ['cantera', 6, 42.2, 36.6, -.5, 1.1, [[41, 36], [42, 36]]], ['gemas', 2, 37.4, 33.2, .8, .9, []], ['cantera', 5, 28, 34.6, .5, .7, [[27, 34], [28, 34]]], ['cantera', 4, 49.6, 36.3, 1, 1, [[49, 36], [50, 36]]],
-    // Muelle
-    ['galerias', 3, 65, 17.2, 0, 2, [[63, 16], [64, 16], [65, 16], [66, 16], [62, 16], [67, 16]], 0, 1], ...[59.6, 61.85, 64.1].map(x => ['galerias', 1, x, 24.5, Q, 1, [], -.1]), ['galerias', 2, 63.9, 24.5, Q, 1, [[63, 24], [64, 24]]], ['galerias', 0, 59.2, 24.5, Q, 1.22, []], ['fundicion', 5, 65.6, 30.9, Math.PI, 1, [[65, 30], [66, 30]]], ['gemas', 6, 61.4, 17.5, .3, 1.1, [[61, 17]]], ['ingenios', 2, 68.4, 22, -Q, 1, [[68, 21], [68, 22]]],
+    ['tormento', 4, 32.4, 7.6, -.5, 1.05, [[32, 7]], 0, 1], ['tormento', 5, 12.7, 18.2, .5, 1, [[12, 18]]], ['huesos', 3, 13.4, 14.4, 1.2, 1, []], ['muelles', 0, 31.5, 11.4, .4, .9, [[31, 11]]],
     // Los que no salieron
-    ['huesos', 3, 13.2, 15.6, .4, 1, []], ['esqueletos', 2, 38.6, 32.6, -.6, 1, []], ['huesos', 0, 27.4, 32.4, 1.2, 1.1, []], ['huesos', 1, 48.2, 33, .5, 1, []], ['esqueletos', 0, 35.6, 25.6, -2.4, 1, []]
+    ['huesos', 5, 12.6, 1.9, .3, .9, []], ['esqueletos', 0, 20.9, 2.4, -1, 1, []], ['huesos', 0, 18.9, 3.3, .8, 1.1, []], ['esqueletos', 4, 26.2, 2.4, .5, 1, []], ['esqueletos', 2, 27.6, 3, -.6, 1, []], ['huesos', 2, 25.5, 3.4, .3, 1.2, []],
+    ['esqueletos', 3, 42.4, 4.2, .4, 1, []], ['huesos', 1, 41.6, 5.4, 1.1, 1.1, []], ['huesos', 0, 48.9, 5.2, .5, 1.1, []], ['huesos', 3, 51.6, 5.2, .3, 1, []],
+    // Osario
+    ['huesos', 5, 15.6, 25.5, .4, 1.6, [[15, 25]]], ['huesos', 5, 31.4, 31.3, 1.4, 1.7, [[31, 31]]], ['huesos', 5, 23.4, 31.9, 2, 1.5, [[23, 31]]], ['huesos', 5, 32.6, 25.6, .7, 1.5, [[32, 25]]], ['huesos', 5, 17.6, 31.6, 3, 1.6, [[17, 31]]], ['huesos', 5, 27.4, 25, 1.1, 1.35, [[27, 24]]],
+    ['huesos', 2, 16.7, 25.3, .3, 1.7, []], ['huesos', 2, 30.3, 31.7, 1.3, 1.9, []], ['huesos', 2, 24.5, 31.6, 2.2, 1.5, []], ['huesos', 2, 21.6, 30.4, .4, 1.6, []], ['huesos', 2, 14.4, 30.6, 1, 1.8, []], ['huesos', 2, 33.4, 26.6, 2, 1.4, []], ['huesos', 4, 19, 29.8, .6, 1.1, []], ['huesos', 4, 25.6, 29.8, 2, 1.05, []],
+    ['esqueletos', 0, 14.5, 27.2, .9, 1, []], ['esqueletos', 1, 24, 25.7, .4, 1, []], ['esqueletos', 3, 30.8, 29.7, 2.4, 1, []], ['santuario', 5, 28.4, 29.3, .4, 1.2, []], ['santuario', 5, 20.3, 30.5, 1.4, 1.1, []],
+    // Sala del baúl. Junto a la puerta, el mineral que sube de las minas
+    ['arsenal', 0, 56.45, 28.6, -Q, .95, [[56, 28], [56, 29]]], ['comedor', 0, 47.6, 32.6, 0, .95, [[46, 32], [47, 32], [48, 32]]], ['comedor', 1, 47.4, 33.5, Math.PI, 1.05, []], ['espionaje', 3, 47.1, 32.6, .2, 1, [], .75], ['espionaje', 0, 48, 32.5, .3, 1, [], .75],
+    ['gemas', 6, 55.5, 26.6, .3, 1, [[55, 26]]], ['baul', 0, 42, 31.3, Q, 1, [[41, 30], [42, 30], [41, 31], [42, 31]]],
+    // Los dos colosos de la puerta
+    ['coloso', 0, 46, 25.1, 0, 1, [[45, 24], [46, 24], [45, 25], [46, 25]]], ['coloso', 1, 54, 25.1, 0, 1, [[53, 24], [54, 24], [53, 25], [54, 25]]]
   ]; })()
 };
 NIVELES.m2 = {
-  n: 2, mundo: M2, libre: true, titulo: 'Las minas de Zorath', ciudad: true, x0: 0, oscuro: [M2.w, M2.h], dentro: () => true,
-  meta: ['Entra en el laboratorio', 'Libera a Malvek', 'Llega a la sala de máquinas', 'Sabotea la maquinaria', 'Subid al montacargas'],
-  consejo: ['El laboratorio está al noreste, pasado el tajo. Hay un guardia en la puerta: sílbale desde la escalera o usa la daga de Nyra.', 'Es el viejo encadenado junto a su mesa.', 'La puerta del sur lleva a las máquinas. También se llega desde el tajo por la gruta de los cristales.', 'Malvek sabe qué pieza tocar. Hará mucho ruido: despeja antes la sala.', 'Toca el retrato de Malvek y lanza su bomba de humo entre los guardias: dentro nadie ve.'],
-  gana: 'Malvek se une a ti',
-  exit: { x0: 63, x1: 67, y0: 17.2, y1: 20 }, alt: (x, y, c) => '123'.includes(c) ? -2 + c * .5 : M2.cota(x, y),
+  n: 2, mundo: M2, inicio: { hueso: true }, titulo: 'Las mazmorras hondas', ciudad: true, sigue: 'm3', x0: 0, oscuro: [M2.w, M2.h], dentro: () => true,
+  meta: ['Encuentra a la ladrona', 'Abre la celda de Nyra', 'Recupera tu armadura y tu espada', 'Abre la puerta de las minas', 'Bajad a las minas'],
+  consejo: ['La tienen en la redonda, al este, pasada el agua. Sin armas, si te ven, no sales de esta: sigue a los guardias por detrás, o sílbales desde un pilar y espera.', 'Tienes la llave de su celda. Es la del centro.', 'Tus cosas están en un baúl, al sur de la redonda. Nyra también puede abrir la reja del osario y entrar por el otro lado.', 'La puerta de la sala del baúl baja a las minas. Nyra puede con esa cerradura.', 'Por ahí se baja a las minas.'],
+  gana: 'Nyra se une a ti.',
+  exit: { x0: 48, x1: 52, y0: 21, y1: 22.9 }, alt: (x, y, c) => '123'.includes(c) ? -2 + c * .5 : M2.cota(x, y),
   pasos: [
-    { ok: S => S.rejas.D || S.malvek, en: () => { const h = jefe(); return h.x < 17.5 ? [19, 19.5, 1, 1] : h.x < 36.5 && h.y < 31 ? [38, 14.5, .6, 1] : [41.5, 11.6, 1.2]; } },
-    { ok: S => S.malvek, en: () => [50.5, 8.7, 1.9] },
-    { ok: S => S.rejas.A || (jefe().x > 45.8 && jefe().y > 19.8 && jefe().x < 58), en: () => [53, 15.6, 1.4] },
-    { ok: S => S.rejas.B, en: () => [53.4, 22.3, 1.4] },
-    { ok: () => false, en: () => jefe().x < 58 ? [58.5, 24.5, 1.8, 1] : [65, 18.6, .3] }
+    { ok: S => S.llave2, en: () => { const h = jefe(), g = who('h3'); return h.x < 11 ? [11.6, 10.5, -.6, 1] : h.x < 34.5 ? [34.4, 13.5, -.4, 1] : [g.x, g.y, g.z + 2.7]; } },
+    { ok: S => S.rejas.D, en: () => [47.5, 6.7, 1.2] },
+    { ok: S => S.armado, en: () => { const h = jefe(); return h.z > -1 && h.y < 19 ? [43.5, 19.6, 1.6, 1] : h.z < -1 && h.y > 21 ? [36.5, 28.5, .6, 1] : [42.2, 31.3, 1.3]; } },
+    { ok: S => S.rejas.B, en: () => [50, 25, 2] },
+    { ok: () => false }
   ],
-  avisos: [{ id: 'boca', ok: S => S.t > 1.2, dice: 'Nyra: «Las minas. Aquí entra gente y sale mineral»' }, { id: 'tajo', ok: S => jefe().x > 21.4, dice: 'Nyra: «Busca a Malvek, el boticario. Conoce cada tornillo de este sitio»' }, { id: 'muelle', ok: S => S.rejas.B && jefe().x > 56.6, dice: 'Malvek: «Son muchos ojos. Dejadme el humo a mí»' }],
-  portada: [4.6, 19.4, 0, 27, 0, 1.32, 18],
-  ratas: [[7.6, 18.4], [22.4, 17.2], [34.6, 14.4], [26, 25], [39.6, 35.4], [50.4, 35], [47.6, 13], [57, 24.4], [62, 30], [67.4, 23.4]],
-  cucarachas: [[8.2, 20.4, 5], [22.6, 24.6, 6], [35.6, 16.6, 5], [42.6, 12.6, 4], [46.4, 11.4, 5], [52.6, 27, 6], [31.8, 35.4, 5], [61.4, 22.4, 5]],
+  avisos: [{ id: 'agua', ok: S => jefe().x > 11.4, dice: 'Aquí abajo todo gotea' }, { id: 'redonda', ok: S => !S.libre && dist(jefe(), { x: 19.5, y: 5.4 }) < 3, dice: 'Preso: «¿La ladrona? En la redonda. No deja de reírse de ellos»' },
+    { id: 'jaula', ok: S => dist(jefe(), { x: 47.5, y: 13 }) < 4, dice: 'Preso: «No mires abajo. Yo lo hago por los dos»' }, { id: 'ladrona', ok: S => !S.libre && dist(jefe(), { x: 47.5, y: 7.4 }) < 3.2, dice: '…si está ahí, será por algo' }, { id: 'puerta', ok: S => dist(jefe(), { x: 50, y: 26 }) < 5, dice: 'Dos gigantes guardan la boca de las minas' }, { id: 'osario', ok: S => jefe().z < -1 && jefe().y > 24.4, dice: 'Los que no aguantaron arriba acaban aquí' }],
+  portada: [5, 10.6, 0, 24, 0, 1.32, 16],
+  ratas: [[4.6, 9.4], [13, 9], [24, 18.6], [31, 5.8], [36.5, 13], [44, 10], [51.6, 17], [18, 27], [26, 30.5], [33, 28], [45, 30], [54, 31], [22, 12.6]],
+  cucarachas: [[6.4, 11.4, 5], [13.4, 7, 6], [20.4, 2.4, 5], [31.4, 15, 5], [26.4, 6.4, 6], [43.6, 8.4, 5], [51, 15.6, 5], [16.4, 29.6, 7], [30.6, 26.4, 6], [23, 27.4, 6], [45, 27.6, 5], [51.6, 31.4, 5]],
   cosas: [
-    { id: 'lab', n: 'Puerta del laboratorio', ico: 'baul', x: 41.5, y: 12.4, dir: NL, z: 1.4, reja: 'D', forzar: true, tarda: 1.4, dice: 'Nyra: «Cerraduras de mina. Las hacen para esclavos, no para mí»' },
-    { id: 'malvek', n: 'Los grilletes de Malvek', ico: 'baul', x: 50.5, y: 9.5, dir: NL, z: 1.2, reja: 'M', forzar: true, tarda: 1.8, libera: 'al', dice: 'Malvek: «Esa cara… No, nada. Cosas de viejo. Os llevaré al montacargas»' },
-    { id: 'labsur', n: 'Verja de las máquinas', ico: 'acido', x: 53.5, y: 15.4, dir: SL, z: 1.4, reja: 'A', pide: 'malvek', no: 'La cerradura está soldada. Hace falta otra cosa', forzar: 'al', tarda: 2, tarea: 'Malvek destapa un frasco de ácido', dice: 'Malvek: «Hasta el hierro se rinde, si se le insiste»' },
-    { id: 'maquina', n: 'La maquinaria', ico: 'torno', x: 53.4, y: 22.4, dir: NL, z: 1.3, reja: 'B', pide: 'malvek', no: 'Mueve la verja del muelle, pero nadie aquí entiende cómo', forzar: 'al', tarda: 3.2, tarea: 'Malvek hurga en los engranajes', ruido: 8, chispas: [54.9, 21.9, 1.5], dice: 'Malvek: «Vía libre. Lo del ruido… era inevitable»' }],
-  elfos: [{ id: 'es', name: 'Draek', x: 4.4, y: 19.5, dir0: EL, skill: 'chain', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Nyra', x: 3.4, y: 20.3, dir0: EL, skill: 'dagger', aux: true }, { id: 'al', name: 'Malvek', x: 50.5, y: 8.7, dir0: NL, skill: 'humo', aux: true, cap: true }],
-  vecinos: [['z1', 27, 11.75, NL], ['z1', 29.7, 11.75, NL], ['z4', 26.5, 20.5, NL], ['z5', 22.6, 23.6, .3], ['z2', 33.2, 16.2, .1], ['z3', 30.6, 24.4, 2.6], ['z6', 47.6, 10.6, -1.9], ['z4', 34.6, 34.6, -1.2], ['z3', 60.8, 26.6, -.3]],
+    { id: 'reja', n: 'Celda de Nyra', x: 47.5, y: 7.45, dir: NL, z: 1.6, reja: 'D', pide: 'llave2', no: 'Está cerrada. El sargento lleva la llave.', libera: 'la', dice: 'Nyra: «Así que tú eres el principito. Tus cosas están en un baúl, aquí al lado»' },
+    { id: 'baul', n: 'Baúl', x: 43.6, y: 31.3, dir: WL, z: 1, reja: 'baul', pide: 'libre', no: 'Cerrado. Hace falta quien sepa de cerraduras.', forzar: true, da: 'armado', dice: 'Nyra: «Yo abro y tú pegas. Un trato justo»' },
+    { id: 'osario', n: 'Reja del osario', ico: 'baul', x: 39.2, y: 28.5, dir: EL, z: 1.4, reja: 'A', pide: 'libre', no: 'Cerrada. Hace falta quien sepa de cerraduras.', forzar: true, dice: 'Nyra: «Por aquí no nos oirá nadie. Vivo, digo»' },
+    { id: 'puerta', n: 'Puerta de las minas', ico: 'baul', x: 50, y: 25.6, dir: NL, z: 1.4, reja: 'B', pide: 'armado', no: 'Antes, tu armadura y tu espada', forzar: true, tarda: 3, ruido: 6, dice: 'Nyra: «Huele a hierro y a sudor. Las minas de Zorath»' }],
+  elfos: [{ id: 'es', name: 'Draek', x: 3.8, y: 10.5, dir0: EL, skill: 'hueso', locked: ['Desviar', 'Duelo'] }, { id: 'la', name: 'Nyra', x: 47.4, y: 4, dir0: SL, skill: 'dagger', aux: true, cap: true }],
+  vecinos: [['p3', 13.4, 2.3, SL - .2], ['p2', 19.5, 3.42, SL], ['p1', 52.6, 4.4, SL + .4], ['p1', 47.5, 13, SL + .3, { z: 1.2 }]],
   guardias: [
-    { id: 'e1', kind: 'ce', name: 'El guardia de la galería', wp: [{ x: 16.4, y: 18.5, look: [[EL, 2.6], [EL + .4, 1.4]] }, { x: 9.6, y: 18.5, look: [[WL, 1.6]] }] },
-    { id: 'e2', kind: 'ln', name: 'La patrulla del tajo', wp: [{ x: 26.4, y: 14, look: [[SL, 1.8]] }, { x: 22.6, y: 17.4, look: [[SL, 1.4]] }, { x: 26.6, y: 26, look: [[EL, 2]] }, { x: 22.6, y: 17.4, look: [[NL, 1.2]] }] },
-    { id: 'e3', kind: 'sg', name: 'El capataz', wp: [{ x: 34.4, y: 23.4, look: [[WL, 2.4], [SL, 1.4]] }, { x: 34.4, y: 15.4, look: [[WL, 2.2]] }, { x: 30.4, y: 18.6, look: [[WL, 1.8]] }] },
-    { id: 'e5', kind: 'ce', name: 'El guardia del laboratorio', wp: [{ x: 42.4, y: 14, look: [[WL, 3.6], [SL, 1.8], [WL, 3], [NL, 1.8]] }] },
-    { id: 'e6', kind: 'rc', name: 'El vigilante de Malvek', wp: [{ x: 54.6, y: 11, look: [[WL, 2.2]] }, { x: 47.4, y: 12.4, look: [[WL, 2]] }, { x: 53, y: 13.4, look: [[SL, 1.8]] }] },
-    { id: 'e7', kind: 'cc', name: 'El vigilante de la gruta', sp: .85, wp: [{ x: 41.6, y: 34.4, look: [[EL, 2]] }, { x: 34.4, y: 35.4, look: [[NL, 1.4]] }, { x: 24.4, y: 34.6, look: [[WL, 2.2]] }, { x: 34.4, y: 34, look: [[SL, 1.2]] }] },
-    { id: 'e8', kind: 'ln', name: 'La patrulla de las máquinas', wp: [{ x: 53.4, y: 26.4, look: [[EL, 1.8]] }, { x: 48.6, y: 23.4, look: [[NL, 2.4]] }, { x: 48.8, y: 26.6, look: [[SL, 1.8]] }] },
-    { id: 'e9', kind: 'gd', name: 'El Guardián del montacargas', sp: .7, wp: [{ x: 64, y: 21.4, look: [[WL + .5, 3.6], [SL, 2.4]] }, { x: 66.6, y: 21.6, look: [[SL, 2.6], [WL, 2]] }] },
-    { id: 'e10', kind: 'ln', name: 'La patrulla del muelle', wp: [{ x: 61.6, y: 29.8, look: [[EL, 1.6]] }, { x: 66.6, y: 28, look: [[NL, 1.8]] }, { x: 62, y: 26.4, look: [[WL, 2]] }] },
-    { id: 'e11', kind: 'ce', name: 'El centinela del muelle', wp: [{ x: 61.8, y: 21.8, look: [[SL, 3.4], [WL, 2], [EL, 1.6]] }] }
+    { id: 'h1', kind: 'ce', name: 'El centinela del agua', wp: [{ x: 26.4, y: 13, look: [[EL, 2], [WL, 1.6]] }, { x: 18, y: 13, look: [[WL, 2.4]] }] },
+    { id: 'h2', kind: 'ln', name: 'La patrulla de la cisterna', wp: [{ x: 13, y: 7, look: [[SL, 1.2]] }, { x: 31, y: 6.6, look: [[SL, 1.4]] }, { x: 31.2, y: 18, look: [[WL, 1.4]] }, { x: 13, y: 19, look: [[NL, 1.4]] }] },
+    { id: 'h3', kind: 'sg', name: 'El sargento de la redonda', llave: 'llave2', conLlave: 'Tienes la llave de su celda', wp: [{ x: 46.2, y: 8.4, look: [[WL, 2.6], [SL, 1.8], [EL, 2.4]] }] },
+    { id: 'h4', kind: 'rc', name: 'El vigilante del pozo', wp: [{ x: 43, y: 16.6, look: [[NL, 1.4]] }, { x: 51.4, y: 16.4, look: [[NL, 1.4]] }, { x: 52, y: 9, look: [[SL, 1.8]] }, { x: 51.4, y: 16.4, look: [[WL, 1.2]] }] },
+    { id: 'h5', kind: 'cc', name: 'El sepulturero', sp: .8, wp: [{ x: 16.6, y: 28.6, look: [[EL, 1.8]] }, { x: 24.4, y: 28, look: [[SL, 1.6]] }, { x: 32.2, y: 28.6, look: [[EL, 1.8]] }] },
+    { id: 'h6', kind: 'gd', name: 'El Guardián del baúl', sp: .7, wp: [{ x: 50, y: 26.8, look: [[SL, 3], [WL, 2.2]] }, { x: 44.4, y: 27.4, look: [[SL, 2], [EL, 2]] }] },
+    { id: 'h7', kind: 'ce', name: 'El guardia de la puerta', wp: [{ x: 54, y: 30.4, look: [[WL, 1.8], [NL, 1.4]] }, { x: 50, y: 31.2, look: [[NL, 1.6]] }] },
+    ...[[3.4, 9.6, 'rc'], [3.4, 11.4, 'ce'], [38.6, 13, 'rc']].map(([x, y, kind], i) => ({ id: 'q' + (i + 1), kind, name: 'Otro guardia', reserva: 'den', wp: [{ x, y, look: [[EL, 3]] }] }))
   ],
   mapa: M2.mapa()
 };
+// Bordillo: sillares irregulares que rematan el canto del agua o del pozo
+const sillares = (k, x0, z0, x1, z1, y, an = .34, al = .1) => { const L = Math.hypot(x1 - x0, z1 - z0), az = n => { const s = Math.sin(n * 91.7 + x0 * 13.1 + z0 * 47.3) * 43758.5453; return s - Math.floor(s); }, T = ['#4c4a58', '#544f5c', '#434351', '#4f4a55']; k.at(x0, y, z0, -Math.atan2(z1 - z0, x1 - x0), () => { let p = 0, i = 0; while (p < L - .05) { const w = Math.min(L - p, .45 + az(i) * .55), q = L - p - w < .3 ? L - p : w; k.box(p + .012, p + q - .012, -.5, al + (az(i + 9) - .5) * .05, -an * (.5 + az(i + 5) * .12), an * (.5 + az(i + 7) * .12), { c: '#25222e', tc: T[az(i + 3) * 4 | 0], e: '#77718a', b: .025 }); p += q; i++; } }); };
+// Agua negra de la cisterna: refleja lo que tiene encima y tiembla apenas
+const aguaNegra = () => { const m = new THREE.MeshPhongMaterial({ color: '#141a2c', shininess: 60, specular: '#1b2236' }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
+  { vec2 wa=vPo.xz; float w1=sin(wa.x*1.9+uT*.5+1.6*sin(wa.y*1.3-uT*.31))*sin(wa.y*2.7-uT*.42+1.3*sin(wa.x*.9+uT*.23)), w2=sin(wa.x*5.1-uT*.7+2.*sin(wa.y*2.2+uT*.3))*sin(wa.y*6.3+uT*.6+1.7*sin(wa.x*1.7)), wo=w1*.62+w2*.38; vec2 xu=gl_FragCoord.xy/uRes+vec2(wo*.006,wo*.011); vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y));
+    gl_FragColor.rgb=vec3(.012,.017,.034)+vec3(.012,.018,.036)*wo+uRefOn*xr.rgb*xr.a*.8+vec3(.09,.12,.22)*smoothstep(.62,.95,wo)*.7; }
+  #include <fog_fragment>`); }; m.customProgramCacheKey = () => 'aguanegra'; return m; };
+// Coloso de piedra (herramientas/coloso.py) sobre su plinto. s: a qué lado de la puerta
+function colosoT(k, x, z, s) {
+  const d = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), A = colosoT.d || (colosoT.d = { p: new Int16Array(d(COLOSO.p).buffer), c: d(COLOSO.c) }), TN = ['#565263', '#4f4a5e', '#5c5562'].map(c => new THREE.Color(c)), q = new THREE.Color();
+  k.box(x - 1.25, x + 1.25, -.02, .34, z - 1, z + 1.42, { c: '#2c2835', tc: '#494452', e: '#7d7488', b: .06 }); k.box(x - 1.1, x + 1.1, .34, .62, z - .95, z + 1.3, { c: '#332e3d', tc: '#4f4a59', e: '#857b8f', b: .05 });
+  k.at(x, .6, z, s * -.12, () => { for (let i = 0; i < A.c.length; i++) { const P = [0, 1, 2].map(j => new THREE.Vector3(A.p[i * 9 + j * 3] / 4000, A.p[i * 9 + j * 3 + 1] / 4000, A.p[i * 9 + j * 3 + 2] / 4000)); { const X = (P[0].x + P[1].x + P[2].x) / 3 * -s, Y = (P[0].y + P[1].y + P[2].y) / 3, Z = (P[0].z + P[1].z + P[2].z) / 3, l = clamp((X + 1.4) / 2.6, 0, 1) * clamp((Z + .5) / 1.6, 0, 1) * clamp(1.15 - Y / 8.4, 0, 1); q.copy(TN[i % 3]).multiplyScalar(A.c[i] / 255 * 2.1); q.r *= 1 + l * 1.5; q.g *= 1 + l * .72; q.b *= 1 + l * .2; } k.f('rock', P, '#' + q.getHexString()); } }, 0, 0, .98);
+  for (const e of [-1, 1]) k.shine(x + e * .17, 6.62, z + .55, .28, '#ff6a2a', .5);
+}
+// Portada: tres arcos apuntados que se hunden, pilastras con púas, friso y el emblema de la Segunda Casa
+function portadaT(k, x, z, h) {
+  const PI_ = { c: '#322d3b', tc: '#4d4757', e: '#81778c', b: .05 }, BR = { c: '#6b4c39', tc: '#7d5a42', e: '#c08e62', b: .03 };
+  k.at(x, 0, z, 0, () => {
+    for (const [w, ys, ya, d, zz, c, e] of [[4.05, 3.5, h, .34, .28, '#3a3444', '#8b8096'], [4.75, 3.7, h + .55, .36, .5, '#2f2a39', '#7a7086'], [5.5, 3.9, h + 1.1, .4, .74, '#3a3444', '#8f8399']]) { const A = k.ogee(w, ys, ya, 9), L = A.map(p => p.clone().setZ(zz)); L.unshift(new THREE.Vector3(L[0].x, 0, zz)); L.push(new THREE.Vector3(L[L.length - 1].x, 0, zz)); k.sweep(L, { w: .42, t: d + .2, ch: .06, c, e }); }
+    { const A = k.ogee(4.42, 3.6, h + .3, 9), L = A.map(p => p.clone().setZ(.66)); L.unshift(new THREE.Vector3(L[0].x, 0, .66)); L.push(new THREE.Vector3(L[L.length - 1].x, 0, .66)); k.sweep(L, { w: .09, t: .1, ch: .02, c: '#a06f49', e: '#e0a673' }); }
+    for (const s of [-1, 1]) { const X = s * 3.05; k.box(X - .34, X + .34, 0, .7, .1, 1.16, PI_); k.box(X - .25, X + .25, .7, 5.3, .1, .98, PI_); for (const y of [.74, 2.4, 4.1, 5.1]) k.box(X - .3, X + .3, y, y + .12, .1, 1.06, BR); k.box(X - .36, X + .36, 5.3, 5.62, .1, 1.14, PI_); k.lathe([[5.6, .3], [6.1, .2], [7, .07], [7.6, .01]], 5, { x: X, z: .62, c: '#3a3444', cap: false }); for (const y of [3, 4.6]) k.horn([[X + s * .2, y, .7], [X + s * .5, y + .16, .8], [X + s * .72, y + .6, .86]], .17); }
+    k.star(0, h + .98, 1.12, .34, .62, .52, '#b57e52'); k.shine(0, h + .98, 1.3, 1.5, '#ff6a2a', .32);
+  });
+}
+// Una hoja: planchas de hierro remachadas, costillas curvas y una aldaba en forma de colmillo
+function hojaMinas(k, s, h) {
+  const w = 1.95, HI = { c: '#2e2a35', tc: '#2e2a35', e: '#6f6579', b: .02, m: 'metal' }, CO = { c: '#57485a', tc: '#57485a', e: '#a08aa0', b: .02, m: 'metal' }, X = (a, b) => [Math.min(s * a, s * b), Math.max(s * a, s * b)], alto = u => 3.5 + (h - 3.5) * Math.pow(u, .62) - .06;
+  for (let i = 0; i < 6; i++) { const a = i * w / 6, b = a + w / 6, y = alto((i + .55) / 6); k.box(...X(a + .008, b - .008), .02, y, -.1, .1, HI); for (let y1 = .4; y1 < y - .3; y1 += .62) k.box(...X(a + w / 12 - .03, a + w / 12 + .03), y1 - .03, y1 + .03, .1, .145, CO); }
+  for (const y of [.18, 1.7, 3.2]) k.box(...X(0, w - .02), y, y + .2, .09, .17, CO);
+  for (const [a, b] of [[.35, .95], [1.95, 2.95], [3.45, 4.3]]) k.sweep([[.12, a], [.7, (a + b) / 2 + .16], [1.3, b], [w - .12, b + .1]].map(p => new THREE.Vector3(s * p[0], p[1], .13)), { w: .1, t: .1, ch: .02, c: '#6b4c39', e: '#c08e62' });
+  k.horn([[s * (w - .3), 2.62, .16], [s * (w - .3), 2.2, .42], [s * (w - .26), 1.86, .3]], .13); k.box(...X(w - .44, w - .16), 2.5, 2.76, .1, .24, CO);
+}
 M2.monta = async g => {
   const Q = Math.PI / 2, B = M2.B0 = M2.base(), F = '#ff7a3c', VI = '#7a4cff', CI = '#5a8cff', HM_ = 8.6, FO = -2, mueve = g.userData.mueve = []; g.userData.huellas = [];
-  const T = (fn, o = {}) => tramo(g, fn, { dentro: 1, ...o }), P = (k, G, i, x, z, ry = 0, sc = 1, y = 0) => pon(k, G, i, x, y, z, ry, sc), lv = (x, z) => altura(Math.floor(x), Math.floor(z)), pil = (x, y) => M2.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1));
+  const T = (fn, o = {}) => tramo(g, fn, { dentro: 1, ...o }), P = (k, G, i, x, z, ry = 0, sc = 1, y = 0) => G === 'baul' ? k.at(x, y, z, ry, () => baulT(k)) : G === 'coloso' ? 0 : pon(k, G, i, x, y, z, ry, sc), lv = (x, z) => altura(Math.floor(x), Math.floor(z)), pil = (x, y) => M2.pilares.some(([a, b]) => (x === a || x === a - 1) && (y === b || y === b - 1));
   g.add(...suelos(1), losas());
   // Roca: cada macizo es un sólido aparte, para rebajar solo el que tapa
-  const hueco = (x, y) => { const c = B[y]?.[x] ?? '#'; return c === '#' ? 0 : y === 11 && x > 39 && x < 44 ? 3.95 : x === 44 && y < 17 ? 3.8 : y === 16 && x > 51 && x < 55 ? 3.95 : x === 58 ? 4.6 : y === 29 && x < 30 ? 1.6 : y === 30 && x > 48 ? 3.8 : x === 9 && y > 17 ? 3.9 : 0; };
+  const hueco = (x, y) => { const c = B[y]?.[x] ?? '#'; return c === '#' ? 0 : c === 'X' || c === 'D' ? (y === 4 ? 1.4 : 3.4) : y === 21 && x < 30 ? 1.7 : x === 34 && y > 11 && y < 15 ? 2.1 : y === 19 && x > 41 && x < 45 ? 3.9 : y > 20 && y < 25 && x > 47 && x < 52 ? 6.5 : x === 40 && y > 26 ? 4.5 : 0; };
   const base = (x, y) => { if (x < 0 || y < 0 || x >= M2.w || y >= M2.h) return FO; const h = hueco(x, y); return h || (B[y][x] === '#' && !pil(x, y) ? FO : null); };
-  const grupo = (x, y) => x < 0 || (x < 2 && y < 24) ? 'o' : x === 9 && hueco(x, y) ? 'bo' : x < 21 ? (y < 19 ? 'nw' : 'sw') : x > 39 && x < 45 && y > 6 && y < 13 ? (x === 44 ? 'pl' : 'pt') : x < 45 && y < 13 ? 'n' : x === 44 && y < 17 ? 'pm' : x < 46 && y < 28 && x > 36 ? 'm' : x < 46 && y < 32 ? 's1' : x < 47 && y > 35 || (y > 36 && x < 53) ? 's2' : x < 22 ? 'go' : x < 47 ? 'g2' : x < 59 && y < 7 ? 'ln' : x < 58 && y > 15 && y < 21 ? 'lm' : x === 58 && hueco(x, y) ? 'pb' : x > 56 && x < 61 ? (y < 24 ? 'e1' : 'e2') : x < 57 && y > 27 ? 'sm' : y < 17 ? 'mn' : y > 30 ? 'ms' : 'me';
-  const S_ = { alt_: [.4], baja: [.4, -.1], sombra: 2.6 }, TR = { o: { sombra: 1 }, bo: { alt_: [2.3] }, nw: { alt_: [2.3] }, sw: S_, n: { alt_: [-.1], sombra: .6 }, pl: { alt_: [2.3] }, pt: { alt_: [2.3] }, pm: { alt_: [2.3, .4], baja: [.4, -.1] }, m: { alt_: [-.1, .4], baja: [.4, -.1], sombra: 1 }, s1: { alt_: [-.1], sombra: 1 }, s2: { alt_: [-.1, .4], baja: [.4, -.1], sombra: 1 }, go: { alt_: [-.1] }, g2: { alt_: [-.1, .4], baja: [.4, -.1] }, ln: {}, lm: S_, pb: { alt_: [2.3] }, e1: { alt_: [2.3], sombra: 2.6 }, e2: S_, sm: S_, mn: {}, ms: S_, me: S_ };
-  const col = { nw: [[11.4, 17.6, .6]], sw: [[8.8, 21.4, .6]], n: [[27.4, 10.7, .6], [31.8, 10.8, .5]], m: [[37, 18.8, .7], [37, 23.6, .6]], s1: [[25.6, 28.2, .7], [36, 30.7, .6]], s2: [[27.4, 38, .7], [39.2, 38, .8]], ln: [[45.2, 6, .5], [57.8, 6, .5]], lm: [[48, 16.2, .5]], mn: [[61.6, 16, .7], [68.4, 16, .6]] };
-  for (const id in TR) await T(k => { cueva(k, id, base, grupo, [-26, -14, 92, 56]); for (const [x, z, s] of col[id] || []) k.at(0, FO, 0, 0, () => k.columna(x, z, HM_ - FO, s, { lisa: 1 })); }, { corte: 1, mudo: 1, roca: 2, s: 7, sombra: .5, ...TR[id] });
-  for (const [x, y, gr = .8] of M2.pilares) { const h = lv(x + 1, y + 1); await T(k => k.at(0, h, 0, 0, () => { k.columna(x, y, HM_ - h, gr); for (const [a, b, r, q] of gr > 1 ? [] : [[1.05, .5, .24, .8], [-1.1, -.5, .28, 1]]) k.pincho(x + a, 0, y + b, r, q); }), { corte: 1, mudo: 1, roca: 2, fino: 1, max: 3 + h, sombra: 3.4 + h, alt_: [h < 0 ? -.1 : 2.3] }); }
-  for (const [ex, ez, eq] of [[34, 17, -Q], [24, 17, Q], [31, 37, Q]]) tinte(await T(k => k.at(ex, 0, ez, eq, () => escaleraRoca(k))));
+  const grupo = (x, y) => y < 5 && x < 38 ? (hueco(x, y) ? 'f' : 'n') : x > 37 && y < 7 ? (hueco(x, y) ? 'fr' : 'nr') : x < 2 ? 'o' : x < 11 && y < 24 ? (y < 10 ? 'en' : 'es') : x > (y < 21 ? 53 : 56) ? 'e' : hueco(x, y) && x === 34 ? 'p1' : hueco(x, y) && x === 40 ? 'p2' : hueco(x, y) && y === 19 ? 'p3' : hueco(x, y) && y > 20 && y < 25 && x > 47 ? 'p4' : x > 32 && x < 41 ? (y < 12 ? 'm1' : y < 27 ? 'm2' : 'ms') : x > 40 ? (y < 25 ? (y < 19 ? (x < 47 ? 'm2' : 'e') : x < 43 ? 's2' : 's3') : 'cs') : y < 20 ? (x < 14 ? 'hw' : 'm1') : y < 25 ? (x < 20 ? 's1' : 's4') : x < 14 ? 'ow' : 'os';
+  const S_ = { alt_: [.4], baja: [.4, -.1], sombra: 2.6 }, SB = { alt_: [-.1, .4], baja: [.4, -.1], sombra: 1 }, TR = { n: { sombra: .6 }, f: { alt_: [-.1] }, nr: { sombra: .6 }, fr: { alt_: [2.3] }, o: { sombra: 1 }, en: { alt_: [2.3] }, es: S_, hw: SB, m1: { alt_: [-.1, 2.3], baja: [.4, -.1], sombra: 1 }, m2: { alt_: [-.1, .4], baja: [.4, -.1], sombra: 1 }, p1: { alt_: [2.3, -.1] }, p2: { alt_: [2.3, -.1] }, p3: { alt_: [2.3] }, p4: { alt_: [2.3] }, s1: SB, s4: SB, s2: S_, s3: S_, ow: { alt_: [-.1] }, os: SB, ms: SB, cs: S_, e: { alt_: [2.3], sombra: 2.6 } };
+  const col = { n: [[16.4, 4.6, .65], [23.4, 4.7, .6], [30.6, 4.6, .7]], nr: [[44.6, 6.7, .5], [50.4, 6.7, .5]], m1: [[34, 10.4, .6]], m2: [[34.4, 16.4, .7], [40.6, 16.4, .6]], s1: [[18.4, 21, .7]], s4: [[24.2, 21, .65], [30, 21.2, .7]], os: [[22, 33, .8], [29.8, 33, .7]], s2: [[41.4, 19.6, .5]], s3: [[46, 19.4, .6]], cs: [[45, 34, .7], [52, 34, .7]] };
+  for (const id in TR) await T(k => { cueva(k, id, base, grupo, [-14, -12, 76, 50]); for (const [x, z, s] of col[id] || []) k.at(0, FO, 0, 0, () => k.columna(x, z, HM_ - FO, s, { lisa: 1 })); }, { corte: 1, mudo: 1, roca: 2, s: 11, sombra: .5, ...TR[id] });
+  for (const [x, y, gr = .8] of M2.pilares) { const h = lv(x + 1, y + 1); await T(k => k.at(0, h, 0, 0, () => { k.columna(x, y, HM_ - h, gr); for (const [a, b, r, q] of gr !== .8 ? [] : [[1.05, .5, .24, .8], [-1.1, -.5, .28, 1]]) k.pincho(x + a, 0, y + b, r, q); }), { corte: 1, mudo: 1, roca: 2, fino: 1, max: 3 + h, sombra: 3.4 + h, alt_: [h < 0 ? -.1 : 2.3] }); }
+  for (const [ex, ez, eq] of [[24, 8, -Q], [22, 16, Q], [22, 31, Q]]) tinte(await T(k => k.at(ex, 0, ez, eq, () => escaleraRoca(k))));
+  // El agua: dos balsas negras entre sillares, con la calzada en medio
+  await T(k => { const N = { c: '#15121c', tc: '#15121c', b: 0 }; for (const [a, b] of [[9, 12], [14, 17]]) { k.box(15.86, 28.14, -3.4, -2.12, a - .14, a, N); k.box(15.86, 28.14, -3.4, -2.12, b, b + .14, N); k.box(15.86, 16, -3.4, -2.12, a, b, N); k.box(28, 28.14, -3.4, -2.12, a, b, N); } }, { mudo: 1 });
+  for (const z of [10.5, 15.5]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(12, 3).rotateX(-Math.PI / 2), aguaNegra()); m.position.set(22, -2.24, z); m.userData.dentro = 1; g.add(m); }
+  tinte(await T(k => { for (const [a, b] of [[9, 12], [14, 17]]) { sillares(k, 15.7, a, 28.3, a, -2); sillares(k, 15.7, b, 28.3, b, -2); sillares(k, 16, a + .16, 16, b - .16, -2); sillares(k, 28, a + .16, 28, b - .16, -2); } }, { mudo: 1 }));
+  // El pozo, con la jaula colgada encima
+  const [px, pz, pr] = M2.pozo;
+  await T(k => { const n = 22, A = i => i / n * 6.2832, V3_ = (a, r, y) => new THREE.Vector3(px + Math.cos(a) * r, y, pz + Math.sin(a) * r), TN = ['#2b2735', '#252230', '#322c3b']; for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const a = A(i), b = A(i + 1), y0 = .02 - j * 1.1, y1 = y0 - 1.1, q = c => '#' + new THREE.Color(c).multiplyScalar(Math.max(.06, 1 - j * .26)).getHexString(); k.f('rock', [V3_(a, pr, y0), V3_(b, pr, y0), V3_(b, pr, y1), V3_(a, pr, y1)], q(TN[(i * 5 + j * 3) % 3])); } k.f('plain', Array.from({ length: n }, (_, i) => V3_(-A(i), pr, -5.3)), '#020104'); }, { mudo: 1 });
+  tinte(await T(k => { const n = 17, T_ = ['#4c4a58', '#544f5c', '#434351', '#4f4a55']; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, w = 6.2832 * (pr + .16) / n * .485, h = .4 + Math.sin(i * 7.3) * .05; k.at(px + Math.cos(a) * (pr + .16), 0, pz + Math.sin(a) * (pr + .16), -a + Q, () => k.box(-w, w, -.2, h, -.2, .2, { c: '#2a2634', tc: T_[i * 7 % 4], e: '#7d7790', b: .03 })); } }));
+  await T(async k => { await P(k, 'fmazmorra', 0, px, pz, .2, 1.35, 1.05); k.chain([px, 5.9, pz], [px, 8.4, pz], .035, .2, '#5a5364'); }, { mudo: 1 });
   // Estalagmitas, cristales y musgo que brilla
   await T(k => {
-    for (const [x, z, r, h] of [[8.4, 17.4, .24, .9], [12.4, 15.4, .2, .7], [14.6, 15.4, .26, 1], [21.6, 16.6, .26, 1], [21.6, 22.4, .3, 1.2], [36.5, 18.4, .28, 1.1], [36.4, 24.4, .24, .9], [22.6, 33.6, .3, 1.3], [22.5, 35.4, .24, .9], [35.4, 31.4, .26, 1.1], [43.5, 36.6, .28, 1.2], [47.4, 32.5, .24, .9], [51.6, 36.4, .26, 1], [40.4, 7.5, .22, .8], [68.5, 29, .3, 1.2], [60.5, 30.6, .26, 1], [68.5, 18.4, .24, .9], [57.6, 28.5, .22, .8]]) k.pincho(x, lv(x, z) - .05, z, r, h);
-    for (const [x, z, n, s] of [[22.4, 31.9, 6, .7], [34.6, 31.6, 7, .75], [38.4, 31.5, 5, .55], [42.6, 32.4, 6, .7], [23, 36.6, 6, .65], [33.6, 36.6, 5, .5], [39.6, 36.7, 7, .7], [28.6, 36.7, 5, .45], [21.4, 25.6, 4, .35], [36.5, 12.6, 4, .4], [57.5, 7.6, 4, .35], [51.5, 32.4, 4, .4], [14.4, 16.4, 3, .3], [68.4, 26.5, 4, .4]]) k.crystals(x, lv(x, z), z, n, s);
-    k.lichen(31, -2, 33.4, 1.6); k.lichen(24.6, -2, 34.2, 1.2); k.lichen(8, 0, 20.6, 1); k.lichen(35, -2, 26, 1.2); k.lichen(62, 0, 30.4, 1.1);
+    for (const [x, z, r, h] of [[2.6, 9.4, .24, .9], [7.4, 8.4, .2, .7], [11.6, 7.4, .28, 1.1], [11.5, 14.4, .24, .9], [33.4, 8, .3, 1.2], [33.4, 17, .26, 1], [24.4, 20.6, .28, 1.1], [17.6, 5.4, .2, .7], [53.4, 8, .24, .9], [41.5, 10.6, .22, .8], [53.5, 15, .26, 1], [14.5, 29.4, .3, 1.3], [18.4, 24.5, .26, 1], [26.4, 31.4, .28, 1.1], [31.5, 24.6, .3, 1.2], [33.6, 30.4, .24, .9], [23.5, 24.6, .22, .8], [41.5, 25, .22, .8], [56.4, 27.4, .24, .9], [44.6, 33.4, .24, .9]]) k.pincho(x, lv(x, z) - .05, z, r, h);
+    for (const [x, z, n, s] of [[11.5, 6.4, 5, .5], [32.4, 5.6, 5, .5], [33.4, 18.6, 6, .55], [12.6, 19.4, 5, .45], [53.4, 10.5, 4, .4], [41.4, 16.4, 4, .4], [15.4, 31.4, 6, .6], [33.4, 28, 4, .4], [22.6, 32.4, 5, .5], [45.6, 3.1, 4, .3]]) k.crystals(x, lv(x, z), z, n, s);
+    k.lichen(14.4, -2, 10.6, 1.3); k.lichen(29.6, -2, 15.4, 1.3); k.lichen(22, -2, 5.8, 1.1); k.lichen(26.4, -2, 26.6, 1.3); k.lichen(17, -2, 30.4, 1.1); k.lichen(45, 0, 17.4, 1);
   }, { mudo: 1 });
-  // Rejas y puertas
-  await T(k => k.at(41.5, 0, 11.5, 0, () => { verjaT(k, -1.65, -.6, 0, 0); verjaT(k, .6, 2.65, 0, 0); marcoT(k, 0, 0, 0); }));
-  const hoja = await T(k => hojaT(k, .94, 2.46)); hoja.position.set(41.03, .02, 11.5); mueve.push(['D', hoja, 'rotation.y', 0, 1.85]);
-  const sur = await T(k => k.at(53.5, 0, 16.5, 0, () => k.rejaF(-1.55, 1.55, .04, 2.7, { r: .04, alto: 0 }))); mueve.push(['A', sur, 'position.y', 0, 3]);
-  const rast = await T(k => k.at(58.5, 0, 24.5, Q, () => rastrilloF(k, 2.94, .42, 4.4, 7))); mueve.push(['B', rast, 'position.y', 0, 3.8]);
-  // Mobiliario de mina. Lo alto se corta si tapa; lo demás va junto por zonas
-  const zona = (x, z) => z > 30.9 && x < 47 ? 0 : x < 20 ? 1 : x < 44 ? 2 : x > 58.4 ? 3 : z < 17 ? 4 : 5; for (let q = 0; q < 6; q++) await T(async k => { for (const [G, i, x, z, a, s, , y = 0, al] of M2.enseres) if (zona(x, z) === q && !(al && s > 1.5)) await P(k, G, i, x, z, a, s, y + lv(x, z) + .02); for (const [x, y] of M2.cajas) if (zona(x, y) === q) k.bultos(x, y, lv(x, y)); });
-  for (const [G, i, x, z, a, s, , y = 0, al] of M2.enseres) if (al && s > 1.5) await T(k => P(k, G, i, x, z, a, s, y + lv(x, z) + .02), { corte: 1, fino: 1 });
-  await T(k => k.at(53.4, 0, 21.4, 0, () => palancaF(k), 0, 0, 1)); const vara = await T(varaF); vara.position.set(53.4, 1.14, 21.4); mueve.push(['B', vara, 'rotation.z', -.6, .6]);
+  // Rejas de las grutas; la de Nyra gira sobre las bisagras
+  await T(k => { for (const [a, b, , , z] of M2.grutas) { const y = z === 4 ? -2 : 0; if (a !== 45) verjaT(k, a - .15, b + 1.15, z + .5, y); else { verjaT(k, a - .15, 46.9, z + .5, y); verjaT(k, 48.1, b + 1.15, z + .5, y); marcoT(k, 47.5, z + .5, y); } } });
+  const hoja = await T(k => hojaT(k, .94, 2.46)); hoja.position.set(47.03, .02, 6.5); mueve.push(['D', hoja, 'rotation.y', 0, -1.85]);
+  const rast = await T(k => k.at(40.5, 0, 28.5, Q, () => rastrilloF(k, 2.94, .42, 4.4, 7))); mueve.push(['A', rast, 'position.y', 0, 3.8]);
+  // La gran puerta de las minas: portada tallada en la roca, dos colosos y dos hojas de hierro con la luz de las forjas detrás
+  const [gx, gz] = M2.puerta, GH = 6.1;
+  await T(k => portadaT(k, gx, gz, GH), { mudo: 1 });
+  for (const s of [-1, 1]) await T(k => colosoT(k, gx + s * 4, gz + 1.05, s), { sombra: 3 });
+  tinte(await T(k => { for (let i = 0; i < 4; i++) k.box(gx - 2, gx + 2, -3, -.5 * i - (i ? 0 : .012), gz - i - (i ? 1 : 0), gz - i + (i ? 0 : .02), { c: '#2a2430', tc: '#4b4450', e: '#8a6a58', b: .03 }); }));
+  for (const s of [1, -1]) { const h = await T(k => hojaMinas(k, s, GH)); h.position.set(gx - s * 1.96, .02, gz + .2); mueve.push(['B', h, 'rotation.y', 0, s * 1.75, .9]); }
+  // Luz de forja: rendija entre las hojas y, al abrirse, el chorro que cae sobre el suelo
+  const lz = (w, h, fn) => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), I = x.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const v = fn((i + .5) / 32 - 1, (j + .5) / 128), o = (j * 64 + i) * 4; I.data[o] = I.data[o + 1] = I.data[o + 2] = clamp(v, 0, 1) * 255; I.data[o + 3] = 255; } x.putImageData(I, 0, 0); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#ff7a2e', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0 })); m.material.userData.luz = 1; m.renderOrder = 3; m.userData.dentro = 1; g.add(m); return m; };
+  for (const [w, h, y, z, col, o] of [[5.4, 6.4, 1.1, 1.2, '#ff5a1c', .85], [3.4, 3.6, .2, 1.5, '#ffb066', .8], [6, 7.6, 2.6, -.9, '#ff6a2a', .32]]) { const m = lz(w, h, (u, v) => Math.exp(-u * u * 2.2 - (v - .22) ** 2 * 7) * suave(0, .16, v) * suave(1, .8, v) * suave(1, .72, Math.abs(u))); m.material.color.set(col); m.position.set(gx, y, gz - z); mueve.push(['B', m, 'material.opacity', z > 0 ? o : 0, o, .9]); }
+  const raya = lz(.5, GH, (u, v) => Math.exp(-u * u * 26) * suave(0, .2, v) * suave(1.02, .9, v)); raya.position.set(gx, GH / 2, gz + .34); raya.material.opacity = .9; mueve.push(['B', raya, 'material.opacity', .9, 0, 2]);
+  const chorro = lz(9, 8, (u, v) => { const a = .42 + v * .5; return suave(a, a * .45, Math.abs(u)) * (1 - v) ** 1.5 * suave(0, .04, v); }); chorro.rotation.x = -Math.PI / 2; chorro.position.set(gx, .07, gz + 4.1); mueve.push(['B', chorro, 'material.opacity', .1, .42, 1]);
+  await T(async k => { for (const s of [-1, 1]) await P(k, 'fuegos', 3, gx + s * 2.6, gz + 2.7, 0, 1.9); }, { mudo: 1 });
+  // Mobiliario. Lo alto se corta si tapa; lo demás va junto por zonas
+  const zona = (x, z) => x < 35 ? z < 21.5 ? 0 : 1 : z < 19 ? 2 : 3; for (let q = 0; q < 4; q++) await T(async k => { for (const [G, i, x, z, a, s, , y = 0] of M2.enseres) if (zona(x, z) === q) await P(k, G, i, x, z, a, s, y + lv(x, z) + (G === 'baul' ? 0 : .02)); for (const [x, y] of M2.cajas) if (zona(x, y) === q) k.bultos(x, y, lv(x, y)); });
+  const tapa = await T(tapaT); tapa.position.set(41.54, .5, 27.3); tapa.rotation.order = 'YXZ'; tapa.rotation.y = Q; mueve.push(['baul', tapa, 'rotation.x', 0, -1.75]);
   // Fuegos: de pie en el suelo o colgados de la pared
-  const FU = [[7.4, 17.5], [17.4, 20.5], [21.5, 21.5], [35.5, 12.5], [21.6, 12.4], [32.6, 26.5], [40.6, 15.6], [45.6, 14.5], [57.4, 14.5], [46.6, 23.5], [57.4, 27.6], [47.5, 35.6], [60.5, 22.5], [60.5, 26.5], [68.4, 20], [67.6, 30.4]];
-  await T(async k => { for (const [x, z] of FU) await P(k, 'fuegos', 3, x, z, 0, 1.15, lv(x, z)); for (const [x, z] of [[51.9, 6.12], [46, 6.12], [30.4, 11.12]]) await P(k, 'fuegos', 1, x, z, 0, 1, lv(x, z + .5) + 1.05); }, { mudo: 1 });
-  const LZ = [...FU.map(([x, z]) => [x, z, 3.2, F, .72]), [50.5, 9, 3.4, F, .55], [54.6, 12, 3, F, .35], [48.1, 23.6, 4.6, F, .95], [55.4, 23, 3.2, F, .5], [30.4, 13, 2.6, F, .5], [65, 19, 4, F, .6], [28.5, 19.5, 3.4, CI, .4], [24.5, 24.6, 2.6, CI, .3], [33.6, 20, 2.6, CI, .3], [5, 19.4, 3, CI, .45], [13.4, 16.6, 2, CI, .35], [24.6, 33.6, 3.4, VI, .8], [33.4, 33.6, 3.6, CI, .8], [40, 33.4, 3.4, VI, .85], [36.4, 35.6, 3, VI, .7], [28.6, 35.6, 2.8, CI, .5], [49.6, 34, 2.8, VI, .5], [64, 26, 3, CI, .35], [50.4, 13, 2.8, CI, .3], [42, 14.5, 2.4, CI, .35], [41.6, 9, 2.6, CI, .5], [47.2, 9.6, 2.4, CI, .3]];
+  const FU = [[6.6, 8.6], [15.7, 5.5], [32.4, 15.4], [12.5, 11.8], [41.6, 14.8], [53.3, 12.2], [44.6, 8.4], [26.5, 24.6], [18.6, 27.4], [31.5, 26.7], [41.6, 28.4], [55.4, 30.6], [44.6, 32.6]];
+  await T(async k => { for (const [x, z] of FU) await P(k, 'fuegos', 3, x, z, 0, 1.15, lv(x, z)); }, { mudo: 1 });
+  const LZ = [...FU.map(([x, z]) => [x, z, 3.2, F, .72]), [5, 10.6, 3, CI, .4], [22, 10.5, 4.6, CI, .75], [22, 15.5, 4.6, CI, .7], [18, 13, 3, VI, .5], [26, 13, 3, VI, .45], [22, 6.6, 3, CI, .45], [23, 18.6, 3, CI, .45], [13.4, 2.6, 2.2, CI, .45], [19.6, 2.8, 2.4, CI, .5], [26.6, 2.8, 2.2, CI, .4], [47.5, 13, 4.4, VI, .95], [47.4, 4.4, 2.8, CI, .7], [42.4, 4.6, 2, CI, .35], [52.4, 4.6, 2, CI, .45], [43.5, 21, 2.4, CI, .35], [24, 28.4, 3.6, VI, .55], [16, 30, 2.8, VI, .5], [30.4, 30.4, 2.6, CI, .45], [38.6, 28.4, 2.2, CI, .35], [43, 31, 2.8, VI, .55], [47.6, 32.4, 2.4, F, .4], [47.7, 26.7, 3.6, F, .95], [52.3, 26.7, 3.6, F, .95], [50, 28.4, 3.6, VI, .45]];
   M2.haces = LZ.filter(l => l[3] !== F).map(([x, y, r, c]) => [x, altura(Math.floor(x), Math.floor(y)), y, r * .72, 5.8, c === CI ? '#8fa0d8' : '#9a84d8', .14]); g.add(guijarros(true), manchas(true), charcos(LZ));
 };
