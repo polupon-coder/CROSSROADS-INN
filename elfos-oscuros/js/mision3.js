@@ -63,7 +63,7 @@ NIVELES.m3 = {
   cadena: { a: 'al', de: [52.45, .95, 8.62], atada: S => !S.malvek, anilla: [0, -.125, .165], cuello: [0, -.105, .02], talla: 1.5, giro: [.2, Math.PI, 0, 'YXZ'], camino: [[52.45, .95, 8.62], [52.4, .4, 8.75], [52.2, .05, 9], [51.7, .05, 9.7], [51, .05, 9.9], [50.6, .05, 9.6], [50.9, .05, 9.2], [50.6, .5, 9], [50.5, 1.2, 8.85]] }, ojo: [15, 20], ciudad: true, x0: 0, oscuro: [M3.w, M3.h], dentro: () => true,
   meta: ['Cruza el tajo y entra en el laboratorio', 'Libera a Malvek', 'Llega a la sala de máquinas', 'Sabotea la maquinaria', 'Subid al montacargas'],
   consejo: ['Al otro lado del tajo, al noreste. El puente es lo más corto; bordear el pozo, lo más discreto. Y esa vagoneta cargada pide un empujón.', 'Es el viejo encadenado junto a su mesa.', 'La puerta del sur lleva a las máquinas. También se llega desde el tajo por la gruta de los cristales.', 'Malvek sabe qué pieza tocar. Hará mucho ruido: despeja antes la sala.', 'Toca el retrato de Malvek y lanza su bomba de humo entre los guardias: dentro nadie ve.'],
-  gana: 'Malvek se une a ti.',
+  gana: 'Malvek se une a ti.', sigue: 'm4',
   exit: { x0: 63, x1: 67, y0: 17.2, y1: 20 }, alt: (x, y, c) => '123'.includes(c) ? -2 + c * .5 : M3.cota(x, y),
   pasos: [
     { ok: S => S.rejas.D || S.malvek, en: () => { const h = jefe(); return h.x < 36.5 && h.y < 31 ? [38, 14.5, .6, 1] : [41.5, 11.6, 1.2]; } },
