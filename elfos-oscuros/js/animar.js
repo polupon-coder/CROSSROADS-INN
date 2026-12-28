@@ -131,7 +131,7 @@ function animate(root, a, t, dt) {
   t += root.userData.se ?? (root.userData.se = Math.random() * 40); /* nadie respira a la vez */ dt = Math.max(dt, 1e-4);
   const u = root.userData, { b, st, w } = u, dead = a.hp <= 0 || a.st === 'dead' || !!a.tumbado, ease = (v, x, s) => v + (x - v) * (1 - Math.exp(-dt * s));
   const mov = a.mov > 0 && !dead, run = mov && (a.run || (st.arm && a.mov > 3)), act = a.act > 0 || !!a.dash;
-  w.still = mov || act ? 0 : w.still + dt; const rest = !mov && a.pose === 'idle';
+  w.still = mov || act ? 0 : w.still + dt; const repo = a.elf && !a.sig && !mov && !act && !dead && !a.guar && !a.drag && !a.pose && !w.lev && w.still > .12 && !!REPOSO[u.kind], rest = repo || !mov && a.pose === 'idle';
   if (act && !w.held) { w.atk = 0; w.K = null; } w.held = act; if (w.gn === undefined) w.gn = a.ges ? a.ges.n : 0; if (a.ges && a.ges.n !== w.gn) { w.gn = a.ges.n; w.K = gesto(u.kind, st, a.ges.k); w.atk = 0; } if (w.atk >= 0) { w.atk += dt / (w.K ? w.K.d : st.dur) * (a.slow || 1); if (a.dash) w.atk = Math.min(w.atk, .3); if (w.atk >= 1) w.atk = -1; } if (dead) w.atk = -1; w.ko = dead && !a.tumbado ? (w.ko || 0) + dt : 0; let giro = 0, salto = 0, lado = 0;
   w.mov = ease(w.mov, mov ? 1 : 0, 10); w.run = ease(w.run, run || a.dash ? 1 : 0, 8); if (a.tumbado) { w.fall = 1; w.lev = 1; } else if (w.fall <= 0 || dead) w.lev = 0; w.fall = dead ? (w.ko < .2 && !a.tumbado && w.fall < .01 ? 0 : Math.min(1, w.fall + dt * (1.1 + w.fall * 1.6))) : Math.max(0, w.fall - dt * (w.lev ? (mov || a.prisa ? 1.1 : .22) : 4));
   // Levantarse, por fases: enc = encogido en el suelo, ech = cuerpo echado, cuc = en cuclillas
@@ -145,7 +145,7 @@ function animate(root, a, t, dt) {
   const G = pCompas(u, Math.max(w.v, .5), w.run, w.sig), mv = dead ? 0 : Math.max(w.mov, w.mg); if (w.fase === undefined || (mv < .03 && !mov)) w.fase = G.D * .86; w.fase += dph / G.C + (mov ? 0 : Math.abs(w.tr) * dt * .24 * (w.mg > .1 ? 1 : 0));
   const amp = run ? st.ramp : st.amp, ph = (w.fase - G.D / 2) * G2, A = amp * w.mov, s0 = S_(ph), c0 = Math.cos(ph), sb = S_(ph + .5), br = S_(t * 1.7) * .02, lunge = a.dash ? 1 : 0, carga = clamp((w.v - w.vs) * .085, -.17, .2) * (dead ? 0 : 1), banca = clamp(-w.tr * w.v * .014, -.17, .17);
   let c = run || lunge ? .16 : a.sig === 0 ? st.cr * .5 : a.sig ? 1.56 : st.cr, step = 0, tap = 0, glow = 0;
-  if (rest) { const I = st.idle(t); put(I); c = I.c || 0; tap = I.tapL || 0; glow = I.glow || 0; }
+  if (rest) { const I = repo ? reposa(w, u.kind, t, a.fija) : (REPOSO[u.kind]?.[0] || st.idle)(t); put(I); c = I.c || 0; tap = I.tapL || 0; glow = I.glow || 0; }
   else {
     const Q = run ? st.ru : st.sn, k = st.swing * (run ? 1.25 : .8); glow = .3;
     /* la cadera acompaña a la pierna que avanza y los hombros van a contrapié */
@@ -157,6 +157,7 @@ function animate(root, a, t, dt) {
     if (!run && !a.drag) { if (a.guar && !st.arm) { put(GUARDIA(t)); if (!a.sig) c = .62; } else if (a.sig && !st.arm) put(SIGILO(s0, A, t)); }
     if (a.drag) { put({ torso: [.5, 0, 0], ...both(.55, .05, -.15), head: [-.3, 0, 0] }, .9); }
   }
+  w.oc = ease(w.oc || 0, (a.esconde ?? (a.id === 'es' && u.kind === 'ep' && S.hueso)) && !run && !act && !dead && !w.lev && !a.drag && !a.guar && w.atk < 0 ? 1 : 0, 7); if (w.oc > .01) put(ESCONDE(t), w.oc);
   // --- Golpe por fotogramas clave
   let kw = 0; if (w.atk >= 0) {
     const K = w.K ? w.K.k : st.atk, x = w.atk; let i = 0; while (i < K.length && K[i][0] < x) i++;
@@ -189,6 +190,7 @@ function animate(root, a, t, dt) {
   const full = -(u.legs.L.th[0] + u.legs.L.sh[0]), alc = reach + (alt_ - reach) * mv; w.hy = ease(w.hy ?? 0, (alc - full) * (w.lev ? 1 - ech : 1), 40 + mv * 40); b.hip.position.x = vaiven; b.hip.position.y = u.hy + w.hy + (st.float ? st.float * (1 + S_(t * 1.6)) * (rest ? .6 : .3) : 0); b.hip.position.z = u.hz - c * .07 + w.step * .1;
   if (st.arm) empuna(u, P, t, dt, rate);
   const f = ech; root.position.set(a.x, (a.z || 0) + (st.fall < 0 ? .27 : .2) * f, a.y); root.rotation.set(0, Math.PI / 2 - w.dir + giro, 0); if (salto || lado) { root.position.y += salto; root.position.x += Math.sin(a.dir) * lado; root.position.z -= Math.cos(a.dir) * lado; } root.rotateX(st.fall * f * 1.5); if (w.lev) { root.rotateY(1.38 * f); root.position.y += .03 * f; }
+  if (u.farol) sueltaFarol(root, a, dt);
   // --- Pelo y faldones con inercia
   const L_ = u.last, yaw = -w.dir; let turn = L_ ? Math.atan2(S_(yaw - L_), Math.cos(yaw - L_)) / Math.max(dt, .008) : 0; u.last = yaw; turn = clamp(turn, -9, 9) * .045; const wind = (run ? .5 : mov ? .16 : 0) + lunge * .5 + S_(t * 1.4) * .02, pit = b.torso.rotation.x + b.head.rotation.x, air = 1 - f;
   b.h1.rotation.x = clamp(spring(u, 'h1', (-pit * .55 + wind * .55 + (run ? Math.abs(c0) * .14 : Math.abs(c0) * .05 * w.mov)) * air, dt, 10, .3), -.5, .9); b.h1.rotation.z = clamp(spring(u, 'h1z', (turn * .8 - b.torso.rotation.z) * air, dt, 9, .3), -.5, .5); b.h2.rotation.x = clamp(spring(u, 'h2', (-pit * .3 + wind * .6) * air, dt, 7.5, .25), -.6, 1); b.h2.rotation.z = clamp(spring(u, 'h2z', turn * air, dt, 7, .25), -.5, .5);

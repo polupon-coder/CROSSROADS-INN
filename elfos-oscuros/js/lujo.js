@@ -95,8 +95,8 @@ function luxPaso(t, dt) {
   LUX.u.uT.value = t; LUX.u.uLux.value = LUX.q > 0 ? 1 : 0; if (!LUX.g) return; const den = !!view.den; LUX.g.visible = LUX.q > 0 && (den || !view.vuelo); const P = R.getDrawingBufferSize(LUX.v2 || (LUX.v2 = new THREE.Vector2())), px = P.y / (2 * fv());
   LUX.polvo.material.uniforms.uC.value.set(view.tx, (view.ty || 0) + 1.7, view.tz); for (const m of [LUX.polvo, LUX.chispa]) if (m) m.material.uniforms.uP.value = px; if (LUX.chispa) LUX.chispa.visible = den;
   // farol: lo lleva el carcelero
-  const g = S.guards.find(q => FAROL[q.kind]), f = LUX.far, vivo_ = g && chars[g.id]?.visible !== undefined && den; let q = 0; if (vivo_ && g.st !== 'off') { const L = chars[g.id].userData.farol; if (L) { L.getWorldPosition(LUX.v3 || (LUX.v3 = new THREE.Vector3())); if (LUX.v3.lengthSq() > .01 && chars[g.id].visible) { f.x = LUX.v3.x; f.y = LUX.v3.y; f.z = LUX.v3.z; } else { f.x = g.x; f.y = g.z + .9; f.z = g.y; } } q = g.st === 'dead' ? .55 : 1; } f.on += (q - f.on) * Math.min(1, dt * 4);
-  LUX.u.uFar.value.set(f.x, f.y, f.z, f.on * (2.1 + .16 * Math.sin(t * 11) + .07 * Math.sin(t * 23.7 + 1)));
+  const g = S.guards.find(q => FAROL[q.kind]), f = LUX.far, vivo_ = g && chars[g.id]?.visible !== undefined && den; let q = 0; if (vivo_ && g.st !== 'off') { const L = chars[g.id].userData.farol; if (L) { L.getWorldPosition(LUX.v3 || (LUX.v3 = new THREE.Vector3())); if (LUX.v3.lengthSq() > .01 && chars[g.id].visible) { f.x = LUX.v3.x; f.y = LUX.v3.y; f.z = LUX.v3.z; } else { f.x = g.x; f.y = g.z + .9; f.z = g.y; } } q = g.st === 'dead' ? .7 : 1; } f.on += (q - f.on) * Math.min(1, dt * 4);
+  const ca = g && chars[g.id]?.userData.cae; /* en el suelo la llama titubea, y con cada golpe casi se apaga */ LUX.u.uFar.value.set(f.x, f.y + (ca ? .12 : 0), f.z, f.on * (2.1 + .16 * Math.sin(t * 11) + .07 * Math.sin(t * 23.7 + 1)) * (ca ? (.9 + .16 * Math.sin(t * 7.3) * Math.sin(t * 2.9)) * (1 - .75 * (ca.golpe || 0)) : 1));
 }
 const FAROL = { cc: 1 };
 // Lente final: suavizado, gradación de color, viñeta, grano y desenfoque de movimiento
