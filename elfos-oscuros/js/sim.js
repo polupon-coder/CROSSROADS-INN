@@ -230,6 +230,7 @@ function stepElf(e, dt) {
     else if (ready(e, o)) perform(e, o);
     else { const g = o.k === 'humo' ? o : who(o.k === 'swap' ? (reach(e, who(o.a), SKILLS.swap.r) ? o.b : o.a) : o.t); if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .3; e.path = near(e, g.x, g.y); if (S.preso && !e.path) { const c = NIV.calabozo; e.path = findPath(e, clamp(g.x, c[0], c[1]), c[2]); if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) e.path = null; e.dir += ang(to(e, g), e.dir) * .3; if (o.k !== 'chain' && o.k !== 'hueso') { hooks.say('La reja está cerrada'); e.order = null; } } else if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) { hooks.say(`${e.name} no llega hasta ahí`); e.order = null; e.path = null; } } if (e.path) follow(e, sp, dt); }
   } else if (e.path && follow(e, sp, dt)) { e.order = null; e.run = false; }
+  if (e.mov) S.andado = true; /* la primera señal espera a que se mueva */
   if (e.mov && !e.drag && !S.sigilo && (e.nt -= dt) <= 0) { e.nt = e.run ? .38 : .62; pisadas(e, e.run ? RUIDO.corre : RUIDO.anda); if (e.run) hooks.sound('step'); }
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
@@ -241,4 +242,4 @@ function step(dt) {
   if (S.elves.every(e => e.aux || (e.x > EXIT.x0 && e.x < EXIT.x1 && e.y > EXIT.y0 && e.y < EXIT.y1))) { if (NIV.ciudad && S.guards.some(g => g.st === 'alert')) { if (S.t - (S.aviso || -9) > 4) { S.aviso = S.t; hooks.say('Te persiguen: despístalos antes de cruzar', 1); } } else { S.mode = 'win'; hooks.sound('win'); } }
 }
 // Adónde hay que ir ahora: [x, y, altura]
-function destino() { const p = NIV.pasos?.[S.paso]?.en?.(S); return p ? { x: p[0], y: p[1], z: p[2] ?? 2, mudo: !!p[3] } : { x: (EXIT.x0 + EXIT.x1) / 2, y: (EXIT.y0 + EXIT.y1) / 2, z: FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] + 1.6 }; }
+function destino() { const p = NIV.pasos?.[S.paso]?.en?.(S); return p ? { x: p[0], y: p[1], z: p[2] ?? 2, mudo: !!p[3] || !!S.preso && !S.andado } : { x: (EXIT.x0 + EXIT.x1) / 2, y: (EXIT.y0 + EXIT.y1) / 2, z: FL[ix((EXIT.x0 + EXIT.x1) / 2, (EXIT.y0 + EXIT.y1) / 2)] + 1.6 }; }
