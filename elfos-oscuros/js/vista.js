@@ -7,7 +7,7 @@ function medida() { const w = window.innerWidth, h = window.innerHeight, b = doc
 const punto = e => ROT ? { x: e.clientY, y: window.innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
 const YAW0 = 0, PITCH0 = .93; Object.assign(view, { yaw: YAW0, pitch: PITCH0, goal: null });
 const basic = (color, opacity, o = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, ...o });
-const LILA = '#b08cff'; const COLS = { es: '#a48fe6', la: '#c9a2ff', as: '#d8486c', he: '#8fa6f5' };
+const LILA = '#b08cff'; const COLS = { es: '#a48fe6', la: '#c9a2ff', al: '#b9b0d6', as: '#d8486c', he: '#8fa6f5' };
 
 function initView(cv) { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.toneMapping = THREE.NoToneMapping; camera = new THREE.PerspectiveCamera(26, 1, 1, 320); }
 // Monta el nivel actual. La ciudad se pide y se levanta por tramos, así que tarda un poco
@@ -49,7 +49,7 @@ async function montaNivel(aviso = () => {}) {
 let gente = [];
 function poblar(yo) { gente = []; for (const [k, x, y, dir] of NIV.vecinos || []) loadFigure(k).then(() => { if (yo !== turno) return; const m = figure(k); m.visible = false; for (const h of m.userData.gh) h.visible = false; const den = !!NIV.dentro?.(x, y); if (den) velar(m); scene.add(m); gente.push({ m, den, base: dir, x, y, z: FL[ix(x, y)], dir, mov: 0, ph: 0, act: 0, hp: 3, pose: 'idle', id: k, t: gente.length * .37 }); }, () => {}); }
 function vecindario(t, dt, cerca, solo) {
-  const h = S.elves[0]; for (const v of gente) {
+  const h = jefe(); for (const v of gente) {
     v.m.visible = !solo && v.den === !!view.den && Math.hypot(v.x - view.tx, v.y - view.tz) < cerca; if (!v.m.visible) continue;
     const fa = STYLE[v.id]?.faena, jaleo = !fa && S.guards.some(g => (g.st === 'alert' || g.st === 'search') && Math.hypot(g.x - v.x, g.y - v.y) < 9), d = Math.hypot(h.x - v.x, h.y - v.y), q = !fa && (jaleo || d < (v.den ? 7 : 5) && v.den === !!NIV.dentro(h.x, h.y)) ? Math.atan2(h.y - v.y, h.x - v.x) : v.base, e = Math.atan2(Math.sin(q - v.dir), Math.cos(q - v.dir));
     v.dir += clamp(e, -.9, .9) * Math.min(1, dt * 3); v.act = 0; if (jaleo) { v.t += dt; if (v.t > 1.3) { v.t = 0; v.act = 1; } } // Se apartan un paso si alguien pasa pegado
@@ -65,7 +65,7 @@ function nieblaInit() { const B = MUN.B0 || MUN.base(); NIE.muro = Uint8Array.fr
   const [w, h] = NIV.oscuro.map(v => v * NIE.n); NIE.w = w; NIE.h = h; NIE.vis = new Float32Array(w * h); NIE.fin = new Float32Array(w * h); NIE.cur = new Float32Array(w * h); NIE.d = new Uint8Array(w * h * 4); const t = NIE.tex.value = new THREE.DataTexture(NIE.d, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; NIE.wh.value.set(...NIV.oscuro); NIE.x0.value = WX; luxOclusion(w, h, NIE.n, NIE.d); NIE.t = 0; NIE.ya = false; }
 const suave = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 function niebla(dt) {
-  NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((S.preso ? .74 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = S.elves[0];
+  NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((S.preso ? .74 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = jefe();
   if ((NIE.t -= dt) <= 0) { NIE.t = .12;
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n + WX, y = (j + .5) / n;
       if (S.preso) { vis[i] = NIV.preso(x, y) * (view.tumba ? 1 - suave(7.7, 8.5, y) : 1); continue; }
@@ -106,7 +106,7 @@ function orbit(da, db = 0) { if (GAL.on) { GAL.goal = null; GAL.yaw += da; GAL.p
 function quarter() { if (GAL.on) { GAL.goal = (GAL.goal ?? GAL.yaw) + Math.PI / 2; return; } const q = Math.PI / 2, base = view.goal ?? view.yaw; view.goal = Math.round((base - YAW0) / q) * q + YAW0 + q; }
 // En la ciudad la cámara acompaña al héroe; si se arrastra el mapa, espera a la siguiente orden
 function acompana(dt) {
-  const e = S.elves[0], m = view.mira;
+  const e = jefe(), m = view.mira;
   if (!m && !view.sigue) return; const X = m ? m.x : e.x, Z = (m ? m.y : e.y) + (S.preso && !m ? 2.4 : 0), k = 1 - Math.exp(-dt * (m ? 5 : 3.2)); view.tx += (X - view.tx) * k; view.tz += (Z - view.tz) * k; if (!m) view.ty = (view.ty || 0) + (e.z - (view.ty || 0)) * k; if (m && Math.hypot(X - view.tx, Z - view.tz) < .3) view.mira = null; camUpdate();
 }
 // Vuelo de cámara para presentar la ciudad: [x, z, altura, distancia, giro, inclinación, segundos]. Un toque lo salta
@@ -116,7 +116,7 @@ function vuelo(L) { if (calma()) return; view.vuelo = { L, i: 0, t: 0, a: [view.
 function encuadraPortada(F) { view.tumba = true; view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; view.vuelo = { quieto: true }; [view.tx, view.tz, view.ty, view.dist, view.yaw, view.pitch] = F; document.body.classList.add('cine'); }
 // Al pulsar jugar se levanta mientras la cámara baja a la vista de juego
 function despierta() { view.tumba = false; if (calma()) return finVuelo(); view.vuelo = { alza: true, L: [['heroe', 4.4]], i: 0, t: 0, a: [view.tx, view.tz, view.ty || 0, view.dist, view.yaw, view.pitch] }; }
-function finVuelo() { if (!view.vuelo) return; view.tumba = false; view.vuelo = null; Object.assign(view, view.antes, { ty: S.elves[0].z, sigue: true, mira: null }); const e = S.elves[0]; view.tx = e.x; view.tz = e.y; document.body.classList.remove('cine'); frame_(); acompana(9); }
+function finVuelo() { if (!view.vuelo) return; view.tumba = false; view.vuelo = null; Object.assign(view, view.antes, { ty: jefe().z, sigue: true, mira: null }); const e = jefe(); view.tx = e.x; view.tz = e.y; document.body.classList.remove('cine'); frame_(); acompana(9); }
 function vuela(dt) {
   if (view.vuelo.quieto) { camUpdate(); return alrededor(dt); }
   const v = view.vuelo, e = jefe(), fin = v.i === v.L.length - 1, q = v.L[v.i], b = q === 'heroe' || q[0] === 'heroe' ? [e.x, e.y + (S.preso ? 2.4 : 0), e.z, view.antes.dist, view.antes.yaw, view.antes.pitch, q[1]] : q; v.t += dt; const u = Math.min(1, v.t / b[6]), k = v.alza ? u * u * u * (u * (u * 6 - 15) + 10) : u * u * (3 - 2 * u), m = j => v.a[j] + (b[j] - v.a[j]) * k;
@@ -169,7 +169,7 @@ function planDots(t) {
   let n = 0; const col = new THREE.Color(), q = new THREE.Quaternion(), P = new V3(), E = new V3(), Y = new V3(0, 1, 0), alto = p => p.z ?? FL[ix(p.x, p.y)], trazo = (x, z, y, a, s) => { if (n >= 240) return; q.setFromAxisAngle(Y, -a); M4.compose(P.set(x, z + .1, y), q, E.set(s, 1, s)); dots.setMatrixAt(n, M4); dots.setColorAt(n++, col); };
   // Se mide desde el destino para que los trazos no salten al andar
   const linea = L => { let d = .42 * (1 - t * 1.5 % 1); const T = L.slice(1).reduce((s, p, i) => s + dist(L[i], p), 0); let h = 0; for (let i = L.length - 1; i > 0; i--) { const a = L[i], b = L[i - 1], l = dist(a, b), g = to(b, a); for (; d < h + l; d += .42) { const k = (d - h) / (l || 1), x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; if (d > .3 && T - d > .5) trazo(x, L.fijo ? alto(a) + (alto(b) - alto(a)) * k : FL[ix(x, y)], y, g, Math.min(1, (d - .1) * 1.6, (T - d) * 1.3)); } h += l; } };
-  let m = null; for (const e of S.elves) { if (e.aux) continue; const o = e.order; col.set(LILA); if (!o) continue; const C = e.path ? [e, ...e.path] : null; if (C) linea(C); if (o.k === 'move') { const f = e.path?.[e.path.length - 1]; if (f) m = [f.x, f.y, FL[ix(f.x, f.y)], .5]; } else if (o.k === 'swap') { linea(Object.assign([who(o.a), who(o.b)], { fijo: 1 })); } else { const g = who(o.t); if (!C) linea(Object.assign([e, g].map(v => ({ x: v.x, y: v.y, z: v.n ? FL[ix(v.x, v.y)] : v.z })), { fijo: 1 })); m = [g.x, g.y, g.n ? FL[ix(g.x, g.y)] : g.z, .7]; } }
+  let m = null; for (const e of S.elves) { if (e.aux) continue; const o = e.order; col.set(LILA); if (!o) continue; const C = e.path ? [e, ...e.path] : null; if (C) linea(C); if (o.k === 'move') { const f = e.path?.[e.path.length - 1]; if (f) m = [f.x, f.y, FL[ix(f.x, f.y)], .5]; } else if (o.k === 'humo') { const z = FL[ix(o.x, o.y)]; if (!C) linea(Object.assign([{ x: e.x, y: e.y, z: e.z }, { x: o.x, y: o.y, z }], { fijo: 1 })); m = [o.x, o.y, z, HUMO.r * .5]; } else if (o.k === 'swap') { linea(Object.assign([who(o.a), who(o.b)], { fijo: 1 })); } else { const g = who(o.t); if (!C) linea(Object.assign([e, g].map(v => ({ x: v.x, y: v.y, z: v.n ? FL[ix(v.x, v.y)] : v.z })), { fijo: 1 })); m = [g.x, g.y, g.n ? FL[ix(g.x, g.y)] : g.z, .7]; } }
   view.meta.visible = !!m && !view.vuelo; if (view.meta.visible) pulsa(t * 1.5, m[0], m[1], m[2] + .1, m[3], view.meta);
   for (let i = n; i < 240; i++) dots.setMatrixAt(i, hid); dots.instanceMatrix.needsUpdate = true; if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
 }
@@ -184,5 +184,5 @@ function render(t, dt, sel, aim) {
   if (NIV.ciudad) vistaPinta(alza ? [] : S.guards); for (const g of S.guards) { const o_ = gem['o' + g.id], h_ = jefe(), d_ = dist(g, h_); o_.visible = !alza && awake(g) && (!NIV.ciudad || enDen(g.x, g.y) === view.den && claro(g.x, g.y) > .2); if (o_.visible) { o_.position.set(g.x, (g.high ? FL[ix(h_.x, h_.y)] : g.z) + .08, g.y); o_.scale.setScalar(g.oido); const f_ = S.t - (g.oye ?? -9) < .5 ? .5 : (h_.run && h_.mov ? .24 : d_ < g.oido + 1.5 ? .15 : .08) * (.7 + .3 * Math.sin(t * 2.1 + g.wp[0].x)); o_.material.opacity += (f_ - o_.material.opacity) * Math.min(1, dt * 8); } const q = gem[g.id]; q.visible = !!(aim && g.st !== 'off' && (aim.k === 'swap' || g.st !== 'dead')) && (!NIV.ciudad || enDen(g.x, g.y) === view.den && claro(g.x, g.y) > .2); if (q.visible) { q.position.set(g.x, g.z + .08, g.y); q.rotation.y = t * .8; } }
   world.userData.fires?.forEach((l, i) => l.intensity = 9 + Math.sin(t * 7 + i * 2) * .9 + Math.sin(t * 13 + i) * .5); view.exit.material.opacity = .2 + Math.sin(t * 2) * .07;
   view.exit.visible = !NIV.pasos || S.paso === NIV.pasos.length - 1; const de = destino(), so = S.guards.some(g => g.st !== 'dead' && dist(g, de) < .1); view.mark.visible = !view.vuelo && !so && !de.mudo && (!NIV.ciudad || claro(de.x, de.y) > .2); if (view.mark.visible) pulsa(t, de.x, de.y, (NIV.ciudad ? FL[ix(de.x, de.y)] : 0) + .1, S.preso && !S.hueso ? .75 : 1.05);
-  planDots(t); stepFx(dt); luchaPaso(t, dt); if (NIV.ciudad) luxPaso(t, dt); luxDibuja(t, dt);
+  planDots(t); stepFx(dt); humoPaso(t); luchaPaso(t, dt); if (NIV.ciudad) luxPaso(t, dt); luxDibuja(t, dt);
 }
