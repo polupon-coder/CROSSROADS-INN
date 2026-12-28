@@ -158,6 +158,8 @@ function animate(root, a, t, dt) {
     if (a.drag) { put({ torso: [.5, 0, 0], ...both(.55, .05, -.15), head: [-.3, 0, 0] }, .9); }
   }
   w.oc = ease(w.oc || 0, (a.esconde ?? (a.id === 'es' && u.kind === 'ep' && S.hueso)) && !run && !act && !dead && !w.lev && !a.drag && !a.guar && w.atk < 0 ? 1 : 0, 7); if (w.oc > .01) put(ESCONDE(t), w.oc);
+  // --- Risa: echa la cabeza atrás y se sacude, con la mano en la barriga
+  { const D = S.dial, r = D?.rie, si = r && r[0] === a.id && D.i === r[1] ? 1 : 0; w.ri = ease(w.ri || 0, si, si ? 6 : 3); if (w.ri > .01) { const q = Math.abs(S_(t * 11)), l = S_(t * 1.7) * .05; put({ torso: [-.27 + q * .36, .05 + l, l], head: [-.42 + q * .26, -l * 2, l], aR: [-.55 + q * .05, .55, -.1], fR: [-1.55 - q * .1] }, w.ri); } }
   // --- Golpe por fotogramas clave
   let kw = 0; if (w.atk >= 0) {
     const K = w.K ? w.K.k : st.atk, x = w.atk; let i = 0; while (i < K.length && K[i][0] < x) i++;
