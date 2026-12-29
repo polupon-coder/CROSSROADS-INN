@@ -983,7 +983,7 @@ export class Batalla {
     else { // nada despejado del todo: el punto menos tapado de todos
       let min = Infinity, sel = null;
       for (const v of [0, 1, 2, 3]) { const V = v ? this.orientarToma(T, v) : T, ancho = V.l1 - V.l0;
-        for (const dist of [21, 17, 14, 12, 25]) for (let i = 0; i < 8; i++) { const l = V.l0 + ancho * i / 7, s = this.vistaLibre(V, l, dist, ALTO, min); if (s < min) { min = s; sel = { V, l, dist }; } } }
+        for (const dist of [21, 17, 14, 12, 25, 10, 8]) for (let i = 0; i < 13; i++) { const l = V.l0 + ancho * (i / 12 * 1.3 - 0.15), s = this.vistaLibre(V, l, dist, ALTO, min); if (s < min) { min = s; sel = { V, l, dist }; } } } // también más cerca y algo más allá de los extremos
       if (sel) Object.assign(T, sel.V, { l0: sel.l, l1: sel.l, dist: sel.dist }); else T.dist = 18;
       mejor = sel && { ancho: 6, thr: min };
     }

@@ -1051,9 +1051,9 @@ function contrasteTropa(mat, raza) {
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.75; reflectedLight.indirectDiffuse *= 0.98; reflectedLight.indirectSpecular *= 0.65;')
       .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;\nuniform vec3 uRim;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
-      .replace('#include <opaque_fragment>', `{ vec3 vv = normalize(vViewPosition); float bo = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 2.5);
+      .replace('#include <opaque_fragment>', `{ vec3 vv = normalize(vViewPosition); float bo = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 2.0);
 #if NUM_DIR_LIGHTS > 0
   bo *= 0.35 + 0.65 * clamp(0.5 - dot(normal, directionalLights[0].direction), 0.0, 1.0);
 #endif
@@ -1065,7 +1065,7 @@ outgoingLight = max((outgoingLight - 0.16) * uTonoRaza.x + 0.16, 0.0) * uTonoRaz
 #include <opaque_fragment>`);
     sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; sh.uniforms.uRim = RIM_TROPAS; if (TR) sh.uniforms.uTonoRaza = TR;
   };
-  mat.customProgramCacheKey = () => 'ctr2' + (TR ? raza : '') + '|' + k0;
+  mat.customProgramCacheKey = () => 'ctr3' + (TR ? raza : '') + '|' + k0;
   mat.needsUpdate = true;
 }
 

@@ -8,23 +8,24 @@ import { CIELO_AGUA } from '../terreno3d.js';
 
 export const HORAS = {
   //            sol: color, intensidad, altura (0..1)   cielo/suelo del hemisferio, intensidad   exposición  niebla
-  manana:    { sol: [0xffe2c0, 2.3, 0.55], hemi: [0xd8e6ff, 0x5a5040, 1.25], exp: 1.02, fondo: 0x1a1612 },
-  dia:       { sol: [0xfff1d6, 2.6, 0.75], hemi: [0xdfeeff, 0x5a5040, 1.3],  exp: 1.05, fondo: 0x0e0c0a },
-  atardecer: { sol: [0xffb070, 2.6, 0.38], hemi: [0xf6d0b0, 0x55443a, 1.15], exp: 1.04, fondo: 0x1e140e },
-  noche:     { sol: [0x9fb6ff, 1.25, 0.6], hemi: [0x6f86c4, 0x262838, 0.95], exp: 1.08, fondo: 0x070a14 },
+  // sol cálido contra sombras frías (del cielo): las caras al sol y a la sombra se distinguen también por el color
+  manana:    { sol: [0xffbe74, 3.5, 0.46],  hemi: [0x90b0f4, 0x5a4a36, 0.78], exp: 1.08, fondo: 0x1a1612 },
+  dia:       { sol: [0xffd898, 3.7, 0.68],  hemi: [0x9cbcf4, 0x5a4c3a, 0.82], exp: 1.08, fondo: 0x0e0c0a },
+  atardecer: { sol: [0xff7828, 3.9, 0.32],  hemi: [0x9a8cd0, 0x5a3826, 0.7],  exp: 1.1,  fondo: 0x1e140e },
+  noche:     { sol: [0x7898ff, 1.8, 0.6],   hemi: [0x4460b8, 0x1e2038, 0.75], exp: 1.14, fondo: 0x070a14 },
 };
 export { elegirClima };
 // luz propia de cada tipo de mapa, sobre la de la hora: [color, cuánto se mezcla]
 const AMBIENTE = {
-  normal:    { suelo: [0x4f5a34, 0.35] }, // el césped devuelve algo de verde
-  arena:     { sol: [0xffd49a, 0.28], cielo: [0xffe4c0, 0.3], suelo: [0xa07c4c, 0.5], exp: 1.02 },
-  nieve:     { sol: [0xe6eeff, 0.35], cielo: [0xd2e2ff, 0.45], suelo: [0x8c9ab4, 0.45], exp: 0.98 },
-  volcanico: { sol: [0xffa070, 0.25], cielo: [0xf2c4ae, 0.3], suelo: [0x9a3416, 0.6] },
-  ceniza:    { sol: [0xffb48a, 0.3], cielo: [0xcac0b6, 0.4], suelo: [0x6e3a26, 0.5] },
-  selva:     { sol: [0xfff2c0, 0.2], cielo: [0xd4eec4, 0.4], suelo: [0x3c5a28, 0.55] },
-  bosque:    { sol: [0xfff2c8, 0.15], cielo: [0xd8eec8, 0.35], suelo: [0x40582c, 0.5] },
-  otono:     { sol: [0xffcc8a, 0.3], cielo: [0xf6dcbc, 0.3], suelo: [0x7c4a24, 0.5] },
-  piedra:    { sol: [0xf2f2f0, 0.2], cielo: [0xdbe4ee, 0.3], suelo: [0x6c6862, 0.45] },
+  normal:    { suelo: [0x55682e, 0.6] }, // el césped devuelve verde
+  arena:     { sol: [0xffc880, 0.35], cielo: [0xffdcb0, 0.4], suelo: [0xb08048, 0.75], exp: 0.86 },
+  nieve:     { sol: [0xe0eaff, 0.5], cielo: [0xc4d8ff, 0.6], suelo: [0x9cacc8, 0.7], exp: 0.9 },
+  volcanico: { sol: [0xff8850, 0.45], cielo: [0xe8a890, 0.45], suelo: [0xb43410, 0.85] },
+  ceniza:    { sol: [0xffa070, 0.45], cielo: [0xbcaea4, 0.55], suelo: [0x7a3a20, 0.75] },
+  selva:     { sol: [0xfff0b0, 0.35], cielo: [0xc4e8b0, 0.55], suelo: [0x3a6422, 0.8] },
+  bosque:    { sol: [0xfff0b8, 0.3], cielo: [0xcce8bc, 0.5], suelo: [0x426428, 0.75] },
+  otono:     { sol: [0xffbc70, 0.45], cielo: [0xf0d0a8, 0.4], suelo: [0x8c4a1c, 0.75] },
+  piedra:    { sol: [0xf2f0ea, 0.3], cielo: [0xd0dcec, 0.45], suelo: [0x6c6862, 0.6] },
 };
 // 1 con lluvia: las tropas se ven algo más oscuras y desaturadas (ver contrasteTropa en escena.js)
 export const LLUVIA_TROPAS = { value: 0 };
@@ -64,7 +65,7 @@ export class Clima {
     if (hemi && A.suelo) hemi.groundColor.lerp(new THREE.Color(A.suelo[0]), A.suelo[1]);
     if (A.exp) E.renderer.toneMappingExposure *= A.exp;
     if (hemi) CIELO_AGUA.value.copy(hemi.color).multiplyScalar(hora === 'noche' ? 0.4 : 1);
-    if (hemi) RIM_TROPAS.value.copy(hemi.color).multiplyScalar(hora === 'noche' ? 0.25 : tiempo === 'lluvia' ? 0.22 : 0.34); // contorno de las tropas: color del cielo
+    if (hemi) RIM_TROPAS.value.copy(hemi.color).multiplyScalar(hora === 'noche' ? 0.55 : tiempo === 'lluvia' ? 0.35 : hora === 'atardecer' ? 0.8 : 0.65); // contorno de las tropas: color del cielo
   }
   luzBase(hora, tiempo) {
     const E = this.E, M = E.mapa, H = HORAS[hora];
