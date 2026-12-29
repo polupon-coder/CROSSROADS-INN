@@ -138,7 +138,7 @@ export class Batalla {
     const dir = this.partida.direccionEquipo(this.equipo);
     const anchoVisto = Math.abs(Math.cos(dir)) * this.mapa.ancho + Math.abs(Math.sin(dir)) * this.mapa.alto;
     const aspecto = Math.max(1, this.vista.clientWidth / Math.max(1, this.vista.clientHeight));
-    this.cam.max = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 1.15; // poco más que el campo completo
+    this.cam.max = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 1.05; // el campo completo, apenas más
     this.cam.dist = anchoVisto / (2 * Math.tan(9 * Math.PI / 180) * aspecto) * 0.98;
     this.cam.centrarEn(this.mapa.ancho / 2 * 0.85 + (zona.x + zona.w / 2) * 0.15, this.mapa.alto / 2 * 0.85 + (zona.z + zona.h / 2) * 0.15);
     this.cam.yaw = this.partida.direccionEquipo(this.equipo) + Math.PI;

@@ -177,7 +177,12 @@ function losas(c, W, D, y0, alto, rot = 0) { // tejado bajo de losas de pizarra
     const t = (f + 0.5) / 4, z = sz * s * (1 - t), y = y0 + alto * t + 0.1;
     for (let u = -W / 2 - 0.4 + (f % 2) * 0.45; u < W / 2 + 0.4; u += 0.9) c.caja(0.86, 0.2, lado / 4 * 1.3, u + 0.45, y, z, f % 2 ? PIZ : PIZ_C, { rx: sz * (ang - 0.06), varia: 0.2, tor: 0.06 });
   }
-  for (const sx of [-1, 1]) for (let k = 0; k < 4; k++) { const hh = alto * (1 - k / 4); c.caja(0.6, hh, (D - 0.4) * (1 - k / 4), sx * (W / 2 - 0.3), y0 + hh / 2, 0, GRANITO_O, { tor: 0.05 }); }
+  // hastiales: hiladas que se estrechan siguiendo la pendiente, siempre por debajo de las losas (no las atraviesan)
+  const n = 8;
+  for (const sx of [-1, 1]) for (let k = 0; k < n; k++) {
+    const yb = y0 + alto * k / n, ancho = Math.min(D - 0.4, 2 * (s * (1 - (k + 1) / n) - 0.25)); if (ancho < 0.3) break;
+    c.caja(0.6, alto / n + 0.02, ancho, sx * (W / 2 - 0.3), yb + alto / n / 2, 0, GRANITO_O, { tor: 0.03 });
+  }
   c.caja(W + 1, 0.35, 0.5, 0, y0 + alto + 0.15, 0, BRONCE, { varia: 0.08 });
 }
 function puertaRedonda(c, x, z, r0 = 1.1) {

@@ -375,30 +375,46 @@ export class Escena {
           k++; continue;
         }
         if (!visible) { for (const im of g.mallas) im.setMatrixAt(k, CERO); this.anillos.setMatrixAt(ia++, CERO); k++; continue; }
+        // velocidad y posición para dibujar, sin tirones: si la simulación alterna parar/andar o empuja adelante y atrás
+        // varias veces por segundo (reacomodos y combate), el soldado no arranca y frena a espasmos
+        if (m.rapA === undefined) { m.rapA = m.rapidez; m.marcha = m.rapidez > 0.6; m.xV = m.x; m.zV = m.z; }
+        m.rapA += (m.rapidez - m.rapA) * Math.min(1, dt * (m.rapidez > m.rapA ? 3 : 2.5));
+        if (m.marcha ? m.rapA < 0.3 : m.rapA > 0.7) m.marcha = !m.marcha; // con margen: no cambia de estado por un instante
+        const rap = m.marcha ? Math.max(m.rapA, 0.35) : 0;
+        { const dx = m.x - m.xV, dz = m.z - m.zV, d2 = dx * dx + dz * dz;
+          if (d2 > 4) { m.xV = m.x; m.zV = m.z; } // salto real (recolocado): sin arrastrarlo
+          else if (m.marcha && dt > 0) { // en marcha: sigue una velocidad suavizada (los empujones de ida y vuelta se anulan) y corrige la deriva
+            const vx = (m.x - (m.xS ?? m.x)) / dt, vz = (m.z - (m.zS ?? m.z)) / dt, kv = Math.min(1, dt * 7), kc = Math.min(1, dt * 4);
+            m.vxV = (m.vxV || 0) + (vx - (m.vxV || 0)) * kv; m.vzV = (m.vzV || 0) + (vz - (m.vzV || 0)) * kv;
+            m.xV += m.vxV * dt + dx * kc; m.zV += m.vzV * dt + dz * kc; }
+          else { const d = Math.sqrt(d2); m.vxV = m.vzV = 0; if (d > 0.2) { const kp = (d - 0.2) / d * Math.min(1, dt * 6); m.xV += dx * kp; m.zV += dz * kp; } }
+          m.xS = m.x; m.zS = m.z; } // parado: los empujoncitos no lo mueven
         // ---- paso: la zancada avanza con la distancia recorrida (sin patinar); parado, se asienta en el pie más cercano
-        const anda = Math.min(1, m.rapidez / 2);
+        const anda = Math.min(1, rap / 2);
         const cab = g.cat === 'caballeria', col = g.cat === 'colosos', alto = g.alto || 2;
         // a pie: la zancada sale del largo real de las piernas y de cuánto las abre (sin deslizarse por el suelo)
         const zancada = !cab && g.mov && g.mov.cadera ? g.mov.paso * Math.sin(g.mov.amp * Math.max(0.35, m.anima ?? anda)) / Math.sin(g.mov.amp) * (0.97 + ((m.id * 0.618) % 1) * 0.06)
           : alto * (cab ? 1.7 : 1.0) * (1 + 0.3 * anda) * (0.93 + ((m.id * 0.618) % 1) * 0.14);
         if (m.paso === undefined) { m.paso = (m.id * 2.39) % 6.283; m.angV = m.ang; m.rapV = 0; m.acel = 0; m.hpV = m.hp; m.tocado = 0; }
-        if (m.rapidez > 0.05) m.paso += dt * m.rapidez / zancada * 6.283;
+        if (rap > 0.05) m.paso += dt * rap / zancada * 6.283;
         else { const obj = Math.round(m.paso / Math.PI) * Math.PI; m.paso += (obj - m.paso) * Math.min(1, dt * 5); }
         const fase = m.paso;
         // giro progresivo (sin volverse de golpe) y velocidad de giro para inclinarse en las curvas
         let dA = m.ang - m.angV; dA = Math.atan2(Math.sin(dA), Math.cos(dA));
-        const pasoGiro = dA * Math.min(1, dt * (cab ? 6 : col ? 4 : 9)); m.angV += pasoGiro;
+        if (!m.marcha && Math.abs(dA) < 0.14) dA = 0; // parado: no corrige cada pequeño cambio de rumbo (sin tics)
+        const gMax = dt * (cab ? 3 : col ? 2.2 : 4.5); // como mucho media vuelta en ~0,7 s: sin volverse de un tirón al cambiar de rival
+        const pasoGiro = Math.max(-gMax, Math.min(gMax, dA * Math.min(1, dt * (cab ? 5 : col ? 3.5 : m.marcha ? 8 : 5)))); m.angV += pasoGiro;
         const vGiro = dt > 0 ? pasoGiro / dt : 0;
         // aceleración suavizada: se echa hacia delante al arrancar y hacia atrás al frenar
-        const acel = dt > 0 ? (m.rapidez - m.rapV) / dt : 0; m.rapV = m.rapidez; m.acel += (acel - m.acel) * Math.min(1, dt * 4);
+        const acel = dt > 0 ? (rap - m.rapV) / dt : 0; m.rapV = rap; m.acel += (acel - m.acel) * Math.min(1, dt * 4);
         // golpe recibido: retrocede un poco
-        if (m.hp < m.hpV - 0.5) m.tocado = 1; m.hpV = m.hp; m.tocado = Math.max(0, m.tocado - dt * 4);
+        if (m.hp < m.hpV - 0.5) m.tocadoO = 1; m.hpV = m.hp; m.tocadoO = Math.max(0, (m.tocadoO || 0) - dt * 2.5); m.tocado += (m.tocadoO - m.tocado) * Math.min(1, dt * 14); // el golpe empuja sin chasquido
         if (g.animada) angulos(m, t, g.animada.anim, k * 4);
         if (g.vat) { // ciclo de carrera según lo rápido que se mueve; parado, se asienta en el paso más cercano
           if (m.animCiclo === undefined) m.animCiclo = (m.id * 0.37) % 1;
-          if (m.rapidez > 0.25) m.animCiclo += dt * m.rapidez / (g.alto * 2.3);
+          if (rap > 0.25) m.animCiclo += dt * rap / (g.alto * 2.3);
           else { const obj = Math.round(m.animCiclo * 2) / 2; m.animCiclo += (obj - m.animCiclo) * Math.min(1, dt * 6); }
-          m.quieto = (m.quieto ?? 1) + ((m.rapidez > 0.25 ? 0 : 1) - (m.quieto ?? 1)) * Math.min(1, dt * 5); // parado: de pie, firmes
+          m.quieto = (m.quieto ?? 1) + ((rap > 0.25 ? 0 : 1) - (m.quieto ?? 1)) * Math.min(1, dt * 5); // parado: de pie, firmes
           g.vat.ciclo[k] = (m.animCiclo - Math.floor(m.animCiclo)) + Math.round(m.quieto * 16);
         }
         m.anima = (m.anima || 0) + (anda - (m.anima || 0)) * Math.min(1, dt * 6);
@@ -412,7 +428,7 @@ export class Escena {
         } else balanceo = Math.sin(m.animCiclo * 6.283) * 0.015 * an;
         if (an < 0.3) balanceo += Math.sin(t * 0.9 + m.id * 1.3) * 0.012 * (1 - an / 0.3); // parado: cambia el peso de pie
         const inclAvance = an * (cab ? 0.07 : col ? 0.03 : 0.06) + Math.max(-0.1, Math.min(0.12, m.acel * (col ? 0.015 : 0.03)));
-        const alabeo = Math.max(-0.22, Math.min(0.22, -vGiro * m.rapidez * (cab ? 0.05 : 0.025)));
+        const alabeo = Math.max(-0.22, Math.min(0.22, -vGiro * rap * (cab ? 0.05 : 0.025)));
         if (g.mov) {
           // ataque: alza el arma mientras recarga y la descarga en el golpe; en combate, en guardia
           const s = f.s || {}, cad = s.cad || 1.2, pr = Number.isFinite(m.cd) ? 1 - Math.min(1, Math.max(0, m.cd / cad)) : 0;
@@ -421,7 +437,7 @@ export class Escena {
           const enAtaque = f.enCombate || m.golpe > 0 || recarga, gp = m.golpe || 0;
           if (gp > (m.golpeV || 0) + 0.3) m.brazoG = 1 - (m.brazoG || 0); m.golpeV = gp; // el coloso alterna los puños
           const al = enAtaque ? (pr < 0.15 ? 0 : pr > 0.8 ? 1 : ((pr - 0.15) / 0.65) ** 2 * (3 - 2 * (pr - 0.15) / 0.65)) : 0;
-          if (art) m.dist = (m.dist || 0) + dt * m.rapidez;
+          if (art) m.dist = (m.dist || 0) + dt * rap;
           const a = g.mov.datos, b = g.mov.atq;
           a[k * 4] = g.cat === 'artilleria' ? (m.dist || 0) - gp * gp * 0.5 : fase; a[k * 4 + 1] = an; a[k * 4 + 2] = gp; a[k * 4 + 3] = t + m.id * 0.73;
           // en la artillería, el último canal es la carga: 0 recién disparada, 1 lista (o fuera de combate)
@@ -443,7 +459,7 @@ export class Escena {
         }
         const est = (g.animada ? 0 : g.cat === 'artilleria' ? -m.golpe * m.golpe * 0.5 : m.golpe * m.golpe * 0.15) - m.tocado * 0.12; // la máquina retrocede al disparar
         const fx = Math.sin(m.angV), fz = Math.cos(m.angV);
-        tmpP.set(m.x + fx * est, y, m.z + fz * est);
+        tmpP.set(m.xV + fx * est, y, m.zV + fz * est);
         tmpQ.setFromAxisAngle(EJE_Y, m.angV + Math.sin(fase) * 0.04 * an);
         const pitch = inclAvance + cabeceo + (m.golpe > 0 && !g.animada ? m.golpe * (g.cat === 'artilleria' ? -0.05 : 0.06) : 0) - m.tocado * 0.14 + incl, roll = balanceo + alabeo;
         if (pitch || roll) { tmpE2.set(pitch, 0, roll); tmpQ.multiply(tmpQ2.setFromEuler(tmpEu.setFromVector3(tmpE2))); }
@@ -452,7 +468,7 @@ export class Escena {
         for (const im of g.mallas) im.setMatrixAt(k, tmpM);
         // anillo
         const r = Math.min(f.s.radio * 1.4 + 0.2, f.s.sep * 0.5 + 0.1); // sin pisar los anillos vecinos
-        tmpM.compose(tmpP.set(m.x, m.y + 0.08, m.z), tmpQ.identity(), tmpE.set(r, 1, r));
+        tmpM.compose(tmpP.set(m.xV, m.y + 0.08, m.zV), tmpQ.identity(), tmpE.set(r, 1, r));
         this.anillos.setMatrixAt(ia, tmpM);
         const c = COLOR_EQUIPO[estado.colorDe ? estado.colorDe(f.equipo) : (f.equipo === equipoJugador ? 0 : 1)];
         const sel = seleccion.has(f);
