@@ -41,7 +41,7 @@ function hoja(c, o, ang, largo, alza, caida, ancho, rgb, puntaRgb) {
 }
 
 function palmera(sem, { alto = 8, curva = 1.3, hojas = 11, largo = 3.6, secas = 2, cocos = 4, anillos = 11 } = {}) {
-  const c = new Casa(sem), r = c.r;
+  const c = new Casa(sem), r = (c.sinBordes = true, c.r);
   const giro = r() * 6.28, lx = Math.cos(giro), lz = Math.sin(giro);
   // tronco curvado: se inclina poco abajo y más arriba, con un leve zigzag
   const pts = [];

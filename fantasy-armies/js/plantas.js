@@ -45,7 +45,7 @@ function lamina(c, o, ang, L, { alza = 1, caida = 0.4, ancho = 0.12, pliegue = 0
 
 // 1 · lirios: hojas en espada y tres varas con flores lilas (tres pétalos caídos y tres alzados)
 function lirios(sem) {
-  const c = new Casa(sem), r = c.r, V = [0.36, 0.56, 0.26], VC = [0.58, 0.72, 0.34];
+  const c = new Casa(sem), r = (c.sinBordes = true, c.r), V = [0.36, 0.56, 0.26], VC = [0.58, 0.72, 0.34];
   for (let k = 0; k < 11; k++) { const a = k / 11 * 6.28 + r() * 0.5; lamina(c, [Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08], a, 0.75 + r() * 0.4, { alza: 3.2, caida: 0.3 + r() * 0.4, ancho: 0.085, pliegue: 0.25, forma: 'espada', base: V, punta: VC, n: 5 }); }
   const LILA = [0.74, 0.62, 0.92], LILA_O = [0.56, 0.42, 0.8], AMAR = [0.95, 0.8, 0.3];
   for (let k = 0; k < 3; k++) {
@@ -61,7 +61,7 @@ function lirios(sem) {
 
 // 2 · matorral en roseta: hojas largas y carnosas que se abren desde el centro, verde grisáceo, puntas más secas
 function matorral(sem) {
-  const c = new Casa(sem), r = c.r, G = [0.4, 0.6, 0.36], GC = [0.58, 0.74, 0.42], SECA = [0.66, 0.6, 0.38];
+  const c = new Casa(sem), r = (c.sinBordes = true, c.r), G = [0.4, 0.6, 0.36], GC = [0.58, 0.74, 0.42], SECA = [0.66, 0.6, 0.38];
   const pisos = [[12, 0.8, 0.8, 0.45], [10, 1.5, 0.85, 0.4], [7, 2.4, 0.7, 0.3]]; // n, alza, largo, caída
   pisos.forEach(([n, alza, L, caida], j) => {
     for (let k = 0; k < n; k++) { const a = k / n * 6.28 + j * 0.4 + r() * 0.3;
@@ -73,7 +73,7 @@ function matorral(sem) {
 
 // 3 · mata con flores: montón de hojas anchas en cúpula, flores blancas de cinco pétalos y piedras al pie
 function mata(sem) {
-  const c = new Casa(sem), r = c.r, V = [0.3, 0.54, 0.18], VC = [0.52, 0.74, 0.26];
+  const c = new Casa(sem), r = (c.sinBordes = true, c.r), V = [0.3, 0.54, 0.18], VC = [0.52, 0.74, 0.26];
   for (let k = 0; k < 44; k++) { // hojas repartidas por una cúpula, cada una apuntando hacia fuera de la superficie
     const u = (k + 0.5) / 44, el = Math.acos(1 - u * 0.92), a = k * 2.39996 + r() * 0.4, R = 0.42 + r() * 0.06;
     const cx = Math.sin(el) * Math.cos(a) * R, cy = Math.cos(el) * R * 1.5 + 0.12, cz = Math.sin(el) * Math.sin(a) * R;

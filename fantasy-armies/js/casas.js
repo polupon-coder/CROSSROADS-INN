@@ -15,7 +15,30 @@ export const PIEDRA = [0.5, 0.45, 0.39], PIEDRA_OSC = [0.36, 0.33, 0.29], REVOCO
   MADERA_CLARA = [0.42, 0.27, 0.15], HUECO = [0.07, 0.06, 0.05], CRISTAL = [0.16, 0.2, 0.2];
 
 export class Casa {
-  constructor(sem) { this.r = azar(sem); this.pos = []; this.col = []; }
+  constructor(sem) { this.r = azar(sem); this.pos = []; this.col = []; this.bor = []; }
+  // bordes degradados: por vértice, la distancia (en metros) a los lados de su cara. Caras rectangulares (cajas, lados de
+  // prismas): distancia a los 4 lados; triángulos sueltos (poliedros, tri): a los 3; el resto, sin degradado
+  bordes(g, i0, porTri) {
+    const p = g.attributes.position, uv = g.attributes.uv, n = p.count, B = 50, V = (i) => new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i));
+    const tri = (i) => { const a = V(i), b = V(i + 1), c = V(i + 2), ar = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).length();
+      const h = [ar / Math.max(1e-4, b.distanceTo(c)), ar / Math.max(1e-4, a.distanceTo(c)), ar / Math.max(1e-4, a.distanceTo(b))];
+      for (let k = 0; k < 3; k++) this.bor.push(k === 0 ? h[0] : 0, k === 1 ? h[1] : 0, k === 2 ? h[2] : 0, B); };
+    let i = 0;
+    if (porTri) { for (; i + 3 <= n; i += 3) tri(i); }
+    else if (uv) for (; i + 6 <= n; i += 6) {
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+      for (let k = i; k < i + 6; k++) { u0 = Math.min(u0, uv.getX(k)); u1 = Math.max(u1, uv.getX(k)); v0 = Math.min(v0, uv.getY(k)); v1 = Math.max(v1, uv.getY(k)); }
+      const du = u1 - u0, dv = v1 - v0, E = {}; let ok = du > 1e-5 && dv > 1e-5;
+      for (let k = i; k < i + 6 && ok; k++) { const fu = (uv.getX(k) - u0) / du, fv = (uv.getY(k) - v0) / dv;
+        if (Math.min(fu, 1 - fu) > 1e-3 || Math.min(fv, 1 - fv) > 1e-3) ok = false; else E[Math.round(fu) + '' + Math.round(fv)] = k; }
+      if (!ok || Object.keys(E).length !== 4) { for (let k = 0; k < 6; k++) this.bor.push(B, B, B, B); continue; }
+      const P = (s) => V(E[s]);
+      for (let k = i; k < i + 6; k++) { const fu = Math.round((uv.getX(k) - u0) / du), fv = Math.round((uv.getY(k) - v0) / dv);
+        const lu = fv ? P('01').distanceTo(P('11')) : P('00').distanceTo(P('10')), lv = fu ? P('10').distanceTo(P('11')) : P('00').distanceTo(P('01'));
+        this.bor.push(fu * lu, lu - fu * lu, fv * lv, lv - fv * lv); }
+    }
+    for (; i < n; i++) this.bor.push(B, B, B, B);
+  }
   // añade una geometría (sin índices, en coordenadas locales): deformación por esquina (sin grietas),
   // giro (Euler YXZ), traslado y un tono por cara (6 vértices) o por triángulo (porTri)
   meter(g, x, y, z, rgb, { rx = 0, ry = 0, rz = 0, varia = 0.12, tor = 0, porTri = false } = {}) {
@@ -32,17 +55,24 @@ export class Casa {
     g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')));
     g.translate(x, y, z);
     const paso = porTri ? 3 : 6;
+    this.bordes(g, 0, porTri);
     for (let i = 0; i < p.count; i++) {
       if (i % paso === 0) this._v = 1 - varia / 2 + this.r() * varia;
       this.pos.push(p.getX(i), p.getY(i), p.getZ(i)); this.col.push(rgb[0] * this._v, rgb[1] * this._v, rgb[2] * this._v);
     }
+  }
+  // palo (caja alargada) de A a B, de grosor g
+  palo(A, B, g, rgb, op = {}) {
+    const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), 'YXZ');
+    this.caja(g, L, g, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, rgb, { ...op, rx: e.x, ry: e.y, rz: e.z });
   }
   caja(w, h, d, x, y, z, rgb, op = {}) { this.meter(new THREE.BoxGeometry(w, h, d), x, y, z, rgb, op); }
   // prisma de n lados (centro en y); con rA = 0 es un cono
   prisma(n, rA, rB, h, x, y, z, rgb, op = {}) { this.meter(new THREE.CylinderGeometry(Math.max(rA, 0.001), rB, h, n, 1, op.abierto || false), x, y, z, rgb, op); }
   bola(r, x, y, z, rgb, op = {}) { const g = new THREE.IcosahedronGeometry(r, op.det || 0); g.scale(op.sx || 1, op.sy || 1, op.sz || 1); this.meter(g, x, y, z, rgb, { porTri: true, ...op }); }
   aro(r, t, x, y, z, rgb, op = {}) { this.meter(new THREE.TorusGeometry(r, t, op.tl || 4, op.n || 10), x, y, z, rgb, op); }
-  tri(a, b, c, rgb) { const v = 0.94 + this.r() * 0.1; for (const q of [a, b, c]) { this.pos.push(...q); this.col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); } }
+  tri(a, b, c, rgb) { const v = 0.94 + this.r() * 0.1; for (const q of [a, b, c]) { this.pos.push(...q); this.col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); this.bordes(g, 0, true); }
   // hilada de piedras irregulares a lo largo de una pared (eje x si ejeX, si no eje z)
   piedras(x0, x1, y0, y1, fija, ejeX, fuera, grueso = 0.5, huecos = []) {
     const filas = Math.max(1, Math.round((y1 - y0) / 0.5)), hh = (y1 - y0) / filas;
@@ -151,20 +181,26 @@ export class Casa {
     // algo más de contraste en los tonos y entre las caras al sol y a la sombra
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col.map(c => Math.max(0.015, (c - 0.3) * 1.16 * (this.contraste || 1) + 0.3)), 3));
     g.computeVertexNormals();
+    const conBordes = !this.sinBordes; if (conBordes) g.setAttribute('aBorde', new THREE.Float32BufferAttribute(this.bor, 4));
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0 });
     mat.userData.suave = true;
     // grano de piedra muy suave (proyección triplanar): el mismo pincelado que llevan las rocas y los árboles
     mat.onBeforeCompile = sh => {
       sh.uniforms.tGrano = { value: granoComun() }; sh.uniforms.uNieve = NIEVE_CASAS;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;').replace('#include <begin_vertex>', `#include <begin_vertex>
-vPosG = transformed;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;' + (conBordes ? '\nattribute vec4 aBorde; varying vec4 vBorde;' : '')).replace('#include <begin_vertex>', `#include <begin_vertex>
+vPosG = transformed;${conBordes ? '\nvBorde = aBorde;' : ''}
 #ifdef USE_INSTANCING
   vWN = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
 #else
   vWN = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #endif`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;\nuniform sampler2D tGrano; uniform float uNieve;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPosG; varying vec3 vWN;\nuniform sampler2D tGrano; uniform float uNieve;' + (conBordes ? '\nvarying vec4 vBorde;' : ''))
+        .replace('#include <color_fragment>', `#include <color_fragment>${conBordes ? `
+{ // bordes degradados: cada piedra, tabla o teja se oscurece suavemente hacia sus lados
+  float dB = min(min(vBorde.x, vBorde.y), min(vBorde.z, vBorde.w));
+  float anB = vBorde.w > 40.0 ? min(0.16, 0.3 * (vBorde.x + vBorde.y + vBorde.z)) : min(0.22, 0.3 * min(vBorde.x + vBorde.y, vBorde.z + vBorde.w));
+  float fB = smoothstep(0.0, max(anB, 0.005), dB);
+  diffuseColor.rgb *= mix(0.6, 1.04, fB * (2.0 - fB)); }` : ''}
 { vec3 nG = abs(normalize(cross(dFdx(vPosG), dFdy(vPosG))));
   vec2 uvG = nG.x > nG.y && nG.x > nG.z ? vPosG.zy : nG.y > nG.z ? vPosG.xz : vPosG.xy;
   float g = dot(texture(tGrano, uvG * 0.16, 1.2).rgb, vec3(0.3, 0.59, 0.11));
@@ -180,7 +216,7 @@ vPosG = transformed;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.94 + 0.08 * hN), sN); }`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.15; reflectedLight.indirectDiffuse *= 0.7;');
     };
-    mat.customProgramCacheKey = () => 'casaProc5';
+    mat.customProgramCacheKey = () => 'casaProc6' + (conBordes ? 'b' : '');
     return [{ geo: g, mat }];
   }
 }

@@ -42,7 +42,8 @@ def('pozo_humano', 607, (c, r) => {
   c.prisma(10, 0.9, 0.9, 0.1, 0, 0.75, 0, [0.12, 0.22, 0.28], { varia: 0 });
   for (const l of [-1, 1]) c.caja(0.2, 2.4, 0.2, l * 1.1, 1.6, 0, MAD);
   c.caja(2.4, 0.16, 0.16, 0, 2.2, 0, MAD_C); c.prisma(8, 0.18, 0.18, 1.2, 0, 2.2, 0, MAD_C, { rz: PI / 2 });
-  for (const sz of [-1, 1]) c.caja(2.9, 0.1, 1.2, 0, 3.0, sz * 0.5, [0.5, 0.2, 0.11], { rx: sz * 0.7, tor: 0.05 });
+  c.tejado(2.9, 0.95, 2.62, 3.42, [0.52, 0.22, 0.12]); // tejadillo de tejas
+  c.aro(1.12, 0.06, 0, 0.88, 0, PIEDRA_OSC, { rx: PI / 2, n: 10 }); c.caja(0.08, 0.9, 0.08, 0.2, 1.75, 0, [0.3, 0.3, 0.3]); // brocal y cuerda
   c.caja(0.4, 0.4, 0.4, 0.2, 1.4, 0, MAD_C);
 });
 // Granero: tablas rojizas, gran portón y tejado a dos aguas de tablones
@@ -79,6 +80,7 @@ const BLANCO = [0.86, 0.85, 0.8], BLANCO_S = [0.72, 0.72, 0.7], VIOLETA = [0.34,
 def('torre_elfa', 701, (c, r) => {
   c.prisma(8, 2.2, 2.6, 0.8, 0, 0.4, 0, BLANCO_S, { ry: PI / 8 });
   for (let k = 0; k < 7; k++) { const y = 0.8 + k * 1.5, ra = 1.6 - k * 0.07; c.prisma(8, ra - 0.07, ra, 1.5, 0, y + 0.75, 0, BLANCO, { ry: PI / 8, varia: 0.08 }); }
+  for (let k = 1; k < 7; k++) c.aro(1.6 - k * 0.07 + 0.02, 0.06, 0, 0.8 + k * 1.5, 0, BLANCO_S, { rx: PI / 2, n: 8, varia: 0.04 });
   for (const y of [4.6, 9.4]) { c.prisma(8, 2.2, 1.6, 0.4, 0, y, 0, BLANCO_S, { ry: PI / 8 }); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + PI / 8; c.caja(0.12, 0.7, 0.12, Math.cos(a) * 2.05, y + 0.55, Math.sin(a) * 2.05, ORO, { varia: 0.05 }); } c.aro(2.05, 0.07, 0, y + 0.9, 0, ORO, { rx: PI / 2, n: 8 }); }
   // ventanas ojivales
   for (let k = 0; k < 4; k++) for (const y of [3.0, 6.6, 8.2]) { const a = k / 4 * TAU + 0.3 + y; c.caja(0.4, 1.0, 0.2, Math.sin(a) * 1.45, y, Math.cos(a) * 1.45, [0.25, 0.3, 0.5], { ry: a, varia: 0 }); c.prisma(4, 0.01, 0.3, 0.4, Math.sin(a) * 1.46, y + 0.7, Math.cos(a) * 1.46, BLANCO_S, { ry: a + PI / 4 }); }
@@ -91,6 +93,7 @@ def('torre_elfa', 701, (c, r) => {
 def('casa_elfa', 709, (c, r) => {
   c.prisma(10, 3.4, 3.6, 0.5, 0, 0.25, 0, BLANCO_S, { ry: 0.3 });
   c.prisma(10, 3.0, 3.1, 3.2, 0, 2.1, 0, BLANCO, { ry: 0.3, varia: 0.06 });
+  molduras(c, 3.08, [0.62, 1.15, 3.45]);
   for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + 0.3 + PI / 10; if (Math.abs(Math.sin(a) - 1) < 0.2) continue; c.caja(0.5, 1.6, 0.2, Math.cos(a) * 3.0, 2.2, Math.sin(a) * 3.0, [0.25, 0.3, 0.5], { ry: -a + PI / 2, varia: 0 }); }
   c.prisma(10, 3.4, 3.2, 0.3, 0, 3.85, 0, ORO, { ry: 0.3 });
   // pétalos: tres coronas de hojas que se cierran hacia arriba
@@ -106,6 +109,8 @@ def('casa_elfa', 709, (c, r) => {
 });
 // Casa élfica de dos alturas: cuerpo redondo, planta alta retranqueada y cubierta cónica violeta con aguja de oro
 const VIOLETA_C = [0.46, 0.34, 0.68], VIDRIO_E = [0.25, 0.3, 0.5];
+// molduras: anillos finos de piedra a varias alturas de un fuste redondo (y uno de oro arriba)
+function molduras(c, R, ys, x = 0, z = 0, n = 10, oro = -1) { ys.forEach((y, i) => c.aro(R + 0.04, i === oro ? 0.07 : 0.08, x, y, z, i === oro ? ORO : BLANCO_S, { rx: PI / 2, n, varia: 0.04 })); }
 function conoVioleta(c, x, y, z, R, h, n = 8, aguja = true) {
   c.prisma(n, R * 0.55, R, h * 0.45, x, y + h * 0.225, z, VIOLETA, { ry: PI / n, varia: 0.12 });
   c.prisma(n, 0.02, R * 0.55, h * 0.55, x, y + h * 0.45 + h * 0.275, z, VIOLETA_C, { ry: PI / n, varia: 0.12 });
@@ -113,7 +118,10 @@ function conoVioleta(c, x, y, z, R, h, n = 8, aguja = true) {
   if (aguja) { c.prisma(6, 0.02, 0.14, 1.1, x, y + h + 0.5, z, ORO); c.bola(0.18, x, y + h + 0.05, z, ORO); }
 }
 function ventanasE(c, R, y, n, x = 0, z = 0, salto = PI / 2) {
-  for (let k = 0; k < n; k++) { const a = k / n * TAU + 0.4; if (Math.abs(((a - salto) % TAU + TAU) % TAU) < 0.45) continue; c.caja(0.42, 1.0, 0.16, x + Math.sin(a) * R, y, z + Math.cos(a) * R, VIDRIO_E, { ry: a, varia: 0 }); c.prisma(4, 0.01, 0.3, 0.36, x + Math.sin(a) * (R + 0.01), y + 0.68, z + Math.cos(a) * (R + 0.01), BLANCO_S, { ry: a + PI / 4 }); }
+  for (let k = 0; k < n; k++) { const a = k / n * TAU + 0.4; if (Math.abs(((a - salto) % TAU + TAU) % TAU) < 0.45) continue; c.caja(0.42, 1.0, 0.16, x + Math.sin(a) * R, y, z + Math.cos(a) * R, VIDRIO_E, { ry: a, varia: 0 });
+    c.caja(0.62, 0.08, 0.26, x + Math.sin(a) * (R + 0.06), y - 0.55, z + Math.cos(a) * (R + 0.06), ORO, { ry: a, varia: 0.05 }); // alféizar
+    for (const l of [-1, 1]) c.caja(0.08, 1.0, 0.1, x + Math.sin(a) * (R + 0.05) + Math.cos(a) * l * 0.25, y, z + Math.cos(a) * (R + 0.05) - Math.sin(a) * l * 0.25, BLANCO_S, { ry: a }); // jambas
+    c.prisma(4, 0.01, 0.3, 0.36, x + Math.sin(a) * (R + 0.01), y + 0.68, z + Math.cos(a) * (R + 0.01), BLANCO_S, { ry: a + PI / 4 }); }
 }
 def('casa_elfa_02', 711, (c, r) => {
   c.prisma(10, 3.0, 3.2, 0.5, 0, 0.25, 0, BLANCO_S, { ry: 0.3 });
@@ -121,6 +129,7 @@ def('casa_elfa_02', 711, (c, r) => {
   c.prisma(10, 3.0, 2.7, 0.35, 0, 3.6, 0, BLANCO_S, { ry: 0.3 }); // balcón
   for (let k = 0; k < 10; k++) { const a = k / 10 * TAU; c.caja(0.1, 0.6, 0.1, Math.cos(a) * 2.9, 4.05, Math.sin(a) * 2.9, ORO, { varia: 0 }); }
   c.prisma(10, 1.9, 2.0, 2.4, 0, 4.95, 0, BLANCO, { ry: 0.3, varia: 0.06 });
+  molduras(c, 2.68, [0.62, 1.2]); molduras(c, 1.96, [4.0, 6.05], 0, 0, 10, 1);
   ventanasE(c, 2.7, 2.2, 8); ventanasE(c, 2.0, 5.0, 6, 0, 0, -9);
   conoVioleta(c, 0, 6.15, 0, 2.5, 4.2, 10);
   puertaArco(c, 0, 2.75, 0.95, 2.1, [0.5, 0.36, 0.62], BLANCO_S);
@@ -130,6 +139,8 @@ def('casa_elfa_03', 713, (c, r) => {
   const L = 7.6, A = 4.4, hm = 3.2;
   c.caja(L + 0.6, 0.5, A + 0.6, 0, 0.25, 0, BLANCO_S);
   c.caja(L, hm, A, 0, 0.5 + hm / 2, 0, BLANCO, { varia: 0.05 });
+  c.caja(L + 0.24, 0.2, A + 0.24, 0, 0.5 + hm - 0.1, 0, BLANCO_S); c.caja(L + 0.12, 0.1, A + 0.12, 0, 1.25, 0, BLANCO_S); // cornisa e imposta
+  for (const sx of [-1, 1]) for (const x of [-1.2, 1.2]) { c.caja(0.4, hm - 0.3, 0.36, x, 0.5 + (hm - 0.3) / 2, sx * (A / 2 + 0.16), BLANCO_S, { varia: 0.06 }); c.prisma(4, 0.02, 0.3, 0.5, x, hm + 0.55, sx * (A / 2 + 0.16), ORO, { ry: PI / 4 }); } // contrafuertes con pináculo
   for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const x = (k - 1) * 2.4; c.caja(0.5, 1.4, 0.14, x, 2.2, sx * (A / 2 + 0.02), VIDRIO_E, { varia: 0 }); c.prisma(4, 0.01, 0.36, 0.45, x, 3.1, sx * (A / 2 + 0.03), BLANCO_S, { ry: PI / 4 }); }
   const y0 = 0.5 + hm, hr = 3.6, ang = Math.atan2(hr, A / 2 + 0.5), lado = Math.hypot(hr, A / 2 + 0.5);
   for (const sx of [-1, 1]) c.caja(L + 0.8, 0.26, lado, 0, y0 + hr / 2, sx * (A / 2 + 0.5) / 2, sx > 0 ? VIOLETA : VIOLETA_C, { rx: sx * ang, varia: 0.12 });
@@ -142,6 +153,7 @@ def('casa_elfa_03', 713, (c, r) => {
 def('casa_elfa_04', 715, (c, r) => {
   c.prisma(10, 3.0, 3.2, 0.5, 0, 0.25, 0, BLANCO_S);
   c.prisma(10, 2.6, 2.7, 3.6, 0, 2.3, 0, BLANCO, { varia: 0.06 });
+  molduras(c, 2.68, [0.62, 1.25, 3.9], 0, 0, 10, 2);
   ventanasE(c, 2.6, 2.4, 8);
   for (let f = 0; f < 4; f++) { const a0 = f / 4 * PI / 2, a1 = (f + 1) / 4 * PI / 2; c.prisma(10, 2.8 * Math.cos(a1) + 0.02, 2.8 * Math.cos(a0), 2.4 * (Math.sin(a1) - Math.sin(a0)), 0, 4.1 + 2.4 * (Math.sin(a0) + Math.sin(a1)) / 2, 0, f % 2 ? VIOLETA_C : VIOLETA, { varia: 0.1 }); }
   c.aro(2.75, 0.08, 0, 4.12, 0, ORO, { rx: PI / 2, n: 10 }); c.prisma(6, 0.02, 0.16, 1.4, 0, 7.2, 0, ORO); c.bola(0.22, 0, 6.6, 0, ORO);
@@ -243,6 +255,9 @@ def('choza_orca', 901, (c, r) => {
     c.tri([Math.cos(a1) * R, y0, Math.sin(a1) * R], [0, yc, 0], [Math.cos(a0) * R, y0, Math.sin(a0) * R], PIEL_O);
   }
   for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.4; c.prisma(5, 0.05, 0.12, 2.2, Math.cos(a) * 0.3, 6.4, Math.sin(a) * 0.3, TRONCO, { rz: Math.cos(a) * 0.4, rx: -Math.sin(a) * 0.4 }); }
+  for (let k = 0; k < n; k++) { const a = k / n * TAU; c.palo([Math.cos(a) * 4.0, 2.1, Math.sin(a) * 4.0], [Math.cos(a) * 0.3, 5.9, Math.sin(a) * 0.3], 0.13, TRONCO, { varia: 0.15 }); } // costillas sobre las costuras
+  for (const y of [0.55, 1.45, 2.15]) c.aro(3.06 - y * 0.04, 0.08, 0, y, 0, y > 2 ? PIEL_O : TRONCO, { rx: PI / 2, n: 9, varia: 0.2 }); // zarzo
+  for (const a of [0.9, 2.3]) { c.bola(0.28, Math.cos(a) * 3.25, 1.9, Math.sin(a) * 3.25, HUESO, { sy: 1.1 }); c.caja(0.2, 0.1, 0.05, Math.cos(a) * 3.5, 1.85, Math.sin(a) * 3.5, HUECO, { ry: -a + PI / 2, varia: 0 }); } // calaveras
   for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.2; c.prisma(5, 0.02, 0.16, 1.2, Math.cos(a) * 3.6, 2.6, Math.sin(a) * 3.6, HUESO, { rz: -Math.cos(a) * 1.0, rx: Math.sin(a) * 1.0, varia: 0.05 }); } // colmillos en el alero
   c.caja(1.4, 2.0, 0.3, 0, 1.0, 3.0, HUECO, { varia: 0 }); c.caja(1.8, 1.5, 0.08, 0.1, 1.5, 3.25, PIEL_O, { rz: 0.1 });
   c.bola(0.45, 0, 2.7, 3.3, HUESO, { sx: 1.1, sy: 0.9 }); for (const l of [-1, 1]) c.prisma(5, 0.02, 0.12, 0.9, l * 0.5, 3.1, 3.3, HUESO, { rz: -l * 0.8 });
@@ -332,6 +347,10 @@ def('tienda_bestial', 1101, (c, r) => {
   c.prisma(10, 3.0, 3.1, 2.0, 0, 1.0, 0, CUERO, { tor: 0.15, varia: 0.25 });
   for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + 0.31; c.caja(0.1, 2.0, 0.6, Math.cos(a) * 3.08, 1.0, Math.sin(a) * 3.08, k % 2 ? OCRE : CUERO_O, { ry: -a, varia: 0.1 }); } // franjas pintadas
   c.prisma(10, 0.5, 3.5, 2.3, 0, 3.1, 0, PELO, { tor: 0.2, varia: 0.25 });
+  for (const y of [0.35, 1.95]) c.aro(3.12, 0.06, 0, y, 0, [0.62, 0.52, 0.34], { rx: PI / 2, n: 10, varia: 0.1 }); // cuerdas
+  c.aro(3.5, 0.16, 0, 1.98, 0, PELO, { rx: PI / 2, n: 10, varia: 0.25, tor: 0.06 }); // borde de pelo del techo
+  for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + 0.8; if (Math.abs(Math.sin(a) - 1) < 0.3) continue; const ca = Math.cos(a), sa = Math.sin(a);
+    c.palo([ca * 3.45, 2.0, sa * 3.45], [ca * 4.9, 0.15, sa * 4.9], 0.04, [0.62, 0.52, 0.34], { varia: 0.05 }); c.palo([ca * 5.0, -0.2, sa * 5.0], [ca * 5.15, 0.5, sa * 5.15], 0.1, TRONCO); } // vientos y estacas
   for (let k = 0; k < 7; k++) { const a = k / 7 * TAU; c.prisma(5, 0.06, 0.1, 2.0, Math.cos(a) * 0.4, 4.7, Math.sin(a) * 0.4, TRONCO, { rz: Math.cos(a) * 0.5, rx: -Math.sin(a) * 0.5 }); }
   c.caja(1.3, 1.8, 0.3, 0, 0.9, 3.0, HUECO, { varia: 0 });
   for (const l of [-1, 1]) { c.caja(0.9, 2.0, 0.08, l * 0.75, 1.0, 3.25, CUERO_O, { ry: l * 0.4 }); c.prisma(5, 0.02, 0.2, 1.4, l * 0.7, 2.8, 3.2, HUESO, { rz: -l * 1.0, rx: 0.3 }); }
