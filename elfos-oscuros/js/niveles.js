@@ -6,9 +6,11 @@ const PH = 1.2, EL = 0, SL = Math.PI / 2, WL = Math.PI, NL = -Math.PI / 2;
 const at = (x, y) => MAP[y]?.[x - WX] ?? '#';
 const NIVELES = {};
 const rompible = e => e[0] === 'muelles' && (e[1] === 0 || e[1] === 2) && e[6]?.length === 1;
+// Tres guardias de la ronda, fuera de escena hasta que alguien da aviso (ronda, en sim.js)
+function ronda_(N) { const G = N.guardias.filter(g => !BICHOS[g.kind]?.bi && !g.duro && !g.inmune && !g.difunto && !g.yace && !g.reserva && g.alt === undefined && !g.pacto && !['cc', 'gd'].includes(g.kind)), K = [...new Set(G.map(g => g.kind))]; return K.length ? [0, 1, 2].map(i => ({ id: 'rz' + (i + 1), kind: K[i % K.length], name: 'La ronda', reserva: 'ronda', wp: [{ ...G[0].wp[0] }] })) : []; }
 // alt(x, y, c): altura del suelo; tope(x, y, c): altura a la que un muro deja de tapar
 function usaNivel(id) {
-  const N = NIV = NIVELES[id]; N.id = id; MUN = N.mundo; MAP = N.mapa; W = MAP[0].length; H = MAP.length; WX = N.x0 || 0; WR = WX + W; EXIT = N.exit; DX = N.puerta || 0; GUARDS = N.guardias; ELVES = N.elfos; for (const a of [TALL, LOW, FL, WAT, HID, STA, HT, REJ]) a.length = 0;
+  const N = NIV = NIVELES[id]; N.id = id; MUN = N.mundo; MAP = N.mapa; W = MAP[0].length; H = MAP.length; WX = N.x0 || 0; WR = WX + W; EXIT = N.exit; DX = N.puerta || 0; GUARDS = [...N.guardias, ...ronda_(N)]; ELVES = N.elfos; for (const a of [TALL, LOW, FL, WAT, HID, STA, HT, REJ]) a.length = 0;
   for (let y = 0; y < H; y++) for (let x = WX; x < WR; x++) { const c = MAP[y][x - WX], f = N.alt ? N.alt(x, y, c) : c === 'P' ? PH : 0; TALL.push(c === '#' || c === 'C'); LOW.push(c === 'c' || c === '|'); WAT.push(c === '~'); HID.push(c === 's'); STA.push(c === '1' || c === '2' || c === '3'); REJ.push('ABDEFGHX'.includes(c) ? c : 0); FL.push(f); HT.push(N.tope ? N.tope(x, y, c) : 99); }
   ALTURAS = [...new Set(FL)].sort((a, b) => b - a);
   // Barriles y cajas que se pueden romper: i es la pieza (0 barril, 2 cajas) o -1 para los bultos sueltos; c, su casilla

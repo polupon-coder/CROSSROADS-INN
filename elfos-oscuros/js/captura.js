@@ -94,7 +94,7 @@ function capAnima(u, a, t, dt, o) {
   }
   // Gesto de lucha o de manos
   const N = w.K ? w.gk : null; let R = w.atk >= 0 ? (N ? ACTUA[N] : a.dash ? null : ACTUA_ST[kind]) : null; if (R && R.length === 1) R = ACTUA[R[0]]; if (R && armado && !(UNA_MANO[kind] || N?.startsWith('duele') && !mu)) R = mu ? ['garra', [[0, .1], [.42, .4], [1, .85]]] : null; if (mu && w.atk >= 0) R = ['garra', [[0, .1], [.42, .4], [1, .85]]]; if (armado && !N && w.atk >= 0 && UNA_MANO[kind]) R = ['tajo', [[0, .06], [.37, .3], [1, .74]]];
-  if (N === 'hurga' && !armado) { R = ['hurga', null]; w.hx = Math.min((w.hx ?? 0) + dt * .75, 1); } else w.hx = undefined;
+  if (N === 'hurga' && w.atk >= 0 && !o.mov && !armado) { /* solo mientras dura: al terminar, o si echa a andar, se levanta */ R = ['hurga', null]; w.hx = Math.min((w.hx ?? 0) + dt * .75, 1); } else w.hx = undefined;
   const fin = w.atk > .82 && N !== 'hurga' ? 0 : 1, kg = ea('cg', R ? fin : 0, R ? (fin ? 20 : 9) : 9); if (R) { w.cr = R; w.cx = R[1] ? (R[3] && w.atk > R[3][0][0] ? TRAMO(R[3], w.atk) : TRAMO(R[1], w.atk)) : w.hx < .3 ? w.hx / .3 * .2 : .2 + (Math.abs((t * .11) % 1 - .5) * 2) * .5; }
   let kP = K, kT = K, kB = K; const pr = o.kw * (1 - kg); kP *= 1 - pr; kT *= 1 - pr; kB *= 1 - pr;
   if (kg > .003 && w.cr) { capEn(capClip(w.cr[0]), w.cx, CAPB); CAPB.h[0] *= .5; CAPB.h[2] *= .45; const solo = w.cr[2] === 'piernas', T_ = Math.max(K, kg); if (K < .01) { CAPO.q.set(CAPB.q); CAPO.h = [...CAPB.h]; } else capMezcla(CAPO, CAPB, kg); kP = T_ * (1 - pr); kT = solo ? kT * (1 - kg) : kP; kB = solo ? kB * (1 - kg) : kP; w.cs = solo; }
