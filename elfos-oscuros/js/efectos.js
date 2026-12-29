@@ -92,10 +92,16 @@ function huella(x, y, h, a, zurdo, k) {
   const i = HUE.i = (HUE.i + 1) % HUE.n, P = HUE.g.attributes.position, c = Math.cos(a), s = Math.sin(a), l = .23, w = zurdo ? -.105 : .105; HUE.L[i] = { t: HUE.t, k };
   /* la punta mira hacia donde anda; el pie izquierdo es el espejo del derecho */ [[1, -1], [1, 1], [-1, 1], [-1, -1]].forEach(([p, q], j) => P.setXYZ(i * 4 + j, x + c * l * p - s * w * q, h + .058, y + s * l * p + c * w * q)); P.needsUpdate = true;
 }
+// El haz de un guardia tapa las huellas: donde mira no se ven
+function bajoHaz(M) {
+  if (M.userData.haz) return; M.userData.haz = 1; M.customProgramCacheKey = () => 'huella'; M.onBeforeCompile = s => { Object.assign(s.uniforms, UC); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMh;').replace('#include <project_vertex>', '#include <project_vertex>\nvMh=(modelMatrix*vec4(transformed,1.)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMh; uniform sampler2D uVis; uniform vec2 uWH; uniform float uWX;').replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    { vec2 v=texture2D(uVis,vec2(vMh.x-uWX,vMh.y)/uWH).rg; gl_FragColor.a*=1.-max(smoothstep(.12,.5,v.r),smoothstep(.12,.5,v.g)*.9); }`); };
+}
 function huellasPaso(t, dt) {
   if (!HUE.g || HUE.v?.parent !== scene) {
     const n = HUE.n, g = HUE.g = new THREE.BufferGeometry(), I = [], U = []; for (let i = 0; i < n; i++) { I.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2); U.push(0, 1, 1, 1, 1, 0, 0, 0); } g.setIndex(I); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 12), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 16), 4));
-    HUE.v = new THREE.Mesh(g, HUE.mat || (HUE.mat = new THREE.MeshBasicMaterial({ map: suelaTex(), vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }))); HUE.v.frustumCulled = false; HUE.v.renderOrder = 1; scene.add(HUE.v); HUE.L = []; HUE.m = {}; HUE.f = {}; HUE.t = 0;
+    HUE.v = new THREE.Mesh(g, HUE.mat || (HUE.mat = new THREE.MeshBasicMaterial({ map: suelaTex(), vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }))); bajoHaz(HUE.mat); HUE.v.frustumCulled = false; HUE.v.renderOrder = 1; scene.add(HUE.v); HUE.L = []; HUE.m = {}; HUE.f = {}; HUE.t = 0;
   }
   HUE.t += dt; for (const a of [...S.elves, ...S.guards]) {
     const u = chars[a.id]?.userData; if (!u?.legs?.L || u.bicho || a.st === 'off' || a.st === 'dead' || a.hp <= 0 || !(a.mov > 0)) continue; const n = Math.floor((u.w.fase || 0) * 2), an = HUE.f[a.id]; HUE.f[a.id] = n; const den = enCharco(a.x, a.y); if (den) HUE.m[a.id] = HUE.metros; const m = HUE.m[a.id]; if (!(m > 0)) continue; if (!den) HUE.m[a.id] = m - a.mov * dt; if (an === undefined || n === an || den) continue;

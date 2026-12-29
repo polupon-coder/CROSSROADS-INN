@@ -2,14 +2,19 @@
 // Al cargar se saca un plano de alturas del nivel visto desde arriba y se calcula, foco a foco, cuánta luz llega a cada punto y de dónde viene (sombras de muros, columnas y objetos).
 // En el juego cada material lee ese mapa: el coste no depende de cuántos focos haya. Las sombras de los personajes se proyectan aparte, desde los focos que los alumbran.
 const LUZ = { on: false, focos: [], C2: 2.6, u: { uLzA: { value: null }, uLzB: { value: null }, uLz: { value: new THREE.Vector4(0, 1.05, .3, 0) }, uSbA: { value: null }, uSbB: { value: null }, uSbC: { value: new THREE.Vector3(0, 0, 1) }, uDin: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDinC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } } };
-const LUZ_V = 'uniform sampler2D uLzA, uLzB, uSbA, uSbB; uniform vec4 uLz, uDin[4]; uniform vec3 uSbC, uDinC[4];\n';
+// Cómo respira un fuego: vaivén lento, temblor y algún bajón. El mismo cálculo mueve la llama, el halo, la luz del suelo y las sombras. p: dónde está; t: segundos
+const LLAMEA = `float llamea(vec2 p,float t){ float a=dot(p,vec2(.45,.31)); return .5*sin(t*2.3+a)+.32*sin(t*6.1+a*1.7+1.3*sin(t*1.1+a))+.2*sin(t*13.3+a*2.9)-.75*smoothstep(.45,1.,sin(t*.83+a)*sin(t*2.1+a*2.)); }
+vec2 mece(vec2 p,float t){ float a=dot(p,vec2(.45,.31)); return vec2(sin(t*3.1+a)+.6*sin(t*7.7+a*2.),sin(t*2.6+a*1.3+2.)+.6*sin(t*8.9+a)); }\n`;
+const llamea_ = (x, z, t) => { const a = x * .45 + z * .31, q = clamp((Math.sin(t * .83 + a) * Math.sin(t * 2.1 + a * 2) - .45) / .55, 0, 1); return .5 * Math.sin(t * 2.3 + a) + .32 * Math.sin(t * 6.1 + a * 1.7 + 1.3 * Math.sin(t * 1.1 + a)) + .2 * Math.sin(t * 13.3 + a * 2.9) - .75 * q * q * (3 - 2 * q); };
+const mece_ = (x, z, t) => { const a = x * .45 + z * .31; return [Math.sin(t * 3.1 + a) + .6 * Math.sin(t * 7.7 + a * 2), Math.sin(t * 2.6 + a * 1.3 + 2) + .6 * Math.sin(t * 8.9 + a)]; };
+const LUZ_V = 'uniform sampler2D uLzA, uLzB, uSbA, uSbB; uniform vec4 uLz, uDin[4]; uniform vec3 uSbC, uDinC[4];\n' + LLAMEA;
 // Va justo después de las luces de three.js. k: 'e' escenario, 'f' figura. zS: sombra de personajes en el suelo (r focos, g farol, b contacto)
 const luzFrag = k => `#include <lights_fragment_begin>
   vec3 zC=vec3(0.), zD=vec3(0.,1.,0.); vec4 zS=vec4(0.);
   if(uLz.x>.5){ vec3 zN=inverseTransformDirection(normal,viewMatrix); vec2 zu=(vPo.xz${k === 'e' ? '+zN.xz*.24' : ''}-vec2(uNieX,0.))/uNieWH; vec4 zA=texture2D(uLzA,zu), zB=texture2D(uLzB,zu);
     ${k === 'e' ? `if(zN.y>.6){ vec2 zp=(vPo.xz-uSbC.xy)/(2.*uSbC.z)+.5; if(min(min(zp.x,zp.y),min(1.-zp.x,1.-zp.y))>0.){ vec4 z1=texture2D(uSbA,zp), z2=texture2D(uSbB,zp); zS=mix(z1,z2,vec4(vec2(smoothstep(.02,.45,z2.a)*.85+.15),1.,1.)); } }` : ''}
-    if(zB.w>1e-4){ vec3 zL=zB.xyz/zB.w; zL.y-=vPo.y; float h2=dot(zL.xz,zL.xz), fu=smoothstep(.02,.35,(zA.r-zA.b)/(zA.r+1e-4)), pa=.5+.28*sin(uLz.w*7.3+floor(vPo.x*.12)*2.1)+.22*sin(uLz.w*12.7+floor(vPo.z*.12)*3.7);
-      zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.-fu*.07*pa); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? `float zO=zN.y>.6?smoothstep(.15,.7,zA.a):1.; /* 1 en los objetos, 0 en el suelo */
+    if(zB.w>1e-4){ vec3 zL=zB.xyz/zB.w; zL.y-=vPo.y; float h2=dot(zL.xz,zL.xz), fu=smoothstep(.02,.35,(zA.r-zA.b)/(zA.r+1e-4)); if(fu>.01) zA.rgb=mix(zA.rgb,texture2D(uLzA,zu+mece(zB.xz/zB.w,uLz.w)*.085*clamp(sqrt(h2),.3,3.4)/uNieWH).rgb,fu); /* las sombras de los muros se mecen con la llama, más cuanto más lejos */
+      zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.+fu*.27*llamea(zB.xz/zB.w,uLz.w)); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? `float zO=zN.y>.6?smoothstep(.15,.7,zA.a):1.; /* 1 en los objetos, 0 en el suelo */
       #ifndef ROCA
       { vec4 zm=luxPlano(vPo+1.3,xN,.37), zn=luxPlano(vPo,xN,1.3); float zt=mix(.62,1.12,smoothstep(.3,.72,zm.b*.62+zn.b*.38)); /* piedra, madera y hierro gastados: nada de un solo tono */
         zt*=mix(1.,.52+.48*smoothstep(.0,1.5,h2),smoothstep(.05,.45,zL.y)); /* la copa tapa a su propio pie */ zt*=1.-.4*smoothstep(1.1,.1,h2)*smoothstep(.5,.8,zm.r); /* hollín */
@@ -97,18 +102,18 @@ function sombraDe(c, n) {
 }
 function sombraPaso(t, dt) {
   const N = LUX.q > 1 ? 3 : 2, max = LUX.q > 1 ? 16 : 9, C_ = LUZ.u.uSbC.value, s = clamp(view.dist * .5, 14, 24), px = 2 * s / LUZ.s1.width; C_.set(Math.round(view.tx / px) * px, Math.round(view.tz / px) * px, s); for (const o of LUZ.ss.children) o.visible = false;
-  const G = [...[...S.elves, ...S.guards].filter(a => chars[a.id]?.visible).map(a => [chars[a.id], a.z ?? 0]), ...gente.filter(v => v.m.visible).map(v => [v.m, v.z])].map(([c, z]) => [c, z, Math.hypot(c.position.x - view.tx, c.position.z - view.tz)]).filter(g => g[2] < s + 2).sort((a, b) => a[2] - b[2]).slice(0, max), fa = LUX.far;
+  const G = [...[...S.elves, ...S.guards].filter(a => chars[a.id]?.visible).map(a => [chars[a.id], a.z ?? 0]), ...gente.filter(v => v.m.visible).map(v => [v.m, v.z])].map(([c, z]) => [c, z, Math.hypot(c.position.x - view.tx, c.position.z - view.tz)]).filter(g => g[2] < s + 2).sort((a, b) => a[2] - b[2]).slice(0, max), fa = LUX.far, T_L = LUZ.u.uLz.value.w;
   for (const [c, z] of G) { const x = c.position.x, y = c.position.z, q = sombraDe(c, N + 1); q.t -= dt;
     if (q.t <= 0) { q.t = .16 + Math.random() * .06; q.cand = LUZ.focos.filter(f => Math.hypot(f.x - x, f.z - y) < f.r + 1).map(f => [f, luzVe(f, x, y)]); q.v = q.v || new Map(); }
     let tot = .55; const L = []; for (const [f, ve] of q.cand) { const a = q.v.get(f) ?? ve, b = a + (ve - a) * Math.min(1, dt * 8); q.v.set(f, b); const p = luzPeso(f, x, z, y) * b; tot += p; if (p > .02) L.push([p, f]); } L.sort((a, b) => b[0] - a[0]);
     c.updateWorldMatrix(false, true); q.pie.visible = true; q.pie.material.uniforms.uM.value.set(x, y, .62 * (c.userData.w?.fall > .5 ? 1.5 : 1), 0); q.pie.material.uniformsNeedUpdate = true;
-    q.L.forEach((k, i) => { const far = i === N, p = far ? (fa && fa.on > .1 && Math.hypot(fa.x - x, fa.z - y) > .55 && Math.hypot(fa.x - x, fa.z - y) < 8 ? 1 : 0) : L[i] ? L[i][0] / tot : 0; if (p < .05) return; const f = far ? fa : L[i][1], u = k.mat.uniforms; u.uL.value.set(f.x, f.y, f.z, z); u.uM.value.set(far ? 0 : Math.min(1, Math.pow(p, .55) * 1.05), far ? .85 : 0, 0, 1);
+    q.L.forEach((k, i) => { const far = i === N, p = far ? (fa && fa.on > .1 && Math.hypot(fa.x - x, fa.z - y) > .55 && Math.hypot(fa.x - x, fa.z - y) < 8 ? 1 : 0) : L[i] ? L[i][0] / tot : 0; if (p < .05) return; const f = far ? fa : L[i][1], u = k.mat.uniforms; if (!far && f.vivo === undefined) f.vivo = f.c.r > f.c.b * 1.15 ? 1 : 0; const mz = f.vivo ? mece_(f.x, f.z, T_L) : [0, 0], ll = f.vivo ? llamea_(f.x, f.z, T_L) : 0; u.uL.value.set(f.x + mz[0] * .13, f.y + ll * .2, f.z + mz[1] * .13, z); u.uM.value.set(far ? 0 : Math.min(1, Math.pow(p, .55) * (1.05 + ll * .2)), far ? .85 : 0, 0, 1);
       k.M.forEach((m, j) => { const b = q.base[j]; m.visible = true; m.matrixWorld.copy(b.matrixWorld); if (b.isSkinnedMesh) { m.bindMatrix.copy(b.bindMatrix); m.bindMatrixInverse.copy(b.bindMatrixInverse); } if (b.geometry.drawRange) m.geometry = b.geometry; }); }); }
   const au = R.shadowMap.autoUpdate, bg = R.getClearAlpha(); R.shadowMap.autoUpdate = false; R.setRenderTarget(LUZ.s1); R.setClearColor(0, 0); R.clear(); R.render(LUZ.ss, LUZ.cam); LUZ.q.material = LUZ.mB; LUZ.mB.uniforms.a.value = LUZ.s1.texture; R.setRenderTarget(LUZ.s2); R.render(LUZ.sc, LUZ.cam); LUZ.q.material = LUZ.mFoco; R.setRenderTarget(null); R.shadowMap.autoUpdate = au;
 }
 // Cada fotograma: parpadeo de los fuegos, mapa nuevo si se abre o se cierra algo, y sombras
 function luzPaso(t, dt) {
-  if (!LUZ.on || !view.den) { LUZ.u.uLz.value.x = 0; return; } LUZ.u.uLz.value.x = 1; LUZ.u.uLz.value.w = t % 1000;
+  LUZ.u.uLz.value.w = t % 1000; if (!LUZ.on || !view.den) { LUZ.u.uLz.value.x = 0; return; } LUZ.u.uLz.value.x = 1;
   const f = luzFirma(); if (f !== LUZ.firma) { LUZ.firma = f; LUZ.espera = 1.3; } if (LUZ.espera > 0 && (LUZ.espera -= dt) <= 0) { luzEmpieza(); LUZ.sol = ''; } if (LUZ.obra) luzTanda(LUX.q > 1 ? 8 : 4); sombraPaso(t, dt);
 }
 // La sombra de la claridad de arriba solo se rehace al moverse la vista o abrirse algo

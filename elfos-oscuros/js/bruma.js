@@ -19,7 +19,7 @@ function brumaMonta() {
     d.r+=(.1+.8*smoothstep(.56,.72,n)-d.r)*(1.-exp(-dt*.35)); for(int i=0;i<8;i++){ float R=gr[i].x; if(R<=0.) continue; vec2 e=hacia(go[i].xy); d.r*=1.-min(1.,dt*gr[i].z)*exp(-dot(e,e)/(R*R*.6)); } gl_FragColor=vec4(clamp(d.r,0.,1.5),0.,0.,1.); }`, f);
   const c = NB.c = { ...LUX.u, ...LUZ.u, uNie: NIE.tex, uNieWH: NIE.wh, uNieX: NIE.x0, tDepth: U(null), tDen: U(null), tAlt: U(null), tF: U(null), inv: U(new THREE.Matrix4()), ojo: U(new THREE.Vector3()), ce: U(new THREE.Vector3()), nf: U(new THREE.Vector2()), pa: U(new THREE.Vector2()), eje: U(new THREE.Vector2()), uDe: U(1), uAl: U(1) };
   const COM = `varying vec2 vUv; uniform highp sampler2D tDepth,tDen,tAlt,tF,uDet,uNie,uLzA; uniform mat4 inv; uniform vec3 ojo,ce; uniform vec2 nf,pa,eje,uNieWH; uniform vec4 uLz,uDin[4],uFar; uniform vec3 uDinC[4],uFarC; uniform float uNieX,uT,uDe,uAl;
-    vec2 fijo(vec2 u){ return (floor(u/pa+.01)+.5)*pa; }
+${LLAMEA}    vec2 fijo(vec2 u){ return (floor(u/pa+.01)+.5)*pa; }
     float prof(vec2 u){ float z=texture2D(tDepth,fijo(u)).x*2.-1.; return 2.*nf.x*nf.y/(nf.y+nf.x-z*(nf.y-nf.x)); }
     float damero(vec2 p){ vec2 a=mod(floor(p),4.),b=mod(a,2.),c=floor(a*.5); return (4.*(2.*mod(b.x+b.y,2.)+b.y)+2.*mod(c.x+c.y,2.)+c.y+.5)/16.; }\n`;
   NB.mNie = mat(COM + `const float L=${NB.L}.; void main(){ vec2 u0=fijo(vUv); vec4 w4=inv*vec4(vec3(u0,texture2D(tDepth,u0).x)*2.-1.,1.); vec3 w=w4.xyz/w4.w, d=w-ojo; float D=max(length(d),1e-3); d/=D; float t1=D, t0=max(t1-min(1.15*uAl/max(abs(d.y),.1),7.),.6), paso=(t1-t0)/float(PASOS), t=t0+paso*damero(gl_FragCoord.xy), tr=1.; vec3 suma=vec3(0.);
@@ -27,7 +27,7 @@ function brumaMonta() {
       float vis=smoothstep(.25,.95,q.r)*smoothstep(.06,.5,q.b)*a.g*step(0.,min(min(c.x,c.y),min(1.-c.x,1.-c.y)))*(1.-smoothstep(.72,1.,distance(p.xz,ce.xy)/ce.z));
       if(vis>.01&&h>-.25&&h<1.2*uAl){ vec2 uv=p.xz/L; float dn=textureLod(tDen,uv,0.).r;
         if(dn>.04){ float r=textureLod(uDet,p.xz*.11+vec2(-uT*.01,p.y*.14),1.5).b*.6+textureLod(uDet,p.xz*.31+vec2(-uT*.024,p.y*.45),2.5).b*.4; r=(r-.5)*3.6; float bu=smoothstep(.06,.95,dn), te=uAl*(.1+.95*bu), s=smoothstep(1.,.45,h/te-(r-.5)*1.1)*(.05+1.15*bu)*vis;
-          if(s>.003){ vec3 l=textureLod(uLzA,c,0.).rgb*uLz.x; for(int k=0;k<4;k++) if(uDin[k].w>0.){ vec3 e=uDin[k].xyz-p; float E=dot(e,e), W=max(0.,1.-E/(uDin[k].w*uDin[k].w)); l+=uDinC[k]*W*W/(1.+E*.55); }
+          if(s>.003){ vec3 l=textureLod(uLzA,c,0.).rgb*uLz.x; l*=1.+.2*step(l.b*1.3,l.r)*llamea(w.xz,uLz.w); for(int k=0;k<4;k++) if(uDin[k].w>0.){ vec3 e=uDin[k].xyz-p; float E=dot(e,e), W=max(0.,1.-E/(uDin[k].w*uDin[k].w)); l+=uDinC[k]*W*W/(1.+E*.55); }
             { vec3 e=uFar.xyz-p; l+=uFarC*uFar.w*q.g*.5/(1.+dot(e,e)*.3); } float g=dot(l,vec3(.3,.59,.11)); l=mix(vec3(g),l,.5)/(1.+.8*g);
             float ar=exp(-max(te-h,0.)*2.4), lado=clamp(.45+(dn-textureLod(tDen,uv+vec2(.55,-.4)/L,0.).r)*2.6+(r-.5)*.9,0.,1.), k2=clamp(ar*.4+lado*.7-.08,0.,1.); vec3 col=mix(vec3(.046,.048,.082),vec3(.19,.192,.28),k2)+l*mix(.04,.24,k2);
             float ab=1.-exp(-s*paso*3.4*uDe); suma+=tr*ab*col; tr*=1.-ab; if(tr<.05) break; } } } t+=paso; }
