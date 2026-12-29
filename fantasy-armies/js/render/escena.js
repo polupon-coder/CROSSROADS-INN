@@ -138,7 +138,7 @@ export class Escena {
     sol.target.position.set(mapa.ancho / 2, 0, mapa.alto / 2);
     sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096);
     Object.assign(sol.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 400 });
-    sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6;
+    sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.6; sol.shadow.intensity = 0.8; // sombras algo menos negras: el cielo también las ilumina
     r.shadowMap.autoUpdate = false; // el mapa de sombras se redibuja en cuadros alternos (ver render)
     { // en el mapa de sombras las tropas van siempre en versión ligera: su resolución no da para más detalle
       const SM = r.shadowMap, pase = SM.render.bind(SM);
@@ -1054,7 +1054,7 @@ function retocarModelo(partes, R, clave) {
 
 // tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
 // por raza: contraste (alrededor de los medios tonos) y brillo de su ejército
-// contorno de luz de las tropas: borde iluminado por el cielo en el lado contrario al sol (las despega del suelo); su color lo pone el clima
+// (sin uso: el contorno de luz de las tropas se quitó; se mantiene porque el clima aún le da color)
 export const RIM_TROPAS = { value: new THREE.Color(0.32, 0.34, 0.38) };
 export const TONO_RAZA = { orcos: { value: new THREE.Vector2(1.12, 1.2) } }; // (contraste, brillo)
 function contrasteTropa(mat, raza) {
@@ -1066,22 +1066,20 @@ function contrasteTropa(mat, raza) {
   if (mat.roughness !== undefined) mat.roughness = Math.max(mat.roughness, 0.8);
   mat.onBeforeCompile = (sh, r) => {
     if (prev) prev.call(mat, sh, r);
+    // sombras propias: el desplazamiento de la sombra del terreno (0,6 m) borraba la que cada soldado se hace a sí mismo
+    // (brazo sobre el torso, escudo, casco sobre la cara); en las tropas, apenas unos centímetros
+    sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.split('directionalLightShadows[ i ].shadowNormalBias').join('0.05'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.75; reflectedLight.indirectDiffuse *= 0.98; reflectedLight.indirectSpecular *= 0.65;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ float ndl = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= mix(0.4, 1.22, smoothstep(0.05, 0.8, ndl)); }\n#endif\nreflectedLight.directDiffuse *= 1.75; reflectedLight.indirectDiffuse *= 0.98; reflectedLight.indirectSpecular *= 0.65;')
       .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;\nuniform vec3 uRim;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
-      .replace('#include <opaque_fragment>', `{ vec3 vv = normalize(vViewPosition); float bo = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 2.0);
-#if NUM_DIR_LIGHTS > 0
-  bo *= 0.35 + 0.65 * clamp(0.5 - dot(normal, directionalLights[0].direction), 0.0, 1.0);
-#endif
-  outgoingLight += uRim * bo; }
-outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
+      .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
 outgoingLight *= uTinteSuelo;${TR ? `
 outgoingLight = max((outgoingLight - 0.16) * uTonoRaza.x + 0.16, 0.0) * uTonoRaza.y;` : ''}
 #include <opaque_fragment>`);
     sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; sh.uniforms.uRim = RIM_TROPAS; if (TR) sh.uniforms.uTonoRaza = TR;
   };
-  mat.customProgramCacheKey = () => 'ctr3' + (TR ? raza : '') + '|' + k0;
+  mat.customProgramCacheKey = () => 'ctr6' + (TR ? raza : '') + '|' + k0;
   mat.needsUpdate = true;
 }
 

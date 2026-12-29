@@ -471,11 +471,40 @@ function fragmento(c, x, z, h, rad, inc, ang, col) { // prisma hexagonal con pun
   c.prisma(6, rad * 0.92, rad, cu, x + d[0] * cu / 2, d[1] * cu / 2 - 0.2, z + d[2] * cu / 2, col, { rx: inc, ry: ang, varia: 0.3 });
   c.prisma(6, 0.01, rad * 0.92, pu, x + d[0] * (cu + pu / 2), d[1] * (cu + pu / 2) - 0.2, z + d[2] * (cu + pu / 2), col.map(v => Math.min(1, v * 1.25)), { rx: inc, ry: ang, varia: 0.3 });
 }
+// Cristal con aspecto real: más oscuro y denso en la base y claro y traslúcido hacia las puntas, cada cara con su
+// propio brillo interior, destellos del sol en las facetas, la luz que lo atraviesa por el lado contrario al sol
+// y un filo claro en los contornos (fresnel)
+function cristalReal(mat) {
+  const prev = mat.onBeforeCompile, k0 = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  mat.roughness = 0.16; mat.metalness = 0.05;
+  mat.onBeforeCompile = (sh, rd) => {
+    if (prev) prev.call(mat, sh, rd);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCrY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrY = position.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCrY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= mix(0.5, 1.22, smoothstep(0.2, 3.8, vCrY)); // denso abajo, claro arriba`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 V = normalize(vViewPosition), N = normalize(normal);
+  float fr = pow(1.0 - abs(dot(N, V)), 3.0);
+  float h = fract(sin(dot(floor(N * 7.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453); // un brillo interior por cara
+  float atr = 0.0;
+#if NUM_DIR_LIGHTS > 0
+  atr = clamp(-dot(N, directionalLights[0].direction), 0.0, 1.0); // la luz del sol que lo atraviesa
+#endif
+  vec3 lila = vec3(0.62, 0.3, 1.0), claro = vec3(0.92, 0.82, 1.0);
+  float alto = smoothstep(0.3, 3.8, vCrY);
+  totalEmissiveRadiance += lila * (0.1 + 0.32 * h * h) * (0.5 + 0.7 * alto) + lila * atr * 0.38 * (0.4 + alto) + claro * fr * 0.55; }`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= 2.6;');
+  };
+  mat.customProgramCacheKey = () => k0 + '|cristalReal1';
+  mat.needsUpdate = true;
+}
 function racimo(sem, lista, base) {
   const roca = new Casa(sem), cr = new Casa(sem + 1), r = cr.r;
   for (let k = 0; k < base; k++) { const a = k / base * TAU; roca.bola(0.5 + r() * 0.4, Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8, ROCA_N, { sy: 0.55, varia: 0.3 }); }
   for (const [x, z, h, rad, inc, ang] of lista) fragmento(cr, x, z, h, rad, inc, ang, [MORADO, MORADO_C, MORADO_O][Math.floor(r() * 3)]);
   const pc = cr.partes(); pc[0].mat.emissive.setRGB(0.32, 0.06, 0.55); pc[0].mat.emissiveIntensity = 0.55; pc[0].mat.roughness = 0.35;
+  cristalReal(pc[0].mat);
   return [...roca.partes(), ...pc];
 }
 PROCEDURALES.cristal_morado = () => racimo(1401, [[0, 0, 4.2, 0.55, 0.08, 0], [0.7, 0.3, 2.8, 0.4, 0.45, 1.2], [-0.6, 0.4, 3.1, 0.42, 0.5, -1.0], [0.2, -0.7, 2.4, 0.36, 0.55, 3.0], [-0.4, -0.5, 1.6, 0.3, 0.7, 2.2], [0.9, -0.4, 1.3, 0.26, 0.8, 1.9]], 5);
