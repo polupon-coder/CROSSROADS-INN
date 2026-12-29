@@ -4,7 +4,7 @@ export class CamaraRTS {
   constructor(camara, lienzo, mapa) {
     this.c = camara; this.lienzo = lienzo; this.mapa = mapa;
     this.obj = { x: mapa.ancho / 2, z: mapa.alto * 0.72 };
-    this.dist = 170; this.yaw = 0; this.min = 40; this.max = 300; // sin acercarse tanto como para ver los defectos del modelado
+    this.dist = 170; this.yaw = 0; this.min = 78; this.max = 300; // el acercamiento máximo: tropas y casas enteras a la vista
     this.teclas = new Set(); this.raton = { x: -1, y: -1, dentro: false };
     this.bordes = true; this.activa = true;
     addEventListener('keydown', e => { if (!e.target.closest || !e.target.closest('input,select,textarea')) this.teclas.add(e.code); });
@@ -72,7 +72,7 @@ export class CamaraRTS {
       if (this.raton.y < b) this.mover(0, -v); else if (this.raton.y > h - b) this.mover(0, v);
     }
     // vista casi axonométrica: ángulo alto casi fijo y focal larga (poca perspectiva)
-    const pitch = 0.78 + 0.16 * (this.dist - this.min) / (this.max - this.min);
+    const pitch = 0.78 + 0.16 * (this.dist - 40) / (this.max - 40); // (inclinación de siempre a cada distancia)
     const y0 = this.mapa.altura(Math.min(Math.max(this.obj.x, 0), this.mapa.ancho), Math.min(Math.max(this.obj.z, 0), this.mapa.alto));
     const hd = Math.cos(pitch) * this.dist, hy = Math.sin(pitch) * this.dist;
     this.c.position.set(this.obj.x + Math.sin(this.yaw) * hd, y0 + hy, this.obj.z + Math.cos(this.yaw) * hd);

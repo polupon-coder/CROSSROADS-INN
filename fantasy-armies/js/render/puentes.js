@@ -11,6 +11,7 @@ export function puentesPropios(M) {
     const est = ESTILOS[p.estilo] ? p.estilo : 'humanos';
     const K = kit(M, p, pos, col, rnd);
     ESTILOS[est](K);
+    escollera(K, est);
     if (M.tono === 'nieve') for (let lx = -K.L / 2 + 0.8; lx < K.L / 2 - 0.5; lx += 0.9 + rnd() * 0.6) for (const sd of [-1, 1]) { // ventisqueros junto a los pretiles
       const lz = sd * (K.W / 2 - 0.55 - rnd() * 0.3), y0 = K.y(lx) + 0.02, r = 0.45 + rnd() * 0.35;
       K.poste(lx, lz, y0, y0 + 0.14 + rnd() * 0.12, r, r * 0.45, [2.1, 1.96, 1.8], 6);
@@ -116,7 +117,8 @@ function kit(M, p, pos, col, rnd) {
       if (r1 > 0.02) tri([x, y1, z], [x + Math.cos(a0) * r1, y1, z + Math.sin(a0) * r1], [x + Math.cos(a1) * r1, y1, z + Math.sin(a1) * r1], rgb);
     }
   };
-  return { L, W, N, cotas, gmin, y, sueloEn, tri, quad, caja, caja8, viga, bola, poste, rnd };
+  const alturaEn = (lx, lz) => { const q = mundo(lx, 0, lz); return M.altura(q[0], q[2]); };
+  return { L, W, N, cotas, gmin, y, sueloEn, alturaEn, agua: M.nivelAgua ?? -99, tri, quad, caja, caja8, viga, bola, poste, rnd };
 }
 const cruz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const tono = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
@@ -155,14 +157,69 @@ function tablero(K, lz0, lz1, rgb, g = 0.12, n = K.N, rgb2 = null) {
   for (const x of [-K.L / 2, K.L / 2]) K.quad([x, K.y(x) - g, lz0], [x, K.y(x) - g, lz1], [x, K.y(x), lz1], [x, K.y(x), lz0], rgb);
 }
 
+// escollera: bloques de piedra amontonados al pie de los estribos, en las dos orillas y a los dos lados,
+// donde el terreno baja hacia el agua (asientan el puente en la orilla)
+function escollera(K, est) {
+  const tonos = est === 'elfos' ? [[0.7, 0.69, 0.63], [0.58, 0.58, 0.54]] : est === 'orcos' || est === 'bestiales' ? [[0.42, 0.37, 0.31], [0.33, 0.29, 0.25]] : [[0.6, 0.55, 0.47], [0.46, 0.42, 0.36]];
+  for (const ex of [-1, 1]) for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) {
+    const lx = ex * K.L / 2 * (0.5 + K.rnd() * 0.42), lz = sg * (K.W / 2 + 0.15 + K.rnd() * 0.9), h = K.alturaEn(lx, lz);
+    if (h < K.agua - 0.7 || h > K.agua + 1.6) continue; // solo en la ribera
+    const r = 0.28 + K.rnd() * 0.32; K.bola(lx, Math.max(h, K.agua - 0.15) + r * 0.25, lz, r, tonos[K.rnd() < 0.5 ? 0 : 1], 0.6 + K.rnd() * 0.3);
+  }
+}
+
 const ESTILOS = {
   // Humanos: arco de piedra con camino de tierra y pretiles; mojones con farol en los extremos
   humanos(K) {
     const PIEDRA = [0.74, 0.66, 0.53], CAMINO = [0.8, 0.67, 0.48], BORDE = [0.67, 0.59, 0.47], BAJO = [0.47, 0.41, 0.33];
     const b = K.W / 2, pr = 0.35, alto = 0.45, arco = arcoDe(K, 0.36);
     tablero(K, -b + pr, b - pr, CAMINO, 0.05);
+    // enlosado: hiladas de losas a lo ancho, juntas alternas, más gastadas y terrosas por el centro (rodadas)
+    { const z0 = -b + pr + 0.42, z1 = b - pr - 0.42, LOSA = [[0.7, 0.63, 0.51], [0.62, 0.56, 0.45], [0.76, 0.69, 0.57], [0.56, 0.5, 0.4]];
+      let u = -K.L / 2 + 0.05, f = 0;
+      while (u < K.L / 2 - 0.1) { const lg = 0.55 + K.rnd() * 0.3, l0 = u + 0.03, l1 = Math.min(u + lg, K.L / 2 - 0.05) - 0.03; u += lg; f++;
+        let z = z0 - (f % 2 ? 0.35 : 0);
+        while (z < z1) { const an = 0.6 + K.rnd() * 0.5, a0 = Math.max(z, z0) + 0.03, a1 = Math.min(z + an, z1) - 0.03; z += an;
+          if (a1 - a0 < 0.18 || l1 - l0 < 0.18) continue;
+          const zc = (a0 + a1) / 2, rod = Math.min(Math.abs(Math.abs(zc) - (b - pr) * 0.45), 1) < 0.35, base = LOSA[Math.floor(K.rnd() * 4)];
+          const col = rod ? [0, 1, 2].map(k => base[k] * 0.55 + CAMINO[k] * 0.45) : base, alza = 0.02 + K.rnd() * 0.03;
+          K.caja(l0, l1, a0, a1, K.y(l0) - 0.02, K.y(l0) + alza, K.y(l1) - 0.02, K.y(l1) + alza, col);
+        } } }
     costados(K, arco, PIEDRA, BAJO, b, 0.55);
     tramos(K, K.N, (l0, l1) => { for (const sg of [-1, 1]) K.caja(l0, l1, sg * b - (sg > 0 ? pr : 0), sg * b + (sg < 0 ? pr : 0), K.y(l0), K.y(l0) + alto, K.y(l1), K.y(l1) + alto, BORDE); });
+    // sillares en relieve por hiladas (siguen la rasante) en las dos caras, recortados por el arco
+    const SILLAR = [[0.76, 0.68, 0.55], [0.68, 0.6, 0.48], [0.8, 0.73, 0.6]], bajoDe = lx => Math.min(arco(lx), K.y(lx) - 0.55), HIL = 0.42;
+    for (const sg of [-1, 1]) for (let f = 0; f < 9; f++) {
+      let u = -K.L / 2 + (f % 2 ? 0.45 : 0) + K.rnd() * 0.2;
+      while (u < K.L / 2) {
+        const w = 0.7 + K.rnd() * 0.45, l0 = Math.max(u, -K.L / 2) + 0.03, l1 = Math.min(u + w, K.L / 2) - 0.03; u += w;
+        if (l1 - l0 < 0.25) continue;
+        const t0 = K.y(l0) + alto - f * HIL - 0.03, t1 = K.y(l1) + alto - f * HIL - 0.03, b0 = Math.max(t0 - HIL + 0.06, bajoDe(l0) + 0.02), b1 = Math.max(t1 - HIL + 0.06, bajoDe(l1) + 0.02);
+        if (t0 - b0 < 0.12 || t1 - b1 < 0.12) continue;
+        const sal = 0.03 + K.rnd() * 0.05;
+        K.caja(l0, l1, sg > 0 ? b : -b - sal, sg > 0 ? b + sal : -b, b0, t0, b1, t1, SILLAR[Math.floor(K.rnd() * 3)]);
+      }
+    }
+    // dovelas del arco: piezas radiales que sobresalen, en dos tonos alternos
+    { const pasos = 26; let n = 0;
+      for (let i = 0; i < pasos; i++) {
+        const l0 = -K.L * 0.36 + K.L * 0.72 * i / pasos + 0.025, l1 = -K.L * 0.36 + K.L * 0.72 * (i + 1) / pasos - 0.025;
+        const a0 = arco(l0), a1 = arco(l1); if (a0 <= K.gmin + 0.05 && a1 <= K.gmin + 0.05) continue;
+        if (a0 > K.y(l0) - 0.6 || a1 > K.y(l1) - 0.6) continue;
+        const col = n++ % 2 ? [0.62, 0.55, 0.44] : [0.82, 0.75, 0.62], d = 0.55 + (n % 3 === 0 ? 0.15 : 0);
+        for (const sg of [-1, 1]) K.caja(l0, l1, sg > 0 ? b : -b - 0.12, sg > 0 ? b + 0.12 : -b, a0 - 0.04, a0 + d, a1 - 0.04, a1 + d, col);
+      } }
+    // albardilla: piezas de remate sobre los pretiles, algo más anchas, con juntas
+    for (const sg of [-1, 1]) for (let u = -K.L / 2; u < K.L / 2 - 0.1; u += 0.92) { const l0 = u + 0.03, l1 = Math.min(u + 0.92, K.L / 2) - 0.03;
+      K.caja(l0, l1, sg > 0 ? b - pr - 0.05 : -b - 0.07, sg > 0 ? b + 0.07 : -b + pr + 0.05, K.y(l0) + alto, K.y(l0) + alto + 0.1, K.y(l1) + alto, K.y(l1) + alto + 0.1, K.rnd() < 0.5 ? [0.8, 0.73, 0.6] : [0.72, 0.65, 0.53]); }
+    // contrafuertes donde arranca el arco y empedrado junto a los pretiles
+    for (const ex of [-1, 1]) { const lx = ex * K.L * 0.36, l0 = lx - 0.35, l1 = lx + 0.35;
+      for (const sg of [-1, 1]) K.caja(l0, l1, sg > 0 ? b : -b - 0.32, sg > 0 ? b + 0.32 : -b, K.gmin, K.y(l0) - 0.1, K.gmin, K.y(l1) - 0.1, [0.7, 0.62, 0.5]); }
+    for (const sg of [-1, 1]) for (let u = -K.L / 2 + 0.2; u < K.L / 2 - 0.4; u += 0.36 + K.rnd() * 0.12) { const l0 = u, l1 = u + 0.3, z = sg * (b - pr - 0.22 - K.rnd() * 0.12);
+      K.caja(l0, l1, z - 0.13, z + 0.13, K.y(l0) - 0.02, K.y(l0) + 0.035, K.y(l1) - 0.02, K.y(l1) + 0.035, K.rnd() < 0.5 ? [0.66, 0.6, 0.5] : [0.56, 0.5, 0.42]); }
+    // hiedra que cuelga del pretil en algunos tramos
+    for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const lx = (K.rnd() - 0.5) * K.L * 0.8, yt = K.y(lx) + alto, lg = 0.6 + K.rnd() * 1.1, z = sg * (b + 0.1);
+      for (let h = 0; h < 4; h++) { const dx = (K.rnd() - 0.5) * 0.5, l2 = lg * (0.5 + K.rnd() * 0.5); K.tri([lx + dx - 0.16, yt, z], [lx + dx + 0.16, yt, z], [lx + dx + (K.rnd() - 0.5) * 0.2, yt - l2, z], K.rnd() < 0.5 ? [0.3, 0.42, 0.18] : [0.24, 0.34, 0.14]); } }
     for (const lx of [-K.L / 2, K.L / 2]) {
       K.caja(lx - 0.01, lx + 0.01, -b, b, K.gmin, K.y(lx) + alto, K.gmin, K.y(lx) + alto, PIEDRA);
       for (const sg of [-1, 1]) { const x = lx - Math.sign(lx) * 0.4, z = sg * (b - pr / 2); K.caja(x - 0.35, x + 0.35, z - 0.35, z + 0.35, K.y(x), K.y(x) + 1.3, K.y(x), K.y(x) + 1.3, PIEDRA); K.bola(x, K.y(x) + 1.55, z, 0.25, [1, 0.8, 0.4]); }

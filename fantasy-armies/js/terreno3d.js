@@ -6,6 +6,7 @@ import { textura, modelo, urlActivo } from './activos.js';
 import './ruinas.js';
 import { NIEVE_CASAS } from './casas.js';
 import { puentesPropios, manchar, aclarar } from './render/puentes.js';
+import { orillas } from './render/orillas.js';
 import './pueblos.js';
 import './ruinas_raza.js';
 import './arcano.js';
@@ -823,14 +824,15 @@ if (uCuadricula > 0.0) {
   float e = cerca * (0.35 + 0.65 * ola) * step(0.3, vEsp.y + cerca * 0.5);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), e * 0.7); diffuseColor.a = max(diffuseColor.a, e * 0.65); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{ float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); totalEmissiveRadiance += uCieloAgua * fr * 0.28; diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.25); }`);
+{ float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); totalEmissiveRadiance += uCieloAgua * fr * 0.28; diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.25);
+  float dest = smoothstep(0.975, 1.0, fract(vEsp.y * 37.0 + uViento * 0.3)) * smoothstep(1.2, 3.0, vEsp.x); totalEmissiveRadiance += vec3(1.0, 0.97, 0.88) * dest * 0.32; } // destellos: alguna faceta brilla un instante`);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento; attribute vec2 aEsp; varying vec2 vEsp;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
   vEsp = aEsp;
   transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.06 + cos(position.z * 0.9 - uViento * 1.7) * 0.05 + sin(position.x * 2.3 - position.z * 1.9 + uViento * 3.1) * 0.035;`);
       if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lw = dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25)); diffuseColor.rgb = vec3(0.3, 0.13, 0.42) * (0.55 + min(lw, 0.7) * 0.85); diffuseColor.a = smoothstep(0.0, 0.22, diffuseColor.a); }'); // agua lila opaca: no deja ver el fondo
     };
-    mat.customProgramCacheKey = () => lila ? 'aguaLila4' : 'aguaSuave4';
+    mat.customProgramCacheKey = () => lila ? 'aguaLila5' : 'aguaSuave5';
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
@@ -996,6 +998,7 @@ if (uCuadricula > 0.0) {
     for (const o of objs) { if (M.puentesPropios && OBJETO[o.t]?.puente) continue; const k = versionLigera(o.t, (o.s || 1) < 0.3 ? 'lod' : 'mid'); if (!porTipo.has(k)) porTipo.set(k, []); porTipo.get(k).push(o); }
     const nuevo = new THREE.Group();
     if (M.puentesPropios && M.puentes?.length) { const conEstilo = M.puentes.some(p => p.estilo); nuevo.add(conEstilo ? puentesPropios(M) : puentesDePiedra(M)); }
+    for (const m of orillas(M, VIENTO)) nuevo.add(m); // juncos, nenúfares y rocas con espuma en los ríos
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
     const grande = (mod, t) => M.copasGrandes && /^arbol/.test(t) ? copaGrande(mod) : mod;
     // plantas del mismo verde que las copas: se toma el color del árbol más abundante del mapa

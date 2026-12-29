@@ -46,21 +46,93 @@ def('pozo_humano', 607, (c, r) => {
   c.aro(1.12, 0.06, 0, 0.88, 0, PIEDRA_OSC, { rx: PI / 2, n: 10 }); c.caja(0.08, 0.9, 0.08, 0.2, 1.75, 0, [0.3, 0.3, 0.3]); // brocal y cuerda
   c.caja(0.4, 0.4, 0.4, 0.2, 1.4, 0, MAD_C);
 });
-// Granero: tablas rojizas, gran portón y tejado a dos aguas de tablones
+// Granero: tablas rojas con tapajuntas, remates blancos, cubierta holandesa (dos pendientes por faldón) de tejas de
+// madera, hastiales macizos, portón doble con cruces, puerta del pajar con su viga y linterna de ventilación con veleta
 def('granero_humano', 613, (c, r) => {
-  const W = 7, D = 5.5, h = 3.6, ROJO = [0.5, 0.17, 0.11];
-  c.caja(W, 0.5, D, 0, 0.25, 0, PIEDRA, { tor: 0.06 });
-  for (let u = -W / 2 + 0.3; u < W / 2; u += 0.6) for (const sz of [-1, 1]) c.caja(0.56, h, 0.18, u, 0.5 + h / 2, sz * D / 2, ROJO, { varia: 0.18, tor: 0.03 });
-  for (let u = -D / 2 + 0.3; u < D / 2; u += 0.6) for (const sx of [-1, 1]) c.caja(0.18, h, 0.56, sx * W / 2, 0.5 + h / 2, u, ROJO, { varia: 0.18, tor: 0.03 });
-  c.caja(W - 0.2, h, D - 0.2, 0, 0.5 + h / 2, 0, [0.3, 0.1, 0.07], { varia: 0 });
-  // hastiales y tejado
-  for (const sx of [-1, 1]) for (let k = 0; k < 6; k++) { const hh = 2.4 * (1 - k / 6); c.caja(0.18, hh, D / 6 * 0.98 * 2 * (1 - k / 6), sx * W / 2, h + 0.5 + hh / 2, 0, ROJO, { varia: 0.15 }); }
-  for (const sz of [-1, 1]) for (let u = -W / 2 - 0.4; u < W / 2 + 0.4; u += 0.55) c.caja(0.52, 0.12, 4.0, u + 0.27, h + 0.5 + 1.25, sz * 1.62, [0.36, 0.25, 0.16], { rx: sz * 0.9, varia: 0.2, tor: 0.04 });
-  c.caja(W + 1, 0.3, 0.3, 0, h + 0.5 + 2.55, 0, MAD);
-  // portón en +z con cruz de san Andrés
-  c.caja(2.6, 2.8, 0.12, 0, 1.9, D / 2 + 0.1, [0.62, 0.48, 0.3]);
-  for (const s of [-1, 1]) c.caja(3.6, 0.18, 0.08, 0, 1.9, D / 2 + 0.18, MAD, { rz: s * 0.83 });
-  c.caja(2.9, 0.2, 0.1, 0, 3.35, D / 2 + 0.18, MAD); c.caja(0.9, 0.9, 0.1, 0, 4.4, D / 2 + 0.12, HUECO, { varia: 0 });
+  const W = 7, D = 5.5, E = 4.1, ROJO = [0.5, 0.17, 0.11], ROJO_O = [0.36, 0.12, 0.08], BLANCO = [0.86, 0.82, 0.72], TEJA = [0.42, 0.31, 0.22];
+  const cara = (a, b, d, rgb) => { c.tri(a, b, d, rgb); c.tri(a, d, b, rgb); }; // triángulo visible por las dos caras
+  // perfil de la cubierta (z ≥ 0): alero, quiebro y cumbrera
+  const AL = [D / 2 + 0.5, E - 0.3], QU = [1.75, E + 1.5], CU = [0, E + 2.4];
+  const yTecho = z => z >= QU[0] ? AL[1] + (AL[0] - z) / (AL[0] - QU[0]) * (QU[1] - AL[1]) : QU[1] + (QU[0] - z) / QU[0] * (CU[1] - QU[1]);
+  // zócalo de piedra
+  c.caja(W + 0.3, 0.5, D + 0.3, 0, 0.25, 0, PIEDRA_OSC, { tor: 0.05 });
+  c.piedras(-W / 2 - 0.1, W / 2 + 0.1, 0, 0.5, D / 2 + 0.1, true, 1, 0.3); c.piedras(-W / 2 - 0.1, W / 2 + 0.1, 0, 0.5, -D / 2 - 0.1, true, -1, 0.3);
+  c.piedras(-D / 2, D / 2, 0, 0.5, W / 2 + 0.1, false, 1, 0.3); c.piedras(-D / 2, D / 2, 0, 0.5, -W / 2 - 0.1, false, -1, 0.3);
+  c.caja(W - 0.1, E - 0.5, D - 0.1, 0, 0.5 + (E - 0.5) / 2, 0, ROJO_O, { varia: 0 }); // núcleo
+  // tablas verticales con tapajuntas en los muros largos (±z); hueco del portón en +z
+  for (const sz of [-1, 1]) for (let u = -W / 2 + 0.32; u < W / 2 - 0.1; u += 0.5) {
+    if (sz > 0 && Math.abs(u) < 1.45) continue;
+    c.caja(0.46, E - 0.55, 0.1, u, 0.5 + (E - 0.55) / 2, sz * (D / 2 + 0.02), ROJO, { varia: 0.16, tor: 0.02 });
+    c.caja(0.07, E - 0.6, 0.06, u + 0.25, 0.5 + (E - 0.6) / 2, sz * (D / 2 + 0.09), ROJO_O, { varia: 0.1 });
+  }
+  // hastiales (±x): tablas hasta el perfil de la cubierta, relleno macizo detrás
+  for (const sx of [-1, 1]) {
+    const x = sx * (W / 2 + 0.02);
+    for (let u = -D / 2 + 0.28; u < D / 2; u += 0.5) {
+      const top = Math.min(yTecho(Math.abs(u) + 0.25), yTecho(Math.abs(u) - 0.25)) - 0.08;
+      c.caja(0.1, top - 0.5, 0.46, x, 0.5 + (top - 0.5) / 2, u, ROJO, { varia: 0.16, tor: 0.02 });
+      if (u + 0.25 < D / 2) c.caja(0.06, top - 0.55, 0.07, x + sx * 0.07, 0.5 + (top - 0.55) / 2, u + 0.25, ROJO_O, { varia: 0.1 });
+    }
+    const xi = sx * (W / 2 - 0.05), P = (z, y) => [xi, y, z];
+    cara(P(-D / 2, E - 0.05), P(D / 2, E - 0.05), P(QU[0], yTecho(QU[0])), ROJO_O); cara(P(-D / 2, E - 0.05), P(QU[0], yTecho(QU[0])), P(-QU[0], yTecho(QU[0])), ROJO_O);
+    cara(P(-QU[0], yTecho(QU[0])), P(QU[0], yTecho(QU[0])), P(0, CU[1]), ROJO_O);
+    // tablas de remate blancas siguiendo el perfil, y puerta del pajar con su viga y polea
+    const xb = sx * (W / 2 + 0.45);
+    for (const sz of [-1, 1]) { c.palo([xb, AL[1] - 0.1, sz * AL[0]], [xb, QU[1] - 0.1, sz * QU[0]], 0.16, BLANCO, { varia: 0.06 }); c.palo([xb, QU[1] - 0.1, sz * QU[0]], [xb, CU[1] - 0.06, 0], 0.16, BLANCO, { varia: 0.06 }); }
+    c.caja(0.08, 1.3, 1.1, x + sx * 0.06, E + 0.6, 0, HUECO, { varia: 0 });
+    c.caja(0.12, 0.14, 1.4, x + sx * 0.1, E + 1.3, 0, BLANCO); c.caja(0.12, 0.14, 1.4, x + sx * 0.1, E - 0.1, 0, BLANCO);
+    for (const l of [-1, 1]) c.caja(0.12, 1.4, 0.14, x + sx * 0.1, E + 0.6, l * 0.62, BLANCO);
+    c.caja(1.6, 0.2, 0.2, sx * (W / 2 + 0.7), E + 2.0, 0, MAD); c.caja(0.04, 1.3, 0.04, sx * (W / 2 + 1.35), E + 1.25, 0, [0.62, 0.55, 0.4], { varia: 0 });
+    c.prisma(6, 0.1, 0.1, 0.1, sx * (W / 2 + 1.35), E + 1.88, 0, MAD_C, { rx: PI / 2 });
+    // ventanita en la planta baja
+    c.caja(0.08, 0.7, 0.8, x + sx * 0.05, 2.4, 1.2 * sx, HUECO, { varia: 0 }); c.caja(0.12, 0.1, 1.0, x + sx * 0.1, 2.0, 1.2 * sx, BLANCO); c.caja(0.12, 0.1, 1.0, x + sx * 0.1, 2.8, 1.2 * sx, BLANCO);
+  }
+  // remates blancos: esquineras y cornisa bajo el alero
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) c.caja(0.24, E - 0.5, 0.24, sx * (W / 2 + 0.04), 0.5 + (E - 0.5) / 2, sz * (D / 2 + 0.04), BLANCO, { varia: 0.06 });
+  for (const sz of [-1, 1]) c.caja(W + 0.3, 0.16, 0.16, 0, E - 0.1, sz * (D / 2 + 0.1), BLANCO, { varia: 0.06 });
+  // cubierta: cuatro faldones de tejas de madera en hiladas alternas
+  const L = W + 0.9;
+  const faldon = (A, B, sz) => {
+    const lado = Math.hypot(A[0] - B[0], B[1] - A[1]), ang = Math.atan2(B[1] - A[1], A[0] - B[0]), filas = Math.max(2, Math.round(lado / 0.42));
+    const a = [-L / 2, B[1] - 0.04, sz * B[0]], b = [L / 2, B[1] - 0.04, sz * B[0]], cc = [L / 2, A[1] - 0.04, sz * A[0]], d = [-L / 2, A[1] - 0.04, sz * A[0]];
+    cara(a, b, cc, TEJA.map(v => v * 0.6)); cara(a, cc, d, TEJA.map(v => v * 0.6));
+    for (let f = 0; f < filas; f++) {
+      const t = (f + 0.5) / filas, z = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t + 0.06;
+      let u = -L / 2 + (f % 2 ? 0.22 : 0);
+      while (u < L / 2) {
+        const w = 0.4 + r() * 0.14, ca = Math.max(u, -L / 2), cb = Math.min(u + w, L / 2);
+        if (cb - ca > 0.12) { const k = 0.8 + r() * 0.32; c.caja(cb - ca - 0.04, 0.07, lado / filas * 1.3, (ca + cb) / 2, y, sz * z, [TEJA[0] * k, TEJA[1] * k, TEJA[2] * k * (0.9 + r() * 0.2)], { ry: (r() - 0.5) * 0.06, rx: sz * (ang - 0.1 - r() * 0.06), varia: 0.1, tor: 0.03 }); }
+        u += w;
+      }
+    }
+  };
+  for (const sz of [-1, 1]) { faldon(AL, QU, sz); faldon(QU, CU, sz); c.caja(L, 0.14, 0.2, 0, QU[1] + 0.06, sz * QU[0], MAD, { varia: 0.08 }); }
+  c.caja(L + 0.1, 0.22, 0.5, 0, CU[1] + 0.12, 0, MAD); // cumbrera
+  // linterna de ventilación con lamas, tejadillo y veleta
+  c.caja(1.0, 0.9, 1.0, 0, CU[1] + 0.6, 0, BLANCO, { varia: 0.05 });
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { c.caja(0.75, 0.08, 0.06, 0, CU[1] + 0.4 + k * 0.22, s * 0.52, HUECO, { varia: 0, rx: s * 0.4 }); c.caja(0.06, 0.08, 0.75, s * 0.52, CU[1] + 0.4 + k * 0.22, 0, HUECO, { varia: 0, rz: -s * 0.4 }); }
+  c.prisma(4, 0.05, 0.98, 0.7, 0, CU[1] + 1.4, 0, TEJA, { ry: PI / 4, varia: 0.1 });
+  c.caja(0.05, 0.9, 0.05, 0, CU[1] + 2.1, 0, [0.2, 0.2, 0.2], { varia: 0 }); c.caja(0.7, 0.05, 0.05, 0, CU[1] + 2.3, 0, [0.2, 0.2, 0.2], { varia: 0 });
+  c.caja(0.35, 0.22, 0.03, 0.22, CU[1] + 2.45, 0, [0.2, 0.2, 0.2], { varia: 0, rz: 0.2 });
+  // portón doble en +z: tablas, marco blanco, cruces de san Andrés y riel con tejadillo
+  const zp = D / 2;
+  c.caja(2.9, 3.0, 0.12, 0, 0.5 + 1.5, zp - 0.04, HUECO, { varia: 0 });
+  for (const l of [-1, 1]) {
+    for (let k = 0; k < 3; k++) c.caja(0.42, 2.9, 0.1, l * (0.24 + k * 0.45), 0.5 + 1.45, zp + 0.06, [0.46, 0.16, 0.1], { varia: 0.14, tor: 0.02 });
+    const xc = l * 0.7;
+    for (const s of [-1, 1]) c.palo([xc - s * 0.55, 0.7, zp + 0.13], [xc + s * 0.55, 3.2, zp + 0.13], 0.13, BLANCO, { varia: 0.05 });
+    c.caja(1.38, 0.14, 0.1, xc, 0.6, zp + 0.14, BLANCO); c.caja(1.38, 0.14, 0.1, xc, 1.95, zp + 0.14, BLANCO); c.caja(1.38, 0.14, 0.1, xc, 3.3, zp + 0.14, BLANCO);
+    c.caja(0.14, 2.86, 0.1, l * 1.38, 1.95, zp + 0.14, BLANCO); c.caja(0.1, 2.86, 0.1, l * 0.04, 1.95, zp + 0.14, BLANCO);
+  }
+  c.caja(3.4, 0.12, 0.16, 0, 3.55, zp + 0.14, [0.22, 0.22, 0.22], { varia: 0 });
+  c.caja(3.6, 0.1, 0.55, 0, 3.82, zp + 0.3, TEJA, { rx: 0.35 });
+  // ventanas en los muros largos
+  for (const [u, sz] of [[-2.4, 1], [2.4, 1], [-1.6, -1], [1.6, -1]]) {
+    c.caja(0.7, 0.7, 0.08, u, 2.5, sz * (D / 2 + 0.08), HUECO, { varia: 0 });
+    c.caja(0.95, 0.1, 0.1, u, 2.1, sz * (D / 2 + 0.13), BLANCO); c.caja(0.95, 0.1, 0.1, u, 2.9, sz * (D / 2 + 0.13), BLANCO);
+    for (const l of [-1, 1]) c.caja(0.1, 0.8, 0.1, u + l * 0.42, 2.5, sz * (D / 2 + 0.13), BLANCO);
+    c.caja(0.06, 0.7, 0.06, u, 2.5, sz * (D / 2 + 0.13), BLANCO);
+  }
   for (let k = 0; k < 3; k++) c.prisma(8, 0.55, 0.55, 0.9, -W / 2 - 1 + k * 0.4, 0.45 + (k === 2 ? 0.9 : 0), D / 2 + 1 - k * 1.1 + (k === 2 ? 1.1 : 0), [0.86, 0.7, 0.32], { rz: PI / 2, ry: k, varia: 0.1 }); // balas de heno
 });
 // Torre de vigía: piedra abajo, madera arriba, tejado de cono
