@@ -10,8 +10,8 @@ const MINA = { r: 2.8, cebo: .85, max: 3, dura: 14 };
 // Revienta en un punto: abate a quien pille a la vista, resquebraja corazas y atrae a los demás
 function explota(x, y, r = MINA.r) {
   FX.push({ k: 'boom', x, y, z: FL[ix(x, y)], r }); hooks.sound('boom'); hooks.golpe?.(1);
-  for (const g of S.guards) { const d = hyp(g.x - x, g.y - y); if (!vivo_(g) || g.high || d > r + (g.cu || 0) || (d > .8 && !clear(x, y, g.x, g.y, true))) continue; if (S.lid?.g === g.id) S.lid = null; if (g.inmune) { if (g.st !== 'alza') { aturde(g, 6); hooks.say('El guardián se tambalea'); } continue; }
-    if (g.coraza > 0) { g.coraza--; aturde(g, 2.6); hooks.say(g.coraza ? `La coraza se resquebraja. ${g.coraza === 1 ? 'Una vez más' : 'Aún aguanta'}` : 'Malvek: «¡Sin coraza! ¡Ahora, Draek!»'); } else if (g.duro > 2) { g.duro -= 2; aturde(g, 2.6); } else { kill(g); g.fall = Math.atan2(g.y - y, g.x - x); } }
+  for (const g of S.guards) { const d = hyp(g.x - x, g.y - y); if (!vivo_(g) || g.high || d > r + (g.cu || 0) || (d > .8 && !clear(x, y, g.x, g.y, true))) continue; if (S.lid?.g === g.id) S.lid = null; if (g.inmune) { if (g.st !== 'alza') { aturde(g, 6); encaja(g, { x, y }, 1.6); hooks.say('El guardián se tambalea'); } continue; }
+    if (g.coraza > 0) { g.coraza--; aturde(g, 2.6); encaja(g, { x, y }, 1.5, 3); hooks.say(g.coraza ? `La coraza se resquebraja. ${g.coraza === 1 ? 'Una vez más' : 'Aún aguanta'}` : 'Malvek: «¡Sin coraza! ¡Ahora, Draek!»'); } else if (g.duro > 2) { g.duro -= 2; aturde(g, 2.6); encaja(g, { x, y }, 1.6, 3); } else { kill(g); g.fall = Math.atan2(g.y - y, g.x - x); } }
   rompe(x, y, r + .4); noise(x, y, 10, 1);
 }
 // Rompe barriles y cajas a la vista. ruido: hasta dónde se oye

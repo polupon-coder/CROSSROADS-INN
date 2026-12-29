@@ -46,7 +46,7 @@ ACTOR.ep = ACTOR.es; ACTOR.lp = ACTOR.la; for (const [k, c] of Object.entries({ 
 // Gestos: [captura, [[momento del gesto, momento de la captura], …], partes]. El instante del golpe es el mismo que en sim.js
 const ACTUA = {
   tajo: ['tajo', [[0, .06], [.42, .3], [1, .74]]], reves: ['comboA', [[0, .06], [.42, .38], [1, .66]]], giro: ['comboC', [[0, .06], [.45, .35], [1, .8]]], remate: ['remate', [[0, .14], [.43, .44], [1, .92]]],
-  para1: ['para', [[0, .02], [.24, .2], [.5, .5], [1, .9]]], para2: ['para', [[0, .02], [.24, .2], [.5, .5], [1, .9]], 'piernas'], duele: ['golpe', [[0, .02], [.2, .15], [1, .75]]],
+  para1: ['para', [[0, .02], [.24, .2], [.5, .5], [1, .9]]], para2: ['para', [[0, .02], [.24, .2], [.5, .5], [1, .9]], 'piernas'], duele1: ['dolC', [[0, 0], [.22, .3], [.7, .85], [1, 1]], 'piernas'], duele2: ['dolP', [[0, 0], [.22, .3], [.7, .85], [1, 1]], 'piernas'], duele3: ['golpe', [[0, .02], [.2, .15], [1, .75]]],
   recoge: ['hurga', [[0, 0], [.4, .2], [.6, .27], [1, 1]]], acciona: ['acciona', [[0, .1], [.52, .36], [1, .8]]], alto: ['tajo', [[0, .06], [.42, .3], [1, .74]]]
 };
 ACTUA.recoge = ['hurga', [[0, 0], [.42, .2], [.6, .24]], 0, [[.6, .8], [1, 1]]];
@@ -84,7 +84,7 @@ function capAnima(u, a, t, dt, o) {
     capEn(ca, w.cf, CAPA); if (sg > .01) capMezcla(CAPA, capEn(cs, w.cf, CAPB), sg); if (w.run > .01) capMezcla(CAPA, capEn(cr, w.cf, CAPB), w.run); K = 1 - (1 - kq) * (1 - gm); if (kq < .01) { CAPO.q.set(CAPA.q); CAPO.h = [...CAPA.h]; } else capMezcla(CAPO, CAPA, gm / Math.max(K, .001));
   }
   // Gesto de lucha o de manos
-  const N = w.K ? w.gk : null; let R = w.atk >= 0 ? (N ? ACTUA[N] : a.dash ? null : ACTUA_ST[kind]) : null; if (R && R.length === 1) R = ACTUA[R[0]]; if (R && armado && !(UNA_MANO[kind] || N === 'duele' && !mu)) R = mu ? ['garra', [[0, .1], [.42, .4], [1, .85]]] : null; if (mu && w.atk >= 0) R = ['garra', [[0, .1], [.42, .4], [1, .85]]]; if (armado && !N && w.atk >= 0 && UNA_MANO[kind]) R = ['tajo', [[0, .06], [.37, .3], [1, .74]]];
+  const N = w.K ? w.gk : null; let R = w.atk >= 0 ? (N ? ACTUA[N] : a.dash ? null : ACTUA_ST[kind]) : null; if (R && R.length === 1) R = ACTUA[R[0]]; if (R && armado && !(UNA_MANO[kind] || N?.startsWith('duele') && !mu)) R = mu ? ['garra', [[0, .1], [.42, .4], [1, .85]]] : null; if (mu && w.atk >= 0) R = ['garra', [[0, .1], [.42, .4], [1, .85]]]; if (armado && !N && w.atk >= 0 && UNA_MANO[kind]) R = ['tajo', [[0, .06], [.37, .3], [1, .74]]];
   if (N === 'hurga' && !armado) { R = ['hurga', null]; w.hx = Math.min((w.hx ?? 0) + dt * .75, 1); } else w.hx = undefined;
   const fin = w.atk > .82 && N !== 'hurga' ? 0 : 1, kg = ea('cg', R ? fin : 0, R ? (fin ? 20 : 9) : 9); if (R) { w.cr = R; w.cx = R[1] ? (R[3] && w.atk > R[3][0][0] ? TRAMO(R[3], w.atk) : TRAMO(R[1], w.atk)) : w.hx < .3 ? w.hx / .3 * .2 : .2 + (Math.abs((t * .11) % 1 - .5) * 2) * .5; }
   let kP = K, kT = K, kB = K; const pr = o.kw * (1 - kg); kP *= 1 - pr; kT *= 1 - pr; kB *= 1 - pr;

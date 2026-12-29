@@ -27,6 +27,7 @@ function animaBicho(root, a, t, dt) {
     const A = [Qp.clone().invert().multiply(Qa), Qa.clone().invert().multiply(Qb), Qb.clone().invert().multiply(Qc)], z = st.muerta && w.fall > 0 ? st.muerta(p) : null; 'abc'.split('').forEach((c, i) => { if (z) A[i].slerp(qE(...z[i]), smooth(.15, .9, w.fall)); b[p.k + c].quaternion.copy(A[i]); });
   }
   const ca = o.dy || 0; root.position.set(a.x, (a.z || 0) + ca, a.y); root.rotation.y = Math.PI / 2 - a.dir; if (o.dz) { root.position.x += Math.cos(a.dir) * o.dz; root.position.z += S_(a.dir) * o.dz; }
+  if (w.re) retrocede(root, w, dt); { const k = dead ? null : sacude(w, a, a.dir, dt); if (k || w.sr) { root.rotation.x = root.rotation.z = 0; w.sr = !!k; if (k) { root.rotateX(clamp(k[0] * .8, -.45, .45)); root.rotateZ(clamp(k[2] * .8, -.45, .45)); } } }
 }
 // Marcha: tabla de fases por pata, andando y corriendo
 const marcha = (W_, R_, sa, sr, h, g = .5, da = .62, dr = .42) => (k, o) => { const A = paso(o.ph, W_[k] ?? 0, sa, da, h, g); if (o.r < .003) return A; const C = paso(o.ph, R_[k] ?? 0, sr, dr, h * 1.7, g * 1.3); return A.map((v, i) => mez(v, C[i], o.r)); };
