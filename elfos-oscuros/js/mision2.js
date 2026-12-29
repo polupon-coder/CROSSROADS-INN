@@ -95,6 +95,11 @@ NIVELES.m2 = {
 const sillares = (k, x0, z0, x1, z1, y, an = .34, al = .1) => { const L = Math.hypot(x1 - x0, z1 - z0), az = n => { const s = Math.sin(n * 91.7 + x0 * 13.1 + z0 * 47.3) * 43758.5453; return s - Math.floor(s); };
   k.at(x0, y, z0, -Math.atan2(z1 - z0, x1 - x0), () => { let p = 0, i = 0; while (p < L - .05) { const w = Math.min(L - p, .38 + az(i) * az(i + 2) * 1.05), q = L - p - w < .3 ? L - p : w, falta = az(i + 13) > .9 && q < .8, m = an * .5, h = falta ? -.06 : al + (az(i + 9) - .5) * .085;
     piedraRota(k, p + .012, p + q - .012, -.5, h, -m * (.86 + az(i + 5) * .36), m * (.86 + az(i + 7) * .36), i * 5.3 + x0 + z0 * 1.7, TONOS_P[az(i + 3) * 5 | 0], { ch: .085, on: .03, inc: .05 }); p += q; i++; } }); };
+// Brocal: dovelas macizas que encajan una con otra; cierran el círculo sin huecos entre piezas
+const brocal = (k, x, z, r0, r1, y0, y1, n, giro, c, T_) => { const az = i => { const s = Math.sin(i * 91.7 + n * 13.1 + r0 * 7) * 43758.5453; return s - Math.floor(s); }, A = Array.from({ length: n }, (_, i) => giro + (i + (az(i) - .5) * .34) / n * 6.2832);
+  k.lathe([[y0, r1 - .05], [y1 - .07, r1 - .05], [y1 - .07, r0 + .05], [y0, r0 + .05]], 40, { c: '#1b1922', cap: false, x, z }); /* argamasa: cierra por detrás de cada junta */
+  for (let i = 0; i < n; i++) { const j = .009, a = A[i] + j / r1, b = (i + 1 < n ? A[i + 1] : A[0] + 6.2832) - j / r1, h = y1 + (az(i + 7) - .5) * .05, s = (az(i + 3) - .5) * .05, m = 3, P = (t, r) => [x + Math.cos(t) * r, z + Math.sin(t) * r], arc = (r, u, v) => Array.from({ length: m + 1 }, (_, q) => P(u + (v - u) * q / m, r)), Q = [...arc(r1 + s, a, b), ...arc(r0, b, a)], bi = .035, e = bi / r1, Q2 = [...arc(r1 + s - bi, a + e, b - e), ...arc(r0 + bi, b - e, a + e)];
+    k.prism(Q, y0, Q, h - bi, { c, b: .001 }); k.prism(Q, h - bi, Q2, h, { c, tc: T_[(az(i + 5) * 4) | 0], b: .001 }); } };
 // Agua negra de la cisterna: refleja lo que tiene encima y tiembla apenas
 const aguaNegra = () => { const m = new THREE.MeshPhongMaterial({ color: '#14161e', shininess: 40, specular: '#14161d' }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', `
   { vec2 wa=vPo.xz; float w1=sin(wa.x*1.9+uT*.5+1.6*sin(wa.y*1.3-uT*.31))*sin(wa.y*2.7-uT*.42+1.3*sin(wa.x*.9+uT*.23)), w2=sin(wa.x*5.1-uT*.7+2.*sin(wa.y*2.2+uT*.3))*sin(wa.y*6.3+uT*.6+1.7*sin(wa.x*1.7)), wo=w1*.62+w2*.38; vec2 xu=gl_FragCoord.xy/uRes+vec2(wo*.006,wo*.011); vec4 xr=texture2D(uRef,vec2(1.-xu.x,xu.y));
@@ -137,7 +142,7 @@ M2.monta = async g => {
   // El pozo, con la jaula colgada encima
   const [px, pz, pr] = M2.pozo;
   await T(k => { const n = 22, A = i => i / n * 6.2832, V3_ = (a, r, y) => new THREE.Vector3(px + Math.cos(a) * r, y, pz + Math.sin(a) * r), TN = ['#2b2735', '#252230', '#322c3b']; for (let i = 0; i < n; i++) for (let j = 0; j < 5; j++) { const a = A(i), b = A(i + 1), y0 = .02 - j * 1.1, y1 = y0 - 1.1, q = c => '#' + new THREE.Color(c).multiplyScalar(Math.max(.06, 1 - j * .26)).getHexString(); k.f('rock', [V3_(a, pr, y0), V3_(b, pr, y0), V3_(b, pr, y1), V3_(a, pr, y1)], q(TN[(i * 5 + j * 3) % 3])); } k.f('plain', Array.from({ length: n }, (_, i) => V3_(-A(i), pr, -5.3)), '#020104'); }, { mudo: 1 });
-  tinte(await T(k => { const n = 17, T_ = ['#4c4a58', '#544f5c', '#434351', '#4f4a55']; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, w = 6.2832 * (pr + .16) / n * .485, h = .4 + Math.sin(i * 7.3) * .05; k.at(px + Math.cos(a) * (pr + .16), 0, pz + Math.sin(a) * (pr + .16), -a + Q, () => k.box(-w, w, -.2, h, -.2, .2, { c: '#2a2634', tc: T_[i * 7 % 4], e: '#7d7790', b: .03 })); } }));
+  tinte(await T(k => { const T_ = ['#4c4a58', '#544f5c', '#434351', '#4f4a55']; brocal(k, px, pz, pr - .06, pr + .44, -.3, .24, 15, .2, '#24212c', T_); brocal(k, px, pz, pr - .12, pr + .33, .235, .5, 13, 0, '#2a2634', T_); }));
   await T(async k => { await P(k, 'fmazmorra', 0, px, pz, .2, 1.35, 1.05); k.chain([px, 5.9, pz], [px, 8.4, pz], .035, .2, '#5a5364'); }, { mudo: 1 });
   // Estalagmitas, cristales y musgo que brilla
   await T(k => {

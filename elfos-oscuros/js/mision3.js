@@ -162,7 +162,7 @@ function caballetesT(k) {
 }
 // La noria que mueve la jaula: aro doble, radios y palas
 function noriaT(k, r = 2.3) {
-  const n = 18; for (const z of [-.3, .3]) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; k.sweep([V(Math.cos(a) * r, Math.sin(a) * r, z), V(Math.cos(b) * r, Math.sin(b) * r, z)], { N: [0, 0, 1], w: .2, t: .12, ch: .02, ...(i % 3 ? MIN.m : MIN.h) }); } for (let i = 0; i < 6; i++) { const a = i / 6 * 3.1416 * 2; maderoT(k, [0, 0, z], [Math.cos(a) * r, Math.sin(a) * r, z], .15, MIN.m2); } }
+  const n = 18; for (const z of [-.3, .3]) { for (const [q, w, t, c] of [[0, .2, .12, MIN.m], [.012, .07, .15, MIN.h]]) k.sweep(Array.from({ length: n * 2 + 2 }, (_, i) => { const a = i / n * 3.1416; return V(Math.cos(a) * (r + q), Math.sin(a) * (r + q), z); }), { N: [0, 0, 1], w, t, ch: .02, ...c }); /* aro de una pieza: sin cuñas abiertas en las juntas */ for (let i = 0; i < 6; i++) { const a = i / 6 * 3.1416 * 2; maderoT(k, [0, 0, z], [Math.cos(a) * r, Math.sin(a) * r, z], .15, MIN.m2); } }
   for (let i = 0; i < n; i++) k.at(0, 0, 0, 0, () => k.box(r - .34, r + .3, -.03, .03, -.42, .42, i % 2 ? MIN.m : MIN.m2), 0, i / n * 6.2832); k.at(0, 0, 0, 0, () => k.lathe([[-.6, .12], [-.6, .24], [-.42, .26], [.42, .26], [.6, .24], [.6, .12]], 8, { m: 'metal', c: '#4a4552' }), Q_2); k.at(0, 0, .32, 0, () => k.star(0, 0, .08, .4, .5, .5, '#8a5c40'));
 }
 const Q_2 = Math.PI / 2;
