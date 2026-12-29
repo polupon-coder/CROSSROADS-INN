@@ -29,7 +29,7 @@ r('const NR = 30, NC = 24;','const telaC = esclavina.telaC, NR = 30, NC = telaC 
 r('uv[(l + r * NC + c) * 2 + 1] = 1 - r / (NR - 1); }','uv[(l + r * NC + c) * 2 + 1] = l && telaC ? 0.012 + (1 - r / (NR - 1)) * 0.976 : 1 - r / (NR - 1); }')
 r('2, 0, 1, 2, 0, 1, 0, 0, 2, 1, 0, 1][c] || 0;','2, 0, 1, 2, 0, 1, 0, 0, 2, 1, 0, 1][Math.floor(c * 24 / NC)] || 0;')
 r('side: THREE.DoubleSide, vertexColors: true });   // como la capucha','side: THREE.DoubleSide, vertexColors: true, map: telaC ? telaC.map : null, normalMap: telaC ? telaC.normalMap : null });   // como la capucha')
-r('  const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false;','  if (telaC) { mat.name = "capa"; hacerTela(mat, 300, 500); }\n  const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false;')
+r('  const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false;','  if (telaC) { mat.name = "capa"; mat.defines.SIN_RELIEVE = ""; hacerTela(mat, 300, 500); }   /* (sin el relieve de las rocas: resbalaba sobre la tela) */\n  const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false;')
 r('const u = c / (NC - 1), onda = Math.sin(u * Math.PI * 5 + 0.5) * 0.65 + Math.sin(u * Math.PI * 11 + 1.3) * 0.35, pl = onda * 0.026 *','const u = c / (NC - 1), onda = telaC ? pliegue(u, r / (NR - 1)) : Math.sin(u * Math.PI * 5 + 0.5) * 0.65 + Math.sin(u * Math.PI * 11 + 1.3) * 0.35, pl = onda * (telaC ? 0.044 : 0.026) *')
 r('const sombra = 1.1 * (1 - 0.13','const sombra = (telaC ? 1.27 : 1.1) * (1 - 0.13')
 r('  const catmull = (p0, p1, p2, p3, t) =>','''  // Pliegues: lomos anchos y redondos con valles estrechos, de anchos distintos, que nacen de la costura y se abren al caer.
@@ -43,6 +43,10 @@ r('  const filas = [yAbajo + 0.2 * m, yAbajo + 0.035 * m].map(y => {','  const f
 r('a = anclar((j / 10 * 2 - 1) * L * enc, y);','a = anclar((j / 10 * 2 - 1) * L * enc * (telaC ? (nf ? 0.9 : 0.74) : 1), y);')
 r('LARGO_CAPA = 0.8, VUELO_ABAJO = 1.9;','LARGO_CAPA = esclavina.telaC ? 0.99 : 0.8, VUELO_ABAJO = esclavina.telaC ? 2.05 : 1.9;')
 r('for (const l of [0, N]) { uv[(l + r * NC + c) * 2] = c / (NC - 1);','for (const l of [0, N]) { uv[(l + r * NC + c) * 2] = l && telaC ? 0.015 + 0.97 * c / (NC - 1) : c / (NC - 1);')
+r('max(hombro, max(brazo, pant * 0.5)) * granoH * 0.5);','max(hombro, max(brazo, pant * 0.5)) * granoH * ${mat.name === "tela" ? "0.3 * smoothstep(0.05, 0.12, dot(diffuseColor.rgb, vec3(0.333)))" : "0.5"});   /* (dentro de la capucha, negro: sin escarcha) */')
+r('const fila = d => catmull(','const fila = d => curva(')
+r('vert[o + e] = catmull(fila(-1)','vert[o + e] = curva(fila(-1)')
+r('  const pliegue = (u, b) =>','  const curva = (a, b, c, d, t) => { if (!telaC) return catmull(a, b, c, d, t); const s = 1 - t, B = (s * s * s * a + (3 * t * t * t - 6 * t * t + 4) * b + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * c + t * t * t * d) / 6; return lerp(catmull(a, b, c, d, t), B, 0.9); };   /* (tela pesada: la curva alisa el temblor de la red; si no, al correr parecía papel de aluminio) */\n  const pliegue = (u, b) =>')
 # bastón: madera petrificada torneada a mano, empuñadura liada y media luna afilada
 i=s.index("function crearBaston(etapa) {"); j=s.index("const baston = crearBaston(1);"); s=s[:i]+open("/tmp/claude-0/s/850596906556/scratchpad/bl/baston.js").read()+s[j:]
 i=s.index("function crecerBaston(etapa) {"); j=s.index("\n",i); s=s[:i]+"function crecerBaston(etapa) { const m = baston.userData.remate; m.geometry.dispose(); m.geometry = geoLuna(etapa); }   // (un trozo más del aro)"+s[j:]

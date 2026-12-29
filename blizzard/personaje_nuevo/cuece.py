@@ -41,8 +41,9 @@ if fase=="trozos":
         q=cKDTree(p["R"][0]).query(Xn)[1]; T[n]=dict(X=Xn,N=Nn[L[idx]],F=F2,uv=uv[idx],W=p["W"][0][q],Y=p["Y"][0][q]); print(n,len(F2),len(Xn))
     pickle.dump(T,open("trozos.pkl","wb")); sys.exit()
 # ── mapas y malla ──
+pickle.dump(pos,open('pos.pkl','wb'))
 T=pickle.load(open("trozos.pkl","rb")); NM=np.zeros((TAM,TAM,3),np.float32); NM[...,2]=1; CO=np.zeros((TAM,TAM,3),np.float32); RO=np.full((TAM,TAM),.9,np.float32)
-NEG=np.array([.215,.206,.205]); AMA=np.array([.725,.515,.125]); TON={"negra":NEG,"pantalon":NEG*[.90,.90,.93],"faja":NEG*[.80,.79,.80],"venda":NEG*[1.16,1.10,1.05],"amarilla":AMA,"piel":NEG*[.80,.80,.83],"hueco":np.array([.004,.004,.006])}
+NEG=np.array([.215,.206,.205]); AMA=np.array([.725,.515,.125]); TON={"negra":NEG,"pantalon":NEG*[.90,.90,.93],"faja":NEG*[.80,.79,.80],"venda":NEG*[1.16,1.10,1.05],"amarilla":AMA,"piel":NEG*[.74,.72,.72],"cuero":NEG*[.78,.70,.64],"hueco":np.array([.004,.004,.006])}
 VX,VN,VU,VW,TR=[],[],[],[],[]; base=0
 for kk,n in enumerate(CF):
     p=P[n]; i=info[n]; fi,ci,cu,cv=i["fi"],i["ci"],i["cu"],i["cv"]; X=p["R"]; Xc=np.concatenate([X,X[:,:1]],1) if p["cer"] else X; Wc=np.concatenate([p["W"],p["W"][:,:1]],1) if p["cer"] else p["W"]; nr,nc=len(fi),len(ci)
@@ -65,7 +66,7 @@ for kk,n in enumerate(CF):
             for a_,b_ in ((np.array([linea[k],linea[k+1]]),np.array([k0+k,k0+k+1])),(np.array([k0+k,k0+k+1]),np.array([k0+q+k,k0+q+k+1]))): 
                 x0,x1,y0,y1=a_[0],a_[1],b_[0],b_[1]; et.extend([(x0,x1,y1),(x0,y1,y0)] if gir else [(x0,y1,x1),(x0,y0,y1)])
     for q in CF[n][2]:
-        dd=np.full(500,1.6)
+        dd=np.full(500,1.6 if q=='abajo' else .95)
         if q=="abajo":
             if p["corte"]: c=list(ci).index(p["corte"][1]); tr=[id_[-1,:c+1],id_[-1,c+1:]]; de=[id_[-2,:c+1],id_[-2,c+1:]]
             else: tr=[id_[-1]]; de=[id_[-2]]
@@ -105,7 +106,7 @@ for kk,n in enumerate(CF):
     lum=1+.055*am+.045*fib+.09*cr*(1 if not ama else .6)-.10*np.clip(-cr,0,1); c=c0*lum[...,None]; gas=np.clip(ros*(.5+.5*pol_)*.55+np.clip(cr,0,1)*.12*pol_,0,1)[...,None]; c=c*(1-gas)+(c0*1.45+[.02,.018,.015])*gas if not ama else c*(1-gas)+np.minimum(c0*1.16+[.03,.04,.05],1)*gas
     c=c*(1+.16*bajo*pol_)[...,None]; c=c+cos[...,None]*(c0*.35+.01)
     if ama: c=c*(1-np.array([.0,.05,.10])*np.clip(-am*.5,0,1)[...,None])
-    ro=np.clip(.93+.05*am*.5-.10*gas[...,0]+.04*fib*.5,.6,1)
+    ro=np.clip((.74 if p['tela']=='cuero' else .93)+.05*am*.5-.10*gas[...,0]+.04*fib*.5,.6,1)
     x,y,w,hh,g=pos[n]
     def pega(D,v): 
         v=np.swapaxes(v,0,1) if g else v; D[y-mg:y-mg+v.shape[0],x-mg:x-mg+v.shape[1]]=v

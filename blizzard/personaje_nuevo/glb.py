@@ -9,6 +9,8 @@ a0=j["accessors"][0]; bv=j["bufferViews"][a0["bufferView"]]; o0=bv.get("byteOffs
 V0=np.load("orig.npz")["V"]; Mx,res,_,_=np.linalg.lstsq(np.c_[V0,np.ones(len(V0))],P0,rcond=None); print("ajuste",np.abs(np.c_[V0,np.ones(len(V0))]@Mx-P0).max(),"\n",Mx.round(4))
 P=(np.c_[X,np.ones(len(X))]@Mx).astype("<f4"); No=N@np.linalg.inv(Mx[:3]).T; Lo=np.linalg.norm(No,axis=1,keepdims=True); malo=~(Lo[:,0]>1e-6); print("normales nulas",malo.sum(),X[malo][:4].round(1).tolist()); No=np.where(malo[:,None],[0,1,0],No/np.where(malo[:,None],1,Lo))
 ao=np.asarray(Image.open("ao.png").convert("L").resize((2048,2048),Image.BICUBIC)).astype(float)/255; ao=np.asarray(Image.fromarray(np.uint8(ao*255)).filter(ImageFilter.GaussianBlur(1.5))).astype(float)/255
+ao=ao.copy()
+for n_,mi in (("esclavina",.62),("capucha",.45),("delantero",.5)): x_,y_,w_,h_,_g=pickle.load(open("pos.pkl","rb"))[n_]; z_=ao[y_-3:y_+h_+3,x_-3:x_+w_+3]; ao[y_-3:y_+h_+3,x_-3:x_+w_+3]=mi+(1-mi)*z_
 c=np.asarray(Image.open("t_color.png")).astype(float)/255; vac=c.max(-1)==0; k=np.clip(ao*1.12,0,1)[...,None]; c2=c*(.52+.48*k); 
 # relleno de los huecos del atlas (sin bordes negros al alejarse)
 from scipy.ndimage import distance_transform_edt
