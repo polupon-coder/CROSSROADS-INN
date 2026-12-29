@@ -4,6 +4,7 @@
 //  · ráfagas de esquirlas triangulares al caer un soldado, al chocar una carga y en los impactos
 // Todo en pocas mallas instanciadas (una llamada de dibujo por tipo), con triángulos: el mismo estilo facetado.
 import * as THREE from 'three';
+import { texSuave } from './suave.js';
 
 let TEXH = null;
 function texHalo() { // halo facetado: anillos poligonales de alfa decreciente (sin degradado suave)
@@ -32,6 +33,14 @@ export class Ambiente {
     for (let i = 0; i < N; i++) this.im.setMatrixAt(i, this.m4.makeScale(0, 0, 0));
     E.escena.add(this.im);
     this.tPolvo = 0;
+    // polvo: manchas suaves (cuadrados con textura difusa) mirando a la cámara, en su propio grupo
+    const NS = this.NS = 260;
+    this.matS = new THREE.MeshBasicMaterial({ map: texSuave(2), color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
+    this.imS = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.6, 1.6), this.matS, NS); this.imS.frustumCulled = false; this.imS.renderOrder = 4;
+    this.imS.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.imS.setColorAt(0, new THREE.Color()); this.imS.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.pS = Array.from({ length: NS }, () => ({ vida: 0 })); this.sigS = 0;
+    for (let i = 0; i < NS; i++) this.imS.setMatrixAt(i, this.m4.makeScale(0, 0, 0));
+    E.escena.add(this.imS); this.qz = new THREE.Quaternion(); this.Z = new THREE.Vector3(0, 0, 1);
   }
 
   // ---- halos de cristales y lava ----
@@ -60,10 +69,11 @@ void main() { float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vCo
   }
 
   // ---- partículas ----
-  emitir(x, y, z, color, vx, vy, vz, tam, dur, grav = 0, giro = 4, crece = 0) {
-    const i = this.sig, p = this.p[i]; this.sig = (i + 1) % this.N;
+  emitir(x, y, z, color, vx, vy, vz, tam, dur, grav = 0, giro = 4, crece = 0, suave = false) {
+    const P = suave ? this.pS : this.p, N = suave ? this.NS : this.N, i = suave ? this.sigS : this.sig, p = P[i];
+    if (suave) this.sigS = (i + 1) % N; else this.sig = (i + 1) % N;
     Object.assign(p, { x, y, z, vx, vy, vz, tam, dur, vida: dur, grav, giro: (Math.random() - 0.5) * giro, a0: Math.random() * 6.28, b0: Math.random() * 6.28, crece });
-    this.im.setColorAt(i, color);
+    (suave ? this.imS : this.im).setColorAt(i, color);
   }
   // esquirlas que saltan (muerte, choque de carga, impacto)
   rafaga(x, y, z, color, n = 10, vel = 4, tam = 0.22) {
@@ -78,7 +88,7 @@ void main() { float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vCo
     const c = new THREE.Color(color);
     for (let k = 0; k < n; k++) {
       const a = Math.random() * 6.28, v = 0.4 + Math.random() * 0.8;
-      this.emitir(x + (Math.random() - 0.5) * 0.6, y + 0.15, z + (Math.random() - 0.5) * 0.6, c.clone().multiplyScalar(0.85 + Math.random() * 0.3), Math.cos(a) * v, 0.35 + Math.random() * 0.4, Math.sin(a) * v, tam, 0.9 + Math.random() * 0.6, -0.15, 1.5, 1.6);
+      this.emitir(x + (Math.random() - 0.5) * 0.6, y + 0.15, z + (Math.random() - 0.5) * 0.6, c.clone().multiplyScalar(0.85 + Math.random() * 0.3), Math.cos(a) * v, 0.35 + Math.random() * 0.4, Math.sin(a) * v, tam, 0.9 + Math.random() * 0.6, -0.15, 1.5, 1.6, true);
     }
   }
   colorSuelo(x, z) { // polvo del color del suelo; nada sobre hierba, agua o lava
@@ -120,5 +130,16 @@ void main() { float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vCo
       m4.compose(v.set(p.x, p.y, p.z), q, s.set(k, k, k)); this.im.setMatrixAt(i, m4);
     }
     if (usado) { this.im.instanceMatrix.needsUpdate = true; if (this.im.instanceColor) this.im.instanceColor.needsUpdate = true; }
+    // polvo suave: sube y se abre mirando siempre a la cámara
+    let usS = false; const qc = this.E.camara.quaternion;
+    for (let i = 0; i < this.NS; i++) {
+      const p = this.pS[i]; if (p.vida <= 0) { if (p.vivo) { p.vivo = false; this.imS.setMatrixAt(i, m4.makeScale(0, 0, 0)); usS = true; } continue; }
+      p.vivo = true; usS = true; p.vida -= dt;
+      p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 1 - dt * 1.2; p.vz *= 1 - dt * 1.2;
+      const u = 1 - p.vida / p.dur, k = p.tam * (1 + u * (p.crece || 1.2)) * Math.min(1, u * 6, (1 - u) / 0.45);
+      q.copy(qc).multiply(this.qz.setFromAxisAngle(this.Z, p.a0 + p.giro * u * 0.3));
+      m4.compose(v.set(p.x, p.y, p.z), q, s.set(k, k, k)); this.imS.setMatrixAt(i, m4);
+    }
+    if (usS) { this.imS.instanceMatrix.needsUpdate = true; this.imS.instanceColor.needsUpdate = true; }
   }
 }

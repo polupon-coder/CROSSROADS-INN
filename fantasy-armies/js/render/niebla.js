@@ -1,28 +1,13 @@
 // Niebla baja que se desplaza despacio sobre el campo y, más densa, por fuera del mapa (solo visual).
 // Intensidad en mapa.niebla (0…1); si el mapa no la indica, una por defecto según su tono.
 import * as THREE from 'three';
+import { texSuave } from './suave.js';
 
 const POR_TONO = { normal: 0.35, bosque: 0.6, otono: 0.55, selva: 0.75, nieve: 0.6, volcanico: 0.4, arena: 0.18, piedra: 0.3 };
 const FUERA = 70; // metros de niebla alrededor del campo
 
-let TEX = null;
-function poligono(x, cx, cz, r, lados, alfa) { // mancha low-poly: abanico de triángulos con alfas distintos
-  const pts = [], a0 = Math.random() * 6.28;
-  for (let k = 0; k < lados; k++) { const a = a0 + k / lados * 6.283 + (Math.random() - 0.5) * 0.6; pts.push([cx + Math.cos(a) * r * (0.7 + Math.random() * 0.3), cz + Math.sin(a) * r * (0.7 + Math.random() * 0.3)]); }
-  for (let k = 0; k < lados; k++) {
-    const p = pts[k], q = pts[(k + 1) % lados];
-    x.fillStyle = `rgba(255,255,255,${alfa * (0.6 + Math.random() * 0.4)})`; x.beginPath(); x.moveTo(cx, cz); x.lineTo(...p); x.lineTo(...q); x.closePath(); x.fill();
-  }
-}
-function texturaNiebla() { // bancos de niebla facetados (sin degradados): manchas poligonales superpuestas
-  if (TEX) return TEX;
-  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  for (let k = 0; k < 9; k++) {
-    const a = Math.random() * 6.28, d = Math.random() * 55;
-    poligono(x, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 30 + Math.random() * 45, 5 + Math.floor(Math.random() * 3), 0.2);
-  }
-  TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; return TEX;
-}
+const TEXS = [0, 1, 2, 3]; // bancos de niebla difusos: manchas redondas que se funden, sin aristas
+function texturaNiebla() { return texSuave(TEXS[(Math.random() * TEXS.length) | 0] + 10, 256, 9); }
 
 export class Niebla {
   constructor(escena) {

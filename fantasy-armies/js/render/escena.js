@@ -10,6 +10,7 @@ import { ANIMADOS, modeloAnimado, prepararVAT } from './vat.js';
 import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 import { listoLOD, geometriaLigera } from './lod.js';
 import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
+import { texSuave } from './suave.js';
 import { LLUVIA_TROPAS } from './clima.js';
 import { Cielo } from './cielo.js';
 // matiz del suelo del mapa que tiñe muy ligeramente a las tropas (luz rebotada del terreno)
@@ -543,10 +544,10 @@ export class Escena {
   // ---------- partículas (chispas, fuego, escombros) ----------
   matParticula(color, oscuro = false) {
     if (color && color.isColor) color = color.getHex(); // la caché va por color: un THREE.Color se pasa a número
-    this._mp ||= {}; this._tb ||= [0, 1, 2, 3, 4, 5].map(() => texTriangulos(64, 5 + Math.floor(Math.random() * 5)));
+    this._mp ||= {}; this._tb ||= [0, 1, 2, 3, 4, 5].map(() => texTriangulos(64, 5 + Math.floor(Math.random() * 5))); this._ts ||= [0, 1, 2, 3, 4, 5].map(k => texSuave(k % 4)); // el humo (oscuro) es difuso; las chispas, facetadas
     const v = Math.floor(Math.random() * 6), h = Math.floor(Math.random() * 3), k = color + '_' + v + '_' + h + (oscuro ? 'o' : ''); // seis formas facetadas, cada una girada, y tres matices del color
     if (!this._mp[k]) { const c = new THREE.Color(color); if (h === 1) c.lerp(new THREE.Color(1, 1, 1), oscuro ? 0.12 : 0.35); else if (h === 2) { c.offsetHSL(oscuro ? 0.01 : 0.035, 0.05, oscuro ? -0.04 : -0.08); }
-      this._mp[k] = new THREE.SpriteMaterial({ map: this._tb[v], color: c, transparent: true, opacity: oscuro ? 0.5 : 1, blending: oscuro ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.05; }
+      this._mp[k] = new THREE.SpriteMaterial({ map: oscuro ? this._ts[v] : this._tb[v], color: c, transparent: true, opacity: oscuro ? 0.5 : 1, blending: oscuro ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, fog: false }); this._mp[k].rotation = v * 1.05; }
     return this._mp[k];
   }
   particula(x, y, z, color, vx, vy, vz, tam, dur, grav = 9, oscuro = false, crece = 0) {
@@ -593,7 +594,7 @@ export class Escena {
     const mat = new THREE.MeshBasicMaterial({ color: tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff), vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
     const m = new THREE.Mesh(this.geoFx('bolaF'), mat); m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
     m.position.set(x, y + 0.5, z); this.escena.add(m);
-    const humo = new THREE.Mesh(this.geoFx('humoF'), new THREE.MeshLambertMaterial({ color: tipo === 'bala' ? 0x6b6157 : 0xddeeff, vertexColors: true, flatShading: true, transparent: true, opacity: 0.6, depthWrite: false })); humo.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+    const humo = new THREE.Sprite(new THREE.SpriteMaterial({ map: texSuave((Math.random() * 4) | 0), color: tipo === 'bala' ? 0x6b6157 : 0xddeeff, transparent: true, opacity: 0.6, depthWrite: false, rotation: Math.random() * 6.28 })); // nube difusa humo.rotation.set(Math.random() * 6, Math.random() * 6, 0);
     humo.position.set(x, y + 0.8, z); this.escena.add(humo);
     this.efectos.push({ m, humo, t: 0, dur: tipo === 'bala' ? 1.6 : 0.8, area });
     const cl = tipo === 'bala' ? 0xffa040 : (color || 0x9fd8ff);
@@ -622,7 +623,7 @@ export class Escena {
       if (u >= 1) { this.escena.remove(e.m); this.escena.remove(e.humo); e.m.material.dispose(); e.humo.material.dispose(); return false; }
       const s = e.area * Math.min(1, u * 4) * 0.8;
       e.m.scale.setScalar(Math.max(0.01, s)); e.m.material.opacity = 0.85 * (1 - Math.min(1, u * 2.5));
-      e.humo.scale.setScalar(e.area * (0.4 + u * 0.9)); e.humo.position.y += dt * 1.2; e.humo.material.opacity = 0.6 * (1 - u);
+      e.humo.scale.setScalar(e.area * (0.8 + u * 1.6)); e.humo.position.y += dt * 1.2; e.humo.material.opacity = 0.6 * (1 - u);
       return true;
     });
   }
@@ -1070,16 +1071,16 @@ function contrasteTropa(mat, raza) {
     // (brazo sobre el torso, escudo, casco sobre la cara); en las tropas, apenas unos centímetros
     sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', THREE.ShaderChunk.shadowmap_vertex.split('directionalLightShadows[ i ].shadowNormalBias').join('0.05'));
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ float ndl = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= mix(0.4, 1.22, smoothstep(0.05, 0.8, ndl)); }\n#endif\nreflectedLight.directDiffuse *= 1.75; reflectedLight.indirectDiffuse *= 0.98; reflectedLight.indirectSpecular *= 0.65;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n{ float ndl = dot(normal, directionalLights[0].direction); reflectedLight.directDiffuse *= mix(0.42, 1.1, smoothstep(0.05, 0.8, ndl)); }\n#endif\nreflectedLight.directDiffuse *= 1.75; reflectedLight.indirectDiffuse *= 0.98; reflectedLight.indirectSpecular *= 0.65;')
       .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;\nuniform vec3 uRim;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
-      .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
+      .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.06;
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
 outgoingLight *= uTinteSuelo;${TR ? `
 outgoingLight = max((outgoingLight - 0.16) * uTonoRaza.x + 0.16, 0.0) * uTonoRaza.y;` : ''}
 #include <opaque_fragment>`);
     sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; sh.uniforms.uRim = RIM_TROPAS; if (TR) sh.uniforms.uTonoRaza = TR;
   };
-  mat.customProgramCacheKey = () => 'ctr6' + (TR ? raza : '') + '|' + k0;
+  mat.customProgramCacheKey = () => 'ctr7' + (TR ? raza : '') + '|' + k0;
   mat.needsUpdate = true;
 }
 

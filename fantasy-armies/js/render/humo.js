@@ -1,24 +1,12 @@
 // Humo de ambiente: columnas que salen de las chimeneas de las casas y vapores oscuros sobre la lava (solo visual).
 import * as THREE from 'three';
+import { texSuave } from './suave.js';
 import { CELDA } from '../mapa.js';
 
-let TEX = null;
-function texturaHumo() { // bocanada facetada: polígono con triángulos de distinta opacidad
-  if (TEX) return TEX;
-  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-  const lados = 7, pts = [], a0 = Math.random() * 6.28;
-  for (let k = 0; k < lados; k++) { const a = a0 + k / lados * 6.283 + (Math.random() - 0.5) * 0.4, r = 26 + Math.random() * 5; pts.push([32 + Math.cos(a) * r, 32 + Math.sin(a) * r]); }
-  const ctr = pts.map(([px, py]) => [32 + (px - 32) * 0.5, 32 + (py - 32) * 0.5]);
-  for (let k = 0; k < lados; k++) {
-    const p = pts[k], q = pts[(k + 1) % lados], cp = ctr[k], cq = ctr[(k + 1) % lados];
-    for (const [t, al] of [[[p, q, cp], 0.55], [[q, cq, cp], 0.45], [[[32, 32], cp, cq], 0.85]]) { x.fillStyle = `rgba(255,255,255,${al * (0.8 + Math.random() * 0.2)})`; x.beginPath(); x.moveTo(...t[0]); x.lineTo(...t[1]); x.lineTo(...t[2]); x.closePath(); x.fill(); }
-  }
-  TEX = new THREE.CanvasTexture(c); TEX.colorSpace = THREE.SRGBColorSpace; return TEX;
-}
+// bocanadas difusas (manchas suaves que se funden), en cuatro formas
+const texturaHumo = () => texSuave((Math.random() * 4) | 0);
 
 const MAX = 420;
-let GEO = null; // bocanada de las chimeneas: poliedro facetado que recibe luz y sombra
-function geoHumo() { return GEO ||= new THREE.IcosahedronGeometry(0.5, 0); }
 
 export class Humo {
   constructor(escena) {
@@ -58,13 +46,11 @@ export class Humo {
   soltar(x, y, z, lava) {
     if (this.vivas.length >= MAX) return;
     let s = lava ? this.libres.pop() : this.libresM.pop();
-    if (!s && lava) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaHumo(), transparent: true, depthWrite: false, fog: false })); this.grupo.add(s); }
-    if (!s) { s = new THREE.Mesh(geoHumo(), new THREE.MeshStandardMaterial({ flatShading: true, roughness: 1, transparent: true, depthWrite: false, fog: false })); this.grupo.add(s); }
-    if (s.isMesh) { s.rotation.set(Math.random() * 6.28, Math.random() * 6.28, 0); s.userData.def = [0.8 + Math.random() * 0.4, 0.75 + Math.random() * 0.3, 0.8 + Math.random() * 0.4]; }
+    if (!s) { s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaHumo(), transparent: true, depthWrite: false, fog: false })); s.userData.chim = !lava; this.grupo.add(s); }
     s.visible = true; s.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
     const g = lava ? 0.22 + Math.random() * 0.12 : 0.78 + Math.random() * 0.12;
-    s.material.color.setRGB(g, g * (lava ? 0.95 : 1), g * (lava ? 0.92 : 1.02)); if (!s.isMesh) s.material.rotation = Math.random() * 6.28;
-    s.userData = { def: s.userData.def, v: 0, vida: lava ? 5 + Math.random() * 3 : 4.5 + Math.random() * 2.5, sube: lava ? 1.1 : 1.3, t0: lava ? 1.4 : 0.7, t1: lava ? 5.5 : 3.8, op: lava ? 0.85 : 0.9, lava, g, gira: (Math.random() - 0.5) * 0.6 };
+    s.material.color.setRGB(g, g * (lava ? 0.95 : 1), g * (lava ? 0.92 : 1.02)); s.material.rotation = Math.random() * 6.28;
+    s.userData = { chim: s.userData.chim, v: 0, vida: lava ? 5 + Math.random() * 3 : 4.5 + Math.random() * 2.5, sube: lava ? 1.1 : 1.3, t0: lava ? 1.4 : 1.0, t1: lava ? 5.5 : 4.8, op: lava ? 0.85 : 0.9, lava, g, gira: (Math.random() - 0.5) * 0.6 };
     this.vivas.push(s);
   }
 
@@ -81,12 +67,11 @@ export class Humo {
     for (let k = this.vivas.length - 1; k >= 0; k--) {
       const s = this.vivas[k], u = s.userData; u.v += dt;
       const f = u.v / u.vida;
-      if (f >= 1) { s.visible = false; this.vivas.splice(k, 1); (s.isMesh ? this.libresM : this.libres).push(s); continue; }
+      if (f >= 1) { s.visible = false; this.vivas.splice(k, 1); (u.chim ? this.libresM : this.libres).push(s); continue; }
       const deriva = Math.min(1, u.v / 1.5); // primero sube recto, luego el aire lo inclina
       s.position.x += vx * deriva * dt; s.position.z += vz * deriva * dt; s.position.y += u.sube * (1 - f * 0.6) * dt;
       const t = u.t0 + (u.t1 - u.t0) * Math.sqrt(f);
-      if (s.isMesh) { const d = u.def; s.scale.set(t * d[0] * 0.8, t * d[1] * 0.8, t * d[2] * 0.8); s.rotation.y += u.gira * dt; s.rotation.x += u.gira * 0.5 * dt; }
-      else { s.scale.set(t, t, 1); s.material.rotation += u.gira * dt; }
+      s.scale.set(t, t, 1); s.material.rotation += u.gira * dt;
       if (u.lava) { const k = Math.min(1, f * 0.75) ** 1.5; s.material.color.setRGB(1 - k * (1 - u.g * 1.6), 0.5 - k * (0.5 - u.g * 1.1), 0.14 + k * (u.g - 0.14)); } // anaranjado junto a la lava, gris ceniza al subir
       s.material.opacity = u.op * Math.min(1, f * 8) * (1 - f) * (1 - f * 0.3);
     }

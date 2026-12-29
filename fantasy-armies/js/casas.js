@@ -198,9 +198,9 @@ vPosG = transformed;${conBordes ? '\nvBorde = aBorde;' : ''}
         .replace('#include <color_fragment>', `#include <color_fragment>${conBordes ? `
 { // bordes degradados: cada piedra, tabla o teja se oscurece suavemente hacia sus lados
   float dB = min(min(vBorde.x, vBorde.y), min(vBorde.z, vBorde.w));
-  float anB = vBorde.w > 40.0 ? min(0.16, 0.3 * (vBorde.x + vBorde.y + vBorde.z)) : min(0.22, 0.3 * min(vBorde.x + vBorde.y, vBorde.z + vBorde.w));
+  float anB = vBorde.w > 40.0 ? min(0.3, 0.45 * (vBorde.x + vBorde.y + vBorde.z)) : min(0.35, 0.45 * min(vBorde.x + vBorde.y, vBorde.z + vBorde.w));
   float fB = smoothstep(0.0, max(anB, 0.005), dB);
-  diffuseColor.rgb *= mix(0.6, 1.04, fB * (2.0 - fB)); }` : ''}
+  diffuseColor.rgb *= mix(0.9, 1.01, fB); }` : ''}
 { vec3 nG = abs(normalize(cross(dFdx(vPosG), dFdy(vPosG))));
   vec2 uvG = nG.x > nG.y && nG.x > nG.z ? vPosG.zy : nG.y > nG.z ? vPosG.xz : vPosG.xy;
   float g = dot(texture(tGrano, uvG * 0.16, 1.2).rgb, vec3(0.3, 0.59, 0.11));
@@ -216,7 +216,7 @@ vPosG = transformed;${conBordes ? '\nvBorde = aBorde;' : ''}
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.93, 0.98) * (0.94 + 0.08 * hN), sN); }`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.15; reflectedLight.indirectDiffuse *= 0.7;');
     };
-    mat.customProgramCacheKey = () => 'casaProc6' + (conBordes ? 'b' : '');
+    mat.customProgramCacheKey = () => 'casaProc7' + (conBordes ? 'b' : '');
     return [{ geo: g, mat }];
   }
 }
