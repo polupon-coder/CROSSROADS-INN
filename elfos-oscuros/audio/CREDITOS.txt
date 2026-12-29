@@ -1,9 +1,9 @@
 DARKEDGE - sonido, música y voces
 
-Efectos (audio/fx): mezcla propia de grabaciones CC0 1.0 y síntesis.
+Efectos (audio/efectos.mp3): mezcla propia de grabaciones CC0 1.0 y síntesis.
   Kenney (kenney.nl), rubberduck y otros autores de OpenGameArt, bb y CaptSubtle (Micro Packs), garsipal (Red Eclipse), autores CC0 de Freesound (FSD50K).
 Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonidos FluidR3 GM, de Frank Wen (licencia MIT).
-Voces (voces/): generadas por síntesis de voz.
+Voces (audio/voces-*.mp3): generadas por síntesis de voz.
   Piper es_ES-davefx-medium (CC0).
   Piper es_ES-sharvard-medium, sobre el Sharvard Corpus, de V. Aubanel, M. L. García Lecumberri y M. Cooke, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); con cambios de tono, ecualización y reverberación.
   Kokoro-82M (Apache 2.0).
