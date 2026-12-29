@@ -5940,7 +5940,7 @@ function applyKick(w){
   aimBone(B.up, B.low, new V3(fx*0.85, 0.32, fz*0.85).normalize(), w);
   aimBone(B.low, B.foot, new V3(fx*0.97, 0.12, fz*0.97).normalize(), w);
 }
-const LOCO = { walk:{ speed:1.85 }, run:{ speed:5.0 } };
+const LOCO = { walk:{ speed:1.76 }, run:{ speed:4.51 } };   /* measured from the clips themselves: how fast the planted foot travels back under the body, so the feet never skate */
 
 function b64(str, Type){ const bin = atob(str), u8 = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i); return new Type(u8.buffer); }
 // people under the noon sun read blown out: their materials take a dimmer colour and less glow by day
@@ -6369,7 +6369,7 @@ function attachThugRig(e){ if(['boss4', 'civ18', 'civ19'].includes(e.model)) e.m
   if(actions.relaxhand) actions.relaxhand.play();
   const pick = a => a[Math.floor(Math.random()*a.length)];
   const fatArms = [CTR.ct2, CTR.ir2, BOSS3].includes(BS) ? ['mixamorigLeftArm', 'mixamorigRightArm'].map(n => root.getObjectByName(n)) : null;   /* the stout ones hold their arms clear of the belly */
-  e.rig = { fatArms, root, mesh, lo, mixer, actions, cur:'idle', lock:0, idle:pick(['idle','idle','idle2','idle3']), walk:'walk', run:pick(['run','run','run2']),   /* walk2/walk3 lean back oddly; run3 nearly crawls */ gestT:4 + Math.random()*10 };
+  e.rig = { fatArms, root, mesh, lo, mixer, actions, cur:'idle', lock:0, idle:pick(['idle','idle','idle2','idle3']), walk:'walk', run:'run',   /* walk2/walk3 lean back oddly; run3 nearly crawls */ gestT:4 + Math.random()*10 };
   actions[e.rig.idle].play(); actions[e.rig.idle].time = Math.random()*2; e.rig.cur = e.rig.idle;
 }
 function thugPlay(e, name, o={}){
@@ -7609,6 +7609,18 @@ function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he h
 /* ================= hero animation ================= */
 /* the body over the clips: he leans into a turn the faster he goes, tips forward setting off and rocks back pulling up, the head leads into the
    turn and keeps level, and a run carries a small breath in the chest. All smoothed, so a sudden turn to face a punch never jerks him */
+/* feet on steps and slopes: each foot finds the ground under it; the hips sink to the lower one and the other leg bends up onto its tread (two-bone IK),
+   so on stairs, kerbs and ramps neither foot floats in the air nor sinks into the stone. On flat ground nothing changes */
+const _fA = new V3(), _fT = new V3();
+function heroFeet(dt, on){ const p = player, R = hero.root; if(!R) return;
+  if(HB.legsRoot !== R){ HB.legsRoot = R; HB.legs = ['Left', 'Right'].map(sd => [R.getObjectByName('mixamorig' + sd + 'UpLeg'), R.getObjectByName('mixamorig' + sd + 'Leg'), R.getObjectByName('mixamorig' + sd + 'Foot')]); }
+  const legs = HB.legs; if(legs.some(l => !l[0] || !l[1] || !l[2])) return;
+  R.updateMatrixWorld(true); const rel = [0, 0];
+  if(on) legs.forEach((l, i) => { l[2].getWorldPosition(_fA); const g = groundHeight(_fA.x, _fA.z, p.pos.y + 0.5) - p.pos.y; rel[i] = Math.abs(g) < 0.02 || Math.abs(g) > 0.5 ? 0 : g; });
+  const want = Math.min(rel[0], rel[1]); HB.body = (HB.body || 0) + (want - (HB.body || 0))*Math.min(1, dt*12);
+  const lift = p.stepLift || 0; hero.g.position.y += HB.body - lift; hero.g.updateMatrixWorld(true);   /* (the hips ride on the lower foot, in place of riding on the highest tread) */
+  legs.forEach((l, i) => { const up = rel[i] - HB.body; HB['r' + i] = (HB['r' + i] || 0) + (up - (HB['r' + i] || 0))*Math.min(1, dt*16); const r = HB['r' + i];
+    if(r < 0.01) return; l[2].getWorldPosition(_fA); _fT.copy(_fA); _fT.y += Math.min(0.45, r); ikTwoBone(l[0], l[1], l[2], _fT); }); }
 const HB = { yaw:null, yr:0, acc:0, hs:0, bank:0, pitch:0 };
 function heroBody(dt, hs){ const p = player, R = hero.root; if(dt <= 0) return;
   if(HB.yaw === null) HB.yaw = p.facing;
@@ -7626,6 +7638,7 @@ function heroBody(dt, hs){ const p = player, R = hero.root; if(dt <= 0) return;
   if(nk) nk.rotateZ(-HB.bank*0.5);   /* the eyes stay level */
   if(hd){ hd.rotateY(clamp(HB.yr*0.07, -0.3, 0.3)*clamp(hs/2, 0.3, 1)); hd.rotateZ(-HB.bank*0.4); }   /* the head looks into the turn first */
   if(hs > 3.4 && sp){ const br = Math.sin(performance.now()*0.0021*Math.min(2, hs/3))*0.012; sp.rotateX(br); }
+  heroFeet(dt, on && !p.inCar && !p.climb && !p.hang && !p.zip);
   /* at rest he breathes (chest rising, shoulders with it), and whoever comes close, a passer-by, a thug, a companion, gets a glance */
   if(on && hs < 0.4 && sp){ const t = performance.now()/1000; sp.rotateX(Math.sin(t*1.7)*0.018); const ch = b('mixamorigSpine2'); if(ch) ch.rotateX(Math.sin(t*1.7 - 0.6)*0.012); }
   if((HB.lt = (HB.lt || 0) - dt) <= 0){ HB.lt = 0.35; let best = null, bd = 7;
@@ -7715,7 +7728,7 @@ function animateHero(dt){
   if(p.hp > 0 && hero.lock <= 0){
     if(!p.grounded && p.vel.y > 0.5 && hero.cur !== 'fall') heroPlay('jump', { fade:0.08 });
     else if(!p.grounded && p.vel.y < -1.5) heroPlay('fall', { fade:0.25 });
-    else if(hs > 3.4){ if(!hero.runV || hero.cur !== hero.runV && hero.cur !== 'walk' && !String(hero.cur).startsWith('walk')) hero.runV = anyOf(['run', 'run', 'run2'].filter(n => hero.actions[n])); heroPlay(hero.runV, { speed:hs/LOCO.run.speed, fade:0.2 }); }
+    else if(hs > 3.4){ if(!hero.runV || hero.cur !== hero.runV && hero.cur !== 'walk' && !String(hero.cur).startsWith('walk')) hero.runV = hero.actions.run ? 'run' : 'run2';   /* (run2 covers only 2.5 m a second: at a full run its feet skated) */ heroPlay(hero.runV, { speed:hs/LOCO.run.speed, fade:0.2 }); }
     else if(hs > 0.35){ if(!hero.walkV || (hero.cur !== hero.walkV && !String(hero.cur).startsWith('run'))) hero.walkV = 'walk'; heroPlay(hero.walkV, { speed:Math.max(0.6, hs/LOCO.walk.speed), fade:0.2 }); }   // a different gait each time he sets off
     else heroPlay('idle', { fade:0.3 });
   }
@@ -8980,7 +8993,7 @@ function updateCompanions(dt){
       if(C.waitRoof && !up && Math.abs(p.pos.y - C.pos.y) < 1.0) C.waitRoof = false;
       if(C.kind === 'her' && (p.climb || C.cl)){ const c = C.cl ? C.cl.c : p.climb.c; if(!C.cl) C.cl = { c, on:false };   /* she follows you up the same ladder or pipe: to its foot, then hand over hand behind you, then over the top */
         const bx = c.x + c.nx*0.92, bz = c.z + c.nz*0.92;
-        if(!C.cl.on){ const dd = Math.hypot(bx - C.pos.x, bz - C.pos.z); if(dd > 0.25){ const sp2 = compMove(C, bx, bz, 4.2, dt); compPlay(C, sp2 > 2.5 ? 'run' : 'walk', Math.max(0.6, sp2/LOCO.walk.speed)); C.g.rotation.y = C.face; C.mixer.update(dt); continue; } C.cl.on = true; }
+        if(!C.cl.on){ const dd = Math.hypot(bx - C.pos.x, bz - C.pos.z); if(dd > 0.25){ const sp2 = compMove(C, bx, bz, 4.2, dt); compPlay(C, sp2 > 2.5 ? 'run' : 'walk', Math.max(0.6, sp2/(sp2 > 2.5 ? LOCO.run.speed : LOCO.walk.speed))); C.g.rotation.y = C.face; C.mixer.update(dt); continue; } C.cl.on = true; }
         const goal = p.climb ? Math.max(C.pos.y, p.pos.y - 1.7) : c.top + 0.2; C.pos.x = bx; C.pos.z = bz; const vy = Math.min(1.7*dt, Math.max(0, goal - C.pos.y)); C.pos.y += vy; C.face = Math.atan2(-c.nx, -c.nz); C.g.rotation.y = C.face;
         compPlay(C, C.act.climbladder ? 'climbladder' : 'idle', vy > 0.001 ? 1 : 0.0001); C.mixer.update(dt);
         if(!p.climb && C.pos.y >= c.top){ C.pos.set(c.x - c.nx*1.0, c.top, c.z - c.nz*1.0); C.cl = null; } continue; }
