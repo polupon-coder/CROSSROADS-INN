@@ -621,6 +621,19 @@ const CIELO_LAGO = (() => { const c = document.createElement("canvas"); c.width 
 { const rcS = THREE.Sprite.prototype.raycast; THREE.Sprite.prototype.raycast = function (r, i) { if (r.camera) rcS.call(this, r, i); }; }   /* (un rayo sin cámara que tocaba un sprite daba error y colgaba el juego) */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const TACTIL = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+// En el móvil se juega siempre en horizontal: si la pantalla está en vertical (y el navegador no deja girarla), la página
+// entera se dibuja girada un cuarto de vuelta. GIRO.w y GIRO.h: ancho y alto del juego; GIRO.punto: un toque, en sus medidas.
+const GIRO = { si: false, w: innerWidth, h: innerHeight, punto: t => GIRO.si ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY } };
+function medirPantalla() {
+  GIRO.si = TACTIL && !window.BLIZZARD_EDITOR && innerHeight > innerWidth; GIRO.w = GIRO.si ? innerHeight : innerWidth; GIRO.h = GIRO.si ? innerWidth : innerHeight;
+  const e = document.documentElement.style, b = document.body.style, z = l => `env(safe-area-inset-${l}, 0px)`, q = GIRO.si ? ["top", "right", "bottom", "left"] : ["left", "top", "right", "bottom"];
+  e.setProperty("--vw", GIRO.w / 100 + "px"); e.setProperty("--vh", GIRO.h / 100 + "px"); ["--si", "--sa", "--sd", "--sb"].forEach((n, i) => e.setProperty(n, z(q[i])));   // (márgenes de la pantalla: izquierda, arriba, derecha y abajo, ya girados)
+  if (GIRO.si) Object.assign(b, { position: "fixed", left: innerWidth + "px", top: "0", width: GIRO.w + "px", height: GIRO.h + "px", transformOrigin: "0 0", transform: "rotate(90deg)" });
+  else for (const k of ["position", "left", "top", "width", "height", "transformOrigin", "transform"]) b[k] = "";
+}
+medirPantalla(); addEventListener("resize", medirPantalla);
+const ponerHorizontal = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+if (TACTIL && !window.BLIZZARD_EDITOR && matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) ponerHorizontal();   // (instalado como app)
 renderer.setPixelRatio(Math.min(TACTIL ? 1.5 : 1.25, window.devicePixelRatio || 1));   // en ordenador, con el desenfoque a pantalla completa, 2 era muy lento
 renderer.shadowMap.enabled = false;                           // sombras solo en las dunas (fuera, el sol casi no tiene fuerza): se encienden al llegar
 renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1;   /* (lineal: a 1 es igual que sin él; sirve para bajar la exposición por zonas) */
@@ -811,6 +824,7 @@ const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo:
 // (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
 const NIEVE_FACETADA = false;   // (apagado: la nieve, lisa y continua)
 let FACETA_NIEVE = null;
+let SUELO_TROZOS = null; const NIEVE_U = { pie: { value: new THREE.Vector2(1e6, 1e6) }, radio: { value: 1 } };   // (la malla del suelo y dónde la sustituye la nieve viva: ver nieveViva)
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
 {
@@ -892,8 +906,8 @@ let MAT_SUELO = null;                                        // el material del 
   const piedra = new THREE.TextureLoader().load("texturas/piedra.jpg");
   piedra.wrapS = piedra.wrapT = THREE.MirroredRepeatWrapping; piedra.anisotropy = 4;
   matSuelo.onBeforeCompile = sh => {
-    sh.uniforms.nieve2 = { value: nieve2 }; sh.uniforms.piedra = { value: piedra }; sh.uniforms.blancoS = BLANCO_SUELO;
-    sh.vertexShader = "varying vec3 vMundo;\nvarying vec3 vNormalS;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormalS = objectNormal;");
+    sh.uniforms.nieve2 = { value: nieve2 }; sh.uniforms.piedra = { value: piedra }; sh.uniforms.blancoS = BLANCO_SUELO; sh.uniforms.nvPie = NIEVE_U.pie; sh.uniforms.nvRadio = NIEVE_U.radio;
+    sh.vertexShader = "attribute float grueso;\nuniform vec2 nvPie;\nuniform float nvRadio;\nvarying vec3 vMundo;\nvarying vec3 vNormalS;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.y -= (grueso + 0.06 * min(1.0, grueso * 20.0)) * (1.0 - smoothstep(nvRadio - 1.2, nvRadio - 0.15, distance(position.xz, nvPie)));   /* (cerca del jugador, el suelo baja y deja sitio a la nieve viva) */\n vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormalS = objectNormal;");
     sh.fragmentShader = "uniform float blancoS;\nuniform sampler2D nieve2;\nuniform sampler2D piedra;\nvarying vec3 vMundo;\nvarying vec3 vNormalS;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
       vec4 n1 = texture2D(map, vUv);
       vec4 n2 = texture2D(nieve2, vUv * 0.77 + vec2(0.31, 0.17));
@@ -965,7 +979,7 @@ let MAT_SUELO = null;                                        // el material del 
   const lejos = new THREE.Mesh(new THREE.RingGeometry(150, 1400, 48, 1), plano(TONO_NIEVE));
   lejos.rotation.x = -Math.PI / 2;
   lejos.position.set(0, -75, -130);                            // muy abajo: no puede asomar en el fondo de los precipicios
-  scene.add(suelo, lejos);
+  scene.add(suelo, lejos); SUELO_TROZOS = suelo;
 }
 
 // Fondo difuso: un cilindro lejano con un panorama hecho con las láminas 47, 34, 62 y 41,
@@ -4384,7 +4398,7 @@ function ventisquero(cx, cz, ancho, largo, alto, manto = null, forzar = false, s
   const nieveC = manto && manto.mat ? new THREE.Color(1, 1, 1) : manto && manto.blanca ? new THREE.Color(0.97, 0.98, 1.0) : new THREE.Color(TONO_NIEVE), sombra = () => 1;   /* (blanca: la nieve acumulada de la zona de hielo, más blanca) */
   for (let i = 0; i < p.count; i++) { tono[i * 3] = nieveC.r; tono[i * 3 + 1] = nieveC.g; tono[i * 3 + 2] = nieveC.b; }
   const malla = new THREE.Mesh(geo, manto && manto.mat ? manto.mat : manto && manto.blanca ? matNieveHielo() : MAT_SUELO); malla.receiveShadow = true; scene.add(malla);   /* (blanca: el mismo blanco que el camino de nieve del lago) */
-  const vv = { malla, cx, cz, ancho, largo, geo, base, suelo, hundido, tono, sombra, afila, nieveC, cambia: false, nx: NX + 1, nz: NZ + 1, tocado: new Uint8Array(p.count) }; ventisqueros.push(vv); return vv;
+  const vv = { malla, cx, cz, ancho, largo, geo, base, suelo, hundido, tono, sombra, afila, nieveC, manto: !!manto, cambia: false, nx: NX + 1, nz: NZ + 1, tocado: new Uint8Array(p.count) }; ventisqueros.push(vv); return vv;
 }
 ventisquero(0.6, -4, 8.5, 6, 0.55);
 for (const f of nievePendiente) f();
@@ -4516,6 +4530,7 @@ const ruedas = [-1024, -1040, -1052, -1061, -1068, -1074, -1079, -1084].map((z, 
 });
 // Hunde la nieve acumulada bajo un punto (como al pisar, y se rellena igual).
 function surcoEnNieve(x, z, rad, prof) {
+  if (nieveViva) nieveViva.pisa(x, z, x, z, rad, Math.min(1, prof * 1.4), 0.8);
   for (const v of ventisqueros) {
     if (Math.abs(x - v.cx) > v.ancho / 2 + rad || Math.abs(z - v.cz) > v.largo / 2 + rad) continue;
     if (!v.activos) { v.activos = new Set(); if (v.fijo) for (let i = 0; i < v.fijo.length; i++) if (v.fijo[i] > 0) v.activos.add(i); }   // (como en pisarVentisqueros)
@@ -4701,6 +4716,7 @@ function moverRuedasAbismo(dt) {
   musica.bucle("ruedas2", son * son * 0.5, 0.8 + son * 0.25);
 }
 function hundirNieve(x, z, R) {
+  if (nieveViva) nieveViva.pisa(x, z, x, z, R, 0.95, 0.9, 1);
   for (const v of ventisqueros) {
     if (Math.abs(x - v.cx) > v.ancho / 2 + R * 1.4 || Math.abs(z - v.cz) > v.largo / 2 + R * 1.4) continue;
     const p = v.geo.attributes.position; v.fijo = v.fijo || new Float32Array(p.count);
@@ -4889,19 +4905,24 @@ estilo.textContent = `
   #palanca, #accion, #pomo, #pomo-accion, #b-viento { box-sizing: border-box; }
   #palanca { position: fixed; left: calc(24px + env(safe-area-inset-left, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 116px; height: 116px; border-radius: 50%; background: transparent; border: 1px solid transparent; pointer-events: none; transition: background-color .2s ease, border-color .2s ease; }
   #pomo { position: absolute; left: 30px; top: 30px; width: 54px; height: 54px; border-radius: 50%; background: rgba(240,245,252,.8); border: 1px solid rgba(31,42,61,.3); }
-  /* A la derecha, otra bola alineada con la de movimiento: arriba salta, abajo agacha. La magia, en el centro. */
+  /* A la derecha, otra bola alineada con la de movimiento: arriba salta, abajo agacha. La magia, encima de esta: todo a los lados. */
   #zona-accion { position: fixed; right: 0; top: 70px; bottom: 0; width: 40%; pointer-events: auto; touch-action: none; }
   #accion { position: fixed; right: calc(24px + env(safe-area-inset-right, 0px)); bottom: calc(28px + env(safe-area-inset-bottom, 0px)); width: 116px; height: 116px; border-radius: 50%; border: 1px solid transparent; pointer-events: none; transition: background-color .2s ease, border-color .2s ease; }
   #accion.activa { background: rgba(240,245,252,.28); border-color: rgba(31,42,61,.2); }
   #pomo-accion { position: absolute; left: 30px; top: 30px; width: 54px; height: 54px; border-radius: 50%; background: rgba(240,245,252,.8); border: 1px solid rgba(31,42,61,.3); }
-  #b-viento { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(59px + env(safe-area-inset-bottom, 0px)); color: #3a3d44; }   /* ◇ del tono de la ropa negra */
+  #b-viento { position: fixed; right: calc(55px + env(safe-area-inset-right, 0px)); bottom: calc(158px + env(safe-area-inset-bottom, 0px)); color: #3a3d44; }   /* ◇ del tono de la ropa negra */
   .boton { position: relative; width: 54px; height: 54px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(31,42,61,.3); background: rgba(240,245,252,.8); color: var(--tinta); pointer-events: auto; touch-action: none; }
   .boton[hidden] { display: none; }
   .boton.activo { background: rgba(255,255,255,.9); }
 
   #ayuda { z-index: 5; position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); font-family: system-ui, sans-serif; font-size: 12px; color: var(--tinta-suave); opacity: .8; }
   /* En móvil los mensajes van arriba, bajo el botón de cerrar, lejos de los mandos. */
-  @media (pointer: coarse) { #rotulo { top: calc(62px + env(safe-area-inset-top, 0px)); bottom: auto; } }
+  @media (pointer: coarse) { #rotulo { top: calc(20px + env(safe-area-inset-top, 0px)); bottom: auto; width: min(560px, calc(100% - 140px)); } #desarrollo { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+    /* (la portada, para una pantalla baja y ancha: el título arriba y los botones en fila) */
+    #portada { gap: 8px; } #portada h1 .titulo { width: min(96vw, 128vh); margin: calc(min(96vw, 128vh) * -0.13) auto calc(min(96vw, 128vh) * -0.17); }
+    #portada .botones { flex-flow: row wrap; justify-content: center; gap: 12px 18px; margin-top: 14px; } #portada .idioma { flex-basis: 100%; justify-content: center; margin-top: 0; }
+    #portada:has(.santuarios:not([hidden])) h1 { display: none; } #portada .lista { grid-template-columns: repeat(3, 1fr); width: min(860px, 88vw); max-height: 66vh; } #portada .lista b { font-size: 16px; }
+    #trazo { place-items: center start !important; padding-top: 0 !important; } #trazo svg { width: 62vh !important; height: 62vh !important; margin-left: calc(12vw + env(safe-area-inset-left, 0px)); } #trazo .frase { bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important; } }
   @media (prefers-reduced-motion: reduce) { #portada, #rotulo { transition: none; } }
   /* Trazo de runas: la figura en el centro; se resigue con el dedo o el ratón. */
   /* La figura, apartada de Blizzard y del bastón: arriba en vertical, a la izquierda en horizontal. */
@@ -4922,6 +4943,7 @@ estilo.textContent = `
   @keyframes latido { 50% { transform: scale(1.5); opacity: .6; } }
   @media (prefers-reduced-motion: reduce) { #trazo .inicio { animation: none; } }
 `;
+estilo.textContent = estilo.textContent.replace(/(\d*\.?\d+)(vw|vh)\b/g, "calc(var(--$2) * $1)").replace(/env\(safe-area-inset-(\w+), 0px\)/g, (m, l) => `var(--s${{ left: "i", top: "a", right: "d", bottom: "b" }[l]})`);   // (en las medidas del juego girado: ver GIRO)
 document.head.appendChild(estilo);
 const fuentes = document.createElement("link");
 fuentes.rel = "stylesheet";
@@ -4969,7 +4991,7 @@ const mandos = ui.querySelector("#mandos"), palanca = ui.querySelector("#palanca
 const joy = { x: 0, y: 0, id: null, x0: 0, y0: 0 };
 function moverPalanca(t) {
   // Cuenta desde donde se puso el dedo; el aro y el pomo no se mueven de su sitio.
-  let dx = (t.clientX - joy.x0) / 50, dy = (t.clientY - joy.y0) / 50; const m = Math.hypot(dx, dy);
+  let dx = (GIRO.punto(t).x - joy.x0) / 50, dy = (GIRO.punto(t).y - joy.y0) / 50; const m = Math.hypot(dx, dy);
   if (m > 1) { dx /= m; dy /= m; }
   joy.x = dx; joy.y = -dy;
   pomo.style.transform = `translate(${dx * 32}px, ${dy * 32}px)`;
@@ -4977,7 +4999,7 @@ function moverPalanca(t) {
 const zonaPalanca = ui.querySelector("#zona-palanca");
 zonaPalanca.addEventListener("touchstart", e => {
   e.preventDefault(); if (joy.id !== null) return;
-  const t = e.changedTouches[0]; Object.assign(joy, { id: t.identifier, x0: t.clientX, y0: t.clientY });
+  const t = e.changedTouches[0]; Object.assign(joy, { id: t.identifier, x0: GIRO.punto(t).x, y0: GIRO.punto(t).y });
   palanca.classList.add("activa"); moverPalanca(t);
 }, { passive: false });
 zonaPalanca.addEventListener("touchmove", e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joy.id) moverPalanca(t); }, { passive: false });
@@ -4990,13 +5012,13 @@ const bolaAccion = ui.querySelector("#accion"), pomoAccion = ui.querySelector("#
 const acc = { id: null, y0: 0, saltado: false };
 zonaAccion.addEventListener("touchstart", e => {
   e.preventDefault(); if (acc.id !== null) return;
-  const t = e.changedTouches[0]; Object.assign(acc, { id: t.identifier, x0: t.clientX, y0: t.clientY, saltado: false });
+  const t = e.changedTouches[0]; Object.assign(acc, { id: t.identifier, x0: GIRO.punto(t).x, y0: GIRO.punto(t).y, saltado: false });
   bolaAccion.classList.add("activa");
 }, { passive: false });
 zonaAccion.addEventListener("touchmove", e => {
   e.preventDefault();
   for (const t of e.changedTouches) if (t.identifier === acc.id) {
-    const dy = clamp(t.clientY - acc.y0, -32, 32), dx = clamp(t.clientX - acc.x0, -32, 32);
+    const dy = clamp(GIRO.punto(t).y - acc.y0, -32, 32), dx = clamp(GIRO.punto(t).x - acc.x0, -32, 32);
     pomoAccion.style.transform = `translate(${dx}px, ${dy}px)`;
     // A los lados: gira la cámara alrededor de Blizzard, hacia un lado o hacia el otro.
     if (dx < -20 && Math.abs(dy) < 18) teclas.add("KeyV"); else teclas.delete("KeyV");
@@ -5116,7 +5138,7 @@ const trazo = (() => {
   function reiniciar() { fase = "esperando"; progreso = 0; cazador = 0; dedo.style.opacity = 0; dibujar(); }
   function fallar(texto) { fase = "fallo"; espera = 1.1; rotular(tr(texto) + " " + tr("Otra vez."), 2.5); dibujar(); }
   function acabar() { fase = "hecho"; progreso = L; espera = 0.5; dibujar(); musica.acorde(); }   // (suena el acorde: runa aprendida)
-  const aSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  const aSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; if (GIRO.si) { const c = svg.getBoundingClientRect(); p.x = (e.clientY - c.top) / c.height * 100; p.y = (c.right - e.clientX) / c.width * 100; return p; }   /* (página girada: a mano, que no todos los navegadores lo cuentan) */ return p.matrixTransform(svg.getScreenCTM().inverse()); };
   for (const t of ["selectstart", "dragstart", "contextmenu"]) capa.addEventListener(t, e => e.preventDefault());
   capa.addEventListener("pointerdown", e => {
     e.preventDefault(); try { getSelection().removeAllRanges(); } catch (err) {}   /* (sin selección ni arrastre del navegador) */
@@ -5265,7 +5287,7 @@ function empezar(santuario = 0) {
   if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
     esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
     const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
-  if (tactil) { mandos.hidden = false; try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
+  if (tactil) { mandos.hidden = false; try { const p = document.documentElement.requestFullscreen?.(); if (p && p.then) p.then(ponerHorizontal).catch(() => {}); else ponerHorizontal(); } catch (e) {} }
   estado = "intro"; tIntro = 0;
   efectoEspiral = 0; rescate = null;                          // sin espiral al empezar (la carga pudo dejar un rescate)
   musica.empezar();
@@ -5849,7 +5871,7 @@ function actualizar(dt) {
     if (enSuelo && v > 0.4 && !s.sobre && Math.floor(fase / Math.PI) !== ultimoPaso) {
       ultimoPaso = Math.floor(fase / Math.PI);
       const lado = ultimoPaso % 2 ? 0.13 : -0.13;
-      if (pos.z > HIELO.desde + 5) huellas(   /* (en la zona de hielo y la cueva, sin estas huellas: se veían como manchas; allí marca la propia nieve) */pos.x + Math.cos(rumbo) * lado, pos.z - Math.sin(rumbo) * lado, rumbo);
+      if (nieveViva) nieveViva.huella(pos.x + Math.cos(rumbo) * lado, pos.z - Math.sin(rumbo) * lado, rumbo); else if (pos.z > HIELO.desde + 5) huellas(   /* (en la zona de hielo y la cueva, sin estas huellas: se veían como manchas; allí marca la propia nieve) */pos.x + Math.cos(rumbo) * lado, pos.z - Math.sin(rumbo) * lado, rumbo);
     }
     animar(dt, v, agachado);
   }
@@ -5996,7 +6018,7 @@ function actualizar(dt) {
   else { yVis = lerp(yVis, blizzard.position.y, 1 - Math.exp(-dt * 11)); blizzard.position.y = yVis; }
   blizzard.rotation.y = arrastre > 0 ? Math.PI : rumbo;   // (arrastrado por la bola: de espaldas)
   huellas.actualizar();
-  pisarVentisqueros(dt);
+  pisarVentisqueros(dt); if (nieveViva) nieveViva.actualizar(dt);
 
   { const sueloP = alturaSuelo(pos.x, pos.z), alto = Math.max(0, pos.y - sueloP), k = clamp(1 - alto / 2.5, 0, 1);
     sombraPies.position.set(pos.x, sueloP + 0.03, pos.z); sombraPies.rotation.z = rumbo; sombraPies.scale.set((0.5 + 0.3 * (1 - k)), (0.85 + 0.4 * (1 - k)), 1); sombraPies.material.opacity = k * 0.8; }
@@ -6478,19 +6500,19 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
       vec3 w = mundo(vUv), d = w - ojo; float D = max(length(d), 1e-3); d /= D;
       float t1 = min(D, 30.0), t0 = max(t1 - min(1.9 / max(abs(d.y), 0.08), 15.0), 0.6);
       float paso = (t1 - t0) / float(PASOS), t = t0 + paso * damero(gl_FragCoord.xy), tr = 1.0; vec3 suma = vec3(0.0); vec2 haciaSol = normalize(solDirA.xz + 1e-4) * 0.75 / L;
-      vec3 claro = mix(nieblaC, vec3(1.0), 0.3 * (1.0 - oscuro)) + solColorA * solFuerzaA * 0.1, sombra = nieblaC * vec3(0.76, 0.815, 0.895);
+      vec3 claro = mix(nieblaC, vec3(1.0), 0.17 * (1.0 - oscuro)) * 0.95 + solColorA * solFuerzaA * 0.08, sombra = nieblaC * vec3(0.7, 0.755, 0.84);
       for (int i = 0; i < PASOS; i++) {
         vec3 p = ojo + d * t; vec2 uv = p.xz / L; vec4 a = texture2DLodEXT(tAlt, uv, 0.0); float h = p.y - a.r;
         vec2 dn = vec2(0.0); if (h > -1.5 && h < a.g * 1.7 + 0.05 && a.g > 0.05) dn = texture2DLodEXT(tDen, uv, 0.0).rg;
         if (dn.r + dn.g > 0.04 && h < a.g * (0.14 + 1.65 * smoothstep(0.08, 0.95, dn.r))) {   /* (el aire vacío, sin leer más) */
           float nv = 1.0 + log2(1.0 + t * 0.35); float r = texture2DLodEXT(tRui, p.xz * 0.115 + vec2(-T * 0.012, p.y * 0.16), nv).a * 0.6 + texture2DLodEXT(tRui, p.xz * 0.41 + vec2(-T * 0.03, p.y * 0.5), nv + 1.8).b * 0.4;   /* (nivel de detalle dicho a mano: dentro de una condición la tarjeta no sabe cuál toca y salían cuadros) */
-          float bulto = smoothstep(0.08, 0.95, dn.r), techo = a.g * (0.08 + 1.1 * bulto), s = smoothstep(1.0, 0.55, h / max(techo, 0.04) + (r - 0.5) * 1.5) * (0.05 + 1.15 * bulto);
+          float bulto = smoothstep(0.08, 0.95, dn.r), techo = a.g * (0.08 + 0.84 * bulto), s = smoothstep(1.0, 0.55, h / max(techo, 0.04) + (r - 0.5) * 1.5) * (0.05 + 1.0 * bulto);
           s *= (1.0 - smoothstep(15.0, 22.5, distance(p.xz, centro))) * smoothstep(2.0, 7.0, t) * step(0.05, a.g);
           if (s > 0.002) {
             float s2 = texture2DLodEXT(tDen, uv + haciaSol, 0.0).r, alSol = clamp(0.5 + (dn.r - s2) * 2.6 + (r - 0.5) * 1.5, 0.0, 1.0), arriba = exp(-max(techo - h, 0.0) * 1.9);
             vec3 col = mix(sombra, claro, clamp(arriba * 0.45 + alSol * 0.65 - 0.05, 0.0, 1.0));
             vec3 lp = p - luzP.xyz; col += luzC * (luzP.w * 0.34 / (1.0 + dot(lp, lp) * 0.55) + dn.g * 0.24);   /* (la luz del bastón y la de la onda, dentro de la niebla) */
-            float ab = 1.0 - exp(-s * paso * 1.9 * densidad); suma += tr * ab * col; tr *= 1.0 - ab; if (tr < 0.03) break;
+            float ab = 1.0 - exp(-s * paso * 1.65 * densidad); suma += tr * ab * col; tr *= 1.0 - ab; if (tr < 0.03) break;
           } }
         t += paso; }
       gl_FragColor = vec4(suma, 1.0 - tr);
@@ -6612,6 +6634,165 @@ function suavizar() {
   mats(blizzard, true); if (capaTela) mats(capaTela.malla, true); mats(estela.m, false);
   if (chispas) for (const c of chispas) suavizarMat(c.m.material, false); else suavizado.hecho = false;   // (las chispas, cuando existan)
 }
+// ─── Nieve viva ────────────────────────────────────────────────────────────
+// El mismo sistema de la niebla, para la nieve acumulada: un mapa plano visto desde arriba, fijo al mundo y repetido
+// cada LN metros, que se lee como altura. Hay nieve en todas partes, con más o menos grueso (gruesoNieve): fina en el
+// paso, honda a los lados, en las hondonadas y contra las rocas, y ninguna en los filos, las paredes y las plataformas.
+// - Lejos, el grueso va sumado a la malla del suelo (se hornea por trozos, de los más cercanos a los más lejanos).
+// - Cerca, una malla fina que sigue al jugador, movida por el mapa de lo pisado: surco, reborde y relleno lento.
+// NIEVE_VIVA = false: la nieve de antes.
+const NIEVE_VIVA = true;
+const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities.isWebGL2 && SUELO_TROZOS ? (() => {
+  const G = 0.5, NT = 32, losetas = new Map(), LN = 24, N = TACTIL ? 160 : 192, C = LN / N, NP = TACTIL ? 320 : 512, RN = LN / 2 - 0.7, SALTO = 4;
+  // ── El grueso: rejilla de 0,5 m por losetas de 16 m, que se calculan al hacer falta ──
+  const azar = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const ruido = (x, z) => { const i = Math.floor(x), j = Math.floor(z), s = t => t * t * (3 - 2 * t), u = s(x - i), v = s(z - j); return lerp(lerp(azar(i, j), azar(i + 1, j), u), lerp(azar(i, j + 1), azar(i + 1, j + 1), u), v); };
+  const montones = [], tapes = [], mantos = [];
+  function preparar() {
+    // Los montones de antes pasan a formar parte del grueso (y sus mallas sobran); los mantos con dibujo propio se quedan.
+    for (let i = ventisqueros.length - 1; i >= 0; i--) { const v = ventisqueros[i];
+      const liso = v.manto && (v.cz > -770 || v.cz < -1660) && !(v.fijo && v.fijo.some(q => q > 0));   /* (los mantos continuos sin dibujo, también; el de los pozos, no: esconde las losas) */
+      if ((v.manto && !liso) || (v.fijo && !liso) || v.enPieza || v.malla.parent !== scene || v.malla.material !== MAT_SUELO) { if (v.malla.parent === scene && !v.enPieza) mantos.push(v); continue; }
+      montones.push({ cx: v.cx, cz: v.cz, ancho: v.ancho, largo: v.largo, nx: v.nx, nz: v.nz, base: v.base }); scene.remove(v.malla); v.geo.dispose(); ventisqueros.splice(i, 1); }
+    // Piezas planas casi a ras de suelo (losas, runas, baldosas): la nieve no las tapa.
+    const b = new THREE.Box3(), c = new THREE.Vector3(), t = new THREE.Vector3(); scene.updateMatrixWorld(true);
+    const mira = o => { if (o === blizzard || o === SUELO_TROZOS || o.userData.sinTape) return; if (o.isMesh && !o.isInstancedMesh && o.visible && o.geometry.attributes.position && o.material !== MAT_SUELO && !ventisqueros.some(v => v.malla === o)) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.getCenter(c); b.getSize(t);
+        if (Math.min(t.x, t.z) > 0.7 && Math.max(t.x, t.z) < 40 && t.y < 0.9 && t.y < 0.4 * Math.max(t.x, t.z)) { const h = alturaTerreno(c.x, c.z); if (h > -20 && b.max.y > h - 0.05 && b.max.y < h + 0.75) tapes.push({ x: c.x, z: c.z, a: t.x / 2, b: t.z / 2, y: b.max.y }); } }
+      for (const q of o.children) mira(q); };
+    for (const o of scene.children) if (o.visible) mira(o);
+  }
+  const _h = new Float32Array((NT + 5) * (NT + 5));
+  function loseta(I, J) {
+    const kq = I * 65536 + J; let a = losetas.get(kq); if (a) return a; a = new Float32Array(NT * NT); losetas.set(kq, a);
+    const x0 = I * NT * G, z0 = J * NT * G, W = NT + 5, tam = NT * G; if (Math.abs(x0 + tam / 2) > 40 + tam / 2) return a;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) _h[j * W + i] = alturaTerreno(x0 + (i - 2) * G, z0 + (j - 2) * G);
+    const cerca = (q, m, A = 0, B = 0) => q.x > x0 - m - A && q.x < x0 + tam + m + A && q.z > z0 - m - B && q.z < z0 + tam + m + B;
+    const plats = PLATAFORMAS.filter(P => cerca(P, P.r + 1.5)), cols = colisiones.filter(q => !q.rampa && q.r > 0 && cerca(q, q.r + 1.5)), tp = tapes.filter(q => cerca(q, 1, q.a, q.b));
+    const ms = montones.filter(v => cerca({ x: v.cx, z: v.cz }, 0.5, v.ancho / 2, v.largo / 2)), mn = mantos.filter(v => cerca({ x: v.cx, z: v.cz }, 0.5, v.ancho / 2, v.largo / 2));
+    for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) {
+      const x = x0 + i * G, z = z0 + j * G, o = (j + 2) * W + i + 2, h = _h[o]; if (h < -15) continue;
+      const e = _h[o + 1], w = _h[o - 1], n = _h[o - W], s = _h[o + W]; let salto = Math.max(Math.abs(e - h), Math.abs(w - h), Math.abs(n - h), Math.abs(s - h), Math.abs(_h[o + W + 1] - h), Math.abs(_h[o + W - 1] - h), Math.abs(_h[o - W + 1] - h), Math.abs(_h[o - W - 1] - h));
+      const hoya = (_h[o + 2] + _h[o - 2] + _h[o + 2 * W] + _h[o - 2 * W]) / 4 - h, n1 = ruido(x / 5.5 + 3.1, z / 5.5), n2 = ruido(x / 1.9, z / 1.9 + 7.7), d = Math.abs(x - caminoX(z));
+      let g = (0.08 + 0.3 * suave(0.2, 0.85, n1) + 0.1 * n2) * lerp(0.62, 1, suave(1.0, 3.6, d + (n2 - 0.5) * 1.4)) + clamp(hoya, 0, 0.35) * 0.5;
+      let roca = 0; for (const q of cols) if (q.techo === undefined || q.techo > h + 0.7) { const dq = Math.hypot(x - q.x, z - q.z) - q.r; if (dq < 1.5) roca = Math.max(roca, 0.2 * suave(1.5, 0, dq) * (0.5 + n2)); } g += roca;   /* (contra las rocas, amontonada) */
+      for (const v of ms) { const u = ((x - v.cx) / v.ancho + 0.5) * (v.nx - 1), q = ((z - v.cz) / v.largo + 0.5) * (v.nz - 1); if (u < 0 || q < 0 || u >= v.nx - 1 || q >= v.nz - 1) continue; const iu = Math.floor(u), iq = Math.floor(q), fu = u - iu, fq = q - iq, B = v.base, k = iq * v.nx + iu; g = Math.max(g, lerp(lerp(B[k], B[k + 1], fu), lerp(B[k + v.nx], B[k + v.nx + 1], fu), fq) + g * 0.45); }
+      g *= suave(0.62, 0.26, salto) * suave(39, 33, Math.abs(x));
+      for (const P of plats) g *= suave(P.r + 0.1, P.r + 0.9, Math.hypot(x - P.x, z - P.z));
+      { const dh = cercaHuella(x, z); if (dh < 3.6) g *= suave(2.6, 3.6, dh); }
+      { const rz = z - RAMPA3.desde; if (rz > -1 && rz < RAMPA3.largo + 1) g *= suave(2.3, 3.2, Math.abs(x - PLATAFORMA3.x)); }
+      if (z < ESCALERA.desde + 1.5 && z > ESCALERA.hasta - 1.5) g *= suave(2.6, 3.8, d);
+      for (const v of mn) { const m = Math.min(v.ancho / 2 - Math.abs(x - v.cx), v.manto ? 9 : v.largo / 2 - Math.abs(z - v.cz)); if (Math.abs(z - v.cz) <= v.largo / 2 + 0.3) g *= suave(1.4, 0.2, m); }   /* (bajo un manto con dibujo propio, nada) */
+      for (const q of tp) { const dq = Math.hypot(Math.max(Math.abs(x - q.x) - q.a, 0), Math.max(Math.abs(z - q.z) - q.b, 0)); if (dq < 0.9) g = Math.min(g, lerp(Math.max(0, q.y - h - 0.07), 0.6, suave(0.25, 0.9, dq))); }
+      a[j * NT + i] = g < 0.012 ? 0 : g > 0.35 ? 0.35 + 0.22 * (1 - Math.exp((0.35 - g) / 0.22)) : g;
+    }
+    return a;
+  }
+  const celdaG = (i, j) => { const I = Math.floor(i / NT), J = Math.floor(j / NT); return loseta(I, J)[(j - J * NT) * NT + i - I * NT]; };
+  function gruesoNieve(x, z) { const u = x / G, v = z / G, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j; return lerp(lerp(celdaG(i, j), celdaG(i + 1, j), fu), lerp(celdaG(i, j + 1), celdaG(i + 1, j + 1), fu), fv); }
+
+  // ── El suelo de lejos: el grueso, sumado a su malla ──
+  const trozos = SUELO_TROZOS.children.map(m => { const p = m.geometry.attributes.position; return { m, z0: p.getZ(0), z1: p.getZ(p.count - 1), x0: p.getX(0), hecho: false, i: 0 }; }).filter(t => { if (Math.abs(t.x0 + 40) < 1) return true; t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(new Uint8Array(t.m.geometry.attributes.position.count), 1, true)); return false; });
+  for (const t of trozos) t.g = new Uint8Array(t.m.geometry.attributes.position.count), t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(t.g, 1, true));
+  let faltan = trozos.length, enCurso = null;
+  function hornear(ms) {
+    if (!faltan) return; const t0 = performance.now();
+    while (faltan && performance.now() - t0 < ms) {
+      if (!enCurso) { let mejor = 1e9; for (const t of trozos) if (!t.hecho) { const d = Math.max(t.z0 - pos.z, pos.z - t.z1, 0) + (pos.z < t.z0 ? 0 : 0); if (d < mejor) { mejor = d; enCurso = t; } } enCurso.Y = enCurso.Y || new Float32Array(enCurso.g.length); }
+      const t = enCurso, A = t.m.geometry.attributes, P = A.position.array, M = A.normal.array, e = 0.35, F = 1.6 / (2 * e);   /* (el relieve del grueso, algo exagerado en la luz: con el cielo cubierto casi no se leía) */
+      for (let k = 0; k < 160 && t.i < t.g.length; k++, t.i++) { const i = t.i, x = P[i * 3], z = P[i * 3 + 2], g = P[i * 3 + 1] < -15 ? 0 : gruesoNieve(x, z); t.Y[i] = g; if (!g) continue; t.g[i] = Math.ceil(g * 255);
+        const ny = M[i * 3 + 1]; if (ny > 0.2) { const a = M[i * 3] / ny - (gruesoNieve(x + e, z) - gruesoNieve(x - e, z)) * F, b = M[i * 3 + 2] / ny - (gruesoNieve(x, z + e) - gruesoNieve(x, z - e)) * F, l = 1 / Math.sqrt(a * a + b * b + 1); M[i * 3] = a * l; M[i * 3 + 1] = l; M[i * 3 + 2] = b * l; } }
+      if (t.i >= t.g.length) { for (let i = 0; i < t.g.length; i++) P[i * 3 + 1] += t.Y[i]; t.Y = null; A.position.needsUpdate = A.normal.needsUpdate = A.grueso.needsUpdate = true; t.m.geometry.computeBoundingSphere(); t.hecho = true; faltan--; enCurso = null; }
+    }
+  }
+
+  // ── Lo pisado: textura que se hunde, se amontona en los bordes y se rellena ──
+  const op = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false, stencilBuffer: false };
+  let pA = new THREE.WebGLRenderTarget(NP, NP, op), pB = new THREE.WebGLRenderTarget(NP, NP, op); const NG = 8, U = v => ({ value: v });
+  const trazos = Array.from({ length: NG }, () => new THREE.Vector4()), fuerzas = Array.from({ length: NG }, () => new THREE.Vector4());   // (de x,z a x,z) y (radio, hondura, reborde, si es para siempre)
+  const uP = { tAntes: U(null), centro: U(new THREE.Vector2(1e6, 1e6)), centroAntes: U(new THREE.Vector2(1e6, 1e6)), relleno: U(0), n: U(0), trazos: U(trazos), fuerzas: U(fuerzas) };
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), esc = new THREE.Scene(), cuadro = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uP, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: `precision highp float; varying vec2 vUv; uniform highp sampler2D tAntes; uniform vec2 centro; uniform vec2 centroAntes; uniform float relleno; uniform int n; uniform vec4 trazos[${NG}]; uniform vec4 fuerzas[${NG}];
+      const float L = ${LN}.0;
+      float az(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.8545); }
+      float ru(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); i = mod(i, 97.0); return mix(mix(az(i), az(i + vec2(1.0, 0.0)), f.x), mix(az(i + vec2(0.0, 1.0)), az(i + 1.0), f.x), f.y); }
+      void main() {
+        vec2 u = vUv * L, w = centro + mod(u - centro + L * 0.5, L) - L * 0.5, wa = centroAntes + mod(u - centroAntes + L * 0.5, L) - L * 0.5;
+        vec3 s = distance(w, wa) > 0.5 ? vec3(0.0) : texture2D(tAntes, vUv).rgb;   /* (lo que entra por el borde, sin pisar) */
+        s.r = max(s.r - relleno, s.b); s.g = max(s.g - relleno * 0.8, 0.0);
+        float r1 = ru(w * 3.1), r2 = ru(w * 9.0);
+        for (int i = 0; i < ${NG}; i++) { if (i >= n) break; vec2 a = trazos[i].xy, ab = trazos[i].zw - a, p = w - a; float l2 = dot(ab, ab), k0 = dot(p, ab) / max(l2, 1e-6), k = clamp(k0, 0.0, 1.0), d = length(p - ab * k) / fuerzas[i].x;
+          if (d > 2.2) continue; d *= 0.86 + 0.22 * r1 + 0.12 * r2;
+          float hondo = fuerzas[i].y * (1.0 - smoothstep(0.42, 1.05, d)), alza = fuerzas[i].z * exp(-(d - 1.18) * (d - 1.18) * 14.0) * (0.55 + 0.9 * r1);
+          if (l2 > 1e-5) alza *= step(abs(k0 - 0.5), 0.62);   /* (al avanzar, el reborde solo a los lados: delante dejaba un dibujo de espigas) */
+          s.g = max(s.g, alza * (1.0 - s.r)) * (1.0 - smoothstep(0.0, 0.35, hondo)); s.r = max(s.r, hondo); if (fuerzas[i].w > 0.5) s.b = max(s.b, hondo); }
+        gl_FragColor = vec4(s, 1.0); }` })); cuadro.frustumCulled = false; esc.add(cuadro);
+  const cola = []; let pendiente = 0;
+  const pisa = (x0, z0, x1, z1, r, hondo, borde = 0.6, siempre = 0) => { if (Math.abs(x1 - pos.x) > LN / 2 || Math.abs(z1 - pos.z) > LN / 2 || cola.length > 48) return; cola.push([x0, z0, x1, z1, r, hondo, borde, siempre]); };
+  function mapa(dt) {
+    pendiente += dt; const c = uP.centro.value, movido = Math.abs(c.x - pos.x) > 0.6 || Math.abs(c.y - pos.z) > 0.6; if (!cola.length && !movido && pendiente < 0.25) return;
+    uP.centroAntes.value.copy(c); if (movido) c.set(pos.x, pos.z); uP.relleno.value = 0; if (pendiente >= 0.25) { uP.relleno.value = Math.min(pendiente, 1) / 26; pendiente = 0; }   /* (se rellena en unos 26 s) */
+    const m = Math.min(NG, cola.length); for (let i = 0; i < m; i++) { const q = cola[i]; trazos[i].set(q[0], q[1], q[2], q[3]); fuerzas[i].set(q[4], q[5], q[6], q[7]); } cola.splice(0, m); uP.n.value = m;
+    uP.tAntes.value = pA.texture; const antes = renderer.getRenderTarget(); renderer.setRenderTarget(pB); renderer.render(esc, cam); renderer.setRenderTarget(antes); [pA, pB] = [pB, pA]; uN.tPisa.value = pA.texture;
+  }
+
+  // ── La malla de cerca ──
+  const baseD = new Float32Array(N * N * 4), marca = new Int32Array(N * N * 2).fill(1 << 30), tBase = new THREE.DataTexture(baseD, N, N, THREE.RGBAFormat, THREE.FloatType); tBase.magFilter = tBase.minFilter = THREE.NearestFilter; tBase.generateMipmaps = false;
+  const uN = { tBase: U(tBase), tPisa: U(pA.texture), centroN: U(new THREE.Vector2(0, 0)), pieN: U(new THREE.Vector2(1e6, 1e6)) }, tono = new THREE.Color(TONO_NIEVE);
+  NIEVE_U.pie.value = uN.pieN.value; NIEVE_U.radio.value = RN;
+  const geo = new THREE.BufferGeometry(); { const p = new Float32Array((N - 1) * (N - 1) * 3), ix = []; let k = 0; for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) { p[k++] = i - N / 2; p[k++] = 0; p[k++] = j - N / 2; } const W = N - 1;
+    for (let j = 0; j < W - 1; j++) for (let i = 0; i < W - 1; i++) { if (Math.hypot(i + 1.5 - N / 2, j + 1.5 - N / 2) * C > RN + 0.6) continue; const a = j * W + i, b = a + 1, c = a + W, d = c + 1; if ((i + j) % 2) ix.push(a, c, b, b, c, d); else ix.push(a, c, d, a, d, b); }
+    geo.setAttribute("position", new THREE.BufferAttribute(p, 3)); geo.setIndex(ix); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); }
+  const mat = MAT_SUELO.clone(); mat.vertexColors = false; mat.userData.suelo = true;
+  const cabN = `uniform highp sampler2D tPisa; const float LN = ${LN}.0;\n`;
+  mat.onBeforeCompile = (sh, r) => { MAT_SUELO.onBeforeCompile(sh, r); Object.assign(sh.uniforms, uN);
+    sh.vertexShader = cabN + `uniform highp sampler2D tBase; uniform vec2 centroN; uniform vec2 pieN; varying float vGr; varying vec3 vTonoN; varying float vVer;
+      vec4 baseN(vec2 g) { return texture2D(tBase, (mod(g, ${N}.0) + 0.5) / ${N}.0); }\n` + sh.vertexShader.replace("#include <uv_vertex>", `
+      vec2 gN = centroN + position.xz, wN = gN * ${C}; vec4 bN = baseN(gN); float rN = distance(wN, pieN);
+      vVer = 1.0 - smoothstep(${(RN - 2.6).toFixed(2)}, ${(RN - 0.9).toFixed(2)}, rN); vec2 psN = texture2D(tPisa, wN / LN).rg * vVer;
+      vec4 b1N = baseN(gN + vec2(1.0, 0.0)), b2N = baseN(gN - vec2(1.0, 0.0)), b3N = baseN(gN + vec2(0.0, 1.0)), b4N = baseN(gN - vec2(0.0, 1.0));
+      vec3 nN = normalize(vec3(b2N.x - b1N.x + 1.6 * (b2N.y - b1N.y), ${(2 * C).toFixed(4)}, b4N.x - b3N.x + 1.6 * (b4N.y - b3N.y))); vGr = bN.y;
+      vec3 pN = vec3(wN.x, bN.x + bN.y * (1.0 - 0.93 * min(psN.r, 1.0)) + psN.g * min(bN.y * 0.42, 0.11) - 0.05 * (1.0 - smoothstep(0.0, 0.05, bN.y)) - 0.4 * smoothstep(${(RN - 0.1).toFixed(2)}, ${(RN + 0.25).toFixed(2)}, rN), wN.y);
+      vTonoN = vec3(${tono.r.toFixed(4)} * (1.0 - 0.07 * bN.z), ${tono.g.toFixed(4)} * (1.0 - 0.03 * bN.z), ${tono.b.toFixed(4)}) * bN.w;
+      vUv = (uvTransform * vec3((wN.x + 160.0) / 320.0, (80.0 - wN.y) / 560.0, 1.0)).xy;`).replace("#include <beginnormal_vertex>", "vec3 objectNormal = nN;").replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = pN;");
+    sh.fragmentShader = cabN + "varying float vGr; varying vec3 vTonoN; varying float vVer; float hondoN = 0.0;\n" + sh.fragmentShader.replace("vec4 n1 = texture2D(map, vUv);", "if (vGr < 0.004) discard;\n diffuseColor.rgb *= vTonoN; vec4 n1 = texture2D(map, vUv);")
+      .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+      { vec2 q = vMundo.xz / LN; const float e = ${(1.25 / NP).toFixed(6)}; float hB = 0.93 * vGr, aB = min(vGr * 0.42, 0.11);
+        vec2 c0 = texture2D(tPisa, q).rg, x1 = texture2D(tPisa, q + vec2(e, 0.0)).rg, x2 = texture2D(tPisa, q - vec2(e, 0.0)).rg, z1 = texture2D(tPisa, q + vec2(0.0, e)).rg, z2 = texture2D(tPisa, q - vec2(0.0, e)).rg;
+        vec2 pdN = vec2((x2.r - x1.r) * hB + (x1.g - x2.g) * aB, (z2.r - z1.r) * hB + (z1.g - z2.g) * aB) * vVer / (2.0 * e * LN);
+        vec3 nw = normalize(vNormalS); nw /= max(nw.y, 0.25); nw = normalize(vec3(nw.x - clamp(pdN.x, -1.6, 1.6), nw.y, nw.z - clamp(pdN.y, -1.6, 1.6)));
+        normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); geometryNormal = normal;
+        hondoN = clamp(c0.r, 0.0, 1.0) * vVer * smoothstep(0.02, 0.16, vGr); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.67, 0.75, 0.88), hondoN * 0.55 + 0.3 * smoothstep(0.25, 1.3, length(pdN)) * hondoN) * (1.0 + 0.05 * c0.g * vVer); }`); };
+  mat.customProgramCacheKey = () => "nieveViva";
+  const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.receiveShadow = true; malla.raycast = () => {}; malla.visible = false; malla.userData.sinTape = true; scene.add(malla);
+  let gx0 = 1 << 30, gz0 = 1 << 30;
+  function llenar() {
+    const cx = Math.round(pos.x / C / SALTO) * SALTO, cz = Math.round(pos.z / C / SALTO) * SALTO; if (cx === gx0 && cz === gz0) return; gx0 = cx; gz0 = cz; uN.centroN.value.set(cx, cz); uN.pieN.value.set(cx * C, cz * C);
+    for (let j = -N / 2; j < N / 2; j++) for (let i = -N / 2; i < N / 2; i++) { const gx = cx + i, gz = cz + j, k = (((gz % N) + N) % N) * N + ((gx % N) + N) % N; if (marca[k * 2] === gx && marca[k * 2 + 1] === gz) continue; marca[k * 2] = gx; marca[k * 2 + 1] = gz;
+      const x = gx * C, z = gz * C; baseD[k * 4] = alturaTerreno(x, z); baseD[k * 4 + 1] = gruesoNieve(x, z);
+      baseD[k * 4 + 2] = z < HIELO.hasta + 2 && z > HIELO.hasta - 150 ? suave(HIELO.hasta + 2, HIELO.hasta - 6, z) : 0; baseD[k * 4 + 3] = z < -1474 && z > -1548 ? 1 + 0.5 * suave(-1474, -1486, z) * suave(-1548, -1538, z) : 1; }
+    tBase.needsUpdate = true;
+  }
+  let listo = false, xa = 0, za = 0, antesSuelo = true, vy = 0, antesOnda = 0;
+  return { gruesoNieve, pisa, malla, tapes, montones, get faltan() { return faltan; }, get mapa() { return pA; }, uP,
+    hornear,
+    actualizar(dt) {
+      if (!listo) { if (!escenaLista) return; listo = true; try { preparar(); } catch (e) { console.warn("nieve viva", e); } malla.visible = true; xa = pos.x; za = pos.z; }
+      const lejos = !trozos.every(t => t.hecho || t.z1 > pos.z + 60 || t.z0 < pos.z - 60 || t.z0 > pos.z + 60 || t.z1 < pos.z - 60);
+      hornear(!preparado ? 14 : lejos ? 7 : 2.5); llenar();
+      const g = gruesoNieve(pos.x, pos.z), alto = pos.y - alturaTerreno(pos.x, pos.z), d = Math.hypot(pos.x - xa, pos.z - za);
+      if (d > 3) { xa = pos.x; za = pos.z; }
+      if (alto < g + 0.12 && !rescate) { if (d > 0.05 || !antesSuelo) { pisa(xa, za, pos.x, pos.z, 0.34 + 0.12 * suave(0.05, 0.3, g), 0.3 + 0.55 * suave(0.06, 0.2, g), 0.75);   /* (el surco del cuerpo: más hondo cuanta más nieve; las huellas, aparte) */ xa = pos.x; za = pos.z; }
+        if (!antesSuelo && vy < -3) pisa(pos.x, pos.z, pos.x, pos.z, 0.75, 0.9, 1.3); antesSuelo = true; }
+      else { if (d > 0.05) { xa = pos.x; za = pos.z; } antesSuelo = alto < 0.3; }
+      vy = vel.y; if (nieblaLago.aparta > antesOnda + 0.5) pisa(pos.x, pos.z, pos.x, pos.z, 2.4, 0.6, 1.2); antesOnda = nieblaLago.aparta;
+      mapa(dt);
+    },
+    huella(x, z, rumbo) { const a = Math.sin(rumbo) * 0.09, b = Math.cos(rumbo) * 0.09; pisa(x - a, z - b, x + a, z + b, 0.12, 1, 0.5); },
+  };
+})() : null;
+
 // ─── Lo que tapa la vista ──────────────────────────────────────────────────
 // Rocas, pilastras y vigas que quedan muy cerca de la cámara, entre ella y Blizzard: se ocultan
 // (antes, al acercarse, ya se ven desenfocadas). Esfera de cada pieza para descartar rápido; rayo solo
@@ -6657,7 +6838,7 @@ function ocultarTapadores() {
 
 // ─── Bucle ─────────────────────────────────────────────────────────────────
 function ajustar() {
-  const w = innerWidth, h = innerHeight;
+  const w = GIRO.w, h = GIRO.h;
   renderer.setSize(w, h, false);
   if (avanzado) avanzado.ajustar(w, h); if (desenfoque && !avanzado) desenfoque.ajustar(w, h);
   camara.aspect = w / h;
@@ -7442,9 +7623,9 @@ function crearTrazoEd(it, g) {
         let sw = 0, sy = 0; for (const q of Q) { const d2 = (x - q.x) ** 2 + (z - q.z) ** 2; if (d2 > 6) continue; const w = 1 / (0.3 + d2) ** 2; sw += w; sy += w * (q.y ?? t); } return sw ? sy / sw : t; };   /* (solo los puntos cercanos del trazo: nada de nieve flotando) */
       const xs = Q.map(q => q.x), zs = Q.map(q => q.z), x0 = Math.min(...xs) - R, x1 = Math.max(...xs) + R, z0 = Math.min(...zs) - R, z1 = Math.max(...zs) + R;
       const v = ventisquero((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, Math.min(0.12 + 0.5 * I, 0.2), { dist, R, sueloEn, celda: 0.25, blanca: true }, true);   /* (fina: los pies apenas se hunden) */
-      if (v) { scene.remove(v.malla); g.add(v.malla); g.userData.ventis.push(v); }
+      if (v) { v.enPieza = true; scene.remove(v.malla); g.add(v.malla); g.userData.ventis.push(v); }
     }
-    for (const [x, y, z] of (uniforme ? [] : pts)) { const v = ventisquero(x, z, 2.4 * r, 2.4 * r,   /* (un 20 % más de superficie que lo pintado) */ 0.12 + 0.5 * I, null, true, sobrePieza(x, y, z) ? y : null); if (v) { scene.remove(v.malla); g.add(v.malla); g.userData.ventis.push(v); } } }
+    for (const [x, y, z] of (uniforme ? [] : pts)) { const v = ventisquero(x, z, 2.4 * r, 2.4 * r,   /* (un 20 % más de superficie que lo pintado) */ 0.12 + 0.5 * I, null, true, sobrePieza(x, y, z) ? y : null); if (v) { v.enPieza = true; scene.remove(v.malla); g.add(v.malla); g.userData.ventis.push(v); } } }
   else if (clase === "nieve" || clase === "espolvoreada") {
     const mat = clase === "nieve" ? new THREE.MeshStandardMaterial({ map: texNieveEd, color: 0xeef2f8, roughness: 1, transparent: true, depthWrite: false, vertexColors: true, opacity: 0.35 + 0.65 * I })
       : new THREE.MeshStandardMaterial({ map: texPolvoEd, color: 0xf2f5fa, emissive: 0x3a3a48, roughness: 1, transparent: true, depthWrite: false, vertexColors: true, opacity: 0.2 + 0.7 * I });
