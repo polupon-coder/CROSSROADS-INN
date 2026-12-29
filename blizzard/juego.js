@@ -129,6 +129,10 @@ aviso.style.cssText = "position:fixed;inset:0;margin:0;display:grid;place-conten
 const avisoHTML = aviso.innerHTML, avisoCSS = aviso.style.cssText;   /* (la misma pantalla de meditar, para cuando se empieza en un santuario) */
 document.body.appendChild(aviso);
 const cargador = new THREE.GLTFLoader();
+// (si la página no trae el descompresor de modelos —la app instalada no lo traía—, el juego lo carga él mismo: sin él se quedaba en «Meditando…»)
+if (!window.MeshoptDecoder) for (const cdn of ["https://cdn.jsdelivr.net/npm/three@0.128.0", "https://unpkg.com/three@0.128.0"]) {
+  await new Promise(ok => { const e = document.createElement("script"); e.src = cdn + "/examples/js/libs/meshopt_decoder.js"; e.onload = e.onerror = ok; document.head.appendChild(e); });
+  if (window.MeshoptDecoder) break; }
 if (window.MeshoptDecoder) cargador.setMeshoptDecoder(window.MeshoptDecoder);   /* (los modelos van comprimidos: la mitad de descarga) */
 // Los modelos comprimidos guardan normales y UV en enteros: al cargar, otra vez en decimales (el resto del juego los lee así).
 function desempacar(gl) { if (!(gl.asset && gl.asset.extras && gl.asset.extras.blizzardQ)) return gl;
