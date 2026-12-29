@@ -58,7 +58,7 @@ function restosT(k, x, y, z, a, barril) {
 async function rompeMonta(g) {
   Object.assign(ROTO, { L: [], v: {}, q: null }); if (!ROMPE.length) return; const corte = k => { const o = {}; for (const m in k.b) o[m] = k.b[m].p.length; return o; }; let mats = [];
   const q = await tramo(g, async k => { for (const c of ROMPE) { const y = altura(c.c[0], c.c[1]), a = corte(k); if (c.i < 0) k.bultos(c.c[0], c.c[1], y); else await pon(k, 'muelles', c.i, c.x, y + .02, c.y, c.a, c.s); const b = corte(k); restosT(k, c.x, y + .02, c.y, c.a || 0, c.i === 0 || c.i < 0 && (c.c[0] * 5 + c.c[1] * 3) % 3 === 2); ROTO.L.push([a, b, corte(k)]); } mats = Object.keys(k.b); }, { dentro: 1 });
-  const hijos = []; q.traverse(m => { if (m.isMesh) hijos.push(m); }); ROTO.q = hijos.map((m, i) => ({ P: m.geometry.attributes.position, o: m.geometry.attributes.position.array.slice(), k: mats[i] })); ROMPE.forEach((c, i) => rotoPon(i, 0));
+  const hijos = []; q.traverse(m => { if (m.isMesh) { hijos.push(m); m.userData.fijo = 1; } }); ROTO.q = hijos.map((m, i) => ({ P: m.geometry.attributes.position, o: m.geometry.attributes.position.array.slice(), k: mats[i] })); ROMPE.forEach((c, i) => rotoPon(i, 0));
 }
 function rotoPon(i, si) { const [a, b, c] = ROTO.L[i]; for (const m of ROTO.q) { const A = a[m.k] || 0, B = b[m.k] || A, C = c[m.k] || B; if (C === A) continue; const P = m.P.array; if (si) { P.fill(0, A, B); P.set(m.o.subarray(B, C), B); } else { P.set(m.o.subarray(A, B), A); P.fill(0, B, C); } m.P.needsUpdate = true; } ROTO.v[i] = si; }
 function rotoPaso() { if (ROTO.q) for (let i = 0; i < ROTO.L.length; i++) { const s = S.rotos?.[i] ? 1 : 0; if (s !== ROTO.v[i]) rotoPon(i, s); } }

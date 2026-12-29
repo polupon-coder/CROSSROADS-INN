@@ -43,7 +43,7 @@ async function montaNivel(aviso = () => {}) {
   ringRange = alcanceMalla(); scene.add(ringRange);
   for (const g of GUARDS) if (!window.FIGURAS?.[FIG[g.kind]]) loadFigure(g.kind).then(() => { if (yo === turno && chars[g.id]?.userData.kind === 'gu') uniforme(g.id, g.kind); }, () => {});
   if (C) for (const m of G.userData.huellas) delete m.userData.huella;
-  if (C) { luxInit(MUN.haces || []); luzInit(); brumaInit(); if (yo !== turno) return false; if (LUZ.on) { view.hemi.intensity = .52; view.sol.intensity = .5; view.sol.color.set('#c3c9f2'); view.contra.intensity = .2; } } view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
+  if (C) { luxInit(MUN.haces || []); luzInit(); brumaInit(); if (yo !== turno) return false; if (LUZ.on) { view.hemi.intensity = .52; view.sol.intensity = .5; view.sol.color.set('#c3c9f2'); view.contra.intensity = .2; } } if (C) trocea(world); view.den = undefined; view.listo = true; fit(); if (C) preparaTapas(yo); return true;
 }
 // Vecinos del nivel: figuras que solo se ven, fuera de la simulación. Llegan después, sin hacer esperar
 let gente = [];
@@ -93,7 +93,7 @@ function velo(m) {
   m.customProgramCacheKey = () => 'velo' + (vivo ? 'v' : m.isSpriteMaterial ? 's' : m.userData.copias ? 'c' : '') + m.blending + clave; m.needsUpdate = true;
 }
 // El Guerrero empieza en harapos y con un hueso; su figura cambia al recuperar la armadura
-function viste() { for (const k in view.cuerpos || {}) { const q = view.cuerpos[k][S.armado ? 1 : 0], c = chars[k]; if (!S.armado && k === 'es') { const g = q.userData.malla.geometry, n = (g.index || g.attributes.position).count - (S.hueso ? 0 : (FIGURAS.preso.hueso || 0) * 3); g.setDrawRange(0, n); } if (q === c) continue; Object.assign(q.userData.w, c.userData.w); c.visible = false; chars[k] = q; } }
+function viste() { for (const k in view.cuerpos || {}) { const q = view.cuerpos[k][S.armado ? 1 : 0], c = chars[k]; if (!S.armado && k === 'es') { const { g, lo: l } = figureData('preso'), n = g.index.count - (S.hueso ? 0 : (FIGURAS.preso.hueso || 0) * 3); g.setDrawRange(0, n); if (l) l.setDrawRange(0, l.index.count - (S.hueso ? 0 : (FIGURAS.preso.hlo || 0) * 3)); } if (q === c) continue; Object.assign(q.userData.w, c.userData.w); c.visible = false; chars[k] = q; } }
 const velar = g => g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) velo(m); });
 const NR = 44;
 function camUpdate() {

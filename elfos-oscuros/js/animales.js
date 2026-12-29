@@ -9,7 +9,7 @@ function bicho(kind) {
   for (const n in b) { const m = /^(.+)a$/.exec(n), k = m && m[1]; if (k && b[k + 'b'] && b[k + 'c'] && b[k + 'd']) { const [p, q, r, s] = 'abcd'.split('').map(c => B[k + c]), e = r.clone().sub(p).normalize(), v = q.clone().sub(p); patas.push({ k, up: up[n], s: p.x > 0 ? 1 : -1, ab: v.clone(), bc: r.clone().sub(q), cd: s.clone().sub(r), l1: v.length(), l2: r.distanceTo(q), codo: v.clone().addScaledVector(e, -v.dot(e)), pie: s }); } }
   const deP = new Set(patas.flatMap(p => 'abcd'.split('').map(c => p.k + c))); for (const n in b) if (!deP.has(n)) orden.push(n);
   const mat = matFigura(st.mate ? 6 : st.brillo || 24, null, false, st.mate ? 'b' : false), root = new THREE.Group(); root.add(b.hip); root.updateMatrixWorld(true);
-  const m = new THREE.SkinnedMesh(D.g, mat); m.frustumCulled = false; m.castShadow = true; m.renderOrder = 3; root.add(m); m.bind(new THREE.Skeleton(list), new THREE.Matrix4()); root.scale.setScalar(st.esc || 1);
+  const m = new THREE.SkinnedMesh(D.g, mat); m.userData.lo = D.lo; m.castShadow = true; m.renderOrder = 3; root.add(m); m.bind(new THREE.Skeleton(list), new THREE.Matrix4()); cabeEn(m, D.g); root.scale.setScalar(st.esc || 1);
   root.userData = { b, B, up, orden, patas, skin: true, bicho: 1, kind, st, gh: [], w: { mov: 0, run: 0, still: 0, fall: 0, atk: -1, held: 0 }, sp: {} }; return root;
 }
 function animaBicho(root, a, t, dt) {

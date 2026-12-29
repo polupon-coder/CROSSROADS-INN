@@ -56,6 +56,18 @@ async function tramo(g, fn, o = {}) {
 }
 const SBAJA = {}; function sombraBaja(h) { if (SBAJA[h]) return SBAJA[h]; const m = SBAJA[h] = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAl;').replace('#include <project_vertex>', '#include <project_vertex>\nvAl=(modelMatrix*vec4(transformed,1.)).y;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAl;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif(vAl>${h.toFixed(2)}) discard;`); }; m.customProgramCacheKey = () => 'baja' + h; return m; }
 function poda(g, fn) { const A = g.attributes, P = A.position.array, n = P.length / 9, ok = []; for (let i = 0; i < n; i++) { const j = i * 9; if (!fn((P[j] + P[j + 3] + P[j + 6]) / 3, (P[j + 1] + P[j + 4] + P[j + 7]) / 3, (P[j + 2] + P[j + 5] + P[j + 8]) / 3)) ok.push(i); } if (ok.length === n) return; for (const k in A) { const a = A[k].array, w = A[k].itemSize * 3, b = new a.constructor(ok.length * w); ok.forEach((i, m) => b.set(a.subarray(i * w, i * w + w), m * w)); g.setAttribute(k, new THREE.BufferAttribute(b, A[k].itemSize, A[k].normalized)); } }
+// Las mallas grandes se parten por parcelas de unos metros: así solo se dibuja lo que entra en la vista. Los trozos cuelgan del primero y comparten todo lo demás
+function trocea(world, L = 14, min = 1500) {
+  const T = []; world.traverse(m => { if (m.isMesh && !m.isSkinnedMesh && !m.isInstancedMesh && !m.geometry.index && !m.userData.fijo && !m.userData.tapa && !Array.isArray(m.material) && !m.morphTargetInfluences && m.geometry.attributes.position.count / 3 > min) T.push(m); }); let n = 0;
+  for (const m of T) {
+    const g = m.geometry, A = g.attributes, P = A.position.array, N = P.length / 9, D = new Map(); m.updateWorldMatrix(true, false); g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(m.matrixWorld); if (Math.max(b.max.x - b.min.x, b.max.z - b.min.z) < L * 1.3) continue; const E = m.matrixWorld.elements;
+    for (let i = 0; i < N; i++) { const j = i * 9, x = (P[j] + P[j + 3] + P[j + 6]) / 3, y = (P[j + 1] + P[j + 4] + P[j + 7]) / 3, z = (P[j + 2] + P[j + 5] + P[j + 8]) / 3, k = Math.floor((E[0] * x + E[4] * y + E[8] * z + E[12]) / L) * 4096 + Math.floor((E[2] * x + E[6] * y + E[10] * z + E[14]) / L); let d = D.get(k); if (!d) D.set(k, d = []); d.push(i); }
+    if (D.size < 2) continue; let hijo = false; for (const I of D.values()) { const q = new THREE.BufferGeometry(); for (const k in A) { const a = A[k].array, w = A[k].itemSize * 3, o = new a.constructor(I.length * w); for (let i = 0; i < I.length; i++) o.set(a.subarray(I[i] * w, I[i] * w + w), i * w); q.setAttribute(k, new THREE.BufferAttribute(o, A[k].itemSize, A[k].normalized)); } q.computeBoundingSphere(); n++;
+      if (!hijo) { hijo = true; m.geometry = q; continue; } const c = new THREE.Mesh(q, m.material); for (const k of ['castShadow', 'receiveShadow', 'renderOrder', 'customDepthMaterial', 'frustumCulled']) if (m[k] !== undefined) c[k] = m[k]; c.onBeforeRender = m.onBeforeRender; c.layers.mask = m.layers.mask; Object.assign(c.userData, m.userData); c.userData.trozo = 1; m.add(c); }
+    g.dispose();
+  }
+  return [T.length, n];
+}
 const CX0 = -16, CX1 = 78;
 const altura = (x, y) => x >= WX && y >= 0 && x < WR && y < H ? FL[ix(x, y)] : MUN.C;
 // Suelo por casillas, con sombra junto a los muros: una malla por pavimento. cueva: el de la mazmorra, algo hundido
