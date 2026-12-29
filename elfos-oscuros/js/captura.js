@@ -6,7 +6,16 @@ const PARTES = { todo: CAP.H, piernas: ['lL', 'sL', 'tL', 'lR', 'sR', 'tR'], bra
 function capClip(n) {
   if (CAP.c[n]) return CAP.c[n]; const D = CAPTURAS[n]; if (!D) return null; const [N, dur, zan, loop, s] = D, I = new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer), q = new Float32Array(N * 60), h = new Float32Array(N * 3);
   for (let i = 0; i < N * 15; i++) { const x = I[i * 3] / 32767, y = I[i * 3 + 1] / 32767, z = I[i * 3 + 2] / 32767; q[i * 4] = x; q[i * 4 + 1] = y; q[i * 4 + 2] = z; q[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } for (let i = 0; i < N * 3; i++) h[i] = I[N * 45 + i] / 8000;
-  return CAP.c[n] = { n, N, dur, zan, loop, q, h };
+  const c = CAP.c[n] = { n, N, dur, zan, loop, q, h }; if (zan && loop && !/zombi|sigilo/.test(n)) endereza(c); return c;
+}
+// Nadie anda ladeado ni dando bandazos: a cada paso capturado se le quita la inclinación media hacia un lado y se le recorta el balanceo. En la cadera, el tronco y la cabeza
+function endereza(c) {
+  const { N, q, h } = c, Q = CAP.q[0], v = CAP.v, t = CAP.t; for (const [b, la, gi] of [[0, 3, 9], [1, 3, 9], [2, 2.5, 7]]) {
+    const L = [], G = []; let ml = 0, mg = 0; for (let i = 0; i < N; i++) { Q.fromArray(q, (i * 15 + b) * 4); v.set(0, 1, 0).applyQuaternion(Q); L.push(Math.asin(clamp(v.x, -1, 1))); v.set(0, 0, 1).applyQuaternion(Q); G.push(Math.atan2(v.x, v.z)); ml += L[i] / N; mg += G[i] / N; }
+    let al = 0, ag = 0; for (let i = 0; i < N; i++) { al = Math.max(al, Math.abs(L[i] - ml)); ag = Math.max(ag, Math.abs(G[i] - mg)); } const kl = Math.min(1, la / 57.3 / (al || 1)), kg = Math.min(1, gi / 57.3 / (ag || 1));
+    for (let i = 0; i < N; i++) { Q.fromArray(q, (i * 15 + b) * 4); Q.premultiply(t.setFromAxisAngle(v.set(0, 0, 1), L[i] - (L[i] - ml) * kl)); Q.premultiply(t.setFromAxisAngle(v.set(0, 1, 0), (G[i] - mg) * kg + mg * .25 - G[i])); Q.toArray(q, (i * 15 + b) * 4); }
+  }
+  let m = 0, a = 0; for (let i = 0; i < N; i++) m += h[i * 3] / N; for (let i = 0; i < N; i++) a = Math.max(a, Math.abs(h[i * 3] - m)); const k = Math.min(1, .026 / (a || 1)); for (let i = 0; i < N; i++) h[i * 3] = (h[i * 3] - m) * k;
 }
 const capNueva = () => ({ q: new Float32Array(60), h: [0, 0, 0] });
 // Mezcla dos giros por el camino corto
@@ -39,10 +48,10 @@ const ACTOR = {
   es: { anda: 'andaEs', corre: 'correEs', q: ['qEs1', 0, 'qEs3', 'mira', 0, 'qEs2'] }, la: { anda: 'andaLa', corre: 'correLa', q: ['qLa2', 0, 'qLa2', 0, 0] },
   al: { anda: 'andaAl', corre: 'trota', q: [0, 'qAl1', 0, 0] }, as: { anda: 'andaAs', corre: 'correAs', q: [0, 'mira', 0, 0] }, ni: { anda: 'andaNi', corre: 'trota', q: [0, 0, 'qEs2'] },
   he: { anda: 'andaLa', corre: 'correLa', q: [0, 'qLa2'] }, ca: { anda: 'andaAs', corre: 'correAs', q: [0, 'mira'] },
-  ce: { anda: 'ronda1', corre: 'trota', q: ['qEs3', 'qEs1'] }, ln: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, gd: { anda: 'pesado', corre: 'trota', q: [0] }, du: { anda: 'ronda5', corre: 'correAs', q: ['qEs2', 'qEs1'] }, cc: { anda: 'ronda4', corre: 'trota', q: ['qEs3', 'qEs1'] }, rc: { anda: 'ronda2', corre: 'trota', q: ['mira', 'qEs3'] },
-  ar: { anda: 'ronda5', corre: 'trota', q: [0] }, sg: { anda: 'ronda4', corre: 'trota', q: ['qEs1'] }, ab: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, vi: { anda: 'viejo', corre: 'trota', q: [0] }
+  ce: { anda: 'ronda1', corre: 'trota', q: ['qEs3', 'qEs1'] }, ln: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, gd: { anda: 'pesado', corre: 'trota', q: [0] }, du: { anda: 'ronda5', corre: 'correAs', q: ['qEs2', 'qEs1'] }, cc: { anda: 'ronda2', corre: 'trota', q: ['qEs3', 'qEs1'] }, rc: { anda: 'ronda2', corre: 'trota', q: ['mira', 'qEs3'] },
+  ar: { anda: 'ronda5', corre: 'trota', q: [0] }, sg: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, ab: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, vi: { anda: 'viejo', corre: 'trota', q: [0] }
 };
-ACTOR.ep = ACTOR.es; ACTOR.lp = ACTOR.la; for (const [k, c] of Object.entries({ v1: 'ronda5', v2: 'ronda1', v3: 'andaLa', v4: 'ronda4', v5: 'ronda5', v6: 'ronda2', v7: 'viejo', v8: 'andaLa', v9: 'ronda4', vm: 'andaLa', vk: 'pesado', vj: 'ronda3' })) ACTOR[k] = { anda: c, corre: 'trota', q: [0] };
+ACTOR.ep = ACTOR.es; ACTOR.lp = ACTOR.la; for (const [k, c] of Object.entries({ v1: 'ronda5', v2: 'ronda1', v3: 'andaLa', v4: 'ronda2', v5: 'ronda5', v6: 'ronda2', v7: 'viejo', v8: 'andaLa', v9: 'ronda1', vm: 'andaLa', vk: 'pesado', vj: 'ronda3' })) ACTOR[k] = { anda: c, corre: 'trota', q: [0] };
 // Gestos: [captura, [[momento del gesto, momento de la captura], …], partes]. El instante del golpe es el mismo que en sim.js
 const ACTUA = {
   tajo: ['tajo', [[0, .06], [.42, .3], [1, .74]]], reves: ['comboA', [[0, .06], [.42, .38], [1, .66]]], giro: ['comboC', [[0, .06], [.45, .35], [1, .8]]], remate: ['remate', [[0, .14], [.43, .44], [1, .92]]],

@@ -9,7 +9,13 @@ const luzFrag = k => `#include <lights_fragment_begin>
   if(uLz.x>.5){ vec3 zN=inverseTransformDirection(normal,viewMatrix); vec2 zu=(vPo.xz${k === 'e' ? '+zN.xz*.24' : ''}-vec2(uNieX,0.))/uNieWH; vec4 zA=texture2D(uLzA,zu), zB=texture2D(uLzB,zu);
     ${k === 'e' ? `if(zN.y>.6){ vec2 zp=(vPo.xz-uSbC.xy)/(2.*uSbC.z)+.5; if(min(min(zp.x,zp.y),min(1.-zp.x,1.-zp.y))>0.){ vec4 z1=texture2D(uSbA,zp), z2=texture2D(uSbB,zp); zS=mix(z1,z2,vec4(vec2(smoothstep(.02,.45,z2.a)*.85+.15),1.,1.)); } }` : ''}
     if(zB.w>1e-4){ vec3 zL=zB.xyz/zB.w; zL.y-=vPo.y; float h2=dot(zL.xz,zL.xz), fu=smoothstep(.02,.35,(zA.r-zA.b)/(zA.r+1e-4)), pa=.5+.28*sin(uLz.w*7.3+floor(vPo.x*.12)*2.1)+.22*sin(uLz.w*12.7+floor(vPo.z*.12)*3.7);
-      zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.-fu*.07*pa); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? 'if(zN.y>.6){ zL.y+=1.7; zC*=mix(3.1,1.05,smoothstep(.05,.2,dot(diffuseColor.rgb,vec3(.3,.59,.11)))); } /* el suelo recibe además lo que rebota en techo y paredes */ ' : ''}zD=normalize(zL); directLight.direction=normalize((viewMatrix*vec4(zD,0.)).xyz); directLight.color=zC*(1.-zS.r); directLight.visible=true;
+      zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.-fu*.07*pa); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? `float zO=zN.y>.6?smoothstep(.15,.7,zA.a):1.; /* 1 en los objetos, 0 en el suelo */
+      #ifndef ROCA
+      { vec4 zm=luxPlano(vPo+1.3,xN,.37), zn=luxPlano(vPo,xN,1.3); float zt=mix(.62,1.12,smoothstep(.3,.72,zm.b*.62+zn.b*.38)); /* piedra, madera y hierro gastados: nada de un solo tono */
+        zt*=mix(1.,.52+.48*smoothstep(.0,1.5,h2),smoothstep(.05,.45,zL.y)); /* la copa tapa a su propio pie */ zt*=1.-.4*smoothstep(1.1,.1,h2)*smoothstep(.5,.8,zm.r); /* hollín */
+        zC*=mix(1.,zt/(1.+.16*dot(zC,vec3(.3,.59,.11))),zO); material.diffuseColor*=mix(1.,.72+.28*zt,zO); }
+      #endif
+      if(zN.y>.6){ zL.y+=1.7*(1.-zO); zC*=mix(mix(3.1,1.05,smoothstep(.05,.2,dot(diffuseColor.rgb,vec3(.3,.59,.11)))),.8,zO); } /* el suelo recibe además lo que rebota en techo y paredes */ ` : ''}zD=normalize(zL); directLight.direction=normalize((viewMatrix*vec4(zD,0.)).xyz); directLight.color=zC*(1.-zS.r); directLight.visible=true;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); reflectedLight.indirectDiffuse+=zC*uLz.z*BRDF_Lambert(diffuseColor.rgb); }
     for(int i=0;i<4;i++){ float zr=uDin[i].w; if(zr<=0.) continue; vec3 l=uDin[i].xyz-vPo; float d2=dot(l,l); if(d2>zr*zr) continue; float w=1.-d2/(zr*zr); w*=w/(1.+d2*.4); /* focos vivos; un muro por medio los tapa */
       vec2 pa=vPo.xz${k === 'e' ? '+zN.xz*.5' : ''}; float ab=1.; for(int j=1;j<6;j++) ab=min(ab,smoothstep(.0,.14,texture2D(uNie,(mix(pa,uDin[i].xz,float(j)/6.)-vec2(uNieX,0.))/uNieWH).b)); if(ab<.01) continue;
@@ -47,7 +53,7 @@ function luzInit() {
         if(h>fl+.14){ if(h<fl+1.35) y0=h+.06; else { y0=fl+.6; sal=.62; } } /* dentro de un objeto bajo: su tapa; dentro de un muro: su cara más cercana */
         float v=0.; const int NS=9; for(int s=0;s<NS;s++){ float a=float(s)*2.39996, r=sqrt((float(s)+.5)/float(NS))*uC.w; vec3 P=vec3(vW.x,y0,vW.y), Q=vec3(uL.x+cos(a)*r,uL.y+sin(a*1.7)*r*.4,uL.z+sin(a)*r), K=Q-P; float l=length(K.xz), t0=sal/max(l,.001), t1=1.-uG.x/max(l,.001), ok=1.; int n=int(clamp(l/.17,6.,34.));
           for(int i=0;i<n;i++){ float t=t0+(t1-t0)*(float(i)+.3+.7*fract(float(s)*.618))/float(n); if(t>=t1) break; vec3 p=P+K*t; vec2 q=abs(fract(p.xz)-.5); if(texture(uAlt,a_(p.xz)).r>p.y+.05||(max(q.x,q.y)<.3&&texture(uPiso,a_(p.xz)).g>.5&&sal<.1)){ ok=0.; break; } } v+=ok; }
-        v/=float(NS); float w=1.-D/uL.w; w=w*w*(3.-2.*w); w=w*min(1.,1.35-.35*D/uL.w)/(1.+D*D/${LUZ.C2.toFixed(2)}); vec3 E=uC.rgb*w*v; oA=vec4(E,1.); float l=dot(E,vec3(.3,.59,.11)); oB=l*vec4(uL.x-vW.x,uL.y,uL.z-vW.y,1.); }` });
+        v/=float(NS); float w=1.-D/uL.w; w=w*w*(3.-2.*w); w=w*min(1.,1.35-.35*D/uL.w)/(1.+D*D/${LUZ.C2.toFixed(2)}); vec3 E=uC.rgb*w*v; oA=vec4(E,h>fl+.14?1.:0.); float l=dot(E,vec3(.3,.59,.11)); oB=l*vec4(uL.x-vW.x,uL.y,uL.z-vW.y,1.); }` });
   LUZ.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), LUZ.mFoco); LUZ.q.frustumCulled = false; LUZ.sc = new THREE.Scene(); LUZ.sc.add(LUZ.q); LUZ.cam = new THREE.Camera(); LUZ.focos = luzFocos(); LUZ.firma = luzFirma(); luzEmpieza(); while (LUZ.obra) luzTanda(12); sombraInit();
   if (MUN.charcosM) { MUN.charcosM.visible = false; delete MUN.charcosM.userData.dentro; MUN.charcosM.userData.fuera = 1; } /* las manchas de luz pintadas ya no hacen falta */
 }
