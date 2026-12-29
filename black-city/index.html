@@ -392,6 +392,7 @@ if(!LITE){ const C = THREE.ShaderChunk, OCT = FX_HI ? 2 : 1;
   if(vDetK > 0.5){ float dFd = 1.0 - smoothstep(4.0, ${FX_HI ? '24.0' : '15.0'}, length(vViewPosition));
     float dBig = dNoise(vDetW*0.41 + 3.7);
     roughnessFactor = clamp(roughnessFactor*(0.8 + 0.4*dBig), 0.04, 1.0);   /* worn smooth in places, dull in others */
+    { float dM = dNoise(vDetW*0.055 + 17.0); diffuseColor.rgb *= mix(vec3(0.9, 0.91, 0.93), vec3(1.06, 1.03, 0.99), dM); }   /* big soft patches of tone: a tiled texture no longer reads as a grid */
     if(dFd > 0.01){ vec3 dq = vDetW*3.3; float dh = dNoise(dq)${OCT > 1 ? '*0.62 + dNoise(dq*2.9 + 11.3)*0.38' : ''};
       vec3 dSx = dFdx(-vViewPosition), dSy = dFdy(-vViewPosition), dR1 = cross(dSy, normal), dR2 = cross(normal, dSx); float dDet = dot(dSx, dR1);
       vec2 dG = vec2(dFdx(dh), dFdy(dh))*0.03*dFd*(0.35 + 0.65*roughnessFactor)*(1.0 - metalnessFactor*0.7);
@@ -7594,7 +7595,18 @@ function heroBody(dt, hs){ const p = player, R = hero.root; if(dt <= 0) return;
   if(nk) nk.rotateZ(-HB.bank*0.5);   /* the eyes stay level */
   if(hd){ hd.rotateY(clamp(HB.yr*0.07, -0.3, 0.3)*clamp(hs/2, 0.3, 1)); hd.rotateZ(-HB.bank*0.4); }   /* the head looks into the turn first */
   if(hs > 3.4 && sp){ const br = Math.sin(performance.now()*0.0021*Math.min(2, hs/3))*0.012; sp.rotateX(br); }
+  /* at rest he breathes (chest rising, shoulders with it), and whoever comes close, a passer-by, a thug, a companion, gets a glance */
+  if(on && hs < 0.4 && sp){ const t = performance.now()/1000; sp.rotateX(Math.sin(t*1.7)*0.018); const ch = b('mixamorigSpine2'); if(ch) ch.rotateX(Math.sin(t*1.7 - 0.6)*0.012); }
+  if((HB.lt = (HB.lt || 0) - dt) <= 0){ HB.lt = 0.35; let best = null, bd = 7;
+    const look = (x, z) => { const d = Math.hypot(x - p.pos.x, z - p.pos.z); if(d < bd && d > 0.6){ const a = angDiff(Math.atan2(x - p.pos.x, z - p.pos.z), p.facing); if(Math.abs(a) < 1.6){ bd = d; best = a; } } };
+    if(!INDOOR){ for(const e of enemies) if(!e.dead) look(e.pos.x, e.pos.z); for(const Pd of PEDS){ const g = Pd.F && Pd.F.g; if(g && g.visible) look(g.position.x, g.position.z); } }
+    HB.lookT = best === null ? 0 : clamp(best, -1.1, 1.1); }
+  HB.look = (HB.look || 0) + ((on ? HB.lookT : 0) - (HB.look || 0))*Math.min(1, dt*3);
+  if(Math.abs(HB.look) > 0.01){ if(nk) nk.rotateY(HB.look*0.3); if(hd) hd.rotateY(HB.look*0.5); }
 }
+const _sS = new THREE.Vector3(), _sD = new THREE.Vector3(), _sR = new THREE.Vector3(), _sU = new THREE.Vector3();
+function shadowSnap(P, off){ const t = 40/moon.shadow.mapSize.x; _sD.set(off[0], off[1], off[2]).normalize(); _sR.crossVectors(_sU.set(0, 1, 0), _sD).normalize(); _sU.crossVectors(_sD, _sR);
+  const a = Math.round(P.dot(_sR)/t)*t, b = Math.round(P.dot(_sU)/t)*t, c = P.dot(_sD); return _sS.copy(_sR).multiplyScalar(a).addScaledVector(_sU, b).addScaledVector(_sD, c); }
 function animateHero(dt){
   const p = player;
   hero.g.position.copy(p.pos); hero.g.rotation.y = p.facing; hero.g.rotation.z = 0; if(!p.inCar) hero.g.scale.setScalar(1);
@@ -7804,8 +7816,8 @@ function updateWorld(dt, time){
       else { const q = [[-5.6, 0], [-3.0, 0], [5.6, 0]][i]; l.position.set(A.o.x + q[0], 2.05, A.o.z + q[1]); l.color.setHex(0xffb468); l.intensity = 1.1; l.distance = 6; l.decay = 1.8; } });   /* pools of lamplight, darkness between */
     const l3 = ILIGHTS[3]; l3.position.set(A.o.x - 1.5, 1.2, A.o.z + 1.6); l3.color.setHex(0xffb870); l3.intensity = DAY ? 0.15 : 0.55; l3.distance = 4; l3.decay = 2.0; }   /* the standard lamp by the armchair */
   else if(INDOOR && INDOOR.proc) moon.position.set(P.x + 4, P.y + 11, P.z + 24);   /* indoors the sun comes low through the shop windows, so the frames and the furniture throw real shadows */
-  else if(DAY) moon.position.set(P.x-30, P.y+34, P.z-18); else moon.position.set(P.x-20, P.y+45, P.z-12);
-  if(!(INDOOR && INDOOR === window.__APT)) moon.target.position.copy(P);
+  else { const off = DAY ? [-30, 34, -18] : [-20, 45, -12], S = shadowSnap(P, off); moon.position.set(S.x + off[0], S.y + off[1], S.z + off[2]); moon.target.position.copy(S); }   /* (snapped to whole shadow texels: edges stay still as you walk) */
+  if(INDOOR && !(INDOOR === window.__APT)) moon.target.position.copy(P);
 }
 
 /* ================= camera ================= */
@@ -9587,16 +9599,24 @@ const GFOG = { amt:0, trail:Array.from({ length:8 }, () => new THREE.Vector4(0, 
 ink.mat = new THREE.ShaderMaterial({
   uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 }, uComic:{ value:0 },
     tNoise:{ value:INK_NOISE }, invPV:{ value:new THREE.Matrix4() }, camPos:{ value:new THREE.Vector3() }, uTime:{ value:0 }, fogC:{ value:new THREE.Color() }, gfAmt:{ value:0 }, lampC:{ value:new THREE.Vector3(1, 0.72, 0.42) },
-    trail:{ value:GFOG.trail }, lamps:{ value:GFOG.lamps }, uGrade:{ value:1 }, prevPV:{ value:new THREE.Matrix4() }, mbAmt:{ value:0 }, projS:{ value:500 }, volAmt:{ value:0 } },
+    trail:{ value:GFOG.trail }, lamps:{ value:GFOG.lamps }, uGrade:{ value:1 }, prevPV:{ value:new THREE.Matrix4() }, mbAmt:{ value:0 }, projS:{ value:500 }, volAmt:{ value:0 }, zoneT:{ value:new THREE.Color(1, 1, 1) } },
   defines:{ GF_STEPS:LITE ? 0 : FX_HI ? 8 : 5, AO_ON:LITE ? 0 : 1, DRAW:DRAW ? 1 : 0, MB_ON:FX_HI ? 1 : 0 },
   vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader:`
-    uniform sampler2D tNoise; uniform mat4 invPV; uniform vec3 camPos; uniform float uTime; uniform vec3 fogC; uniform float gfAmt; uniform vec3 lampC; uniform vec4 trail[8]; uniform vec4 lamps[4]; uniform float uGrade; uniform mat4 prevPV; uniform float mbAmt; uniform float projS; uniform float volAmt;
+    uniform sampler2D tNoise; uniform mat4 invPV; uniform vec3 camPos; uniform float uTime; uniform vec3 fogC; uniform float gfAmt; uniform vec3 lampC; uniform vec4 trail[8]; uniform vec4 lamps[4]; uniform float uGrade; uniform mat4 prevPV; uniform float mbAmt; uniform float projS; uniform float volAmt; uniform vec3 zoneT;
     uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float pr; uniform vec3 uShade; uniform float uExpo; uniform float uGam; uniform float uInk; uniform float uComic;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.0-1.0; return 2.0*near*far/(far+near - z*(far-near)); }
     float idp(vec2 uv){ return 1.0/lin(texture2D(tDepth, uv).r); }
     float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+    vec3 fxaa(vec2 uv){ /* edge smoothing (the image is drawn off screen, where the hardware's own antialiasing does not reach): railings, wires and roof edges without stair steps */
+      vec2 px = 1.0/res; vec3 nw = texture2D(tColor, uv + vec2(-1.0, -1.0)*px).rgb, ne = texture2D(tColor, uv + vec2(1.0, -1.0)*px).rgb, sw = texture2D(tColor, uv + vec2(-1.0, 1.0)*px).rgb, se = texture2D(tColor, uv + vec2(1.0, 1.0)*px).rgb, m = texture2D(tColor, uv).rgb;
+      float lNW = lum(nw), lNE = lum(ne), lSW = lum(sw), lSE = lum(se), lM = lum(m), lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+      if(lMax - lMin < max(0.02, lMax*0.1)) return m;
+      vec2 d = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE)); float rd = max((lNW + lNE + lSW + lSE)*0.03125, 1.0/128.0), rc = 1.0/(min(abs(d.x), abs(d.y)) + rd);
+      d = clamp(d*rc, -8.0, 8.0)*px;
+      vec3 A = 0.5*(texture2D(tColor, uv + d*(1.0/3.0 - 0.5)).rgb + texture2D(tColor, uv + d*(2.0/3.0 - 0.5)).rgb), B = A*0.5 + 0.25*(texture2D(tColor, uv - d*0.5).rgb + texture2D(tColor, uv + d*0.5).rgb);
+      float lB = lum(B); return (lB < lMin || lB > lMax) ? A : B; }
     void main(){
       #if DRAW
       vec2 uvE = vUv + (texture2D(tNoise, gl_FragCoord.xy/(pr*260.0)).gb - 0.5)*1.6*pr/res;   /* the line meanders a hair, as if drawn by hand */
@@ -9660,7 +9680,7 @@ ink.mat = new THREE.ShaderMaterial({
          /* and their dark lines softened, so they never look over-inked under the lamps */
       #else
       /* photographic: the picture as rendered, then light, air and lens */
-      float wc = idp(vUv), dist = 1.0/wc; vec3 c = texture2D(tColor, vUv).rgb, col = c; float isChar = 1.0 - step(0.75, texture2D(tColor, vUv).a), fade = 1.0 - smoothstep(18.0, 50.0, dist);
+      float wc = idp(vUv), dist = 1.0/wc; vec3 c = fxaa(vUv), col = c; float isChar = 1.0 - step(0.75, texture2D(tColor, vUv).a), fade = 1.0 - smoothstep(18.0, 50.0, dist);
       #endif
       vec4 wq0 = invPV*vec4(vUv*2.0 - 1.0, texture2D(tDepth, vUv).r*2.0 - 1.0, 1.0); vec3 wpos = wq0.xyz/wq0.w;
       #if MB_ON && !DRAW
@@ -9711,7 +9731,7 @@ ink.mat = new THREE.ShaderMaterial({
         vec3 g = clamp(col, 0.0, 1.0); float gl = lum(g);
         g *= mix(vec3(0.94, 0.98, 1.05), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.45, gl));
         g = mix(g, g*g*(3.0 - 2.0*g), 0.2);
-        col = mix(col, g, uGrade*(1.0 - 0.75*isChar)); }
+        col = mix(col, g, uGrade*(1.0 - 0.75*isChar)); col *= mix(vec3(1.0), zoneT, 1.0 - 0.7*isChar); }
       #if !DRAW
       { vec2 sc = vUv - 0.5; sc.x *= res.x/res.y; col *= 1.0 - 0.28*smoothstep(0.35, 1.05, length(sc)); }   /* the lens darkens a little towards the corners */
       #endif
@@ -9737,6 +9757,15 @@ function inkMist(){ const U = ink.mat.uniforms, now = performance.now()/1000, dt
   U.fogC.value.copy(scene.fog.color); U.uGrade.value = INDOOR ? 0.6 : 1;
   U.projS.value = renderer.getContext().drawingBufferHeight/(2*Math.tan(camera.fov*Math.PI/360));
   U.volAmt.value = !DAY && !INDOOR ? 1 : 0;
+  { /* each district its own cast, blended as you walk from one to the next: Little Italy amber, Old Town sepia, Downtown cool steel, Chinatown a red warmth, the port a cold green-grey */
+    const k = INDOOR ? null : (districtAt(player.pos.x, player.pos.z) || {}).key, Z = { LI:[1.04, 1.0, 0.92], OT:[1.02, 0.99, 0.95], DT:[0.96, 0.99, 1.05], CT:[1.05, 0.97, 0.94], PT:[0.94, 1.0, 0.99] }[k] || [1, 1, 1], z = U.zoneT.value, a = Math.min(1, dt*0.8);
+    z.setRGB(z.r + (Z[0] - z.r)*a, z.g + (Z[1] - z.g)*a, z.b + (Z[2] - z.b)*a); }
+  if(IS_TOUCH && !LITE && state.mode === 'play'){ /* resolution that follows the frame rate on a phone: a little softer when it struggles, sharper again when there is room (never below 0.85) */
+    const R = GFOG.res || (GFOG.res = { t:0, n:0, sum:0, base:renderer.getPixelRatio(), ok:0 }); R.t += dt; R.n++; R.sum += dt;
+    if(R.t > 4){ const avg = R.sum/R.n, pr = renderer.getPixelRatio(); let np = pr;
+      if(avg > 1/24 && pr > 0.86){ np = Math.max(0.85, pr - 0.15); R.ok = 0; } else if(avg < 1/45 && pr < R.base){ if(++R.ok >= 3){ np = Math.min(R.base, pr + 0.15); R.ok = 0; } } else R.ok = 0;
+      if(np !== pr){ renderer.setPixelRatio(np); renderer.setSize(innerWidth, innerHeight); sizeInk(); }
+      R.t = R.n = R.sum = 0; } }
   { const pv = U.prevPV.value, cur = GFOG.pv || (GFOG.pv = new THREE.Matrix4()), cp = U.camPos.value, jump = GFOG.cp ? GFOG.cp.distanceTo(cp) : 99;
     pv.copy(GFOG.has ? cur : cur.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); cur.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); GFOG.has = true;
     (GFOG.cp = GFOG.cp || new THREE.Vector3()).copy(cp); U.mbAmt.value = jump > 2.5 || state.mode !== 'play' ? 0 : 0.5; }   /* (no smear across a cut or a door) */
