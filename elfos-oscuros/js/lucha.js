@@ -33,8 +33,14 @@ const GESTOS = {
     duele3: { d: .82, manso: 1, k: [[.14, { torso: [-.45, .65, .2], head: [-.5, -.5, .3], R: [.4, -.24, .06], Ru: [.7, .6, .2], c: .45, step: -.9 }], [.45, { torso: [.45, .3, .1], head: [.2, -.2, .1], R: [.24, -.42, .1], Ru: [.4, -.1, .8], c: 1.05, step: -.8 }], [.8, { torso: [.2, .1, 0], R: [.16, -.36, .16], Ru: [.1, .3, .9], c: .6, step: -.2 }]] }
   }
 };
+// Carceleros: la izquierda lleva el farol, así que todo se hace con la derecha
+GESTOS.puno = {
+  reves: { d: .95, k: [[.22, { R: [-.34, .06, .2], Ru: [-.75, .5, -.4], torso: [.05, .7, 0], c: .45, step: 0 }], [.42, { R: [.3, .04, .54], Ru: [.8, .05, .6], torso: [.2, -.35, .06], c: .65, step: 1 }], [.6, { R: [.6, .08, .12], Ru: [.95, .3, .1], torso: [.15, -.65, .1], c: .6, step: 1 }], [.84, { R: [.16, -.3, .24], Ru: [.1, .5, .8], torso: [.1, -.1, 0], c: .35, step: .3 }]] },
+  alto: { d: 1, k: [[.26, { R: [.14, .56, -.1], Ru: [-.1, -.1, -1], torso: [-.3, -.4, 0], c: .1, step: -.2 }], [.42, { R: [-.02, -.06, .62], Ru: [0, .05, 1], torso: [.5, .4, 0], c: .85, step: 1.1 }], [.62, { R: [-.05, -.3, .5], Ru: [0, -.35, .95], torso: [.6, .4, 0], head: [-.35, 0, 0], c: 1, step: 1.1 }], [.86, { R: [.1, -.34, .22], Ru: [0, .4, .9], torso: [.15, 0, 0], c: .4, step: .3 }]] },
+  para: { d: .86, k: [[.24, { R: [-.16, .16, .36], Ru: [-.92, .35, .1], torso: [-.06, -.3, 0], c: .4, step: -.4 }], [.42, { R: [-.16, .16, .36], Ru: [-.92, .35, .1], torso: [-.06, -.3, 0], c: .4, step: -.4 }], [.54, { R: [-.08, .1, .2], Ru: [-.8, .5, -.2], torso: [-.28, -.4, .06], c: .75, step: -.9 }], [.84, { R: [.12, -.26, .3], Ru: [.05, .5, .8], torso: [.05, -.1, 0], c: .4, step: -.3 }]] }
+};
 function gesto(kind, st, k) {
-  if (!st.arm) return GESTOS.heroe[k] || GESTOS.heroe.tajo; if (k === 'tajo') return { d: 1, k: st.atk };
+  if (!st.arm) return GESTOS.heroe[k] || GESTOS.heroe.tajo; if (k === 'tajo') return { d: 1, k: st.atk }; if (st.puno && GESTOS.puno[k]) return GESTOS.puno[k];
   return GESTOS.guardia[k === 'para' ? (kind === 'ln' ? 'asta' : 'para1') : k] || GESTOS.guardia.alto;
 }
 // En guardia: con un enemigo encima, el arma por delante y el peso repartido

@@ -94,7 +94,7 @@ function pisadas(e, r) { FX.push({ k: 'ring', x: e.x, y: e.y, z: e.z, r, d: e.ru
 function suspect(g, x, y) { if (g.ciego && dist(g, jefe()) < g.oido + 1.5) return alarm(g, jefe()); if (g.st === 'search') { g.tx = x; g.ty = y; return; } if (g.st !== 'sus') { hooks.sound('sus'); g.t = .9; g.go = false; } g.st = 'sus'; g.tx = x; g.ty = y; if (g.go) g.path = near(g, x, y); }
 function search(g, x, y) { if (!awake(g) || g.st === 'alert') return; g.st = 'search'; g.t = 11; g.tx = x; g.ty = y; g.path = near(g, x, y); g.wt = 0; }
 function near(g, x, y) { for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (walk(x + u, y + v)) { const p = findPath(g, x + u, y + v); if (p) return p; } return null; }
-function alarm(g, e) { if (g.st === 'alert') return; g.st = 'alert'; g.det = 1; g.tgt = e.id; g.tx = e.x; g.ty = e.y; g.shout = .65; g.path = null; g.wt = 0; g.t = 0; g.hit = .5; S.stats.alerts++; hooks.sound(g.bi ? 'bicho' : 'alert', g.bi ? g.kind : undefined); hooks.say(g.ciego ? `${g.name} te ha oído` : `${g.name} te ha descubierto`, 1); }
+function alarm(g, e) { if (g.st === 'alert') return; g.st = 'alert'; g.det = 1; g.tgt = e.id; g.tx = e.x; g.ty = e.y; g.shout = .65; g.path = null; g.wt = 0; g.t = 0; g.hit = .5; S.stats.alerts++; hooks.sound(g.bi ? 'bicho' : 'alert', g.bi ? g.kind : undefined); hooks.say(g.ciego ? `${g.name} te ha oído` : `¡Alarma! ${g.name} te ha descubierto`, 1); }
 function patrol(g) { g.st = 'patrol'; g.path = null; g.li = 0; g.wt = 0; g.tgt = null; }
 const barre = g => Math.sin(S.t * 2.3 + g.wp[0].x) * .34;
 const turn = (g, a, dt, k = 3) => { g.dir += clamp(ang(a, g.dir), -k * dt, k * dt); };
@@ -169,6 +169,7 @@ function ready(e, o) {
   const g = who(o.t); if (o.k === 'use') return dist(e, g) < .45; if (o.k === 'dagger' || o.k === 'hueso') return reach(e, g, SKILLS[o.k].r) && Math.abs(floorOf(g) - floorOf(e)) < 2.8;
   if (Math.abs(floorOf(g) - floorOf(e)) > .6) return false; return o.k === 'chain' ? reach(e, g, SKILLS.chain.r) && !entreRejas(e, g) : dist(e, g) < 1 + (o.k === 'kill' && g.cu || 0);
 }
+const ASIR = 1.15; // segundos que tarda en agacharse, coger el cuerpo y levantarlo
 function perform(e, o) {
   e.order = null; e.path = null; if (o.k in SKILLS) (S.usadas ||= {})[o.k] = 1;
   if (o.k === 'use') { const c = who(o.t), directo = c.hecho || (c.pide && !S[c.pide]) || c.forzar; e.dir = c.dir ?? e.dir; if (directo) return usar(e, c); const k = c.z < 1 ? 'recoge' : 'acciona'; e.coge = { t: c.id, n: 0, k, d: k === 'recoge' ? 1.1 : .75 }; gest(e, k); return; }
@@ -177,7 +178,7 @@ function perform(e, o) {
   e.act = .35;
   if (o.k === 'humo') { e[relojDe(e, 'humo')] = SKILLS.humo.cd; e.dir = to(e, o); S.humos.push({ x: o.x, y: o.y, X: e.x, Y: e.y, Z: e.z + 1.2, r: HUMO.r, d: HUMO.d, t: -HUMO.vuela }); hooks.sound('throw'); return; }
   const g = who(o.t);
-  if (o.k === 'drag') { e.act = 0; e.drag = g.id; return; }
+  if (o.k === 'drag') { e.act = 0; e.drag = g.id; e.asir = 0; e.run = false; return; }
   if (o.k === 'swap') { e.cd = SKILLS.swap.cd; const a = who(o.a), b = who(o.b); [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; [a.z, b.z] = [b.z, a.z]; hooks.sound('swap');
     for (const q of [a, b]) { FX.push({ k: 'beam', x: q.x, y: q.y, z: q.z, d: .6 }); q.path = null; if (q.elf) { q.drag = null; if (q.order?.k === 'move') order(q, q.order); } else if (q.st !== 'dead') { q.st = 'stun'; q.t = 1.6; q.det = 0; q.tx = e.x; q.ty = e.y; } } return; }
   if (g.st === 'dead') return; if (aguanta(e, g, o.k)) return;
@@ -232,6 +233,7 @@ function stepElf(e, dt) {
   if (e.salta) return stepSombra(e, dt);
   if (e.dash) { if (e.gv > .12) return; /* un giro completo antes del siguiente salto */ const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
     if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }, { k: 'slash', x: g.x, y: g.y, z: g.z + .25, a: e.dir + 2.4, d: .42 }); kill(g, e); hooks.golpe?.(.35); rompe(g.x, g.y, 1.5, 6); } e.act = .3; e.gv = .34; if (e.dash.length > 1) hooks.sound('dash'); e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
+  if (e.drag && (e.asir ?? 9) < ASIR) { /* se agacha, lo coge y tira: hasta entonces no camina */ const g = who(e.drag), a = e.asir; e.asir += dt; e.dir += ang(to(e, g), e.dir) * Math.min(1, dt * 9); e.sig = 0; g.found = false; if (a < .5 && e.asir >= .5) hooks.sound('agarra'); if (a > .62 && dist(e, g) < 1.3) { /* un paso atrás para tensarlo */ const l = .95 * dt, x = e.x - Math.cos(e.dir) * l, y = e.y - Math.sin(e.dir) * l; if (walk(x, y)) { e.x = x; e.y = y; e.mov = .95; e.ph = (e.ph || 0) + l; } } return; }
   const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.15 : 2.3; e.sig = S.sigilo ? 1 : 0;
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && o.k !== 'alza' && who(o.t).st === 'dead' || o.k === 'alza' && !alzable(who(o.t))) { e.order = null; e.path = null; }
@@ -240,7 +242,7 @@ function stepElf(e, dt) {
   } else if (e.path && follow(e, sp, dt)) { e.order = null; e.run = false; }
   if (e.mov) S.andado = true; /* la primera señal espera a que se mueva */
   if (e.mov && !e.drag && !S.sigilo && (e.nt -= dt) <= 0) { e.nt = e.run ? .38 : .62; pisadas(e, e.run ? RUIDO.corre : RUIDO.anda); if (e.run) { hooks.sound('step'); FX.push({ k: 'polvo', x: e.x, y: e.y, z: e.z }); } }
-  if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
+  if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > 1.3) { g.x += (e.x - g.x) / d * (d - 1.3); g.y += (e.y - g.y) / d * (d - 1.3); } e.dir = to(e, g); /* camina de espaldas, mirando el cuerpo */ g.found = false; }
 }
 // Conversación: una frase tras otra con el tiempo parado. da: lo que queda dicho al acabar
 function habla(L, da, en) { S.dial = { L, i: 0, t: 0, da, en }; hooks.prepara?.(L); for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
