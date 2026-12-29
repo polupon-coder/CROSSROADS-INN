@@ -11,6 +11,7 @@ import { Niebla } from '../render/niebla.js';
 import { Clima } from '../render/clima.js';
 import { Humo } from '../render/humo.js';
 import { Ambiente } from '../render/ambiente.js';
+const PRESENTACION = false; // tomas de los ejércitos antes de la batalla (desactivadas)
 import { CamaraRTS } from './camara.js';
 import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
@@ -786,7 +787,7 @@ export class Batalla {
   // fila, en travelling lateral por todo el frente; el tuyo primero. Un toque la salta.
   presentacion(alFin) {
     if (this.cine) return;
-    if (this.repeticion || this._cineVisto) { alFin(); return; }
+    if (!PRESENTACION || this.repeticion || this._cineVisto) { this._cineVisto = true; alFin(); return; } // sin presentación: la batalla empieza al momento
     this._cineVisto = true;
     const m = this.mundo, P = this.partida;
     const orden = [this.equipo, ...m.equipos.map((_, e) => e).filter(e => e !== this.equipo)];
