@@ -1,15 +1,18 @@
 // Niveles. x crece hacia la derecha; y crece hacia la cámara. Una casilla = 1 m.
 // MUN: el mundo del nivel (trazado, alturas, pavimento, luces y montaje)
 // # muro alto  | pretil bajo  c bloque bajo (tapa a quien va en sigilo)  C columna  P plataforma  ~ agua  s escondite  1 2 3 peldaños  A B X rejas (se ve a través; X no se abre)  . suelo
-let NIV = null, MAP = [], W = 1, H = 1, WX = 0, WR = 1, EXIT = {}, DX = 4, MUN = null, GUARDS = [], ELVES = [], TALL = [], LOW = [], FL = [], WAT = [], HID = [], STA = [], HT = [], REJ = [], ALTURAS = [0];
+let NIV = null, MAP = [], W = 1, H = 1, WX = 0, WR = 1, EXIT = {}, DX = 4, MUN = null, GUARDS = [], ELVES = [], TALL = [], LOW = [], FL = [], WAT = [], HID = [], STA = [], HT = [], REJ = [], ALTURAS = [0], ROMPE = [], CASR = [];
 const PH = 1.2, EL = 0, SL = Math.PI / 2, WL = Math.PI, NL = -Math.PI / 2;
 const at = (x, y) => MAP[y]?.[x - WX] ?? '#';
 const NIVELES = {};
+const rompible = e => e[0] === 'muelles' && (e[1] === 0 || e[1] === 2) && e[6]?.length === 1;
 // alt(x, y, c): altura del suelo; tope(x, y, c): altura a la que un muro deja de tapar
 function usaNivel(id) {
   const N = NIV = NIVELES[id]; N.id = id; MUN = N.mundo; MAP = N.mapa; W = MAP[0].length; H = MAP.length; WX = N.x0 || 0; WR = WX + W; EXIT = N.exit; DX = N.puerta || 0; GUARDS = N.guardias; ELVES = N.elfos; for (const a of [TALL, LOW, FL, WAT, HID, STA, HT, REJ]) a.length = 0;
   for (let y = 0; y < H; y++) for (let x = WX; x < WR; x++) { const c = MAP[y][x - WX], f = N.alt ? N.alt(x, y, c) : c === 'P' ? PH : 0; TALL.push(c === '#' || c === 'C'); LOW.push(c === 'c' || c === '|'); WAT.push(c === '~'); HID.push(c === 's'); STA.push(c === '1' || c === '2' || c === '3'); REJ.push('ABDEFGHX'.includes(c) ? c : 0); FL.push(f); HT.push(N.tope ? N.tope(x, y, c) : 99); }
   ALTURAS = [...new Set(FL)].sort((a, b) => b - a);
+  // Barriles y cajas que se pueden romper: i es la pieza (0 barril, 2 cajas) o -1 para los bultos sueltos; c, su casilla
+  const Q = MUN.D || MUN, E_ = (Q.enseres || []).filter(rompible); CASR.length = 0; ROMPE = N.n === 1 ? [] : [...E_.map(e => ({ x: e[2], y: e[3], a: e[4] || 0, s: e[5] || 1, i: e[1], c: e[6][0] })), ...(Q.cajas || []).map(([x, y]) => ({ x: x + .5, y: y + .5, i: -1, c: [x, y] }))]; ROMPE.forEach((r, i) => { CASR[r.c[1] * W + r.c[0] - WX] = i + 1; });
 }
 // locked: habilidades que se desbloquean más adelante
 const SKILLS = {

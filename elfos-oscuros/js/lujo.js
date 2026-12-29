@@ -17,10 +17,16 @@ function luxDetalle() {
   const d = new Uint8Array(n * n * 4), h = (x, y) => H[((y + n) % n) * n + (x + n) % n]; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = (h(x - 1, y) - h(x + 1, y)) * 5, b = (h(x, y - 1) - h(x, y + 1)) * 5, o = (y * n + x) * 4; d[o] = clamp_(a * .5 + .5) * 255; d[o + 1] = clamp_(b * .5 + .5) * 255; d[o + 2] = clamp_(H[y * n + x] * .95) * 255; d[o + 3] = G[y * n + x] * 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// Fractura de la roca, sin costuras. r: distancia a la grieta; g y b: inclinación propia de cada esquirla; a: grietas menudas
+function luxRoca() {
+  const n = 320, d = new Uint8Array(n * n * 4), az = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); }, vo = (P, k) => { const C = []; for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) C.push([.1 + az(i, j, k) * .8, .1 + az(i, j, k + 1) * .8, az(i, j, k + 2), az(i, j, k + 3)]); return (u, v) => { const x = u * P, y = v * P, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, A = null, ax = 0, ay = 0, bx = 0, by = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const c = C[((j + q + P) % P) * P + (i + p + P) % P], X = i + p + c[0], Y = j + q + c[1], D = (X - x) ** 2 + (Y - y) ** 2; if (D < a) { b = a; bx = ax; by = ay; a = D; A = c; ax = X; ay = Y; } else if (D < b) { b = D; bx = X; by = Y; } } return [(b - a) / (2 * Math.hypot(bx - ax, by - ay) || 1), A]; }; };
+  const G = vo(6, 3), M = vo(19, 11); for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) { const [e, c] = G(x / n, y / n), m = M(x / n, y / n)[0]; d[o] = Math.min(255, e * 510); d[o + 1] = c[2] * 255; d[o + 2] = c[3] * 255; d[o + 3] = Math.min(255, m * 510); }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
 const clamp_ = v => v < 0 ? 0 : v > 1 ? 1 : v;
-LUX.u.uEnv.value = luxCielo(); LUX.u.uDet.value = luxDetalle();
+LUX.u.uEnv.value = luxCielo(); LUX.u.uDet.value = luxDetalle(); LUX.u.uRoc = { value: luxRoca() };
 // Funciones para los sombreadores
-const LUX_F = `uniform sampler2D uEnv, uDet; uniform float uLux, uT;
+const LUX_F = `uniform sampler2D uEnv, uDet; uniform sampler2D uRoc; uniform float uLux, uT; vec2 roN=vec2(0.);
 vec3 luxCielo(vec3 r, float ru){ vec3 c = textureLod(uEnv, vec2(atan(r.z, r.x)*.159155+.5, asin(clamp(r.y,-1.,1.))*.31831+.5), ru*6.).rgb; return c*c*8.; }
 vec4 luxPlano(vec3 p, vec3 n, float e){ vec3 a = abs(n); return texture2D(uDet, (a.y>.62 ? p.xz : a.x>a.z ? p.zy : p.xy)*e); }
 vec3 luxNormal(vec3 n, vec2 d){ vec3 a = abs(n); return a.y>.62 ? vec3(d.x,0.,d.y) : a.x>a.z ? vec3(0.,d.y,d.x) : vec3(d.x,d.y,0.); }
@@ -36,12 +42,26 @@ function luxMat(m, s) {
   Object.assign(s.uniforms, LUX.u, LUZ.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
   if (!figu) s.fragmentShader = fg.replace('#include <common>', '#include <common>\n' + LUX_F).replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
       vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=vec4(.5,.5,.5,.55); float xF=step(.62,abs(xN.y)), xW=0.;
+      #ifdef ROCA
+      { vec4 r1=luxPlano(vPo,xN,.23), r2=luxPlano(vPo+3.7,xN,.71); vec2 ru=abs(xN.y)>.62?vPo.xz:abs(xN.x)>abs(xN.z)?vPo.zy:vPo.xy, rw=(r1.rg-.5)*.09;
+        vec4 k1=texture2D(uRoc,ru*vec2(.16,.125)+rw), k2=texture2D(uRoc,ru*vec2(.43,.37)+rw*2.+.37); float V_=1.-xF;
+        float es=ru.y*.95+(r1.b-.5)*1.7+sin(ru.x*.6)*.3+k1.g*.5, ef=1.-abs(fract(es)-.5)*2., eb=fract(sin(floor(es+.5)*12.9898)*43758.5453); /* estratos: capas de tono distinto con su junta */
+        float g1=smoothstep(.02,.13,k1.r), g2=smoothstep(.0,.16,k2.r), gm=smoothstep(.0,.3,k1.a), jt=mix(1.,smoothstep(.0,.1,ef),.45*V_);
+        float to=mix(.84,1.36,smoothstep(.52,.78,r1.b*.55+r2.b*.45))*mix(1.,.84+.32*eb,V_)*(.86+.28*k1.b)*(.92+.16*k2.g)*mix(.34,1.,g1)*mix(.66,1.,g2)*mix(.84,1.,gm)*jt;
+        to*=1.+.34*g1*(1.-smoothstep(.13,.3,k1.r)); /* el labio de la grieta, gastado, coge más luz */
+        float hu=smoothstep(.68,.8,texture2D(uDet,vec2(ru.x*.31,ru.y*.035+.4)).b)*V_; to*=1.-.34*hu; /* chorreones de humedad */
+        diffuseColor.rgb*=to*mix(vec3(.92,.97,1.07),vec3(1.09,1.,.9),eb*.5+k1.g*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(1.16,1.08,1.),xF*.4*r2.b);
+        xD=vec4(.5,.5,r1.b,mix(.5+.5*r2.a,.2,hu*.7)); roN=(k1.gb-.5)*.62*g1+(k2.gb-.5)*.42*g2+(r1.rg-.5)*.9+(r2.rg-.5)*.8; }
+      #endif
       #if defined(METAL_)||defined(CHARCO)
       float xC=1.;
       #else
       float xC=mix(.3,xW*.5,xF);
       #endif
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC; gRug=mix(.62,1.4,xD.a);`).replace('#include <lights_phong_pars_fragment>', LUX_PBR).replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC; gRug=mix(.62,1.4,xD.a);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef ROCA
+      normal=normalize(normal+(viewMatrix*vec4(luxNormal(xN,roN),0.)).xyz);
+      #endif`).replace('#include <lights_phong_pars_fragment>', LUX_PBR).replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
       #ifdef METAL_
       material.specularColor=mix(specular,diffuseColor.rgb*2.4,.6); material.diffuseColor*=.72;
       #endif`)

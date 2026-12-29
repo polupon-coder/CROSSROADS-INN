@@ -12,8 +12,10 @@ function explota(x, y, r = MINA.r) {
   FX.push({ k: 'boom', x, y, z: FL[ix(x, y)], r }); hooks.sound('boom'); hooks.golpe?.(1);
   for (const g of S.guards) { const d = hyp(g.x - x, g.y - y); if (!vivo_(g) || g.high || d > r + (g.cu || 0) || (d > .8 && !clear(x, y, g.x, g.y, true))) continue; if (S.lid?.g === g.id) S.lid = null; if (g.inmune) { if (g.st !== 'alza') { aturde(g, 6); hooks.say('El guardián se tambalea'); } continue; }
     if (g.coraza > 0) { g.coraza--; aturde(g, 2.6); hooks.say(g.coraza ? `La coraza se resquebraja. ${g.coraza === 1 ? 'Una vez más' : 'Aún aguanta'}` : 'Malvek: «¡Sin coraza! ¡Ahora, Draek!»'); } else if (g.duro > 2) { g.duro -= 2; aturde(g, 2.6); } else { kill(g); g.fall = Math.atan2(g.y - y, g.x - x); } }
-  noise(x, y, 10, 1);
+  rompe(x, y, r + .4); noise(x, y, 10, 1);
 }
+// Rompe barriles y cajas a la vista. ruido: hasta dónde se oye
+function rompe(x, y, r, ruido) { let n = 0; ROMPE.forEach((c, i) => { if (S.rotos?.[i] || hyp(c.x - x, c.y - y) > r || !clear(x, y, c.x, c.y, true)) return; (S.rotos ||= {})[i] = 1; n++; FX.push({ k: 'roto', x: c.x, y: c.y, z: FL[c.c[1] * W + c.c[0] - WX], a: Math.atan2(c.y - y, c.x - x) }); }); if (n && ruido) { hooks.sound('rompe'); noise(x, y, ruido); } return n; }
 function aturde(g, t) { g.st = 'stun'; g.t = t; g.path = null; g.det = 0; g.tos = 0; }
 function stepMinas(dt) {
   for (const m of S.minas) { m.t += dt; if (m.t < .9) continue; if (S.guards.some(g => awake(g) && !g.high && hyp(g.x - m.x, g.y - m.y) < MINA.cebo + (g.cu || 0) * .6)) { m.fin = 1; explota(m.x, m.y); } else if (m.t > MINA.dura) { m.fin = 1; FX.push({ k: 'chispas', x: m.x, y: m.y, z: FL[ix(m.x, m.y)] + .15, n: 7, suelo: FL[ix(m.x, m.y)] + .03 }); hooks.say('La trampa se ha apagado'); } } if (S.minas.some(m => m.fin)) S.minas = S.minas.filter(m => !m.fin);
