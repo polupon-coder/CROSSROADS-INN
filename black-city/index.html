@@ -339,13 +339,63 @@ const pick = arr => arr[Math.floor(rng()*arr.length)];
 /* ================= renderer ================= */
 const renderer = new THREE.WebGLRenderer({ antialias:true });
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, IS_TOUCH ? 1.3 : 1.75));
+/* light mode: if a phone ran out of memory (the page died while loading, or the GPU dropped the canvas), the next visit loads lighter:
+   sharper pixels traded for memory, smaller shadows, no puddle reflections, none of the extra image effects. ?full forces the full look, ?lite the light one */
+const LITE = (() => { try { const S = localStorage; if(DBG.has('full')){ S.removeItem('bc_lite'); S.removeItem('bc_boot'); return false; } if(DBG.has('lite') || DBG.has('lowmem')) return true;
+  if(S.getItem('bc_boot') === '1' && IS_TOUCH) S.setItem('bc_lite', '1'); S.setItem('bc_boot', '1'); return S.getItem('bc_lite') === '1'; } catch(e){ return DBG.has('lite') || DBG.has('lowmem'); } })();
+const LOWMEM = LITE, FX_HI = !IS_TOUCH && !LITE;   /* (the fuller image effects only on a computer) */
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, LITE ? 1 : IS_TOUCH ? 1.3 : 1.75));
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); try { localStorage.setItem('bc_lite', '1'); } catch(_){}
+  const d = document.createElement('div'); d.textContent = LITE ? 'El dispositivo se ha quedado sin memoria gráfica.' : 'Sin memoria gráfica: recargando en modo ligero…'; d.setAttribute('style', 'position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#0c0a08;color:#eadcc2;font:italic 20px Georgia,serif;text-align:center;padding:20px'); document.body.appendChild(d);
+  if(!LITE) setTimeout(() => location.reload(), 1200); }, false);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;   // crisp edges: comic shadows
 document.getElementById('stage').appendChild(renderer.domElement);
 const canvas = renderer.domElement;
 
+/* materials, like the user's Blizzard: every lit surface (not people: anything skinned is left alone) gets a fine procedural relief that
+   fades out with distance, rougher and smoother patches, a little grime in the hollows, and the glint of the misty sky at grazing angles */
+if(!LITE){ const C = THREE.ShaderChunk, OCT = FX_HI ? 2 : 1;
+  C.common += `
+#ifdef STANDARD
+  varying vec3 vDetW; varying float vDetK;
+  float dHash(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
+  float dNoise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0 - 2.0*f);
+    return mix(mix(mix(dHash(i), dHash(i + vec3(1,0,0)), f.x), mix(dHash(i + vec3(0,1,0)), dHash(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(dHash(i + vec3(0,0,1)), dHash(i + vec3(1,0,1)), f.x), mix(dHash(i + vec3(0,1,1)), dHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+#endif`;
+  C.project_vertex += `
+#ifdef STANDARD
+  { vec4 dW = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    dW = instanceMatrix * dW;
+  #endif
+    vDetW = (modelMatrix * dW).xyz;
+  #ifdef USE_SKINNING
+    vDetK = 0.0;
+  #else
+    vDetK = 1.0;
+  #endif
+  }
+#endif`;
+  C.normal_fragment_maps += `
+#ifdef STANDARD
+  if(vDetK > 0.5){ float dFd = 1.0 - smoothstep(4.0, ${FX_HI ? '24.0' : '15.0'}, length(vViewPosition));
+    float dBig = dNoise(vDetW*0.41 + 3.7);
+    roughnessFactor = clamp(roughnessFactor*(0.8 + 0.4*dBig), 0.04, 1.0);   /* worn smooth in places, dull in others */
+    if(dFd > 0.01){ vec3 dq = vDetW*3.3; float dh = dNoise(dq)${OCT > 1 ? '*0.62 + dNoise(dq*2.9 + 11.3)*0.38' : ''};
+      vec3 dSx = dFdx(-vViewPosition), dSy = dFdy(-vViewPosition), dR1 = cross(dSy, normal), dR2 = cross(normal, dSx); float dDet = dot(dSx, dR1);
+      vec2 dG = vec2(dFdx(dh), dFdy(dh))*0.03*dFd*(0.35 + 0.65*roughnessFactor)*(1.0 - metalnessFactor*0.7);
+      normal = normalize(abs(dDet)*normal - sign(dDet)*(dG.x*dR1 + dG.y*dR2));
+      diffuseColor.rgb *= mix(1.0, 0.9 + 0.16*dh - 0.08*(1.0 - dBig), dFd*0.8); } }   /* grime settles in the hollows */
+#endif`;
+  C.lights_fragment_end += `
+#if defined(STANDARD) && defined(USE_FOG) && !defined(USE_ENVMAP)
+  if(vDetK > 0.5){ float dNv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), dSm = 1.0 - roughnessFactor;
+    reflectedLight.indirectSpecular += fogColor*1.6*(0.04 + 0.96*pow(1.0 - dNv, 5.0))*dSm*dSm; }   /* the mist itself mirrored in anything smooth */
+#endif`;
+}
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b1813);
 scene.fog = new THREE.Fog(0x2e251b, 12, 95);   // linear, game-style: clear close by, a soft wall of mist at the edge of the streamed city
@@ -357,7 +407,7 @@ const ILIGHTS = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffc890
 scene.add(hemi); ILIGHTS.forEach(l => scene.add(l));
 const moon = new THREE.DirectionalLight(0xbfae92, 0.38);
 moon.castShadow = true;
-moon.shadow.mapSize.set(DBG.has('lowmem') ? 256 : IS_TOUCH ? 1024 : 2048, DBG.has('lowmem') ? 256 : IS_TOUCH ? 1024 : 2048);
+moon.shadow.mapSize.set(LOWMEM ? 512 : IS_TOUCH ? 1024 : 2048, LOWMEM ? 512 : IS_TOUCH ? 1024 : 2048);
 Object.assign(moon.shadow.camera, { left:-20, right:20, top:20, bottom:-20, near:1, far:140 });
 moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.14;   /* no striped shadow acne on the big blank walls */
 scene.add(moon, moon.target);
@@ -2322,7 +2372,7 @@ for(const [x0,x1,z0,z1] of [[-ROAD, ROAD, -250, MAIN_Z1], ...CITY.wet, [ROAD, XE
 }
 const _rv = new V3(), _rt = new V3(), _rp = new THREE.Plane(), _rq = new THREE.Vector4(), _rc = new THREE.Vector4();
 function renderReflection(){
-  if(DBG.has('lowmem')) return;
+  if(LOWMEM) return;
   if(!PUD.rt || !PUD.meshes.length) return;
   PUD.frame++; if(INDOOR || (touchMode && PUD.frame % 2)) return;   // reflections day and night
   const cam = camera, rc = PUD.cam;
@@ -4073,7 +4123,7 @@ function bakedGeo(key, src){
   if(!src && BAKED[key] && BAKED[key].tripo){   // the user's textured models: one map, real metres, centred, base at 0
     const T = BAKED[key], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b64(T.pos, Float32Array), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b64(T.uv, Float32Array), 2));
     g.setIndex(new THREE.BufferAttribute(b64(T.idx, T.big ? Uint32Array : Uint16Array), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
-    const tx = BTL.load(!IS_TOUCH && !DBG.has('lowmem') && T.tex === 'kb/tripo_m8.jpg' ? 'kb/tripo_m8_hi.jpg' : T.tex); tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); tx.encoding = THREE.LinearEncoding;
+    const tx = BTL.load(!IS_TOUCH && !LOWMEM && T.tex === 'kb/tripo_m8.jpg' ? 'kb/tripo_m8_hi.jpg' : T.tex); tx.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); tx.encoding = THREE.LinearEncoding;
     const mat = new THREE.MeshStandardMaterial({ map:tx, roughness:0.9, metalness:0 }); TRIPO_MATS.push(mat);
     return BAKEGEO[ck] = { g, mats:mat, A:T };
   }
@@ -7511,9 +7561,29 @@ function wakeTick(dt){ const p = player; if(!WAKE.phase) return false;   /* he h
     return true; }
   return false; }
 /* ================= hero animation ================= */
+/* the body over the clips: he leans into a turn the faster he goes, tips forward setting off and rocks back pulling up, the head leads into the
+   turn and keeps level, and a run carries a small breath in the chest. All smoothed, so a sudden turn to face a punch never jerks him */
+const HB = { yaw:null, yr:0, acc:0, hs:0, bank:0, pitch:0 };
+function heroBody(dt, hs){ const p = player, R = hero.root; if(dt <= 0) return;
+  if(HB.yaw === null) HB.yaw = p.facing;
+  const dy = angDiff(p.facing, HB.yaw); HB.yaw = p.facing; const yr = Math.abs(dy) > 1.2 ? 0 : dy/dt;   /* (a snap to face a target is not a turn) */
+  HB.yr += (clamp(yr, -6, 6) - HB.yr)*Math.min(1, dt*8);
+  HB.acc += (clamp((hs - HB.hs)/dt, -14, 14) - HB.acc)*Math.min(1, dt*6); HB.hs = hs;
+  const on = p.grounded && !p.guard && !(p.punchT > 0) && !(p.dodgeT > 0) && hero.lock <= 0 && p.hp > 0, mv = clamp((hs - 0.6)/5, 0, 1);
+  const bank = on ? clamp(-HB.yr*mv*0.075, -0.2, 0.2) : 0, pitch = on ? clamp(HB.acc*0.012, -0.08, 0.1) : 0;
+  HB.bank += (bank - HB.bank)*Math.min(1, dt*7); HB.pitch += (pitch - HB.pitch)*Math.min(1, dt*6);
+  hero.g.rotation.z = HB.bank;   /* the whole figure banks from the feet, like a runner taking a corner */
+  if(!R) return;
+  const b = n => R.getObjectByName(n);
+  const sp = b('mixamorigSpine1'), nk = b('mixamorigNeck'), hd = b('mixamorigHead');
+  if(sp) sp.rotateX(HB.pitch);
+  if(nk) nk.rotateZ(-HB.bank*0.5);   /* the eyes stay level */
+  if(hd){ hd.rotateY(clamp(HB.yr*0.07, -0.3, 0.3)*clamp(hs/2, 0.3, 1)); hd.rotateZ(-HB.bank*0.4); }   /* the head looks into the turn first */
+  if(hs > 3.4 && sp){ const br = Math.sin(performance.now()*0.0021*Math.min(2, hs/3))*0.012; sp.rotateX(br); }
+}
 function animateHero(dt){
   const p = player;
-  hero.g.position.copy(p.pos); hero.g.rotation.y = p.facing; if(!p.inCar) hero.g.scale.setScalar(1);
+  hero.g.position.copy(p.pos); hero.g.rotation.y = p.facing; hero.g.rotation.z = 0; if(!p.inCar) hero.g.scale.setScalar(1);
   if(SPECIAL.spin){ const S = SPECIAL.spin; S.t += dt; const k = Math.min(1, S.t/S.dur); hero.g.rotation.y = p.facing - Math.PI*2*(k*k*(3 - 2*k)); hero.g.position.y += Math.sin(k*Math.PI)*0.12; if(k >= 1) SPECIAL.spin = null; }
   { const wd = INDOOR === SEWER && SEWER.water && !p.climb && p.pos.y < 0.2 && SEWER.water.some(w => p.pos.x > w[0] && p.pos.x < w[1] && p.pos.z > w[4] && p.pos.z < w[5]); p.wade = (p.wade || 0) + ((wd ? 0.82 : 0) - (p.wade || 0))*Math.min(1, dt*6); hero.g.position.y -= p.wade; }   /* in the sewer's central channel he wades waist-deep */
   if(p.grounded && !p.inCar && !p.climb){ const fx = Math.sin(p.facing), fz = Math.cos(p.facing); let top = p.pos.y;   // on steps the body rides on the highest tread under its stride, so the legs never sink into the next step
@@ -7593,6 +7663,7 @@ function animateHero(dt){
     else heroPlay('idle', { fade:0.3 });
   }
   hero.mixer.update(dt);
+  heroBody(dt, hs);
   if(hero.kickT >= 0){
     hero.kickT += dt; const u = hero.kickT/hero.kickDur;
     if(u >= 1) hero.kickT = -1;
@@ -9394,7 +9465,7 @@ spawnEnemies();
     try{ buildHero(HERO_PICK); }
     catch(err){ console.error(err); fail('No se pudo preparar el modelo del detective; se usa una figura provisional.'); return; }
     const ready = () => KB.ready || performance.now() > 120000 || (APT.dressed && APT.arm && INT.entries.some(e => e.type === 'apt'));   /* the game opens in the flat: it can start as soon as the flat is furnished, and the streets finish loading while he is indoors */   /* the streets and buildings must be there; furniture and interiors finish loading in the background */   /* (never stuck: after two and a half minutes it opens anyway) */   /* the whole city first: kit buildings dressed, roofs, doors, furniture */
-    const tryOpen = () => { (window.__tTry = window.__tTry || []).push(performance.now()|0); if(ready()){ window.__tRdy = performance.now()|0; try { renderer.compile(scene, camera); } catch(e){}   /* the shaders are built here, on the loading card, not in the first seconds of play */ window.__tEn = performance.now()|0; $('overlay').classList.remove('loading'); window.__loading = false; ui.start.disabled = false; ui.start.textContent = LANG === 'en' ? 'The story' : 'La historia'; $('startDay').disabled = false; $('startCh').disabled = false; (function edW(){ if(KB.ready) edReady(); else setTimeout(edW, 500); })(); if(!KB.ready) (function cW(){ if(KB.ready){ try { renderer.compile(scene, camera); } catch(e){} } else setTimeout(cW, 500); })(); } else { ui.start.disabled = true; ui.start.textContent = tr('loadingCity', 'Cargando la ciudad…'); setTimeout(tryOpen, 400); } };
+    const tryOpen = () => { (window.__tTry = window.__tTry || []).push(performance.now()|0); if(ready()){ window.__tRdy = performance.now()|0; try { renderer.compile(scene, camera); } catch(e){}   /* the shaders are built here, on the loading card, not in the first seconds of play */ window.__tEn = performance.now()|0; $('overlay').classList.remove('loading'); window.__loading = false; setTimeout(() => { try { localStorage.removeItem('bc_boot'); } catch(e){} }, 25000); ui.start.disabled = false; ui.start.textContent = LANG === 'en' ? 'The story' : 'La historia'; $('startDay').disabled = false; $('startCh').disabled = false; (function edW(){ if(KB.ready) edReady(); else setTimeout(edW, 500); })(); if(!KB.ready) (function cW(){ if(KB.ready){ try { renderer.compile(scene, camera); } catch(e){} } else setTimeout(cW, 500); })(); } else { ui.start.disabled = true; ui.start.textContent = tr('loadingCity', 'Cargando la ciudad…'); setTimeout(tryOpen, 400); } };
     tryOpen();
   };
   new THREE.FileLoader().setResponseType('json').load('detective_coat_rig.json', o => { HERO.night.rig = o; done(); }, undefined, () => fail('No se pudo cargar el detective con gabardina.'));
@@ -9487,19 +9558,36 @@ window.__keys = keys; window.__simStep = (n, dt = 1/30) => { for(let i = 0; i < 
 
 /* ----- comic ink: depth-edge outlines, a little tonal posterising and hatching in the shadows ----- */
 const ink = { rt:null, mat:null, scene:new THREE.Scene(), cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1) };
+/* a seamless noise (128 x 128): R and G two kinds of cloud, B slow wobble. It moves the ground mist, shakes the ink line a hair like a pen, and varies its pressure */
+const INK_NOISE = (() => { const N = 128, R = mulberry32(777), H = [new Float32Array(N*N), new Float32Array(N*N), new Float32Array(N*N)];
+  const oct = (dst, cells, w) => { const r = new Float32Array(cells*cells).map(() => R());
+    for(let y = 0; y < N; y++){ const v = y/N*cells, y0 = Math.floor(v), fy = v - y0, sy = fy*fy*(3 - 2*fy), y1 = (y0 + 1) % cells;
+      for(let x = 0; x < N; x++){ const u = x/N*cells, x0 = Math.floor(u), fx = u - x0, sx = fx*fx*(3 - 2*fx), x1 = (x0 + 1) % cells;
+        const a = r[y0*cells + x0], b = r[y0*cells + x1], c = r[y1*cells + x0], d = r[y1*cells + x1]; dst[y*N + x] += w*((a + (b - a)*sx)*(1 - sy) + (c + (d - c)*sx)*sy); } } };
+  [[4, 0.5], [8, 0.27], [16, 0.15], [32, 0.08]].forEach(([c, w]) => oct(H[0], c, w));
+  [[8, 0.5], [16, 0.3], [32, 0.2]].forEach(([c, w]) => oct(H[1], c, w));
+  [[4, 0.7], [8, 0.3]].forEach(([c, w]) => oct(H[2], c, w));
+  const D = new Uint8Array(N*N*4); for(let i = 0; i < N*N; i++){ for(let k = 0; k < 3; k++) D[i*4 + k] = Math.max(0, Math.min(255, H[k][i]*255)); D[i*4 + 3] = 255; }
+  const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+const GFOG = { amt:0, trail:Array.from({ length:8 }, () => new THREE.Vector4(0, 0, 1, 0)), lamps:Array.from({ length:4 }, () => new THREE.Vector4(0, -50, 0, 0)), tT:0, lT:0, k:0 };
 ink.mat = new THREE.ShaderMaterial({
-  uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 }, uComic:{ value:0 } },
+  uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 }, uComic:{ value:0 },
+    tNoise:{ value:INK_NOISE }, invPV:{ value:new THREE.Matrix4() }, camPos:{ value:new THREE.Vector3() }, uTime:{ value:0 }, fogC:{ value:new THREE.Color() }, gfAmt:{ value:0 }, lampC:{ value:new THREE.Vector3(1, 0.72, 0.42) },
+    trail:{ value:GFOG.trail }, lamps:{ value:GFOG.lamps }, uGrade:{ value:1 } },
+  defines:{ GF_STEPS:LITE ? 0 : FX_HI ? 8 : 5, AO_ON:LITE ? 0 : 1 },
   vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader:`
+    uniform sampler2D tNoise; uniform mat4 invPV; uniform vec3 camPos; uniform float uTime; uniform vec3 fogC; uniform float gfAmt; uniform vec3 lampC; uniform vec4 trail[8]; uniform vec4 lamps[4]; uniform float uGrade;
     uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float pr; uniform vec3 uShade; uniform float uExpo; uniform float uGam; uniform float uInk; uniform float uComic;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.0-1.0; return 2.0*near*far/(far+near - z*(far-near)); }
     float idp(vec2 uv){ return 1.0/lin(texture2D(tDepth, uv).r); }
     float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
     void main(){
-      float wc = idp(vUv);
+      vec2 uvE = vUv + (texture2D(tNoise, gl_FragCoord.xy/(pr*260.0)).gb - 0.5)*1.6*pr/res;   /* the line meanders a hair, as if drawn by hand */
+      float wc = idp(uvE);
       vec2 t = pr/res * mix(1.2, 0.3, smoothstep(2.0, 22.0, 1.0/wc));   /* the ink line is thick close up and thins out with distance */
-      float wl = idp(vUv-vec2(t.x,0.0)), wr = idp(vUv+vec2(t.x,0.0)), wd = idp(vUv-vec2(0.0,t.y)), wu = idp(vUv+vec2(0.0,t.y));
+      float wl = idp(uvE-vec2(t.x,0.0)), wr = idp(uvE+vec2(t.x,0.0)), wd = idp(uvE-vec2(0.0,t.y)), wu = idp(uvE+vec2(0.0,t.y));
       float lap = (abs(wl+wr-2.0*wc) + abs(wu+wd-2.0*wc)) / wc;
       float dist = 1.0/wc;
       float aMin = min(min(texture2D(tColor, vUv - vec2(t.x, 0.0)).a, texture2D(tColor, vUv + vec2(t.x, 0.0)).a), min(texture2D(tColor, vUv - vec2(0.0, t.y)).a, texture2D(tColor, vUv + vec2(0.0, t.y)).a));
@@ -9551,9 +9639,42 @@ ink.mat = new THREE.ShaderMaterial({
       // the side turned away from the light becomes a flat inked shadow (stronger by day)
       float sh = (1.0 - smoothstep(uShade.y, uShade.z, l)) * uShade.x * fade * mix(0.35, 0.65, uComic) * (1.0 - isChar);
       col = mix(col, vec3(0.05, 0.036, 0.026), sh);
-      col = mix(col, vec3(0.035, 0.025, 0.018), inkAmt);
+      inkAmt *= 0.72 + 0.56*texture2D(tNoise, gl_FragCoord.xy/(pr*70.0)).r;   /* the pen presses harder in places, lighter in others */
+      col = mix(col, mix(vec3(0.035, 0.025, 0.018), c*0.28, 0.3), inkAmt);   /* the ink takes a little of the colour beneath, like real ink on paper */
       col = mix(col, c, isChar*uComic*0.15);   /* indoors the people keep their own clean colour: no print effects on them */
          /* and their dark lines softened, so they never look over-inked under the lamps */
+      #if AO_ON
+      { /* ambient occlusion: wherever the surface folds inwards (wall meets pavement, a doorway, under a sill) it is darkened, from the depth alone */
+        float ao = 0.0, ra = mix(16.0, 6.0, smoothstep(2.0, 30.0, dist)), ga = 6.2832*fract(52.98*fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584))));
+        for(int i = 0; i < 4; i++){ float an = ga + float(i)*0.7854; vec2 o = vec2(cos(an), sin(an))*ra*pr/res;
+          float a1 = idp(vUv + o), a2 = idp(vUv - o); if(abs(a1 - wc) < 0.35*wc && abs(a2 - wc) < 0.35*wc) ao += max(0.0, (a1 + a2)*0.5 - wc)/wc; }
+        col *= 1.0 - clamp(ao*2.6, 0.0, 0.42)*fade*(1.0 - 0.6*isChar); }
+      #endif
+      #if GF_STEPS > 0
+      if(gfAmt > 0.001){ /* low mist lying in the streets, marched through in depth: thick at the kerb, thinning to nothing by head height; it drifts, curls,
+           parts where you have just walked and glows under the street lamps */
+        vec4 wq = invPV*vec4(vUv*2.0 - 1.0, texture2D(tDepth, vUv).r*2.0 - 1.0, 1.0); vec3 wp = wq.xyz/wq.w, rd = wp - camPos; float L = length(rd); rd /= max(L, 1e-4); L = min(L, 75.0);
+        const float Y0 = -0.2, Y1 = 2.1; float t0 = 0.0, t1 = L;
+        if(abs(rd.y) > 1e-4){ float ta = (Y0 - camPos.y)/rd.y, tb = (Y1 - camPos.y)/rd.y; t0 = max(t0, min(ta, tb)); t1 = min(t1, max(ta, tb)); } else if(camPos.y > Y1) t1 = -1.0;
+        if(t1 > t0){ float dl = (t1 - t0)/float(GF_STEPS), tau = 0.0, dj = fract(52.98*fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))) + uTime*7.3); vec3 sc = vec3(0.0);
+          vec2 wnd = vec2(0.021, 0.008)*uTime;
+          for(int i = 0; i < GF_STEPS; i++){ vec3 sp = camPos + rd*(t0 + (float(i) + dj)*dl);
+            float hole = 0.0; vec2 push = vec2(0.0);
+            for(int k = 0; k < 8; k++){ vec2 d = sp.xz - trail[k].xy; float g = exp(-dot(d, d)/(trail[k].z*trail[k].z))*trail[k].w; hole += g; push += d/trail[k].z*g; }
+            vec2 q = sp.xz*0.055 + wnd + push*0.05;
+            float n = texture2D(tNoise, q).r*0.6 + texture2D(tNoise, q*2.6 + vec2(0.37, 0.71) - wnd*1.7).g*0.4, h = clamp((sp.y - Y0)/(Y1 - Y0), 0.0, 1.0);
+            float dens = (0.12 + smoothstep(0.42, 0.8, n + 0.08 - h*0.45)*1.6)*(1.0 - h)*(1.0 - h)*max(0.0, 1.0 - hole)*gfAmt;   /* in drifting banks and wisps, never an even wall */
+            float a = 1.0 - exp(-dens*dl*0.32);
+            vec3 lit = fogC*(1.05 + 0.6*n*(1.0 - h));
+            for(int j = 0; j < 4; j++){ vec3 dv = lamps[j].xyz - sp; lit += lampC*lamps[j].w/(1.0 + dot(dv, dv)*0.22); }
+            sc += lit*a*exp(-tau); tau += -log(max(1.0 - a, 1e-3)); }
+          col = col*exp(-tau) + sc; } }
+      #endif
+      { /* the grade: shadows a touch cooler and deeper, highlights warmer, a gentle print contrast (people left nearly as they are) */
+        vec3 g = clamp(col, 0.0, 1.0); float gl = lum(g);
+        g *= mix(vec3(0.94, 0.98, 1.05), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.45, gl));
+        g = mix(g, g*g*(3.0 - 2.0*g), 0.2);
+        col = mix(col, g, uGrade*(1.0 - 0.75*isChar)); }
       gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(uGam))*uExpo, 1.0);   /* indoors a gamma lift: lamplight fills the room as the eye sees it */   // comic ink at half strength, thinner with distance; day exposure held down   // comic ink: outlines from depth and colour edges, a touch of posterising, inked shadow sides; exposure held down by day
     }`,
   depthTest:false, depthWrite:false,
@@ -9569,9 +9690,22 @@ function sizeInk(){
   if(PUD.rt) PUD.rt.dispose();
   PUD.rt = new THREE.WebGLRenderTarget(Math.round(v.x*0.5), Math.round(v.y*0.5)); PUD.uRefl.value = PUD.rt.texture;
 }
+function inkMist(){ const U = ink.mat.uniforms, now = performance.now()/1000, dt = Math.min(0.1, now - (GFOG.last || now)); GFOG.last = now;
+  camera.updateMatrixWorld(); U.invPV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); U.camPos.value.setFromMatrixPosition(camera.matrixWorld); U.uTime.value = now % 4000;
+  const want = INDOOR ? 0 : (DAY ? 0.75 : 1)*(1 - 0.3*(WEATHER.k || 0)); GFOG.k += (want - GFOG.k)*Math.min(1, dt*2); U.gfAmt.value = INDOOR || window.__gfOff ? 0 : GFOG.k;
+  U.fogC.value.copy(scene.fog.color); U.uGrade.value = INDOOR ? 0.6 : 1;
+  /* the wake: where the detective (or his car) has just passed the mist is pushed aside, and slowly flows back */
+  const P = player.pos, car = player.inCar, sp = car ? Math.abs(car.v || 0) : Math.hypot(player.vel.x, player.vel.z);
+  for(const T of GFOG.trail){ T.w *= Math.exp(-dt/2.6); T.z += dt*(car ? 1.2 : 0.45); }
+  if((GFOG.tT -= dt) <= 0){ GFOG.tT = car ? 0.12 : 0.2; const T = GFOG.trail[GFOG.ti = ((GFOG.ti || 0) + 1) % 8]; T.set(P.x, P.z, car ? 2.2 : 0.9, Math.min(1, 0.45 + sp*0.18)); }
+  if(!DAY && !INDOOR && (GFOG.lT -= dt) <= 0){ GFOG.lT = 0.5; const L = lampSpots.map(l => [l, (l[0] - P.x)**2 + (l[1] - P.z)**2]).sort((a, b) => a[1] - b[1]);
+    GFOG.lamps.forEach((v, i) => { const l = L[i]; if(l && l[1] < 60*60) v.set(l[0][0], 4.2, l[0][1], 0.55); else v.set(0, -50, 0, 0); }); }
+  if(DAY || INDOOR) GFOG.lamps.forEach(v => v.w = 0);
+}
 function renderInk(){
   if(!ink.rt) sizeInk();
   ink.mat.uniforms.near.value = camera.near; ink.mat.uniforms.far.value = camera.far;
+  inkMist();
   renderReflection();
   renderer.setRenderTarget(ink.rt); renderer.render(scene, camera);
   renderer.setRenderTarget(null); renderer.render(ink.scene, ink.cam);
