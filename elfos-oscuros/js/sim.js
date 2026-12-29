@@ -136,7 +136,7 @@ function campana(x, y) { const c = S.cosas.find(q => q.id === 'campana'); if (!c
 const LID = { paso: .86, he: .36, gu: .42 }, gest = (a, k) => { if (a.bi) { if (k === 'tajo' || k === 'alto' || k === 'reves') a.act = .4; return; } a.ges = { k, n: S.gn = (S.gn || 0) + 1 }; }, conArma = () => !!S.armado;
 function choca(a, b, fuerte) { FX.push({ k: 'chispas', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: Math.max(a.z, b.z) + 1.3, suelo: Math.min(a.z, b.z) + .03 }); hooks.sound('choque'); hooks.golpe?.(fuerte ? .7 : .45); const l = dist(a, b); encaja(b, a, fuerte ? .55 : .4, 0, l < 2.5 ? .4 : 0); if (l < 2.5) encaja(a, b, .3, 0, 0); }
 // Encajar un golpe: el cuerpo se va con él (animar.js) y los pies ceden terreno. de: quién pega; f: fuerza; z: 1 cabeza, 2 vientre, 3 lo desequilibra, 0 solo la sacudida; cede: cuánto lo echa atrás a la vista, sin mover su sitio en el juego
-function encaja(v, de, f, z = 0, cede = f) { if (!v?.id) return; const a = to(de, v), q = v.duro || v.inmune ? .5 : 1; v.imp = { a, f: f * q, z, d: v.inmune || v.high || v.atado ? 0 : .34 * cede * q, t: S.t, n: S.gi = (S.gi || 0) + 1 }; if (z) gest(v, 'duele' + z); }
+function encaja(v, de, f, z = 0, cede = f) { if (!v?.id) return; const a = to(de, v), q = v.duro || v.inmune ? .5 : 1; v.imp = { a, f: f * q, z, d: v.inmune || v.high || v.atado ? 0 : .34 * cede * q, t: S.t, n: S.gi = (S.gi || 0) + 1 }; if (z) { gest(v, 'duele' + z); if (v.kind && S.guards.includes(v)) hooks.queja?.(v, 'duele'); } }
 function corta(a, b) { FX.push({ k: 'chispas', x: b.x, y: b.y, z: b.z + 1.15, n: 16, a: to(a, b), abre: 1.6, col: '#c9b6ff', s: .06, r: .7, suelo: b.z + .03 }); }
 function lucha(e, g) { if (S.lid) return; S.lid = { g: g.id, t: 0, n: 0, hp: g.duro || (conArma() ? 2 : 3) }; e.order = e.path = null; e.run = false; g.path = null; g.gol = 0; noise(e.x, e.y, 5.5); }
 function stepLid(dt) {
@@ -157,8 +157,8 @@ function ejecuta(e, dt) {
   const L = e.eje, g = who(L.g), D = dist(e, g); L.t += dt; e.dir += ang(to(e, g), e.dir) * Math.min(1, dt * 16); if (D > .82 + (g.cu || 0) && !S.preso) { const k = Math.min(D - .82 - (g.cu || 0), dt * 4), x = e.x + (g.x - e.x) / D * k, y = e.y + (g.y - e.y) / D * k; if (walk(x, y)) { e.x = x; e.y = y; } }
   if (!L.a && L.t >= .29) { L.a = 1; encaja(g, e, .6, 2, 0); corta(e, g); hooks.sound('tajo'); hooks.golpe?.(.6); } if (L.t >= .56) { e.eje = null; corta(e, g); kill(g, e); hooks.golpe?.(1); if (e.cola) { const o = e.cola; e.cola = null; order(e, o); } }
 }
-function wound(e) { e.hp--; e.hurt = .4; e.ult = S.t; hooks.golpe?.(.8, 1); hooks.sound('hurt'); if (e.hp <= 0) { S.mode = 'lose'; S.why = e.name; hooks.sound('lose'); } }
-function kill(g, e) { if (g.rinde) return seRinde(g); g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; const ll = g.llave === true ? 'llave' : g.llave; if (ll && !S[ll]) { S[ll] = true; hooks.sound('key'); hooks.say(g.conLlave || NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); }
+function wound(e) { e.hp--; e.hurt = .4; e.ult = S.t; hooks.golpe?.(.8, 1); hooks.sound('hurt', e.id === 'la' ? 'F' : ''); if (e.hp <= 0) { S.mode = 'lose'; S.why = e.name; hooks.sound('lose'); } }
+function kill(g, e) { if (g.rinde) return seRinde(g); g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; const ll = g.llave === true ? 'llave' : g.llave; if (ll && !S[ll]) { S[ll] = true; hooks.sound('key'); hooks.say(g.conLlave || NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); hooks.queja?.(g, 'muere'); }
 
 // ---------- Órdenes: {k:'move'|'kill'|'drag'|'chain'|'dagger'|'humo'|'swap'} ----------
 function order(e, o) { if (e.eje || e.coge) { e.cola = o; return; } if (e.hp <= 0 || e.dash || e.salta) return; if (o.k === 'use' && who(o.t).lejos && !who(o.t).hecho) return usar(e, who(o.t)); if (o.k in SKILLS && e[relojDe(e, o.k)] > 0 || o.k === 'dagger' && !S.armado) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag && !(S.sigilo && !e.aux); if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
@@ -245,8 +245,8 @@ function stepElf(e, dt) {
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > 1.3) { g.x += (e.x - g.x) / d * (d - 1.3); g.y += (e.y - g.y) / d * (d - 1.3); } e.dir = to(e, g); /* camina de espaldas, mirando el cuerpo */ g.found = false; }
 }
 // Conversación: una frase tras otra con el tiempo parado. da: lo que queda dicho al acabar
-function habla(L, da, en) { S.dial = { L, i: 0, t: 0, da, en }; hooks.prepara?.(L); for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
-function frase() { const D = S.dial, m = D.L[D.i]; const v = hooks.dura?.(m); /* con voz, lo que dura; sin ella, lo que se tarda en leer */ D.t = v ? Math.max(1.6, v + .45) : Math.max(2.4, 1.2 + m.length * .055); if (D.rie?.[1] === D.i) { D.t += v ? 1.3 : .8; hooks.sound('rie'); } hooks.say(m); }
+function habla(L, da, en) { S.dial = { L, i: 0, t: 0, da, en }; for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
+function frase() { const D = S.dial, m = D.L[D.i]; D.t = Math.max(2.4, 1.2 + m.length * .055); if (D.rie?.[1] === D.i) { D.t += .8; hooks.sound('rie'); } hooks.say(m); }
 function sigueCharla() { const D = S.dial; if (!D) return; if (++D.i < D.L.length) return frase(); S.dial = null; if (D.da) S[D.da] = true; hooks.calla?.(); }
 function step(dt) {
   if (S.mode !== 'play') return; if (S.dial) { if ((S.dial.t -= dt) <= 0) sigueCharla(); return; } S.t += dt; if (S.llama > 0) S.llama -= dt;
