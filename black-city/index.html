@@ -4039,6 +4039,15 @@ function partGeo(p, unit){
 }
 // baked buildings: a light shell per building, each face textured with a render of the full-detail model seen from that side
 const SIGN_GLOW = [], WALL_GLOW = [], WALL_LANTERN = [];
+/* a live flame: each wall lantern and oil lamp flickers on its own (its phase taken from where it hangs), a slow breathing of the flame with now and then a quick gutter */
+const FLT = { value:0 };
+function flickerMat(m){ if(LITE || !m || !m.isMeshStandardMaterial || m.userData.flk) return m; m.userData.flk = true; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => { if(prev) prev.call(m, sh, r); sh.uniforms.flT = FLT;
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float flT;\nvoid main() {').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec2 fc = floor(vDetW.xz*1.5); float fs = fract(sin(dot(fc, vec2(12.9898, 78.233)))*43758.5453), ft = flT + fs*40.0;
+        float fk = 0.86 + 0.07*sin(ft*7.3) + 0.05*sin(ft*13.1 + 1.7) + 0.04*sin(ft*23.9 + 4.1) - 0.18*smoothstep(0.93, 1.0, sin(ft*0.9 + fs*6.0))*abs(sin(ft*31.0));
+        totalEmissiveRadiance *= fk; }`); };
+  m.customProgramCacheKey = () => (pk ? pk() : '') + 'flk'; m.needsUpdate = true; return m; }
 const BOLLARD_PROFILE = [[0, 0], [0.13, 0], [0.13, 0.035], [0.115, 0.05], [0.115, 0.075], [0.095, 0.1], [0.088, 0.14], [0.094, 0.15], [0.094, 0.17], [0.084, 0.18], [0.072, 0.56], [0.08, 0.57], [0.08, 0.6], [0.072, 0.61], [0.07, 0.64], [0.09, 0.66], [0.095, 0.69], [0.09, 0.71], [0.072, 0.72], [0.078, 0.76], [0.072, 0.8], [0.058, 0.84], [0.036, 0.87], [0.022, 0.88], [0.026, 0.9], [0.016, 0.93], [0, 0.94]];   /* one cast-iron bollard profile for every bollard in the city */
 /* façade lights fade with distance: full near the walker, gone by the far end of the street, so a row of lamps does not dot the whole city */
 function nearFade(m, n = 22, f = 60){ if(m.userData.nf) return m; m.userData.nf = true; const prev = m.onBeforeCompile, pk = m.customProgramCacheKey && m.customProgramCacheKey.bind(m);
@@ -9181,7 +9190,7 @@ function setDayMode(day){ if(typeof ink !== 'undefined' && ink.mat) ink.mat.unif
   GEN.M.lit.emissiveIntensity = day ? 0 : 1.0; GEN.M.lit.color.setHex(day ? 0x4a4744 : 0xffffff); GEN.M.lit2.emissiveIntensity = day ? 0 : 1.1; GEN.M.lit2.color.setHex(day ? 0x4a4744 : 0xffffff);   // by day the rooms behind the glass are dim GEN.M.shop.emissiveIntensity = day ? 0 : 1.15;
   for(const m of SIGN_GLOW) m.emissiveIntensity = 0;   // shop signs are never lit from inside at night
   for(const g of WALL_GLOW) g.visible = !day;
-  for(const m of WALL_LANTERN) m.emissiveIntensity = day ? 0.03 : 0.7;
+  for(const m of WALL_LANTERN){ m.emissiveIntensity = day ? 0.03 : 0.7; flickerMat(m); }
   document.body.classList.toggle('day', day);
   if(typeof setSkyLook === 'function') setSkyLook();
   if(INDOOR) setIndoorLook(true);
@@ -9643,11 +9652,11 @@ const GFOG = { amt:0, trail:Array.from({ length:8 }, () => new THREE.Vector4(0, 
 ink.mat = new THREE.ShaderMaterial({
   uniforms:{ tColor:{ value:null }, tDepth:{ value:null }, res:{ value:new THREE.Vector2(1,1) }, near:{ value:0.1 }, far:{ value:600 }, pr:{ value:1 }, uShade:{ value:new THREE.Vector3(0.3, 0.05, 0.09) }, uExpo:{ value:1 }, uGam:{ value:1 }, uInk:{ value:1 }, uComic:{ value:0 },
     tNoise:{ value:INK_NOISE }, invPV:{ value:new THREE.Matrix4() }, camPos:{ value:new THREE.Vector3() }, uTime:{ value:0 }, fogC:{ value:new THREE.Color() }, gfAmt:{ value:0 }, lampC:{ value:new THREE.Vector3(1, 0.72, 0.42) },
-    trail:{ value:GFOG.trail }, lamps:{ value:GFOG.lamps }, uGrade:{ value:1 }, prevPV:{ value:new THREE.Matrix4() }, mbAmt:{ value:0 }, projS:{ value:500 }, volAmt:{ value:0 }, zoneT:{ value:new THREE.Color(1, 1, 1) } },
+    trail:{ value:GFOG.trail }, lamps:{ value:GFOG.lamps }, uGrade:{ value:1 }, prevPV:{ value:new THREE.Matrix4() }, mbAmt:{ value:0 }, projS:{ value:500 }, volAmt:{ value:0 }, zoneT:{ value:new THREE.Color(1, 1, 1) }, uAdapt:{ value:1 } },
   defines:{ GF_STEPS:LITE ? 0 : FX_HI ? 8 : 5, AO_ON:LITE ? 0 : 1, DRAW:DRAW ? 1 : 0, MB_ON:FX_HI ? 1 : 0 },
   vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader:`
-    uniform sampler2D tNoise; uniform mat4 invPV; uniform vec3 camPos; uniform float uTime; uniform vec3 fogC; uniform float gfAmt; uniform vec3 lampC; uniform vec4 trail[8]; uniform vec4 lamps[4]; uniform float uGrade; uniform mat4 prevPV; uniform float mbAmt; uniform float projS; uniform float volAmt; uniform vec3 zoneT;
+    uniform sampler2D tNoise; uniform mat4 invPV; uniform vec3 camPos; uniform float uTime; uniform vec3 fogC; uniform float gfAmt; uniform vec3 lampC; uniform vec4 trail[8]; uniform vec4 lamps[4]; uniform float uGrade; uniform mat4 prevPV; uniform float mbAmt; uniform float projS; uniform float volAmt; uniform vec3 zoneT; uniform float uAdapt;
     uniform sampler2D tColor; uniform sampler2D tDepth; uniform vec2 res; uniform float near; uniform float far; uniform float pr; uniform vec3 uShade; uniform float uExpo; uniform float uGam; uniform float uInk; uniform float uComic;
     varying vec2 vUv;
     float lin(float d){ float z = d*2.0-1.0; return 2.0*near*far/(far+near - z*(far-near)); }
@@ -9779,6 +9788,7 @@ ink.mat = new THREE.ShaderMaterial({
       #if !DRAW
       { vec2 sc = vUv - 0.5; sc.x *= res.x/res.y; col *= 1.0 - 0.28*smoothstep(0.35, 1.05, length(sc)); }   /* the lens darkens a little towards the corners */
       #endif
+      col *= uAdapt;
       gl_FragColor = vec4(pow(max(col, vec3(0.0)), vec3(uGam))*uExpo, 1.0);   /* indoors a gamma lift: lamplight fills the room as the eye sees it */   // comic ink at half strength, thinner with distance; day exposure held down   // comic ink: outlines from depth and colour edges, a touch of posterising, inked shadow sides; exposure held down by day
     }`,
   depthTest:false, depthWrite:false,
@@ -9801,6 +9811,11 @@ function inkMist(){ const U = ink.mat.uniforms, now = performance.now()/1000, dt
   U.fogC.value.copy(scene.fog.color); U.uGrade.value = INDOOR ? 0.6 : 1;
   U.projS.value = renderer.getContext().drawingBufferHeight/(2*Math.tan(camera.fov*Math.PI/360));
   U.volAmt.value = !DAY && !INDOOR ? 1 : 0;
+  FLT.value = now % 1000;
+  { /* the eye adapting: stepping from a bright street into a dim room everything starts darker and opens up over a second or two; out of the dark into daylight it glares, then settles */
+    const lvl = INDOOR ? (INDOOR === SEWER ? 0.22 : DAY ? 0.45 : 0.6) : DAY ? 1 : 0.4, A = GFOG.ad || (GFOG.ad = { lvl, k:1 });
+    if(Math.abs(lvl - A.lvl) > 0.05){ A.k = clamp(A.k*Math.pow(lvl/A.lvl, 0.5), 0.45, 2.1); A.lvl = lvl; }
+    A.k += (1 - A.k)*Math.min(1, dt*(A.k > 1 ? 1.4 : 0.8)); U.uAdapt.value = DRAW ? 1 : A.k; }
   { /* each district its own cast, blended as you walk from one to the next: Little Italy amber, Old Town sepia, Downtown cool steel, Chinatown a red warmth, the port a cold green-grey */
     const k = INDOOR ? null : (districtAt(player.pos.x, player.pos.z) || {}).key, Z = { LI:[1.04, 1.0, 0.92], OT:[1.02, 0.99, 0.95], DT:[0.96, 0.99, 1.05], CT:[1.05, 0.97, 0.94], PT:[0.94, 1.0, 0.99] }[k] || [1, 1, 1], z = U.zoneT.value, a = Math.min(1, dt*0.8);
     z.setRGB(z.r + (Z[0] - z.r)*a, z.g + (Z[1] - z.g)*a, z.b + (Z[2] - z.b)*a); }
