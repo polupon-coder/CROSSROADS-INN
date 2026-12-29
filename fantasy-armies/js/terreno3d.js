@@ -453,6 +453,10 @@ float var1 = sin(vWPos.x * 0.043 + sin(vWPos.z * 0.031) * 2.3) * cos(vWPos.z * 0
 vec3 tinteVar = mix(vec3(0.86, 0.84, 0.8), vec3(1.1, 1.06, 0.98), 0.5 + 0.5 * var1);
 cs = (t >= 2 && t <= 5) ? cs * tinteVar : cs; cr *= mix(vec3(0.82, 0.8, 0.78), vec3(1.12, 1.08, 1.0), 0.5 + 0.5 * var1);
 diffuseColor.rgb *= mix(cs * 1.12, cr * 0.95, roca);
+// paredes de roca: estratos (vetas horizontales que ondulan, unas más claras y cálidas, otras más oscuras y frías)
+if (roca > 0.5 && uTono != 4) { float ond = sin(vWPos.x * 0.07 + vWPos.z * 0.05) * 1.6 + sin(vWPos.z * 0.13 - vWPos.x * 0.04) * 0.6;
+  float e1 = 0.5 + 0.5 * sin(vWPos.y * 1.15 + ond), e2 = 0.5 + 0.5 * sin(vWPos.y * 0.37 + ond * 0.5 + 1.7);
+  diffuseColor.rgb *= mix(vec3(0.84, 0.85, 0.9), vec3(1.08, 1.04, 0.97), e1 * 0.65 + e2 * 0.35); }
 if (t == 7) diffuseColor.rgb = max(diffuseColor.rgb, vec3(0.38, 0.33, 0.24)); // orillas del lecho claras (sin borde negro)
 // junto a rocas, árboles y agua: cada triángulo con su matiz (más oscuro y verdoso o más claro y cálido)
 { float mz = vMatiz * uContraste * mix(1.0, 0.35, roca), lz = vLuz * uContraste; // contraste propio del mapa (en las paredes verticales, suave)
@@ -811,12 +815,22 @@ if (uCuadricula > 0.0) {
         .replace('#include <normal_fragment_maps>', `{ vec3 mapN = textureLod( normalMap, vNormalMapUv, 4.5 ).xyz * 2.0 - 1.0; mapN.xy *= normalScale;
   vec3 Tv = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz; Tv = normalize(Tv - normal * dot(normal, Tv)); vec3 Bv = cross(normal, Tv);
   normal = normalize(mat3(Tv, Bv, normal) * mapN); }`);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento;')
+      sh.uniforms.uCieloAgua = CIELO_AGUA;
+      // espuma en las orillas: franjas que llegan y se retiran, faceta a faceta; y el cielo se refleja más cuanto más rasante se mira
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uViento; uniform vec3 uCieloAgua; varying vec2 vEsp;')
+        .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+{ float cerca = 1.0 - smoothstep(0.0, 1.7, vEsp.x), ola = step(0.5, fract(vEsp.x * 0.55 - uViento * 0.22 + vEsp.y * 0.35));
+  float e = cerca * (0.35 + 0.65 * ola) * step(0.3, vEsp.y + cerca * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), e * 0.7); diffuseColor.a = max(diffuseColor.a, e * 0.65); }`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ float fr = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); totalEmissiveRadiance += uCieloAgua * fr * 0.28; diffuseColor.a = min(1.0, diffuseColor.a + fr * 0.25); }`);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uViento; attribute vec2 aEsp; varying vec2 vEsp;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vEsp = aEsp;
   transformed.y += sin(position.x * 0.7 + uViento * 2.2) * 0.06 + cos(position.z * 0.9 - uViento * 1.7) * 0.05 + sin(position.x * 2.3 - position.z * 1.9 + uViento * 3.1) * 0.035;`);
       if (lila) sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float lw = dot(diffuseColor.rgb, vec3(0.3, 0.45, 0.25)); diffuseColor.rgb = vec3(0.3, 0.13, 0.42) * (0.55 + min(lw, 0.7) * 0.85); diffuseColor.a = smoothstep(0.0, 0.22, diffuseColor.a); }'); // agua lila opaca: no deja ver el fondo
     };
-    mat.customProgramCacheKey = () => lila ? 'aguaLila3' : 'aguaSuave3';
+    mat.customProgramCacheKey = () => lila ? 'aguaLila4' : 'aguaSuave4';
     this.agua = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.agua.renderOrder = 2;
     this.grupo.add(this.agua);
@@ -827,7 +841,7 @@ if (uCuadricula > 0.0) {
     const nx = Math.round((M.ancho + 2 * E) / paso), nz = Math.round((M.alto + 2 * E) / paso);
     const enMapa = (x, z) => x >= 0 && z >= 0 && x <= M.ancho && z <= M.alto;
     const hAt = (x, z) => enMapa(x, z) ? M.altura(x, z) : EX.agua(x, z) ? EX.altura(x, z) : y + 5; // fuera, solo los cauces
-    const pos = [], colr = [], uv = [], nor = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+    const pos = [], colr = [], uv = [], nor = [], esp = [], idx = [], id = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
     // distancia a la orilla de cada nodo: aunque el fondo sea plano, el agua se oscurece hacia el centro
     const W1 = nx + 1, orilla = new Float32Array(W1 * (nz + 1)).fill(99), cola = [], HN = new Float32Array(W1 * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) HN[j * W1 + i] = hAt(x0 + i * paso, z0 + j * paso);
@@ -844,7 +858,7 @@ if (uCuadricula > 0.0) {
       const ondula = 0.16 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.08 - x * 0.04) + 0.07 * Math.sin(x * 0.31 - z * 0.27); // vetas de distinta profundidad
       const a = Math.min(0.9, Math.max(0, prof / 1.4, Math.min(0.85, dor / 4) * Math.min(1, prof / 0.3))); // 0 en la orilla → 0,9 en lo hondo
       const k = Math.min(1, Math.max(0, Math.max(prof / 2.4, Math.min(0.95, dor / 8)) + ondula * Math.min(1, dor / 3))); // turquesa claro en lo somero → azul oscuro en lo hondo
-      id[q] = nod.length; nod.push([x, z, a, k]); return id[q];
+      id[q] = nod.length; nod.push([x, z, a, k, dor]); return id[q];
     };
     const nod = [];
     // cada triángulo con un solo tono (escalonado y con un matiz propio): agua facetada, no degradada
@@ -854,7 +868,8 @@ if (uCuadricula > 0.0) {
       let k = (P[0][3] + P[1][3] + P[2][3]) / 3; k = Math.min(1, Math.max(0, Math.round(k * 7) / 7 + az * 0.11));
       const r = 1.12 - k * 0.78, g = 1.2 - k * 0.64, b = 1.06 - k * 0.24, br = 1 + az * 0.12; // agua lila en el mundo de cristales
       const h2 = Math.sin(cx * 269.5 + cz * 183.3) * 43758.5453, tx = (h2 - Math.floor(h2) - 0.5) * 0.32, tz = az * 0.16, ln = Math.hypot(tx, 1, tz); // cada faceta algo inclinada: brillos triangulados
-      for (const v of P) { pos.push(v[0], y, v[1]); nor.push(tx / ln, 1 / ln, tz / ln); colr.push(r * br, g * br, b * br, v[2]); uv.push(cx / 10, cz / 10); } // textura y normal de un solo punto por triángulo: agua triangulada
+      const dm = (P[0][4] + P[1][4] + P[2][4]) / 3, he = h2 - Math.floor(h2); // espuma: distancia a la orilla de la faceta entera
+      for (const v of P) { esp.push(dm, he); pos.push(v[0], y, v[1]); nor.push(tx / ln, 1 / ln, tz / ln); colr.push(r * br, g * br, b * br, v[2]); uv.push(cx / 10, cz / 10); } // textura y normal de un solo punto por triángulo: agua triangulada
     };
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const x = x0 + i * paso, z = z0 + j * paso;
@@ -868,6 +883,7 @@ if (uCuadricula > 0.0) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4));
+    g.setAttribute('aEsp', new THREE.Float32BufferAttribute(esp, 2));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     this.agua.geometry.dispose(); this.agua.geometry = g;
@@ -1088,6 +1104,8 @@ const TINTE = { roca_orca_oscura: [0.42, 0.38, 0.4], roca_alta: BEIGE, roca_alta
 const tintados = new Set();
 // Viento: las copas de los árboles se mecen ligeramente.
 export const VIENTO = { value: 0 };
+// color del cielo que se refleja en el agua (lo pone el clima)
+export const CIELO_AGUA = { value: new THREE.Color(0.85, 0.9, 1.0) };
 // Estilo común con los modelos hechos por código: la textura pintada se lee con menos detalle
 // (mipmap más bajo), como manchas de color por cara, en lugar del pincelado fino del asset.
 // Parte una malla instanciada grande en trozos por zonas del mapa (mismas instancias, geometría y material).
@@ -1128,7 +1146,7 @@ function suavizarTextura(mat, bias) {
   mat.customProgramCacheKey = () => k0 + '|est' + bias;
   mat.needsUpdate = true;
 }
-function mecer(mat) {
+function mecer(mat, planta = false) {
   if (mat.userData.mece) return; mat.userData.mece = true;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uViento = VIENTO;
@@ -1139,11 +1157,13 @@ function mecer(mat) {
 #else
   vec2 ip = vec2(0.0);
 #endif
-  float mv = max(0.0, transformed.y - 1.0) * 0.022;
-  transformed.x += sin(uViento * 1.4 + ip.x * 0.35 + ip.y * 0.21) * mv;
-  transformed.z += cos(uViento * 1.1 + ip.x * 0.27 - ip.y * 0.3) * mv * 0.7;`);
+  // rachas: el viento sopla más fuerte a ratos y la racha recorre el campo como una ola
+  float racha = 0.75 + 0.45 * sin(uViento * 0.55 - ip.x * 0.045 - ip.y * 0.03) * sin(uViento * 0.23 + ip.y * 0.02);
+  float mv = ${planta ? 'max(0.0, transformed.y - 0.08) * 0.085' : 'max(0.0, transformed.y - 1.0) * 0.026'} * racha;
+  transformed.x += (sin(uViento * ${planta ? '2.3' : '1.4'} + ip.x * 0.35 + ip.y * 0.21) + 0.6) * mv;
+  transformed.z += cos(uViento * ${planta ? '1.9' : '1.1'} + ip.x * 0.27 - ip.y * 0.3) * mv * 0.7;`);
   };
-  mat.customProgramCacheKey = () => 'mece';
+  mat.customProgramCacheKey = () => planta ? 'mecePl' : 'mece2';
 }
 const ARBOLES_LOD = new Set(['arbol_normal_01', 'arbol_normal_02', 'arbol_normal_03', 'arbol_diferente_02', 'arbol_diferente', 'arbol_tipo_b_01', 'arbol_tipo_c_01']);
 // Versiones ligeras: «_mid» para el campo de batalla y «_lod» para el exterior y las piedras pequeñas.
@@ -1392,7 +1412,7 @@ export async function modeloObjeto(t) {
   else op.altura = def.alto || 4;
   const mod = await modelo(def.modelo ? t.replace(def.id, def.modelo) : t, op);
   if (/^hogar_silvano/.test(t) && !mod.conCopa) await copaDeArbol(mod);
-  if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat);
+  if (/^(arbol|planta|casa_arbol)/.test(t)) for (const p of mod.partes) mecer(p.mat, /^planta/.test(t));
   if (/^(roca|arbol)/.test(t)) for (const p of mod.partes) { p.mat.flatShading = true; p.mat.needsUpdate = true; } // se lee el facetado
   if (/^(roca|rocas|arbol|planta)/.test(t)) for (const p of mod.partes) suavizarTextura(p.mat, /^(arbol|planta)/.test(t) ? 1.6 : 0.9); // mismo estilo que los modelos propios
   if (/^arbol_diferente(_lod|_mid)?$/.test(t)) for (const p of mod.partes) if (p.mat.map && !p.mat.userData.copaLisa) { // copa lisa, como la del árbol hogar (sin el moteado de hojas)

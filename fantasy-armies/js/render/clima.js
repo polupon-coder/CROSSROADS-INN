@@ -2,7 +2,9 @@
 // o noche, y a veces lluvia, nieve o ceniza que cae. Se elige con la semilla de la partida y el
 // tono del mapa; el mapa puede fijarlos con mapa.hora y mapa.tiempo.
 import * as THREE from 'three';
-import { elegirClima, rnd } from '../tiempo.js';
+import { elegirClima, rnd, esDesierto } from '../tiempo.js';
+import { RIM_TROPAS } from './escena.js';
+import { CIELO_AGUA } from '../terreno3d.js';
 
 export const HORAS = {
   //            sol: color, intensidad, altura (0..1)   cielo/suelo del hemisferio, intensidad   exposición  niebla
@@ -12,6 +14,18 @@ export const HORAS = {
   noche:     { sol: [0x9fb6ff, 1.25, 0.6], hemi: [0x6f86c4, 0x262838, 0.95], exp: 1.08, fondo: 0x070a14 },
 };
 export { elegirClima };
+// luz propia de cada tipo de mapa, sobre la de la hora: [color, cuánto se mezcla]
+const AMBIENTE = {
+  normal:    { suelo: [0x4f5a34, 0.35] }, // el césped devuelve algo de verde
+  arena:     { sol: [0xffd49a, 0.28], cielo: [0xffe4c0, 0.3], suelo: [0xa07c4c, 0.5], exp: 1.02 },
+  nieve:     { sol: [0xe6eeff, 0.35], cielo: [0xd2e2ff, 0.45], suelo: [0x8c9ab4, 0.45], exp: 0.98 },
+  volcanico: { sol: [0xffa070, 0.25], cielo: [0xf2c4ae, 0.3], suelo: [0x9a3416, 0.6] },
+  ceniza:    { sol: [0xffb48a, 0.3], cielo: [0xcac0b6, 0.4], suelo: [0x6e3a26, 0.5] },
+  selva:     { sol: [0xfff2c0, 0.2], cielo: [0xd4eec4, 0.4], suelo: [0x3c5a28, 0.55] },
+  bosque:    { sol: [0xfff2c8, 0.15], cielo: [0xd8eec8, 0.35], suelo: [0x40582c, 0.5] },
+  otono:     { sol: [0xffcc8a, 0.3], cielo: [0xf6dcbc, 0.3], suelo: [0x7c4a24, 0.5] },
+  piedra:    { sol: [0xf2f2f0, 0.2], cielo: [0xdbe4ee, 0.3], suelo: [0x6c6862, 0.45] },
+};
 // 1 con lluvia: las tropas se ven algo más oscuras y desaturadas (ver contrasteTropa en escena.js)
 export const LLUVIA_TROPAS = { value: 0 };
 
@@ -40,6 +54,19 @@ export class Clima {
   }
 
   luz(hora, tiempo) {
+    const E = this.E, M = E.mapa, H = HORAS[hora];
+    this.luzBase(hora, tiempo);
+    // carácter de cada tipo de mapa: el sol y el cielo toman su color, y la luz que rebota del suelo el del terreno
+    // (en el volcán sube rojiza desde la lava; en la nieve, fría y clara)
+    const A = AMBIENTE[M.tono] || (esDesierto(M) ? AMBIENTE.arena : AMBIENTE.normal), hemi = E.escena.children.find(o => o.isHemisphereLight);
+    if (A.sol) E.sol.color.lerp(new THREE.Color(A.sol[0]), A.sol[1]);
+    if (hemi && A.cielo) hemi.color.lerp(new THREE.Color(A.cielo[0]), A.cielo[1]);
+    if (hemi && A.suelo) hemi.groundColor.lerp(new THREE.Color(A.suelo[0]), A.suelo[1]);
+    if (A.exp) E.renderer.toneMappingExposure *= A.exp;
+    if (hemi) CIELO_AGUA.value.copy(hemi.color).multiplyScalar(hora === 'noche' ? 0.4 : 1);
+    if (hemi) RIM_TROPAS.value.copy(hemi.color).multiplyScalar(hora === 'noche' ? 0.25 : tiempo === 'lluvia' ? 0.22 : 0.34); // contorno de las tropas: color del cielo
+  }
+  luzBase(hora, tiempo) {
     const E = this.E, M = E.mapa, H = HORAS[hora];
     const nublado = tiempo === 'lluvia' ? 0.62 : tiempo === 'nieve' ? 0.8 : tiempo === 'ceniza' ? 0.75 : 1;
     const sol = E.sol, hemi = E.escena.children.find(o => o.isHemisphereLight);

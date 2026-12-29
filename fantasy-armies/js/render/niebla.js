@@ -35,6 +35,9 @@ export class Niebla {
     const hora = escena.clima && escena.clima.hora; // la niebla toma el color de la luz del momento
     if (hora === 'noche') color.multiply(new THREE.Color(0x5d6a8c)); else if (hora === 'atardecer') color.multiply(new THREE.Color(0xf0c4a4)); else if (hora === 'manana') color.multiply(new THREE.Color(0xf6ead8));
     if (escena.clima && escena.clima.tiempo === 'lluvia') { color.multiplyScalar(0.8); this.n = Math.min(1, this.n + 0.2); }
+    if (hora === 'manana') this.n = Math.min(1, this.n * 1.5 + 0.1); // bruma de primera hora
+    // los valles y hondonadas recogen más niebla
+    { let s = 0, c = 0; for (let z = 4; z < M.alto; z += 8) for (let x = 4; x < M.ancho; x += 8) { s += M.altura(x, z); c++; } this.hMedia = c ? s / c : 0; }
     // arboleda por zonas de 8 m: sobre los bosques la niebla sube y envuelve las copas; en los claros sigue baja
     const C = 8, gw = Math.ceil(M.ancho / C) + 1, gh = Math.ceil(M.alto / C) + 1, cnt = new Float32Array(gw * gh);
     for (const o of M.objetos) if (/^(arbol|casa_arbol)/.test(o.t)) { const i = Math.floor(o.x / C), j = Math.floor(o.z / C); if (i >= 0 && j >= 0 && i < gw && j < gh) cnt[j * gw + i]++; }
@@ -46,6 +49,8 @@ export class Niebla {
       const tam = 28 + Math.random() * 40, mat = new THREE.MeshBasicMaterial({ map: texturaNiebla(), color, transparent: true, depthWrite: false, opacity: 0, fog: false });
       const p = new THREE.Mesh(new THREE.PlaneGeometry(tam, tam), mat); p.rotation.x = -Math.PI / 2; p.rotation.z = Math.random() * 6.28; p.renderOrder = 5;
       this.grupo.add(p);
+      // volumen: una segunda capa más alta y menor sobre la primera, que gira a otro ritmo (la niebla tiene espesor)
+      const p2 = new THREE.Mesh(p.geometry, mat); p2.position.z = 1.1 + Math.random() * 0.9; p2.scale.setScalar(0.7 + Math.random() * 0.2); p2.rotation.z = Math.random() * 6.28; p.add(p2);
       this.bancos.push({ p, x: -FUERA + Math.random() * W, z: -FUERA + Math.random() * H, alto: 1.2 + Math.random() * 3.5,
         op: (0.4 + Math.random() * 0.5) * (0.45 + this.n * 0.75), fase: Math.random() * 6.28, giro: (Math.random() - 0.5) * 0.03 });
     }
@@ -68,7 +73,9 @@ export class Niebla {
       b.p.rotation.z += b.giro * dt;
       const borde = Math.min(1, (b.x + FUERA) / 25, (M.ancho + FUERA - b.x) / 25, (b.z + FUERA) / 25, (M.alto + FUERA - b.z) / 25);
       const densa = 1 + 1.3 * Math.min(1, fuera / 25); // fuera del mapa, más espesa
-      b.p.material.opacity = Math.min(0.95, b.op * densa * (0.75 + 0.25 * Math.sin(this.t * 0.25 + b.fase)) * Math.max(0, borde));
+      const valle = fuera ? 1 : 1 + Math.min(0.6, Math.max(-0.3, (this.hMedia - M.altura(cx, cz)) * 0.12)); // más espesa en lo hondo
+      b.p.material.opacity = Math.min(0.95, b.op * densa * valle * (0.75 + 0.25 * Math.sin(this.t * 0.25 + b.fase)) * Math.max(0, borde));
+      if (b.p.children[0]) b.p.children[0].rotation.z -= b.giro * dt * 1.7;
     }
   }
 }

@@ -11,6 +11,7 @@ import { analizarPiezas, ART_PIEZAS } from './piezas.js';
 import { listoLOD, geometriaLigera } from './lod.js';
 import { mergeGeometries } from '../../lib/addons/utils/BufferGeometryUtils.js';
 import { LLUVIA_TROPAS } from './clima.js';
+import { Cielo } from './cielo.js';
 // matiz del suelo del mapa que tiñe muy ligeramente a las tropas (luz rebotada del terreno)
 export const TINTE_SUELO = { value: new THREE.Vector3(1, 1, 1) };
 
@@ -158,6 +159,7 @@ export class Escena {
     }
     NIEVE_CASAS.value = mapa.tono === 'nieve' ? 1 : 0; // nieve en cubiertas y caras que miran arriba
     this.terreno = new Terreno3D(mapa, e);
+    this.cielo = new Cielo(this);
     this.grupoUnidades = new THREE.Group(); e.add(this.grupoUnidades);
     this.grupoUI = new THREE.Group(); e.add(this.grupoUI);
     this.reloj = 0;
@@ -809,6 +811,7 @@ export class Escena {
 
   render(dt) {
     if (dt) this.ajustarCalidad(dt);
+    if (this.cielo) this.cielo.actualizar(dt || 0);
     // sombras a media frecuencia: a 60 fps el desfase de un cuadro no se aprecia y ahorra casi la mitad de la geometría
     if ((this._nSombra = (this._nSombra || 0) + 1) % (this.calidad < 0.8 ? 3 : 2) === 1) this.renderer.shadowMap.needsUpdate = true; // equipo lento: uno de cada tres
     const s = this._tem;
@@ -1035,6 +1038,8 @@ function retocarModelo(partes, R, clave) {
 
 // tropas: más sol que luz ambiente, algo de contraste y facetas planas, sin quedar oscuras
 // por raza: contraste (alrededor de los medios tonos) y brillo de su ejército
+// contorno de luz de las tropas: borde iluminado por el cielo en el lado contrario al sol (las despega del suelo); su color lo pone el clima
+export const RIM_TROPAS = { value: new THREE.Color(0.32, 0.34, 0.38) };
 export const TONO_RAZA = { orcos: { value: new THREE.Vector2(1.12, 1.2) } }; // (contraste, brillo)
 function contrasteTropa(mat, raza) {
   if (!mat || mat.userData.contraste) return; mat.userData.contraste = true;
@@ -1047,15 +1052,20 @@ function contrasteTropa(mat, raza) {
     if (prev) prev.call(mat, sh, r);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 1.45; reflectedLight.indirectDiffuse *= 1.1; reflectedLight.indirectSpecular *= 0.65;')
-      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
-      .replace('#include <opaque_fragment>', `outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
+      .replace('#include <common>', '#include <common>\nuniform float uLluviaT;\nuniform vec3 uTinteSuelo;\nuniform vec3 uRim;' + (TR ? '\nuniform vec2 uTonoRaza;' : ''))
+      .replace('#include <opaque_fragment>', `{ vec3 vv = normalize(vViewPosition); float bo = pow(1.0 - clamp(dot(normal, vv), 0.0, 1.0), 2.5);
+#if NUM_DIR_LIGHTS > 0
+  bo *= 0.35 + 0.65 * clamp(0.5 - dot(normal, directionalLights[0].direction), 0.0, 1.0);
+#endif
+  outgoingLight += uRim * bo; }
+outgoingLight = max((outgoingLight - 0.1) * 1.05 + 0.1, 0.0) * 1.24;
 outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.299, 0.587, 0.114))), 0.32 * uLluviaT) * (1.0 - 0.13 * uLluviaT); // con lluvia: algo más oscuras y apagadas
 outgoingLight *= uTinteSuelo;${TR ? `
 outgoingLight = max((outgoingLight - 0.16) * uTonoRaza.x + 0.16, 0.0) * uTonoRaza.y;` : ''}
 #include <opaque_fragment>`);
-    sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; if (TR) sh.uniforms.uTonoRaza = TR;
+    sh.uniforms.uLluviaT = LLUVIA_TROPAS; sh.uniforms.uTinteSuelo = TINTE_SUELO; sh.uniforms.uRim = RIM_TROPAS; if (TR) sh.uniforms.uTonoRaza = TR;
   };
-  mat.customProgramCacheKey = () => 'ctr' + (TR ? raza : '') + '|' + k0;
+  mat.customProgramCacheKey = () => 'ctr2' + (TR ? raza : '') + '|' + k0;
   mat.needsUpdate = true;
 }
 
@@ -1099,8 +1109,9 @@ void pzPieza(out mat3 R, out vec3 T) {
   float idp = aPieza.x; if (idp < 0.5) return;
   float an = aMov.y, fa = aMov.x, sw = sin(fa) * an, al = aAtq.x, tj = aAtq.y, gu = aAtq.z, ang = 0.0;
   if (idp < 2.5) { float s = idp < 1.5 ? 1.0 : -1.0; ang = -s * sw * ${f(amp)}; T.y = max(0.0, s * cos(fa)) * an * ${h(0.025)}; R = pzRotX(ang); }
-  else if (idp < 3.5) { ${BR[arma].A} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
-  else if (idp < 4.5) { ${BR[arma].E} R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
+  // parados, los brazos acompañan la respiración (un vaivén mínimo, cada uno a su ritmo); en guardia, firmes
+  else if (idp < 3.5) { ${BR[arma].A} ang += (1.0 - an) * (1.0 - gu) * (1.0 - al) * sin(aMov.w * 1.6 + 0.8) * 0.035; R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
+  else if (idp < 4.5) { ${BR[arma].E} ang += (1.0 - an) * (1.0 - gu) * (1.0 - al) * sin(aMov.w * 1.6 + 2.1) * 0.03; R = pzRotX(ang * (aPiv.w < 0.0 ? 0.45 : 1.0)); }
   else if (idp < 8.5) { float ph = idp < 5.5 ? 0.0 : idp < 6.5 ? 0.6 : idp < 7.5 ? 3.1416 : 3.74; ang = -sin(fa + ph) * 0.6 * an; T.y = max(0.0, cos(fa + ph)) * an * ${h(0.03)}; R = pzRotX(ang); }
   else if (idp < 9.5) { R = pzRotX(sin(fa + 1.2) * 0.12 * an + (1.0 - an) * (0.05 + sin(aMov.w * 0.5) * 0.06) + tj * 0.15); }
   else if (idp < 10.5) { R = pzRotY(sin(aMov.w * 2.3) * 0.35 * (1.0 - an * 0.5) + sin(fa * 2.0) * 0.15 * an) * pzRotX(0.3 * an); }
@@ -1119,10 +1130,10 @@ void pzPieza(out mat3 R, out vec3 T) {
 { mat3 R; vec3 T; pzPieza(R, T);
   transformed = mix(transformed, R * (transformed - aPiv.xyz) + aPiv.xyz + T, aPieza.y);
   // respiración del torso (parado)
-  transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.008)} * step(aPieza.x, 0.5);
+  transformed.y += sin(aMov.w * 1.6) * (1.0 - aMov.y) * smoothstep(${h(0.4)}, ${h(0.9)}, position.y) * ${h(0.012)} * step(aPieza.x, 0.5);
 }`);
     };
-    mat.customProgramCacheKey = () => 'pz6' + arma + f(amp) + (art ? raza : '') + '|' + k0;
+    mat.customProgramCacheKey = () => 'pz7' + arma + f(amp) + (art ? raza : '') + '|' + k0;
     mat.needsUpdate = true;
   });
   return { datos, at, atq, at2, cadera, amp, paso };

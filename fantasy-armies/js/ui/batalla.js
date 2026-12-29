@@ -10,6 +10,7 @@ import { Fauna } from '../render/fauna.js';
 import { Niebla } from '../render/niebla.js';
 import { Clima } from '../render/clima.js';
 import { Humo } from '../render/humo.js';
+import { Ambiente } from '../render/ambiente.js';
 import { CamaraRTS } from './camara.js';
 import { sonido, sonidoTropa, TONO_TROPA, silenciar, silenciado, ambiente, marcha, musica } from './audio.js';
 import { RAZA, GENERALES, FORMACIONES, POSTURAS, SUELOS, CATEGORIA, REGLAS_TERRENO, EQUIPO_GOBLINS, COLORES_EQUIPO } from '../datos.js';
@@ -241,6 +242,7 @@ export class Batalla {
     (this.niebla ||= new Niebla(this.escena)).actualizar(dt);
     if (this.clima && this.cam) this.clima.actualizar(dt, this.cam.obj, this.cam.dist);
     (this.humo ||= new Humo(this.escena)).actualizar(dt);
+    (this.ambiente ||= new Ambiente(this.escena)).actualizar(dt, this.mundo); // halos de cristal y lava, polvo al marchar, esquirlas
     this.escena.terreno.actualizarHuellas(dt, this.mundo); // rastro de las tropas en el suelo // fauna, niebla y humo: vida de ambiente
     this.escena.actualizar(dt, { despliegue: this.partida.fase === 'despliegue', equipoJugador: this.equipo, colorDe: e => this.colorDe(e), seleccion: this.seleccion, mundo: this.mundo });
     this.tLineas = (this.tLineas || 0) - dt;
@@ -1137,16 +1139,20 @@ export class Batalla {
     m.on('rayoGolpe', d => { P.rayoGolpe(d); sonido('rayo', Math.max(0.35, vol(d.x, d.z))); sonido('explosion', vol(d.x, d.z) * 0.5); });
     m.on('carga', ({ m: s }) => sonido('carga', vol(s.x, s.z) * 0.8));
     m.on('especial', d => { this.efectoEspecial(d); const T = this.escena.terreno, tp = d.cat === 'arcanistas' ? 'magia' : 'fuego'; T.mancha(d.x, d.z, (d.radio || 4) * 0.9, tp); for (const p of (d.puntos || []).slice(0, 12)) T.mancha(p.x, p.z, 1.6, tp); });
-    m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6); });
+    m.on('muerte', ({ obj }) => { this.escena.chispas(obj.x, obj.y + 0.8, obj.z, 0xff5040, 8, 4, 0.45, 0.6);
+      const A = this.ambiente; if (A) { const c = A.colorSuelo(obj.x, obj.z); if (c != null) A.polvo(obj.x, obj.y, obj.z, c, 3, 0.55); A.rafaga(obj.x, obj.y + 0.9, obj.z, obj.f ? this.colorDe(obj.f.equipo) : 0x998877, 6, 3.2, 0.18); } });
     m.on('danoTerreno', ({ f, v, x, z }) => { if (v >= 0.5 && (f.equipo === this.equipo || this.mundo.esVisible(this.equipo, f))) this.numerosFlotantes([{ x, z, txt: '−' + Math.round(v), cls: 'menos' }]); });
     m.on('golpe', ({ m: s, obj }) => {
       sonido('golpe', vol(s.x, s.z) * 0.6, TONO_TROPA[s.f?.cat] || 1);
       if (obj) { this.escena.destello(obj.x, obj.y + 1.1, obj.z, 0xffe2a0, 1.4, 0.18); this.escena.chispas(obj.x, obj.y + 1.1, obj.z, Math.random() < 0.5 ? 0xffe2a0 : 0xffa040, 5, 5, 0.3, 0.4); } // chispas de acero
     });
-    m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3); });
+    m.on('disparo', ({ m: s, tipo }) => { if (tipo !== 'flecha') { this.escena.destello(s.x, s.y + 1.6, s.z, tipo === 'magia' ? 0xa8d8ff : 0xffb060, tipo === 'magia' ? 2.2 : 3, 0.3);
+      this.escena.luzImpacto(s.x, s.y + 0.5, s.z, tipo === 'magia' ? 0x9cc8ff : 0xffa050, tipo === 'magia' ? 18 : 30, 0.22); } }); // el fogonazo ilumina a los de alrededor
     m.on('disparo', ({ m: s, tipo }) => sonido(tipo === 'flecha' ? 'flecha' : tipo === 'magia' ? 'magia' : 'canon', vol(s.x, s.z), TONO_TROPA[s.f?.cat] || 1));
     m.on('curacion', ({ x, z, area }) => { this.escena.explosion(x, z, 'magia', area * 0.7, new THREE.Color('#7dff8a'), true); sonido('magia', vol(x, z) * 0.5); });
     m.on('impacto', ({ x, z, acierto, x0, z0 }) => { if (!acierto) this.escena.flechaClavada(x, z, x0, z0); });
+    m.on('explosion', ({ x, z, tipo, area }) => { const A = this.ambiente; if (!A) return; const y = this.mapa.alturaPaso(x, z), c = A.colorSuelo(x, z); // terrones y polvo del suelo
+      if (tipo === 'bala') { A.rafaga(x, y + 0.4, z, c ?? 0x6b5a48, 14, 6.5, 0.3); if (c != null) A.polvo(x, y, z, c, 6, 1); } else A.rafaga(x, y + 0.8, z, 0xc8a8ff, 10, 4.5, 0.2); });
     m.on('explosion', ({ x, z, tipo, area, raza }) => { this.escena.terreno.mancha(x, z, Math.max(1.2, area * (tipo === 'bala' ? 0.9 : 0.7)), tipo === 'bala' ? 'fuego' : 'magia'); this.escena.explosion(x, z, tipo, area, tipo === 'magia' ? new THREE.Color(RAZA[raza].color).offsetHSL(0, 0, 0.2) : null); sonido('explosion', vol(x, z) * (tipo === 'bala' ? 1 : 0.4)); });
     m.on('goblins', ({ x, z, contra }) => { this.aviso(contra === this.equipo ? '¡Goblins ladrones van a por tus tropas!' : contra >= 0 ? '¡Goblins ladrones atacan al rival!' : '¡Goblins ladrones!', contra === this.equipo ? 'malo' : 'info', 'ico_alerta'); sonido('alerta'); this.escena.chispas(x, this.mapa.alturaPaso(x, z) + 1, z, 0x9ad63a, 14, 5, 0.5, 0.8); });
     m.on('ejercitoEliminado', ({ equipo }) => { if (equipo === this.equipo) return; this.aviso(`${tr('Ejército eliminado')}: ${RAZA[m.equipos[equipo].raza].nombre}`, 'bueno', 'ico_calavera'); sonido('bandera'); });

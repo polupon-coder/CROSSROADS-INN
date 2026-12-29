@@ -15,7 +15,10 @@ export function esDesierto(mapa) {
 export function elegirClima(mapa, semilla) {
   const r = rnd((semilla || 1) * 2654435761 + (mapa.ancho | 0) * 97);
   const tono = mapa.tono || 'normal';
-  const hora = ['manana', 'dia', 'atardecer'].includes(mapa.hora) ? mapa.hora : elegir(r, { dia: 5, manana: 2, atardecer: 1.5 });
+  // cada tipo de mapa prefiere su hora: atardeceres en el desierto y el volcán, mañanas frías en la nieve y el bosque
+  const PH = { arena: { dia: 3, manana: 1.5, atardecer: 3 }, volcanico: { dia: 3, manana: 1, atardecer: 3 }, ceniza: { dia: 3, manana: 1, atardecer: 3 },
+    nieve: { dia: 4, manana: 3, atardecer: 1 }, selva: { dia: 4, manana: 3, atardecer: 1 }, bosque: { dia: 4, manana: 3, atardecer: 1 }, otono: { dia: 3, manana: 2, atardecer: 3 } };
+  const hora = ['manana', 'dia', 'atardecer'].includes(mapa.hora) ? mapa.hora : elegir(r, PH[tono] || { dia: 5, manana: 2, atardecer: 1.5 });
   let pesos;
   if (tono === 'nieve') pesos = { despejado: 4, nieve: 6 };
   else if (tono === 'volcanico' || tono === 'ceniza') pesos = { despejado: 4, ceniza: 6 };
