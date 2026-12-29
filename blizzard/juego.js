@@ -7030,7 +7030,7 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
     for (let j = 0; j < W; j++) { const q = new Float32Array(W * 2); for (let i = 0; i < W; i++) { const di = i - M, dj = j - M, den = di >= 0 && dj >= 0 && di < NT && dj < NT, o = (dj * NT + di) * 4; q[i * 2] = den ? c0[o] : celdaC(I * NT + di, J * NT + dj, 0); q[i * 2 + 1] = den ? c0[o + 1] : celdaC(I * NT + di, J * NT + dj, 1); }
       for (let i = 0; i < NT; i++) for (let k = 0; k < 5; k++) { t[(j * NT + i) * 2] += q[(i + k) * 2] * K[k] / 16; t[(j * NT + i) * 2 + 1] += q[(i + k) * 2 + 1] * K[k] / 16; } }
     for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) { let g = 0, roca = 0; for (let k = 0; k < 5; k++) { g += t[((j + k) * NT + i) * 2] * K[k] / 16; roca += t[((j + k) * NT + i) * 2 + 1] * K[k] / 16; } const o = (j * NT + i) * 4; g = Math.min(g * c0[o + 2], c0[o + 3]);
-      a[j * NT + i] = g < 0.012 ? 0 : g > 0.35 ? 0.35 + (0.22 + 0.7 * roca) * (1 - Math.exp((0.35 - g) / (0.22 + 0.7 * roca))) : g; }
+      a[j * NT + i] = g < 0.012 ? 0 : g > 0.35 ? 0.35 + (0.22 + 0.85 * roca) * (1 - Math.exp((0.35 - g) / (0.22 + 0.85 * roca))) : g; }
     return a; }
   function cruda(I, J) {   // (por celda: grueso, amontonado contra rocas, cuánto se deja y tope)
     const kq = I * 65536 + J; let a = crudas.get(kq); if (a) return a; a = new Float32Array(NT * NT * 4); crudas.set(kq, a); if (crudas.size > 90) { const v = crudas.keys().next().value; if (v !== kq) crudas.delete(v); }
@@ -7047,7 +7047,7 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       const e = _h[o + 1], w = _h[o - 1], n = _h[o - W], s = _h[o + W]; let salto = Math.max(Math.abs(e - h), Math.abs(w - h), Math.abs(n - h), Math.abs(s - h), Math.abs(_h[o + W + 1] - h), Math.abs(_h[o + W - 1] - h), Math.abs(_h[o - W + 1] - h), Math.abs(_h[o - W - 1] - h));
       const hoya = (_h[o + 2] + _h[o - 2] + _h[o + 2 * W] + _h[o - 2 * W]) / 4 - h, n1 = ruido(x / 5.5 + 3.1, z / 5.5), n2 = ruido(x / 1.9, z / 1.9 + 7.7), d = Math.abs(x - caminoX(z));
       let g = (0.07 + 0.44 * suave(0.25, 0.8, n1) + 0.13 * n2) * lerp(0.5, 1, suave(1.0, 3.6, d + (n2 - 0.5) * 1.4)) + clamp(hoya, 0, 0.35) * 0.5;
-      let roca = 0; for (const q of cols) if (q.techo === undefined || q.techo > h + 0.7) { const dq = Math.hypot(x - q.x, z - q.z) - q.r; if (dq < 1.9) { const k = 1 - clamp(dq, 0, 1.9) / 1.9; roca = Math.max(roca, 0.62 * k * k * (3 - 2 * k) * (0.62 + 0.55 * n2)); } } roca = Math.max(roca, pie[j * NT + i] * (0.62 + 0.62 * n2) * lerp(0.4, 1, suave(0.9, 2.8, d))); g += roca;   /* (contra las rocas, amontonada) */
+      let roca = 0; for (const q of cols) if (q.techo === undefined || q.techo > h + 0.7) { const dq = Math.hypot(x - q.x, z - q.z) - q.r; if (dq < 1.9) { const k = 1 - clamp(dq, 0, 1.9) / 1.9; roca = Math.max(roca, 0.62 * k * k * (3 - 2 * k) * (0.62 + 0.55 * n2)); } } roca = Math.max(roca, pie[j * NT + i] * (0.95 + 0.75 * n2) * lerp(0.4, 1, suave(0.9, 2.8, d))); g += roca;   /* (contra las rocas, amontonada) */
       for (const v of ms) { if (v.manto) continue; const u = ((x - v.cx) / v.ancho + 0.5) * (v.nx - 1), q = ((z - v.cz) / v.largo + 0.5) * (v.nz - 1); if (u < 0 || q < 0 || u >= v.nx - 1 || q >= v.nz - 1) continue; const iu = Math.floor(u), iq = Math.floor(q), fu = u - iu, fq = q - iq, B = v.base, k = iq * v.nx + iu; g = Math.max(g, lerp(lerp(B[k], B[k + 1], fu), lerp(B[k + v.nx], B[k + v.nx + 1], fu), fq) + g * 0.45); }
       // Los mantos lisos seguidos: con el borde deshecho, sin cortes rectos.
       let mant = 0; for (const v of ms) { if (!v.manto) continue; const q = Math.min(v.ancho / 2 - Math.abs(x - v.cx), v.largo / 2 - Math.abs(z - v.cz)); if (q < 0) continue; const u = ((x - v.cx) / v.ancho + 0.5) * (v.nx - 1), w = ((z - v.cz) / v.largo + 0.5) * (v.nz - 1), k = Math.min(v.nz - 1, Math.round(w)) * v.nx + Math.min(v.nx - 1, Math.round(u)); mant = Math.max(mant, v.base[k] * suave(0.2, 3.4 + 2 * n1, v.ancho / 2 - Math.abs(x - v.cx) - (n2 - 0.5) * 1.6)); } if (mant > 0) g = Math.max(g, mant + g * 0.45);
@@ -7757,7 +7757,7 @@ function crearOjos(G) {
         #ifdef INTERIOR
           totalEmissiveRadiance += vec3(1.0, 0.6, 0.28) * uOjos * (0.02 + 0.3 * uCarga) * b * b * b;   /* (el fuego de dentro, por las juntas) */
         #else
-          float nG = smoothstep(0.5, 0.74, normalize(vNG).y + (b - 0.5) * 0.9 - 0.35 * (1.0 - uNieveG)) * uNieveG; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.8, 0.9), nG); totalEmissiveRadiance *= 1.0 - nG;
+          float nG = smoothstep(0.5, 0.74, normalize(vNG).y + (b - 0.5) * 0.9 - 0.35 * (1.0 - uNieveG)) * uNieveG; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.55, 0.64), nG); totalEmissiveRadiance *= 1.0 - nG;
         #endif
       }
       #endif`); }; m.customProgramCacheKey = () => "golem2" + dentro; m.needsUpdate = true; });
@@ -8006,7 +8006,7 @@ function moverGolemsPozos(dt) {
       G.mix = new THREE.AnimationMixer(d); G.andar = G.mix.clipAction(GA.animations.find(a => /Walk/i.test(a.name)) || GA.animations[0]); const idle = GA.animations.find(a => /Idle/i.test(a.name)); if (idle) { G.quieto = G.mix.clipAction(idle); G.quieto.play(); G.quieto.timeScale = 0; } G.mix.update(0);
       if (G.mp !== undefined) { const M = zonaN.mp[G.mp]; G.x0 = M.x; G.z0 = M.z; } G.x = G.x0; G.z = G.z0; G.y = sueloGolem(G.x, G.z, 40); G.vx = G.vz = 0; G.golpeT = 0; G.empT = 0; G.dormido = true; G.desp = -1; G.g.position.set(G.x, G.y, G.z); G.g.rotation.y = G.ry; crearOjos(G); }
     const dx = pos.x - G.x, dz = pos.z - G.z, d = Math.hypot(dx, dz);
-    if (G.cae) { G.caeT += dt; G.vy = (G.vy || 0) + dt * 14; G.y -= G.vy * dt; G.g.rotation.x += dt * 0.8; G.g.position.set(G.x, G.y, G.z); animaGolem(G, dt * 0.3, dt); moverOjos(G, Math.max(0, 1 - G.caeT)); if (G.caeT > 1.7 && !G.eco) { G.eco = true; temblorCam = Math.max(temblorCam, 0.45); musica.golpe(0.5); } if (G.caeT > 3.5) { G.fin = true; G.g.visible = false; } continue; }
+    if (G.cae) { G.caeT += dt; G.vy = (G.vy || 0) + dt * (G.caeT < 0.4 ? 2.5 : 15); G.y -= G.vy * dt; const fx0 = G.x + G.vx * dt * 0.7, fz0 = G.z + G.vz * dt * 0.7; if (abismoZN(G.z) || enPozoHex(fx0, fz0, 0.9)) { G.x = fx0; G.z = fz0; } G.g.rotation.x += dt * (G.caeT < 0.4 ? 0.35 : 0.9);   /* (se tambalea un instante en el filo y cae) */ G.g.position.set(G.x, G.y, G.z); animaGolem(G, dt * 0.3, dt); moverOjos(G, Math.max(0, 1 - G.caeT)); if (G.caeT > 1.7 && !G.eco) { G.eco = true; temblorCam = Math.max(temblorCam, 0.45); musica.golpe(0.5); } if (G.caeT > 3.5) { G.fin = true; G.g.visible = false; } continue; }
     if (G.dormido) { if (G.desp < 0 && !rescate && d < 30) { G.desp = 0; musica.golpe(0.35); }   /* (despiertan en cuanto te ven) */
       if (G.desp >= 0) { G.desp += dt; if (G.desp > 0.9 && !G.ruge) { G.ruge = true; rugeGolem(G); if (G.quieto) G.quieto.timeScale = 1; if (!avisoPozos) { avisoPozos = true; rotular(G.z < -2600 ? (tactil ? "Gólems en las plataformas.\nÉchalos al vacío con la onda: mantén ◇." : "Gólems en las plataformas.\nÉchalos al vacío con la onda: mantén E.") : tactil ? "Gólems.\nÉchalos a los pozos con la onda: mantén ◇." : "Gólems.\nÉchalos a los pozos con la onda: mantén E.", 6); } }
         if (G.desp > 2.1) { G.dormido = false; if (G.quieto) G.quieto.fadeOut(0.4); G.andar.reset().fadeIn(0.4).play(); } }
@@ -8026,7 +8026,7 @@ function moverGolemsPozos(dt) {
     G.x += G.vx * dt; G.z += G.vz * dt; const fr = Math.exp(-dt * 1.6); G.vx *= fr; G.vz *= fr;
     { const ux = G.x - (G.hx ?? G.x0), uz = G.z - (G.hz ?? G.z0), du = Math.hypot(ux, uz); if (du > 0.9) { G.pie = -(G.pie || 1); const px = -uz / du * 0.55 * G.pie, pz = ux / du * 0.55 * G.pie; surcoEnNieve(G.x + px, G.z + pz, 0.55, 0.28); G.hx = G.x; G.hz = G.z; } }   /* (sus pisadas: hunden la nieve acumulada, un pie y otro) */
     if (enPozoHex(G.x, G.z, 0.5) || (abismoZN(G.z) && sueloGolem(G.x, G.z, G.y + 1.5) < 10)) { G.cae = true; G.caeT = 0; G.vy = 0; musica.rocas(0.9); temblorCam = 0.7; magia.golpeTierra(G.x, G.y, G.z, 3.5, 0.8); cascotes.romper(G.x, G.y + 0.4, G.z, { n: 9, tam: 0.24, abre: 1.2, fuerza: 3 }); continue; }
-    G.y = lerp(G.y, sueloGolem(G.x, G.z, G.y + 1.5), 1 - Math.exp(-dt * 8)); G.g.position.set(G.x, G.y, G.z);
+    G.y = Math.max(G.y - 5 * dt, lerp(G.y, sueloGolem(G.x, G.z, G.y + 1.5), 1 - Math.exp(-dt * 8))); G.g.position.set(G.x, G.y, G.z);
     G.g.rotation.y = lerpAngulo(G.g.rotation.y, Math.atan2(hx, hz), 1 - Math.exp(-dt * 4)); G.andar.timeScale = clamp(v / 1.6 + Math.hypot(G.vx, G.vz) * 0.1, 0.15, 1.2); animaGolem(G, dt, dt); moverOjos(G, 1);
     G.empT = !rescate && d < 2.4 && Math.abs(pos.y - G.y) < 3 && G.golpeT <= 0 ? G.empT + dt : 0;   /* (antes de empujar, medio segundo) */
     if (G.empT > 0.5) { G.empT = 0; const nx = dx / (d || 1), nz = dz / (d || 1); pos.x = G.x + nx * 2.35; pos.z = G.z + nz * 2.35; vel.x = nx * 11; vel.z = nz * 11; vel.y = Math.max(vel.y, 5); enSuelo = false; G.golpeT = 1.2; musica.rocas(0.5); } }
