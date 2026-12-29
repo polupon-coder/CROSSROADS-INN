@@ -9,17 +9,17 @@ const FOV = .56, floorOf = a => a.alt ?? FL[ix(a.x, a.y)];
 const rnd = () => (S.seed = S.seed * 16807 % 2147483647) / 2147483647;
 
 function newGame() {
-  S = { niv: NIV.id, t: 0, mode: 'play', seed: 77, paso: 0, llave: false, rejas: {}, preso: !!NIV.preso, humos: [], minas: [], mechas: [], libre: !!NIV.libre, armado: !!NIV.libre, sono: false, ...NIV.inicio, cosas: (NIV.cosas || []).map(c => ({ ...c })), stats: { alerts: 0, kills: 0, rew: 0 },
+  S = { niv: NIV.id, t: 0, mode: 'play', seed: 77, paso: 0, llave: false, rejas: {}, preso: !!NIV.preso, humos: [], minas: [], mechas: [], rotos: {}, libre: !!NIV.libre, armado: !!NIV.libre, sono: false, ...NIV.inicio, cosas: (NIV.cosas || []).map(c => ({ ...c })), stats: { alerts: 0, kills: 0, rew: 0 },
     elves: ELVES.map(e => ({ ...e, elf: true, z: FL[ix(e.x, e.y)], dir: e.dir0 ?? NL, hp: 3, run: false, mov: 0, ph: 0, path: null, order: null, cd: 0, cd2: 0, act: 0, hurt: 0, dash: null, drag: null, nt: 0 })),
     guards: GUARDS.map(g => ({ R: 7, near: 4.2, oido: 5, ...BICHOS[g.kind], ...g, x: g.wp[0].x, y: g.wp[0].y, z: g.alt ?? FL[ix(g.wp[0].x, g.wp[0].y)], dir: g.wp[0].look[0][0], st: g.reserva ? 'off' : g.difunto ? 'dead' : g.yace ? 'yace' : 'patrol', wi: 0, li: 0, wt: 0, t: 0, det: 0, mov: 0, ph: 0, path: null, tx: 0, ty: 0, tgt: null, shout: 0, hit: 0, found: !!g.difunto, lento: +!!(g.difunto || g.yace), fall: g.wp[0].look[0][0], act: 0 })) };
   FX = [];
 }
-const cerrada = i => REJ[i] && !S.rejas[REJ[i]], free = i => !TALL[i] && !LOW[i] && !WAT[i] && !cerrada(i);
+const cerrada = i => REJ[i] && !S.rejas[REJ[i]], bajo = i => LOW[i] && !(CASR[i] && S?.rotos?.[CASR[i] - 1]) /* un barril roto ya no estorba ni tapa */, free = i => !TALL[i] && !bajo(i) && !WAT[i] && !cerrada(i);
 const walk = (x, y) => x > WX && y > 0 && x < WR && y < H && free(ix(x, y));
 // 0 tapado, 1 despejado, 2 despejado solo por encima de un bloque bajo. za y zb: altura de los ojos y del blanco
 function clear(ax, ay, bx, by, high, za = 1.5, zb = 1) {
   const n = Math.ceil(hyp(bx - ax, by - ay) / .12), a = ix(ax, ay), b = ix(bx, by); let r = 1;
-  for (let k = 1; k < n; k++) { const i = ix(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); if (i === a || i === b) continue; if (TALL[i] && HT[i] > za + (zb - za) * k / n) return 0; if (REJ[i] && NIV.opacas?.includes(REJ[i]) && !S.rejas[REJ[i]]) return 0; if (LOW[i] && !high) r = 2; }
+  for (let k = 1; k < n; k++) { const i = ix(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); if (i === a || i === b) continue; if (TALL[i] && HT[i] > za + (zb - za) * k / n) return 0; if (REJ[i] && NIV.opacas?.includes(REJ[i]) && !S.rejas[REJ[i]]) return 0; if (!high && bajo(i)) r = 2; }
   return r;
 }
 function straight(a, b) {
@@ -229,7 +229,7 @@ function stepElf(e, dt) {
   e.guar = S.guards.some(g => g.st === 'alert' && !g.high && dist(g, e) < 3.4); if (e.eje) return ejecuta(e, dt); if (e.coge) return coger(e, dt); if (e.order?.k === 'forzar') return forzar(e, e.order, dt);
   if (e.salta) return stepSombra(e, dt);
   if (e.dash) { if (e.gv > .12) return; /* un giro completo antes del siguiente salto */ const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
-    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }, { k: 'slash', x: g.x, y: g.y, z: g.z + .25, a: e.dir + 2.4, d: .42 }); kill(g, e); hooks.golpe?.(.35); } e.act = .3; e.gv = .34; if (e.dash.length > 1) hooks.sound('dash'); e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
+    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }, { k: 'slash', x: g.x, y: g.y, z: g.z + .25, a: e.dir + 2.4, d: .42 }); kill(g, e); hooks.golpe?.(.35); rompe(g.x, g.y, 1.5, 6); } e.act = .3; e.gv = .34; if (e.dash.length > 1) hooks.sound('dash'); e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
   const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.15 : 2.3; e.sig = S.sigilo ? 1 : 0;
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && o.k !== 'alza' && who(o.t).st === 'dead' || o.k === 'alza' && !alzable(who(o.t))) { e.order = null; e.path = null; }
@@ -237,7 +237,7 @@ function stepElf(e, dt) {
     else { const g = enSuelo(o.k) ? o : who(o.k === 'swap' ? (reach(e, who(o.a), SKILLS.swap.r) ? o.b : o.a) : o.t); if ((e.rp -= dt) <= 0 || !e.path) { e.rp = .3; e.path = near(e, g.x, g.y) || (S.preso ? null : tiro(e, g, o.k)); if (S.preso && !e.path) { const c = NIV.calabozo; e.path = findPath(e, clamp(g.x, c[0], c[1]), c[2]); if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) e.path = null; e.dir += ang(to(e, g), e.dir) * .3; if (o.k !== 'chain' && o.k !== 'hueso') { hooks.say('La reja está cerrada'); e.order = null; } } else if (!e.path || (e.path.length === 1 && dist(e, e.path[0]) < .05)) { hooks.say(`${e.name} no llega hasta ahí`); e.order = null; e.path = null; } } if (e.path) follow(e, sp, dt); }
   } else if (e.path && follow(e, sp, dt)) { e.order = null; e.run = false; }
   if (e.mov) S.andado = true; /* la primera señal espera a que se mueva */
-  if (e.mov && !e.drag && !S.sigilo && (e.nt -= dt) <= 0) { e.nt = e.run ? .38 : .62; pisadas(e, e.run ? RUIDO.corre : RUIDO.anda); if (e.run) hooks.sound('step'); }
+  if (e.mov && !e.drag && !S.sigilo && (e.nt -= dt) <= 0) { e.nt = e.run ? .38 : .62; pisadas(e, e.run ? RUIDO.corre : RUIDO.anda); if (e.run) { hooks.sound('step'); FX.push({ k: 'polvo', x: e.x, y: e.y, z: e.z }); } }
   if (e.drag) { const g = who(e.drag), d = dist(e, g); if (d > .75) { g.x += (e.x - g.x) / d * (d - .75); g.y += (e.y - g.y) / d * (d - .75); } g.found = false; }
 }
 // Conversación: una frase tras otra con el tiempo parado. da: lo que queda dicho al acabar

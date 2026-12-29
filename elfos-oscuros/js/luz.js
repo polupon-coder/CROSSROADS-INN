@@ -1,8 +1,8 @@
 // Luz de verdad: cada fuego, farol, cristal o grieta alumbra lo que tiene alrededor, y las sombras salen de él.
 // Al cargar se saca un plano de alturas del nivel visto desde arriba y se calcula, foco a foco, cuánta luz llega a cada punto y de dónde viene (sombras de muros, columnas y objetos).
 // En el juego cada material lee ese mapa: el coste no depende de cuántos focos haya. Las sombras de los personajes se proyectan aparte, desde los focos que los alumbran.
-const LUZ = { on: false, focos: [], C2: 2.6, u: { uLzA: { value: null }, uLzB: { value: null }, uLz: { value: new THREE.Vector4(0, 1.05, .3, 0) }, uSbA: { value: null }, uSbB: { value: null }, uSbC: { value: new THREE.Vector3(0, 0, 1) } } };
-const LUZ_V = 'uniform sampler2D uLzA, uLzB, uSbA, uSbB; uniform vec4 uLz; uniform vec3 uSbC;\n';
+const LUZ = { on: false, focos: [], C2: 2.6, u: { uLzA: { value: null }, uLzB: { value: null }, uLz: { value: new THREE.Vector4(0, 1.05, .3, 0) }, uSbA: { value: null }, uSbB: { value: null }, uSbC: { value: new THREE.Vector3(0, 0, 1) }, uDin: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDinC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } } };
+const LUZ_V = 'uniform sampler2D uLzA, uLzB, uSbA, uSbB; uniform vec4 uLz, uDin[4]; uniform vec3 uSbC, uDinC[4];\n';
 // Va justo después de las luces de three.js. k: 'e' escenario, 'f' figura. zS: sombra de personajes en el suelo (r focos, g farol, b contacto)
 const luzFrag = k => `#include <lights_fragment_begin>
   vec3 zC=vec3(0.), zD=vec3(0.,1.,0.); vec4 zS=vec4(0.);
@@ -11,6 +11,9 @@ const luzFrag = k => `#include <lights_fragment_begin>
     if(zB.w>1e-4){ vec3 zL=zB.xyz/zB.w; zL.y-=vPo.y; float h2=dot(zL.xz,zL.xz), fu=smoothstep(.02,.35,(zA.r-zA.b)/(zA.r+1e-4)), pa=.5+.28*sin(uLz.w*7.3+floor(vPo.x*.12)*2.1)+.22*sin(uLz.w*12.7+floor(vPo.z*.12)*3.7);
       zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.-fu*.07*pa); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? 'if(zN.y>.6){ zL.y+=1.7; zC*=mix(3.1,1.05,smoothstep(.05,.2,dot(diffuseColor.rgb,vec3(.3,.59,.11)))); } /* el suelo recibe además lo que rebota en techo y paredes */ ' : ''}zD=normalize(zL); directLight.direction=normalize((viewMatrix*vec4(zD,0.)).xyz); directLight.color=zC*(1.-zS.r); directLight.visible=true;
       RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); reflectedLight.indirectDiffuse+=zC*uLz.z*BRDF_Lambert(diffuseColor.rgb); }
+    for(int i=0;i<4;i++){ float zr=uDin[i].w; if(zr<=0.) continue; vec3 l=uDin[i].xyz-vPo; float d2=dot(l,l); if(d2>zr*zr) continue; float w=1.-d2/(zr*zr); w*=w/(1.+d2*.4); /* focos vivos; un muro por medio los tapa */
+      vec2 pa=vPo.xz${k === 'e' ? '+zN.xz*.5' : ''}; float ab=1.; for(int j=1;j<6;j++) ab=min(ab,smoothstep(.0,.14,texture2D(uNie,(mix(pa,uDin[i].xz,float(j)/6.)-vec2(uNieX,0.))/uNieWH).b)); if(ab<.01) continue;
+      directLight.direction=normalize((viewMatrix*vec4(normalize(l+vec3(0.,${k === 'e' ? 'zN.y>.6?.9:0.' : '0.'},0.)),0.)).xyz); directLight.color=uDinC[i]*w*ab*(1.-zS.b*.6)${k === 'e' ? '*(zN.y>.6?1.9:1.)' : ''}; directLight.visible=true; RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); reflectedLight.indirectDiffuse+=directLight.color*.16*BRDF_Lambert(diffuseColor.rgb); }
     }`;
 // ---------- Focos ----------
 // De las manchas de luz de cada nivel (dónde y cuánto) y de los halos (a qué altura). Un fuego sin llama a la vista no alumbra
@@ -21,7 +24,7 @@ function luzFocos() {
     if (h) { h.ya = 1; pon(h.x, Math.max(h.y, fl + .5), h.z, q, calido ? 5 + r * 1.35 : 2.4 + r, k * (calido ? 1.25 : .8), .16); } else if (!calido) pon(x, fl + 6, z, q, 3 + r * 1.7, k * 13, .9); }
   for (const h of H) if (!h.ya) { const calido = h.c.r > h.c.b; pon(h.x, h.y, h.z, h.c, calido ? 4 + Math.min(4, h.e * 1.5) : 2 + h.e * .9, h.o * Math.min(1.3, .3 + h.e * .32) * (calido ? 1 : .55), .14); }
   const claro_ = new THREE.Color('#ffc890'), frio = new THREE.Color('#b9bfe2'); for (const f of L) { const cal = f.c.r > f.c.b; f.c.lerp(cal ? claro_ : frio, cal ? .36 : .55); f.k *= cal ? 15 : 3.8; if (cal) f.r *= 1.12; f.l = (f.c.r * .3 + f.c.g * .59 + f.c.b * .11) * f.k; f.m = 0; }
-  return L.sort((a, b) => b.l * b.r - a.l * a.r).slice(0, 110);
+  return L.sort((a, b) => b.l * b.r - a.l * a.r).slice(0, LUX.q > 1 ? 190 : 140);
 }
 // ---------- Mapa de luz ----------
 function luzInit() {
@@ -48,7 +51,7 @@ function luzInit() {
   LUZ.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), LUZ.mFoco); LUZ.q.frustumCulled = false; LUZ.sc = new THREE.Scene(); LUZ.sc.add(LUZ.q); LUZ.cam = new THREE.Camera(); LUZ.focos = luzFocos(); LUZ.firma = luzFirma(); luzEmpieza(); while (LUZ.obra) luzTanda(12); sombraInit();
   if (MUN.charcosM) { MUN.charcosM.visible = false; delete MUN.charcosM.userData.dentro; MUN.charcosM.userData.fuera = 1; } /* las manchas de luz pintadas ya no hacen falta */
 }
-const luzFirma = () => Object.keys(S.rejas || {}).filter(k => S.rejas[k]).join();
+const luzFirma = () => Object.keys(S.rejas || {}).filter(k => S.rejas[k]).join() + '|' + Object.keys(S.rotos || {}).join();
 function luzFuera() { for (const q of [LUZ.alt, ...(LUZ.par || []), LUZ.s1, LUZ.s2, LUZ.piso]) q?.dispose(); LUZ.obra = null; LUZ.par = LUZ.alt = LUZ.s1 = LUZ.s2 = LUZ.piso = null; LUZ.clon = new Map(); LUZ.espera = 0; LUZ.sol = ''; }
 function luzEmpieza() {
   // Plano de alturas: solo el escenario, tal como está ahora (puertas abiertas o cerradas)
