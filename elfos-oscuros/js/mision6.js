@@ -131,7 +131,7 @@ NIVELES.m9 = {
     { id: 'll2', n: 'Prender la llama', ico: 'llama', x: 64.4, y: 53.5, dir: EL, z: 1.4, suena: 'llama' },
     { id: 'roca', n: 'Volar el derrumbe', ico: 'barril', x: 68.8, y: 29.5, dir: EL, z: 1.3, reja: 'A', forzar: 'al', tarda: 2.6, tarea: 'Malvek prepara la carga', mecha: 2.8, boom: [70.5, 29.5, 3], dice: 'Malvek: «¡Atrás!»', luego: 'Nyra: «Y ahora, a correr»' },
     { id: 'll3', n: 'Prender la llama', ico: 'llama', x: 91.2, y: 29.5, dir: EL, z: 1.4, suena: 'llama' },
-    { id: 'sello', n: 'Tocar el sello', ico: 'fuerza', x: 48.5, y: 32, dir: NL, z: 1.2, pide: 'llamas', no: 'El sello está frío. Faltan llamas por encender', suena: 'llama', dial: ['Orzeth: «Mirad. Se arrodilla»', 'Draek: «Me ha reconocido»', 'Orzeth: «Llevaba esperando un heredero desde aquella noche»', 'Nyra: «Chss. Botas. Muchas»', 'Draek: «Guardián. En pie»'] }],
+    { id: 'sello', n: 'Tocar el sello', ico: 'fuerza', x: 48.5, y: 32, dir: NL, z: 1.2, pide: 'llamas', no: 'El sello está frío. Faltan llamas por encender', suena: 'llama', dial: ['Orzeth: «Mirad. Se arrodilla»', 'Draek: «Me ha reconocido»', 'Orzeth: «Llevaba esperando un heredero desde aquella noche»', 'Nyra: «Silencio. Botas. Muchas»', 'Draek: «Guardián. En pie»'] }],
   elfos: TRIO4(6.4, 29), vecinos: [],
   guardias: [
     { id: 'gp1', kind: 'gp', name: 'El guardián de piedra', esc: 1.62, wp: [{ x: 38.4, y: 30, look: [[WL, 2.4], [EL, 1.4]] }, { x: 48.5, y: 20.6, look: [[NL, 2.4]] }, { x: 59.4, y: 30, look: [[EL, 2.4]] }, { x: 48.5, y: 38.6, look: [[SL, 2.4]] }] },

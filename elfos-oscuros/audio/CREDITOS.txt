@@ -6,6 +6,7 @@ Efectos (audio/efectos.mp3): mezcla propia de grabaciones CC0 1.0 y síntesis.
 Risa del carcelero (audio/risa.mp3): «evil laugh-04», de Nanakisan (https://freesound.org/people/Nanakisan/sounds/132747/), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), tomada de ESC-50 (K. J. Piczak); más grave, con distorsión y ecualización.
 Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonidos FluidR3 GM, de Frank Wen (licencia MIT).
 Voces (audio/voces-*.mp3): voces artificiales, generadas por síntesis de voz con Supertonic 3, de Supertone Inc. (licencia OpenRAIL-M).
+  Susurros, gritos y entonación: tratamiento propio con Praat/parselmouth y WORLD.
 
 --- Freedoom ---
 Copyright © 2001-2027
