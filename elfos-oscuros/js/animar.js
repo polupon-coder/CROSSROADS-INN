@@ -199,7 +199,7 @@ function animate(root, a, t, dt) {
   let cae_ = 0; if (ACTOR[u.kind] && typeof CAPTURAS !== 'undefined') { const Z = w.prot || (w.prot = {}); for (const j of JOINTS) { const r = b[j].rotation, z = Z[j] || (Z[j] = [0, 0, 0]); z[0] = r.x; z[1] = r.y; z[2] = r.z; } cae_ = capAnima(u, a, t, dt, { dead, mov, act, repo, dph: dph * atras, kw, lunge, drag: !!a.drag, P, habla: hablaYa(a) }); if (cae_ || w.cg > .02) { giro *= 1 - Math.max(cae_, w.cg); salto *= 1 - w.cg; lado *= 1 - w.cg; } }
   if (!dead && w.prot) sacudeCuerpo(u, a, dt); w.cae = cae_; if (st.arm) empuna(u, P, t, dt, rate);
   const f = ech * (1 - cae_); root.position.set(a.x, (a.z || 0) + (st.fall < 0 ? .27 : .2) * f, a.y); root.rotation.set(0, Math.PI / 2 - w.dir + giro + (a.gv > 0 ? 6.2832 * smooth(0, 1, 1 - a.gv / .34) : 0), 0); if (salto || lado) { root.position.y += salto; root.position.x += Math.sin(a.dir) * lado; root.position.z -= Math.cos(a.dir) * lado; } root.rotateX(st.fall * f * 1.5); if (w.lev) { root.rotateY(1.38 * f); root.position.y += .03 * f; }
-  if (w.re) retrocede(root, w, dt); if (u.farol) sueltaFarol(root, a, dt);
+  if (w.re) retrocede(root, w, dt);
   // --- Pelo y faldones con inercia
   const L_ = u.last, yaw = -w.dir; let turn = L_ ? Math.atan2(S_(yaw - L_), Math.cos(yaw - L_)) / Math.max(dt, .008) : 0; u.last = yaw; turn = clamp(turn, -9, 9) * .045; const wind = (run ? .5 : mov ? .16 : 0) + lunge * .5 + S_(t * 1.4) * .02, pit = b.torso.rotation.x + b.head.rotation.x, air = 1 - f;
   b.h1.rotation.x = clamp(spring(u, 'h1', (-pit * .55 + wind * .55 + (run ? Math.abs(c0) * .14 : Math.abs(c0) * .05 * w.mov)) * air, dt, 10, .3), -.5, .9); b.h1.rotation.z = clamp(spring(u, 'h1z', (turn * .8 - b.torso.rotation.z) * air, dt, 9, .3), -.5, .5); b.h2.rotation.x = clamp(spring(u, 'h2', (-pit * .3 + wind * .6) * air, dt, 7.5, .25), -.6, 1); b.h2.rotation.z = clamp(spring(u, 'h2z', turn * air, dt, 7, .25), -.5, .5);
@@ -213,4 +213,5 @@ function animate(root, a, t, dt) {
     if (u.kind === 'al') hold.add(new V3(0, x >= 0 ? .02 : .13, .07)); else hold.z += .12; let k = w.glow; if (x >= 0 && x < st.rel) { k = u.kind === 'al' ? 1 : .4 + 2 * x / st.rel; o.userData.from = hold.clone(); } else if (x >= st.rel) { const q = (x - st.rel) / (1 - st.rel) * 1.5, F = o.userData.from || hold; hold.copy(F); hold.z += q * 2.4; hold.y += u.kind === 'al' ? q * .9 - q * q * 1.9 : -q * .35; k = q > 1 ? 0 : (u.kind === 'al' ? 1 : 2.2) * (1 - q * q); }
     o.position.copy(hold); o.rotation.set(t * 2, t * 3, 0); o.scale.setScalar(Math.max(.001, k * (1 + S_(t * 9) * .06) * (dead ? 0 : 1))); o.visible = k > .03 && !dead;
   }
+  fisPose(root, a, dt); if (u.farol) sueltaFarol(root, a, dt);
 }

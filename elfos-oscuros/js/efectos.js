@@ -24,7 +24,7 @@ function dinPaso(t, dt) {
 // Esquirlas de piedra y madera que saltan, rebotan y se quedan un momento; van todas en una sola malla
 const ESQ = { n: 150, L: [], i: 0, m: null, o: new THREE.Object3D(), P: [] };
 function esquirlas(x, y, z, n, o = {}) {
-  if (LUX.q < 1) n >>= 1; if (ESQ.m?.parent !== scene) { const M = new THREE.MeshPhongMaterial({ flatShading: true, shininess: 12, specular: '#2a2634' }); M.userData.copias = 1; velo(M); ESQ.m = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), M, ESQ.n); ESQ.m.frustumCulled = false; ESQ.m.castShadow = false; ESQ.m.receiveShadow = true; ESQ.L = []; for (let i = 0; i < ESQ.n; i++) ESQ.m.setMatrixAt(i, hid); scene.add(ESQ.m); }
+  if (LUX.q < 1) n >>= 1; if (ESQ.m?.parent !== scene) { const M = new THREE.MeshPhongMaterial({ flatShading: true, shininess: 12, specular: '#2a2634' }); M.userData.copias = 1; velo(M); ESQ.m = new THREE.InstancedMesh(fisCanto(), M, ESQ.n); ESQ.m.frustumCulled = false; ESQ.m.castShadow = false; ESQ.m.receiveShadow = true; ESQ.L = []; for (let i = 0; i < ESQ.n; i++) ESQ.m.setMatrixAt(i, hid); scene.add(ESQ.m); }
   const R_ = (a, b) => a + Math.random() * (b - a), C_ = o.col || ['#4a4653', '#5a5360', '#3b3946']; for (let k = 0; k < n; k++) { const a = o.a !== undefined ? o.a + R_(-1, 1) * (o.abre || 1) : R_(0, 6.28), v = R_(.35, 1) * (o.v || 4), s = R_(.4, 1) * (o.s || .09), i = ESQ.i = (ESQ.i + 1) % ESQ.n, l = o.largo || 1; ESQ.L[i] = { x: x + Math.cos(a) * .15, y: y + R_(0, .5) * (o.h || 1), z: z + Math.sin(a) * .15, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R_(.4, 1) * (o.sube || 5), a: R_(0, 6), b: R_(0, 6), ga: R_(-9, 9), gb: R_(-9, 9), sx: s * l, sy: s * R_(.35, .8), sz: s * R_(.5, 1), t: 0, d: R_(1.3, 2.3), y0: o.suelo ?? FL[ix(x, z)] ?? 0 }; ESQ.m.setColorAt(i, DIN.col.set(C_[k % C_.length])); } if (ESQ.m.instanceColor) ESQ.m.instanceColor.needsUpdate = true;
 }
 // Polvo que se levanta y se abre: discos blandos que reutilizan los mismos sprites
@@ -41,8 +41,8 @@ function estalloPaso(dt) {
 function efecto(f) {
   const z = f.z ?? FL[ix(f.x, f.y)] ?? 0;
   if (f.k === 'polvo') { polvo(f.x, z, f.y, f.n || 2, { s: .5, o: .16, v: .5, col: '#6f6874' }); return true; }
-  if (f.k === 'roto') { const M_ = ['#4a3a38', '#5c4a42', '#382c30', '#6b5445']; esquirlas(f.x, z + .3, f.y, 15, { a: f.a, abre: 1.5, v: 5, sube: 4.6, s: .13, largo: 1.9, col: M_, suelo: z }); polvo(f.x, z + .2, f.y, 6, { s: 1.1, o: .3, v: 1.2, col: '#6d6068' }); return true; }
-  if (f.k === 'boom') { const r = f.r; destello(f.x, f.y, z + 1.3, '#ffa860', 46, r * 4.2, .75); esquirlas(f.x, z + .2, f.y, 34, { v: r * 2.4, sube: 8, s: .12, suelo: z }); polvo(f.x, z + .1, f.y, 14, { aro: 1, v: r * 1.5, s: 1.5, o: .3, d: 1.5, col: '#7d7280' }); chispas({ x: f.x, y: f.y, z: z + .6, n: 36, d: 1.25, s: .06, r: .1, col: '#ff9a48', suelo: z + .03 }); return false; }
+  if (f.k === 'roto') { const M_ = ['#4a3a38', '#5c4a42', '#382c30', '#6b5445'], fi = fisRoto(f, z); esquirlas(f.x, z + .3, f.y, fi ? 7 : 15, { a: f.a, abre: 1.5, v: 5, sube: 4.6, s: fi ? .07 : .12, largo: 1.9, col: M_, suelo: z }); polvo(f.x, z + .2, f.y, 6, { s: 1.1, o: .3, v: 1.2, col: '#6d6068' }); return true; }
+  if (f.k === 'boom') { const r = f.r; fisExplota(f, z); destello(f.x, f.y, z + 1.3, '#ffa860', 46, r * 4.2, .75); esquirlas(f.x, z + .2, f.y, 34, { v: r * 2.4, sube: 8, s: .12, suelo: z }); polvo(f.x, z + .1, f.y, 14, { aro: 1, v: r * 1.5, s: 1.5, o: .3, d: 1.5, col: '#7d7280' }); chispas({ x: f.x, y: f.y, z: z + .6, n: 36, d: 1.25, s: .06, r: .1, col: '#ff9a48', suelo: z + .03 }); return false; }
   if (f.k === 'chispas' && (f.n || 26) >= 16) destello(f.x, f.y, (f.z ?? 1.1) + .1, f.col || '#ffd9a0', 5, 3.6, .2);
   if (f.k === 'nube' && !f.n) destello(f.x, f.y, z + 1, f.col, 9, 5, .6);
   return false;
@@ -60,7 +60,7 @@ async function rompeMonta(g) {
   const q = await tramo(g, async k => { for (const c of ROMPE) { const y = altura(c.c[0], c.c[1]), a = corte(k); if (c.i < 0) k.bultos(c.c[0], c.c[1], y); else await pon(k, 'muelles', c.i, c.x, y + .02, c.y, c.a, c.s); const b = corte(k); restosT(k, c.x, y + .02, c.y, c.a || 0, c.i === 0 || c.i < 0 && (c.c[0] * 5 + c.c[1] * 3) % 3 === 2); ROTO.L.push([a, b, corte(k)]); } mats = Object.keys(k.b); }, { dentro: 1 });
   const hijos = []; q.traverse(m => { if (m.isMesh) { hijos.push(m); m.userData.fijo = 1; } }); ROTO.q = hijos.map((m, i) => ({ P: m.geometry.attributes.position, o: m.geometry.attributes.position.array.slice(), k: mats[i] })); ROMPE.forEach((c, i) => rotoPon(i, 0));
 }
-function rotoPon(i, si) { const [a, b, c] = ROTO.L[i]; for (const m of ROTO.q) { const A = a[m.k] || 0, B = b[m.k] || A, C = c[m.k] || B; if (C === A) continue; const P = m.P.array; if (si) { P.fill(0, A, B); P.set(m.o.subarray(B, C), B); } else { P.set(m.o.subarray(A, B), A); P.fill(0, B, C); } m.P.needsUpdate = true; } ROTO.v[i] = si; }
+function rotoPon(i, si) { const [a, b, c] = ROTO.L[i]; for (const m of ROTO.q) { const A = a[m.k] || 0, B = b[m.k] || A, C = c[m.k] || B; if (C === A) continue; const P = m.P.array; if (si) { P.fill(0, A, B); if (FIS.rotos?.[i] === scene) P.fill(0, B, C); else P.set(m.o.subarray(B, C), B); } else { P.set(m.o.subarray(A, B), A); P.fill(0, B, C); } m.P.needsUpdate = true; } ROTO.v[i] = si; }
 function rotoPaso() { if (ROTO.q) for (let i = 0; i < ROTO.L.length; i++) { const s = S.rotos?.[i] ? 1 : 0; if (s !== ROTO.v[i]) rotoPon(i, s); } }
 // ---------- Niebla con volumen ----------
 // Capas de bruma a distintas alturas, con hebras que se mueven. Cada una recoge la luz que hay en ese punto, así que se enciende junto a los fuegos y al paso de un farol

@@ -1,13 +1,16 @@
 // La cadena del preso: sale de una argolla de la pared y acaba en un collar al cuello del héroe. Tiene peso, se arrastra y cae al abrir la celda
 const CAD = { n: 58, l: .08, on: false, inc: new THREE.Quaternion().setFromEuler(new THREE.Euler(.16, 0, 0)) };
 function cadenaInit() {
-  CAD.de = NIV.cadena || (NIV.cepo && { a: 'es', de: NIV.cepo, pared: 1, atada: S => S.preso }); CAD.on = !!CAD.de; if (!CAD.on) return; CAD.incl = CAD.de.giro ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...CAD.de.giro)) : CAD.inc; const s = CAD.l / 1.35, p = [], R = Array.from({ length: 8 }, (_, i) => [s * .85 * Math.cos(i * .7854), s * .4 * Math.sin(i * .7854)]), t = s * .15;
-  // Eslabón: aro alargado de sección cuadrada
-  for (let i = 0; i < 8; i++) { const [x0, y0] = R[i], [x1, y1] = R[(i + 1) % 8], k = (x, y, d) => { const l = Math.hypot(x / .85, y / .4); return [x * (1 + d * t / l * .9), y * (1 + d * t / l * 2)]; }, q = d => [k(x0, y0, d), k(x1, y1, d)], [a, b] = q(1), [c, e] = q(-1); for (const Q of [[[...a, t], [...b, t], [...e, t], [...c, t]], [[...b, -t], [...a, -t], [...c, -t], [...e, -t]], [[...a, -t], [...b, -t], [...b, t], [...a, t]], [[...e, -t], [...c, -t], [...c, t], [...e, t]]]) for (const j of [0, 1, 2, 0, 2, 3]) p.push(...Q[j]); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); const M = new THREE.MeshPhongMaterial({ color: '#5a5364', specular: '#8f88b0', shininess: 40, flatShading: true, side: THREE.DoubleSide });
+  CAD.de = NIV.cadena || (NIV.cepo && { a: 'es', de: NIV.cepo, pared: 1, atada: S => S.preso }); CAD.on = !!CAD.de; if (!CAD.on) return; CAD.incl = CAD.de.giro ? new THREE.Quaternion().setFromEuler(new THREE.Euler(...CAD.de.giro)) : CAD.inc; const g = eslabonG(CAD.l); const M = new THREE.MeshPhongMaterial({ color: '#5a5364', specular: '#8f88b0', shininess: 40, flatShading: true, side: THREE.DoubleSide });
   const Mc = M.clone(); Mc.userData.copias = 1; CAD.m = new THREE.InstancedMesh(g, Mc, CAD.n); CAD.m.frustumCulled = false; CAD.m.castShadow = true;
   CAD.aro = collar(); for (const m of [CAD.m, CAD.aro]) { m.traverse(q => { if (q.isMesh) { q.userData.dentro = 1; q.renderOrder = 9; q.material.transparent = true; } }) /* se pinta tras la silueta lila del héroe, que si no la teñiría */; velar(m); world.add(m); }
   cadenaPon();
+}
+// Eslabón de largo l: aro alargado de sección cuadrada, siempre cerrado
+function eslabonG(l_) {
+  const s = l_ / 1.35, p = [], R = Array.from({ length: 8 }, (_, i) => [s * .85 * Math.cos(i * .7854), s * .4 * Math.sin(i * .7854)]), t = s * .15;
+  for (let i = 0; i < 8; i++) { const [x0, y0] = R[i], [x1, y1] = R[(i + 1) % 8], k = (x, y, d) => { const l = Math.hypot(x / .85, y / .4); return [x * (1 + d * t / l * .9), y * (1 + d * t / l * 2)]; }, q = d => [k(x0, y0, d), k(x1, y1, d)], [a, b] = q(1), [c, e] = q(-1); for (const Q of [[[...a, t], [...b, t], [...e, t], [...c, t]], [[...b, -t], [...a, -t], [...c, -t], [...e, -t]], [[...a, -t], [...b, -t], [...b, t], [...a, t]], [[...e, -t], [...c, -t], [...c, t], [...e, t]]]) for (const j of [0, 1, 2, 0, 2, 3]) p.push(...Q[j]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
 }
 // Collar de hierro: banda ceñida con dos rebordes, bisagra a un lado, cierre remachado delante y la anilla de la cadena detrás. Origen: centro del cuello
 function collar() {
