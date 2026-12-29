@@ -17,8 +17,8 @@ function usaNivel(id) {
 // locked: habilidades que se desbloquean más adelante
 const SKILLS = {
   hueso: { name: 'Hueso afilado', r: 2.3, cd: 3, tip: 'Golpea a quien pase a tu lado.' },
-  chain: { name: 'Danza de acero', r: 6.5, cd: 10, max: 3, salto: 4.5, tip: 'Toca a un guardia: Draek salta sobre él y su cimitarra sigue con los que tenga cerca, hasta tres.' },
-  dagger: { name: 'Puñales de Nyra', r: 5, cd: 14, tip: 'Toca a un guardia a la vista.' },
+  chain: { name: 'Danza de acero', r: 3.5, cd: 6, max: 3, salto: 3, tip: 'Toca a un guardia: Draek salta sobre él y su cimitarra sigue con los que tenga cerca, hasta tres.' },
+  dagger: { name: 'Puñales de Nyra', r: 6, cd: 14, tip: 'Toca a un guardia a la vista.' },
   trampa: { name: 'Trampa', r: 2.5, cd: 9, tip: 'Toca el suelo por donde vayan a pasar: aguanta unos segundos y quien la pise, muere.' },
   humo: { name: 'Bomba de humo', r: 7, cd: 18, tip: 'Toca el suelo o a un guardia: dentro del humo nadie ve.' },
   alza: { name: 'Levantar a un caído', r: 6.5, cd: 20, tip: 'Toca un cuerpo: se levanta y pelea por vosotros. También abre lo que solo obedece a los muertos.' },

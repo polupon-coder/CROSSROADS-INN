@@ -244,12 +244,12 @@ Object.assign(Taller.prototype, {
 const VS = { k: 12 };
 function vistaInit() { const c = VS.c = document.createElement('canvas'); c.width = W * VS.k; c.height = H * VS.k; VS.x = c.getContext('2d', { willReadFrequently: false }); const t = VS.t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; UC.uVis.value = t; UC.uWH.value.set(W, H); UC.uWX.value = WX; VS.hid = null; VS.x.setTransform(1, 0, 0, 1, -WX * VS.k, 0); }
 function rayo(g, a) {
-  const c = Math.cos(a), s = Math.sin(a), own = ix(g.x, g.y), ojo = g.z + 1.5; let r1 = 0, r2 = 0, soft = false, m = -9;
-  for (let r = .1; r <= g.R; r += .1) { const x = g.x + c * r, z = g.y + s * r; if (x < WX || z < 0 || x >= WR || z >= H || (S.humos.length && r > 1.1 && ahumado(g.x, g.y, x, z))) break; const i = ix(x, z); if (i === own) { r1 = r2 = r; continue; } if (TALL[i]) { if (HT[i] >= ojo) break; m = Math.max(m, (HT[i] - ojo) / r); continue; } if (bajo(i) && g.z - FL[i] <= .6) soft = true; if ((FL[i] + 1 - ojo) / r < m) continue; if (!soft && r <= g.near) r1 = r; r2 = r; }
-  return [c, s, r1, r2];
+  const c = Math.cos(a), s = Math.sin(a), own = ix(g.x, g.y), ojo = g.z + 1.5; let r0 = 0, r1 = 0, r2 = 0, soft = false, m = -9;
+  for (let r = .1; r <= g.R; r += .1) { const x = g.x + c * r, z = g.y + s * r; if (x < WX || z < 0 || x >= WR || z >= H || (S.humos.length && r > 1.1 && ahumado(g.x, g.y, x, z))) break; const i = ix(x, z); if (i === own) { r0 = r1 = r2 = r; continue; } if (TALL[i]) { if (HT[i] >= ojo) break; m = Math.max(m, (HT[i] - ojo) / r); continue; } if (bajo(i) && g.z - FL[i] <= .6) soft = true; if ((FL[i] + 1 - ojo) / r < m) continue; if (!soft) { r1 = r; if (r <= g.near) r0 = r; } r2 = r; }
+  return [c, s, r1, r2, r0];
 }
 function vistaPinta(G) {
   const x = VS.x, k = VS.k, N = 36; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(WX * k, 0, W * k, H * k); x.globalCompositeOperation = 'lighter';
-  for (const g of G) { if (!awake(g)) continue; const F = g.fov || FOV, R_ = Array.from({ length: N + 1 }, (_, i) => rayo(g, g.dir - F + 2 * F * i / N)), z = q => { x.beginPath(); x.moveTo(g.x * k, g.y * k); for (const r of R_) x.lineTo((g.x + r[0] * r[q]) * k, (g.y + r[1] * r[q]) * k); x.fill(); }; const al = Math.round((g.st === 'alert' ? 1 : g.det) * 255); x.fillStyle = '#00ff00'; z(3); x.fillStyle = `rgb(255,0,${al})`; z(2); }
+  for (const g of G) { if (!awake(g)) continue; const F = g.fov || FOV, R_ = Array.from({ length: N + 1 }, (_, i) => rayo(g, g.dir - F + 2 * F * i / N)), z = q => { x.beginPath(); x.moveTo(g.x * k, g.y * k); for (const r of R_) x.lineTo((g.x + r[0] * r[q]) * k, (g.y + r[1] * r[q]) * k); x.fill(); }; const al = Math.round((g.st === 'alert' ? 1 : g.det) * 255); x.fillStyle = '#00ff00'; z(3); x.fillStyle = `rgb(165,0,${al})`; z(2); x.fillStyle = '#5a0000'; z(4); /* de cerca, más intenso */ }
   x.globalCompositeOperation = 'multiply'; x.fillStyle = '#00ffff'; for (const i of VS.hid || (VS.hid = HID.map((h, i) => h ? i : -1).filter(i => i >= 0))) x.fillRect((i % W + WX) * k, (i / W | 0) * k, k, k); VS.t.needsUpdate = true;
 }
