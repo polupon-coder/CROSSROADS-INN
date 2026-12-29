@@ -844,6 +844,7 @@ sol.shadow.bias = -0.0008; sol.shadow.radius = 4;
 scene.add(sol, sol.target);
 const SOL_DIA = new THREE.Color(0xf3f1ec), SOL_ALBA = new THREE.Color(0xffbf8c), CIELO_DIA = new THREE.Color(0xe4eaf3), CIELO_ALBA = new THREE.Color(0xb9c2e4);
 const SOL_DIR_DIA = new THREE.Vector3(-18, 30, 12), SOL_DIR_ALBA = new THREE.Vector3(-52, 19, -20), SOL_DIR_HIELO = new THREE.Vector3(-26, 36, 14), SOL_DIR_FUERA = new THREE.Vector3(-44, 27, -10),   /* (fuera de la cueva: más bajo y de lado) */ _arribaSol = new THREE.Vector3(0, 1, 0), _ejeD = new THREE.Vector3(), _ejeR = new THREE.Vector3(), _ejeU = new THREE.Vector3();
+let ALBA_INICIO = 0.45;   /* (desde el principio ya hay algo del amanecer de las dunas: sol bajo de lado, sombras largas y bruma cálida) */
 const SUELO_DIA = new THREE.Color(0xdbe1ec), SUELO_ALBA = new THREE.Color(0xe2cfcc), BRUMA_ALBA = new THREE.Color("#e3d4d4");
 
 // Tono único de la nieve (suelo, montículos y nieve de rocas y ruinas): blanco algo azulado.
@@ -2456,9 +2457,7 @@ let escenaLista = !!window.BLIZZARD_EDITOR, chispasHasta = 0;
 let especialAntes = null, especialDesde = 0;   // (para el arpegio: lo que ya estaba hecho al empezar no suena)   // (las chispas se colocan cuando ya están las piezas del editor: si no, alguna quedaba dentro de una roca)
 const tramosChispas = () => { const P = [PLATAFORMA, PLATAFORMA2, PLATAFORMA3, PLATAFORMA4, PLATAFORMA5, PLATAFORMA6, PLATAFORMA7, ...(ZONA_NUEVA ? PLAT_MONT : [])];   /* (y entre los santuarios nuevos) */ return P.slice(0, -1).map((A, k) => [A.z - A.r - 5, P[k + 1].z + P[k + 1].r + 5]); };
 let _texHaloCh = null;
-const texHaloChispa = () => _texHaloCh || (_texHaloCh = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(0.25, "rgba(200,250,255,0.45)"); g.addColorStop(1, "rgba(150,240,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());
-let _texTinteCh = null;
-const texTinteChispa = () => _texTinteCh || (_texTinteCh = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(60,190,255,0.95)"); g.addColorStop(0.3, "rgba(50,165,250,0.62)"); g.addColorStop(0.65, "rgba(60,150,240,0.2)"); g.addColorStop(1, "rgba(60,150,240,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());   /* (azul vivo: sobre la nieve, una luz blanca no se distingue) */
+const texHaloChispa = () => _texHaloCh || (_texHaloCh = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(0.16, "rgba(255,255,255,0.55)"); g.addColorStop(0.45, "rgba(255,255,255,0.17)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());
 const crearChispas = () => {
   const L = [], N = 14, rC = generador(7171);
   const centro = z => z < HIELO.desde && z > HIELO.hasta ? centroLago(z) : z <= HIELO.hasta && z > SIMA7.desde && caminoPasoX ? caminoPasoX(z) : caminoX(z), enPaso = z => z <= HIELO.hasta && z > SIMA7.desde;   /* (en el paso, el camino real: con el eje del valle quedaban junto a las paredes, tapadas por los bloques del muro) */
@@ -2489,9 +2488,9 @@ const crearChispas = () => {
       geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
       const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; scene.add(m);
-      let halo = null; { m.material.color.setHex(0x8ef4ff); if (z < HIELO.desde + 20 && z > -1700) m.material.blending = THREE.AdditiveBlending;   /* (en el hielo, cian y brillante: se ven mejor) */
-        halo = []; for (let q = 0; q < 5; q++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHaloChispa(), color: 0x7feeff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.renderOrder = 4; s.visible = false; scene.add(s); halo.push(s); } }   /* (un resplandor a lo largo de toda la estela) */
-      const luz = [[texTinteChispa(), THREE.NormalBlending, 1], [texHaloChispa(), THREE.AdditiveBlending, 3]].map(([map, blending, k], q) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending, fog: false })); s.material.color.setScalar(k); s.renderOrder = 4 + q; s.visible = false; scene.add(s); return s; });   /* (el resplandor azul y el núcleo, blanco y muy brillante) */
+      let halo = null; {
+        halo = []; for (let q = 0; q < 5; q++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHaloChispa(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.renderOrder = 4; s.visible = false; scene.add(s); halo.push(s); } }   /* (un resplandor a lo largo de toda la estela) */
+      const luz = [[texHaloChispa(), THREE.AdditiveBlending, 1], [texHaloChispa(), THREE.AdditiveBlending, 2]].map(([map, blending, k], q) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, opacity: 0, depthWrite: false, blending, fog: false })); s.material.color.setScalar(k); s.renderOrder = 4 + q; s.visible = false; scene.add(s); return s; });   /* (el resplandor ancho y el núcleo, blancos) */
       const c = { halo, luz, id: "ch" + k + "_" + i, tramo: k, base: [x, y + 1.1, z], m, x, y: y + 1.1, z, t: rC() * 10, p: new THREE.Vector3(x, y + 1.1, z), cola: Array.from({ length: N }, () => new THREE.Vector3(x, y + 1.1, z)), paso: 0, abs: -1, oculta: false };
       L.push(c);
     }
@@ -2540,10 +2539,10 @@ function moverChispas(dt) {
     if (C.cola[0].distanceToSquared(C.p) > 0.02 || C.paso > 0.05) { C.paso = 0; for (let i = C.cola.length - 1; i > 0; i--) C.cola[i].copy(C.cola[i - 1]); }
     C.cola[0].copy(C.p);
     const a = C.m.geometry.attributes.position.array, n = C.cola.length, k = C.abs < 0 ? 1 : 1 - C.abs;
-    for (let i = 0; i < n; i++) { const p = C.cola[i], w = 0.06 * k * Math.sin(Math.PI * Math.pow(i / (n - 1), 0.8)); a.set([p.x, p.y - w, p.z, p.x, p.y + w, p.z], i * 6); }
-    C.m.geometry.attributes.position.needsUpdate = true; C.m.material.opacity = 0.8 * k;   // (algo más brillantes)
-    { const la = 0.9 + 0.1 * Math.sin(reloj * 3 + C.t), v = C.m.visible && k > 0.02; C.luz[0].scale.setScalar((1.0 + 0.1 * Math.sin(reloj * 2.2 + C.t)) * (0.4 + 0.6 * k)); C.luz[1].scale.setScalar(0.34 * la * (0.5 + 0.5 * k)); C.luz[0].material.opacity = 0.7 * k * la; C.luz[1].material.opacity = Math.min(1, k * 1.5); for (const s of C.luz) { s.visible = v; s.position.copy(C.p); } }
-    if (C.halo) C.halo.forEach((s, q) => { const i = Math.round(q / (C.halo.length - 1) * (C.cola.length - 1)), f = 1 - q / C.halo.length * 0.5; s.visible = C.m.visible && k > 0.02; s.position.copy(C.cola[i]); s.material.opacity = 0.2 * k * f * (0.8 + 0.2 * Math.sin(reloj * 3 + C.t + q)); s.scale.setScalar(0.9 * f + 0.15 * Math.sin(reloj * 2.2 + C.t + q)); });   /* (un resplandor suave que late) */
+    for (let i = 0; i < n; i++) { const p = C.cola[i], w = 0.07 * k * Math.sin(Math.PI * Math.pow(i / (n - 1), 0.8)); a.set([p.x, p.y - w, p.z, p.x, p.y + w, p.z], i * 6); }
+    C.m.geometry.attributes.position.needsUpdate = true; C.m.material.opacity = 0.95 * k;   // (algo más brillantes)
+    { const la = 0.9 + 0.1 * Math.sin(reloj * 3 + C.t), v = C.m.visible && k > 0.02; C.luz[0].scale.setScalar((1.9 + 0.2 * Math.sin(reloj * 2.2 + C.t)) * (0.4 + 0.6 * k)); C.luz[1].scale.setScalar(0.2 * la * (0.5 + 0.5 * k)); C.luz[0].material.opacity = 0.42 * k * la; C.luz[1].material.opacity = Math.min(1, k * 1.5); for (const s of C.luz) { s.visible = v; s.position.copy(C.p); } }
+    if (C.halo) C.halo.forEach((s, q) => { const i = Math.round(q / (C.halo.length - 1) * (C.cola.length - 1)), f = 1 - q / C.halo.length * 0.5; s.visible = C.m.visible && k > 0.02; s.position.copy(C.cola[i]); s.material.opacity = 0.34 * k * f * (0.8 + 0.2 * Math.sin(reloj * 3 + C.t + q)); s.scale.setScalar(0.75 * f + 0.12 * Math.sin(reloj * 2.2 + C.t + q)); });   /* (un resplandor suave que late) */
   }
 }
 let relojMov = 0, seguroHielo = null; const _cH = new THREE.Color();
@@ -6212,10 +6211,10 @@ function actualizar(dt) {
 
   // En las dunas amanece: sol bajo y cálido de lado (a barlovento), sombras largas y azuladas,
   // y una bruma rosada en el horizonte.
-  const alba = suave(DUNAS.desde, DUNAS.desde - 45, pos.z) * (1 - suave(HIELO.desde + 25, HIELO.desde - 5, pos.z));   // amanece poco a poco (en el hielo, otra vez la luz del principio)
+  const alba = lerp(ALBA_INICIO, 1, suave(DUNAS.desde, DUNAS.desde - 45, pos.z)) * (1 - suave(HIELO.desde + 25, HIELO.desde - 5, pos.z));   // amanece poco a poco (en el hielo, otra vez la luz del principio)
   // Las sombras no deben temblar: dirección fija (la del día o la del alba; el cambio, con el sol aún sin
   // fuerza) y el mapa de sombras encajado en su rejilla de texels (si se desliza con Blizzard, los bordes parpadean).
-  const fuera = pos.z < SALIDA_CUEVA_Z - 12, r = fuera ? 40 : suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) > 0.5 ? 34 : alba > 0 ? 55 : 22, haciaSol = fuera ? SOL_DIR_FUERA : suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) > 0.5 ? SOL_DIR_HIELO : alba > 0 ? SOL_DIR_ALBA : SOL_DIR_DIA, texel = 2 * r / sol.shadow.mapSize.x;
+  const fuera = pos.z < SALIDA_CUEVA_Z - 12, r = fuera ? 40 : suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) > 0.5 ? 34 : pos.z > DUNAS.desde ? 30 : 55, haciaSol = fuera ? SOL_DIR_FUERA : suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) > 0.5 ? SOL_DIR_HIELO : alba > 0 ? SOL_DIR_ALBA : SOL_DIR_DIA, texel = 2 * r / sol.shadow.mapSize.x;
   _ejeD.copy(haciaSol).normalize(); _ejeR.crossVectors(_arribaSol, _ejeD).normalize(); _ejeU.crossVectors(_ejeD, _ejeR);
   const ea = pos.dot(_ejeR), eb = pos.dot(_ejeU);
   sol.target.position.copy(pos).addScaledVector(_ejeR, Math.round(ea / texel) * texel - ea).addScaledVector(_ejeU, Math.round(eb / texel) * texel - eb);
