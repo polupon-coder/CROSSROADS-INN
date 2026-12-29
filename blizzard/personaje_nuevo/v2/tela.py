@@ -18,6 +18,8 @@ if __name__=="__main__":
         for g in v.groups: W[v.index,g.group]=g.weight
     k,ix,inv=np.unique(np.round(V,4),axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); F0=np.array([p.vertices[:] for p in m.polygons]); F=inv[F0]; F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,2]!=F[:,0])]; X=k; W=W[ix]; W/=W.sum(1,keepdims=True)
     uv=np.array([d.uv for d in m.uv_layers[0].data]); L=np.array([l.vertex_index for l in m.loops]); col=np.zeros((len(k),3)); cn=np.zeros(len(k)); q=px[np.clip((uv[:,1]*2048).astype(int),0,2047),np.clip((uv[:,0]*2048).astype(int),0,2047)]; np.add.at(col,inv[L],q); np.add.at(cn,inv[L],1); col/=cn[:,None]
+    # mangas más largas: hasta el arranque de la mano (la muñeca vendada queda dentro)
+    s_=(X[:,2]>5); q=np.abs(X[:,0]); X[:,0]=np.where(s_,np.sign(X[:,0])*np.interp(q,[0,16,33,39.4,60],[0,16,39.0,39.5,60.1]),X[:,0])
     ama=ss(.10,.30,col[:,0]-col[:,2]); La=lap(F,len(X))
     for _ in range(2): ama=.5*ama+.5*(La@ama)
     osc=((col.max(1)<.09)&(X[:,2]>22)&(X[:,1]<-52)&(np.abs(X[:,0])<8)).astype(float)
@@ -25,10 +27,10 @@ if __name__=="__main__":
     np.savez("base.npz",X=X,F=F,W=W,G=np.array(G),M=M,col=col,ama=ama,osc=osc,inv=inv,F0=F0,V=V)
     F,X,W,col,ama,osc=parte(F,X,W,col,ama,osc); La=lap(F,len(X)); x,y,z=X.T; ax=np.abs(x)
     # quita las facetas del modelo de partida (sin encoger: Taubin), menos manos, pies y punta de la capucha
-    fijo=np.clip(ss(38.5,40.5,ax)+ss(-47,-49,z)*1+osc+.0,0,1); Xs=X.copy(); fz=(1-fijo)[:,None]
+    fijo=np.clip(ss(39.6,40.3,ax)+ss(-47,-49,z)*1+osc+.0,0,1); Xs=X.copy(); fz=(1-fijo)[:,None]
     for _ in range(14): Xs+=.55*fz*(La@Xs-Xs); Xs-=.58*fz*(La@Xs-Xs)
     Xb=X.copy(); X=Xs; x,y,z=X.T; ax=np.abs(x)
-    falda=ss(1,-2,z)*ss(-32,-28,z); pant=ss(-28,-31,z)*ss(-43,-39,z); venda=ss(-39,-43,z); faja=ss(-1.5,.5,z)*ss(7,5.5,z)*(ax<13); manga=ss(10.5,14,ax)*(z>5)*(1-ss(38,40,ax)); torso=ss(5.5,7,z)*(1-manga)*(1-ama); cap=ama
+    falda=ss(1,-2,z)*ss(-32,-28,z); pant=ss(-28,-31,z)*ss(-43,-39,z); venda=ss(-39,-43,z); faja=ss(-1.5,.5,z)*ss(7,5.5,z)*(ax<13); manga=ss(10.5,14,ax)*(z>5)*(1-ss(39.6,40.2,ax)); torso=ss(5.5,7,z)*(1-manga)*(1-ama); cap=ama
     # caída del paño: pliegues que nacen fruncidos en la faja y se juntan de dos en dos al bajar; luego la simulación los asienta
     th=np.arctan2(x,-(y+52.5)); w=th+.10*np.sin(z*.21+th*2)+.05*np.sin(z*.5+1); r1=np.sin(w*11+1.1*np.sin(w*3+.7)); r2=np.sin(w*23+1.7*np.sin(w*4+2)); lomo=lambda q:1.7*np.abs((q+1)/2)**.62-1.05
     b=ss(-1,-26,z); pl=falda*ss(-.5,-4,z)*(lomo(r2)*.42*(1-.75*b)+lomo(r1)*(.35+1.25*b)*(.75+.35*np.sin(w*2.3+.4)))

@@ -35,7 +35,7 @@ x,y,z=xr.T; ax=np.abs(x); amaV=at(d["ama"]); oscV=at(d["osc"])
 def mapa(v,f=0.): A=np.full((T,T)+v.shape[1:],f,np.float32); A[lle]=v; return A
 ind=distance_transform_edt(~lle,return_distances=False,return_indices=True); rel=lambda A:A[ind[0],ind[1]]
 amT=ss(.13,.24,o[...,0]-o[...,2]); amT=rel(np.where(lle,amT,0)); ama=ss(.35,.65,gaussian_filter(amT,1.0))[lle]; ama=np.where(z<17,0,ama); osc=np.maximum(np.clip(oscV*1.6,0,1),ss(22.3,24,z))*(1-ama)
-mano=ss(39.2,40.2,ax); bota=ss(-46.5,-48,z); venda=np.clip(ss(-38.5,-40.5,z)*(1-bota)+ss(36.4,37.4,ax)*(1-mano)*0,0,1); faja=ss(-1.2,-.2,z)*ss(6.6,5.8,z)*(ax<12)*(1-ama)
+mano=ss(39.55,39.95,ax); bota=ss(-46.5,-48,z); venda=np.clip(ss(-38.5,-40.5,z)*(1-bota)+ss(36.4,37.4,ax)*(1-mano)*0,0,1); faja=ss(-1.2,-.2,z)*ss(6.6,5.8,z)*(ax<12)*(1-ama)
 rng=np.random.default_rng(5)
 def ru3(P,esc,oct=4,sem=0):   # ruido en 3D (sin costuras entre trozos)
     r=np.random.default_rng(sem); s=np.zeros(len(P)); a=1.
@@ -59,7 +59,7 @@ def costura(dist,largo,mask,h=.05,paso=.62):   # surco con puntadas
     g=np.exp(-(dist/.10)**2)*mask; alt=alt-h*g; p=np.exp(-(dist/.075)**2)*ss(.12,.3,np.abs(((largo/paso)%1)-.5)*1.0+.0)*mask; alt=alt+h*1.25*p; cos_+=g; hilo+=p
 th=np.arctan2(x,-(y+52.5)); rad=np.hypot(x,y+52.5)
 fal=(z<-1.5)&(z>-31)&(ax<22)&(ama<.5); hem=np.interp(th,np.linspace(-np.pi,np.pi,181),[ (lambda s:np.percentile(s,3) if len(s)>20 else -29.)(z[fal&(rad>9.5)&(np.abs(th-t)<.06)]) for t in np.linspace(-np.pi,np.pi,181)])
-costura(z-(hem+1.5),th*rad,fal*(rad>9)*1.); costura(ax-35.6+.0*y,np.arctan2(z-19,y+51)*4,((ax<38)&(ax>33)&(z>8))*1.); costura(ax-10.6-.10*(z-20)*0,z,((z>12)&(ama<.4))*1.*.7)
+costura(z-(hem+1.5),th*rad,fal*(rad>9)*1.); costura(ax-37.4+.0*y,np.arctan2(z-19,y+51)*4,((ax<39)&(ax>35)&(z>8))*1.); costura(ax-10.6-.10*(z-20)*0,z,((z>12)&(ama<.4))*1.*.7)
 costura(x+.0,z*.9+y*.5,((ama>.5)&(y>-49)&(z>21.5))*1.,.06)   # la costura de la nuca de la capucha
 # borde de la capucha: vuelta cosida, a distancia del hueco
 bo=distance_transform_edt(rel(mapa(ama))<.5); dB=bo[lle]/16.7*(T/2048); costura(dB-1.25,th*9+z*.8,(ama>.5)*1.,.045)

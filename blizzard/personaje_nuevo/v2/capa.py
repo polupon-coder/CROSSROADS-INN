@@ -15,15 +15,15 @@ m=o.modifiers.new("c","CLOTH"); s=m.settings; s.quality=6; s.mass=.02; s.tension
 for q in range(1,2 if HAY else 41): sc.frame_set(q)
 e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()); Y=np.empty(nu*nv*3,np.float32); e.data.vertices.foreach_get("co",Y); Y=Y.reshape(nv,nu,3)/S; print("seg",round(time.time()-t,1),"prof",np.ptp(Y[...,1]),np.isnan(Y).any())
 Y=np.load('capaY.npy') if HAY else Y; np.save('capaY.npy',Y); W,H=768,1024; Y[...,1]=gaussian_filter(Y[...,1],(2.2,.9)); cc,rr=np.meshgrid((np.arange(W)+.5)/W*(nu-1),(np.arange(H)+.5)/H*(nv-1)); D=map_coordinates(Y[...,1],[rr,cc],order=3,mode="nearest")   # fila 0: arriba
-base=gaussian_filter(D,(150,95),mode="nearest"); D=D-base; D/=max(D.std(),1e-6); ppu=W/34.
+base=gaussian_filter(D,(150,95),mode="nearest"); D=D-base; D=gaussian_filter(D,(60,26),mode='nearest'); D/=max(D.std(),1e-6); ppu=W/34.
 ruid=lambda s,sy=None:(lambda g:g/g.std())(gaussian_filter(rng.normal(size=(H,W)),(sy or s,s)))
-h=D*.21+.05*ruid(22,60)+.022*ruid(5,13)+.010*ruid(.7,6)+.010*ruid(6,.7)+.008*ruid(1.1)
+h=D*.11+.05*ruid(22,60)+.022*ruid(5,13)+.010*ruid(.7,6)+.010*ruid(6,.7)+.008*ruid(1.1)
 x=(np.arange(W)+.5)/W*34; y=(np.arange(H)+.5)/H*57; XX,YY=np.meshgrid(x,y); lado=np.minimum(XX,34-XX); hem=57-YY+.35*ruid(26)[:1].repeat(H,0)
 hilo=np.zeros((H,W))
 for d,al,sep in ((hem,XX,2.4),(lado,YY,1.25)): lin=np.exp(-((d-sep)/.10)**2); pt=lin*(np.mod(al,.62)<.38); h+=-.06*lin+.09*pt+.05*(d<sep); hilo+=pt
 N=np.stack([-np.gradient(h,axis=1)*ppu,np.gradient(h,axis=0)*ppu,np.ones_like(h)],-1); N/=np.linalg.norm(N,axis=-1,keepdims=True)
 cur=np.clip((h-gaussian_filter(h,14))/.22,-1.5,1.5); gra=ruid(70,110); med=ruid(13,18); fib=.6*ruid(.6,7)+.6*ruid(7,.6)
-l=1+.06*gra+.05*med+.04*fib+.05*np.clip(cur,0,1.5)-.09*np.clip(-cur,0,1.5); C=np.array([1,1,1.])*l[...,None]*.80; C*=1-np.array([0,.03,.10])*np.clip(gra,0,2)[...,None]*.5
+l=1+.06*gra+.05*med+.04*fib+.02*np.clip(cur,0,1.5)-.035*np.clip(-cur,0,1.5); C=np.array([1,1,1.])*l[...,None]*.80; C*=1-np.array([0,.03,.10])*np.clip(gra,0,2)[...,None]*.5
 ba=np.clip((1-hem/15)*.9+.28*med-.05,0,1); C=C*(1-.42*ba)[...,None]*(1+ba[...,None]*np.array([-.04,0,.22])); gas=np.exp(-(np.minimum(hem,lado*1.4)/.55)**2)*np.clip(.6+.4*med,0,1); C=C*(1-gas[...,None]*.5)+gas[...,None]*.5*np.array([.92,.93,1.1]); C+=hilo[...,None]*[.10,.10,.14]
 # el bajo: mordido y con hilos sueltos; por los lados, algún enganchón
 bord=.9+.75*ruid(34)[0]+.38*ruid(9)[1]+.2*ruid(3)[2]; bord=np.clip(bord,.15,3.2); hilos=np.clip(ruid(.8)[3]*.9+.3*ruid(5)[4],-.9,1.6)*.85; roto=np.clip(1+1.5*ruid(30)[5]+.9*ruid(9)[6],.12,4.5); f=(hem-bord+.45*np.maximum(hilos,-.2)); a=np.where(f<0,.25+f*.25,.25+f/roto*.11); a=np.minimum(a,.25+(lado-.08-.05*ruid(1,9)-.10*np.clip(ruid(3,20),0,3))*1.2); a=np.clip(a,0,1)   # (corte a 0.25: el bajo gastado; a 0.5: rasgado del todo)
