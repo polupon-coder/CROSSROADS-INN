@@ -102,7 +102,7 @@ addEventListener('keyup', e => { if (e.key === ' ' && e.target.tagName === 'BUTT
 addEventListener('resize', fit);
 
 // Si el dispositivo no llega, se baja la resolución de la ciudad
-let rit = [0, 0]; function ritmo(dt) { if (!NIV.ciudad || document.hidden) return; rit[0] += dt; if (++rit[1] < 50) return; const m = rit[0] / rit[1]; rit = [0, 0]; const v = view.px || PX0, q = Math.min(devicePixelRatio || 1, v); if (m > .034 && q > .8) { view.px = Math.max(.8, q * .8); R.setPixelRatio(view.px); R.setSize(VW, VH, false); } else if (m > .036 && q <= .8 && LUX.q > 0) { LUX.q--; LUX.a?.dispose(); LUX.a = null; } else if (m > .05 && R.shadowMap.enabled && q <= .8) { R.shadowMap.enabled = false; scene.traverse(o => o.isMesh && (o.material.needsUpdate = true)); } }
+let rit = [0, 0]; function ritmo(dt) { if (!NIV.ciudad || document.hidden) return; rit[0] += dt; if (++rit[1] < 50) return; const m = rit[0] / rit[1]; rit = [0, 0]; const v = view.px || PX0, q = Math.min(devicePixelRatio || 1, v); if (m > .034 && q > .8) { view.px = Math.max(.8, q * .8); R.setPixelRatio(view.px); R.setSize(VW, VH, false); } else if (m > .036 && q <= .8 && NB.on) { NB.corta = 1; LUX.a?.dispose(); LUX.a = null; } else if (m > .036 && q <= .8 && LUX.q > 0) { LUX.q--; LUX.a?.dispose(); LUX.a = null; } else if (m > .05 && R.shadowMap.enabled && q <= .8) { R.shadowMap.enabled = false; scene.traverse(o => o.isMesh && (o.material.needsUpdate = true)); } }
 // ---------- Bucle ----------
 function boot(saved) {
   medida();

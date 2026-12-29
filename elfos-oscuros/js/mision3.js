@@ -138,13 +138,14 @@ function viaT(k, x0, x1, z, y = 0, tr = 1) {
 }
 // Paredes del tajo: cuesta en espiral y taludes de grandes facetas
 function tajoT(k) {
-  const N = 34, [X0, Y0, , , n, D] = M3.tajo, az = (a, b) => { const s = Math.sin(a * 57.3 + b * 131.7) * 43758.5453; return s - Math.floor(s); }, C = new THREE.Color(); k.ao = [-D * n, 1, .3];
-  const P = (u, r, h, q) => { const i = Math.round(u * N), a = az(i, q) - .5, b = az(i + 7, q + 3) - .5, [x, y, z] = M3.enTajo(u, r + a * .028); return V(x, h ?? y + b * .12, z); }, tri = (a, b, c, v, t) => { C.set(piedra(a.y * .7, a.x + a.z * 1.3 + v)); if (t) C.lerp(new THREE.Color('#6a5a5c'), .55).multiplyScalar(t); else C.multiplyScalar(.92); k.f('cueva', [a, b, c], '#' + C.getHexString()); }, quad = (a, b, c, d, v, t) => { if (v % 2) { tri(a, b, c, v, t); tri(a, c, d, v + .4, t); } else { tri(a, b, d, v, t); tri(b, c, d, v + .4, t); } };
-  const O = u => P(u, 1 - u * .2 - .012, undefined, 1), I = u => P(u, 1 - u * .2 - .115, undefined, 2), R_ = u => P(u % 1, 1.03, -.06, 3), M = (u, a, b) => { const m = a.clone().lerp(b, .5), q = az(Math.round(u * N), 9) - .5; m.x += (X0 - m.x) * q * .05; m.z += (Y0 - m.z) * q * .05; m.y += (az(Math.round(u * N), 11) - .5) * .7; return m; };
-  for (let i = 0; i < N * n; i++) { const u = i / N, w = (i + 1) / N; quad(O(u), I(u), I(w), O(w), i, 1.05);                 /* la cuesta */
-    if (i < N) { const a = R_(u), b = R_(w === 1 ? 0 : w), c = O(u), d = O(w), m = M(u, a, c), e = M(w, b, d); if (i > 3) { quad(a, m, e, b, i); quad(m, c, d, e, i + 1); } else quad(a, c, d, b, i); }
-    { const a = I(u), b = I(w), f = q => q < n ? O(q) : P(q, 1 - n * .2 - .03, -D * n, 5), c = f(u + 1), d = f(w + 1), m = M(u + 1, a, c), e = M(w + 1, b, d); quad(a, m, e, b, i); quad(m, c, d, e, i + 1); } }
-  { const a = R_(0), b = I(0), c = O(1), m = M(1, b, c); tri(a, m, b, 1); tri(a, c, m, 2); }
+  const N = 84, [X0, Y0, , , n, D] = M3.tajo, C = new THREE.Color(), TI = new THREE.Color('#6a5a5c'); k.ao = [-D * n, 1, .3];
+  const P = (u, r, h) => { const [x, y, z] = M3.enTajo(u, r); return V(x, h ?? y, z); }, giro = u => { const a = M3.cuesta(u)[0]; return [-Math.cos(a), -Math.sin(a)]; }, O = u => P(u, 1 - u * .2 - .012), I = u => P(u, 1 - u * .2 - .115), FO_ = u => u < n ? O(u) : P(u, 1 - n * .2 - .03, -D * n), nj = 7;
+  /* cada talud va del borde de una vuelta al arranque de la siguiente; arriba se mueve poco, para no comerse la cuesta, y abajo casa con ella */
+  const pared_ = (de, a, i0, n_) => talud(k, (i, j) => { const u = (i + i0) / N, p = de(u), q = a(u), f = j / nj, al = Math.min(1, (p.y - q.y) / 1.6); return [p.clone().lerp(q, f), ...giro(u), al * (j === 0 ? .28 : j === nj ? 0 : 1 - .5 * f ** 3), 1.5]; }, n_, nj, { sale: .3, entra: .42 });
+  pared_(u => P(u % 1, 1.03, -.06), u => O(u), 0, N); const T_ = pared_(I, u => FO_(u + 1), 0, N * n);
+  for (let i = 0; i < N * n; i++) { const u = i / N, w = (i + 1) / N, a = O(u), b = O(w), c = T_(i, 0).v, d = T_(i + 1, 0).v, m1 = a.clone().lerp(c, .5), m2 = b.clone().lerp(d, .5); m1.y -= .05; m2.y -= .05; C.set(piedra(2, Math.floor(i / 5) * 1.7)).lerp(TI, .72).multiplyScalar(1.45 + .12 * Math.sin(i * .7)); const h = '#' + C.getHexString(); /* la cuesta: roca pisada, algo hundida en medio */
+    for (const [p, q, r, s] of [[a, m1, m2, b], [m1, c, d, m2]]) { k.f('cueva', [p, q, r], h, { sh: [.86, 1, 1], liso: 1 }); k.f('cueva', [p, r, s], h, { sh: [.86, 1, .86], liso: 1 }); } }
+  { const a = P(0, 1.03, -.06), b = I(0), c = O(1), h = piedra(1, 2.2); k.f('cueva', [a, c, b], h, { liso: 1 }); }
   // Vetas de cristal en los taludes y, en el fondo, un lago que alumbra
   for (const [u, s] of [[.4, .5], [.95, .55], [1.5, .5], [1.92, .6], [2.45, .6], [2.9, .7], [3.3, .8], [3.6, .8], [3.85, .7]]) { const [x, y, z] = M3.enTajo(u, 1 - u * .2 - .02); k.crystals(x, y, z, 5, s, u > 2 ? '#a985ea' : '#9a78e0'); }
   for (const [u, c] of [[.3, '#ff8a4a'], [.72, '#ff8a4a'], [1.08, '#ff8a4a'], [1.58, '#ff8a4a'], [2.1, '#ff8a4a'], [2.55, '#ff8a4a'], [3.05, '#ff8a4a']]) { const [x, y, z] = M3.enTajo(u, 1 - u * .2 - .105); k.box(x - .05, x + .05, y - .1, y + 1.5, z - .05, z + .05, MIN.m); k.box(x - .1, x + .1, y + 1.28, y + 1.52, z - .1, z + .1, { m: 'glow', c, b: 0 }); k.box(x - .13, x + .13, y + 1.52, y + 1.58, z - .13, z + .13, MIN.h); k.shine(x, y + 1.4, z, 2.6, '#ff7a3c', .34); }

@@ -51,14 +51,14 @@ const nivel = (g, v, s) => { if (!g) return; g.gain.setTargetAtTime(v, AC.curren
 const claveVoz = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
 const durVoz = m => !AC || UI.mute || location.protocol === 'file:' ? 0 : VOCES[claveVoz(m)] || 0;
 const pideVoz = k => { const u = 'voces/' + k; return SO.buf[u] ? Promise.resolve(SO.buf[u]) : SO.vz[k] || (SO.vz[k] = pide(u).then(b => AC.decodeAudioData(b)).then(b => { delete SO.bytes[u]; const Q = SO.oidas || (SO.oidas = []); Q.push(u); if (Q.length > 30) delete SO.buf[Q.shift()]; delete SO.vz[k]; return SO.buf[u] = b; }).catch(() => { delete SO.vz[k]; delete SO.bytes[u]; })); };
-function voz(m, tras = 0) { const k = claveVoz(m), d = durVoz(m), n = SO.nv = (SO.nv || 0) + 1; SO.habla?.stop(); SO.habla = null; if (!d) return; pideVoz(k).then(b => { if (!b || SO.nv !== n || UI.mute) return; SO.habla = toca(b, .95, 1, tras, 0, 0, 0, .3); SO.hablan = performance.now() + (tras + d) * 1000; }); }
+function voz(m, tras = 0) { const k = claveVoz(m), d = durVoz(m), n = SO.nv = (SO.nv || 0) + 1; SO.habla?.stop(); SO.habla = null; if (!d) return; pideVoz(k).then(b => { if (!b || SO.nv !== n || UI.mute) return; SO.habla = toca(b, .95, 1, tras, 0, 0, 0, .06); SO.hablan = performance.now() + (tras + d) * 1000; }); }
 function vozCalla() { SO.nv = (SO.nv || 0) + 1; if (SO.habla) { try { SO.habla.stop(); } catch { } SO.habla = null; SO.hablan = 0; } }
 // Las que vienen se piden antes, para que la frase salga a tiempo
 const vozLista = L => { if (AC && !UI.mute && location.protocol !== 'file:') for (const m of L) if (VOCES[claveVoz(m)]) pideVoz(claveVoz(m)); };
 // Los guardias hablan solos: dudan, buscan, dan la voz o lo dejan estar; con la distancia y las paredes se oyen menos
 const MUDOS = { bs: 1, co: 1, eb: 1, lg: 1, mu: 1, ra: 1, gp: 1, mt: 1, il: 1 };
 function grito(g, k) { const n = performance.now(), e = who(UI.sel); if (UI.mute || n < (SO.gr || 0) || S.dial || n < (SO.hablan || 0) || g.bi || g.fiel || g.pacto || MUDOS[g.kind] || !GRITOS[k]) return; const d = Math.hypot(g.x - e.x, g.y - e.y); if (d > 16) return; SO.gr = n + (k === 've' ? 3500 : 5200); const h = g.id.charCodeAt(g.id.length - 1), v = g.kind === 'ar' || g.kind === 'hj' || g.kind === 'ms' ? 'd' : g.kind === 'cc' ? 'a' : 'abc'[h % 3], tapa = !clear(g.x, g.y, e.x, e.y, true);
-  let i = Math.random() * GRITOS[k] | 0; if (i === SO.ult['g' + k]) i = (i + 1) % GRITOS[k]; SO.ult['g' + k] = i; pideVoz(`g-${v}-${k}${i}`).then(b => b && S.guards.includes(g) && toca(b, .8 * (1 - d / 18) ** 1.4 * (tapa ? .6 : 1), .97 + (h % 5) * .015, k === 've' ? .05 : .25, 0, ladoDe(g), tapa ? 1100 : 0, 1)); }
+  let i = Math.random() * GRITOS[k] | 0; if (i === SO.ult['g' + k]) i = (i + 1) % GRITOS[k]; SO.ult['g' + k] = i; pideVoz(`g-${v}-${k}${i}`).then(b => b && S.guards.includes(g) && toca(b, .8 * (1 - d / 18) ** 1.4 * (tapa ? .6 : 1), .97 + (h % 5) * .015, k === 've' ? .05 : .25, 0, ladoDe(g), tapa ? 1700 : 0, .3)); }
 // Cada fotograma: pisadas de quien anda cerca, ambiente y música
 function sonidoFondo(dt, juega) {
   if (!AC || !SO.sale || AC.state !== 'running') return; const e = who(UI.sel), Z = zonaS();

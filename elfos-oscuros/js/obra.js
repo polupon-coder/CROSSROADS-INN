@@ -36,9 +36,9 @@ function portonT(k) { for (const s of [-1, 1]) { k.box(s > 0 ? .02 : -1.56, s > 
 const rocaO = (k, x, z, w, h, y) => k.crag(x, z, w, w * .85, h, { y, tilt: .4, o: { m: 'cueva', tm: 'cueva', c: piedra(1, x + z), tc: piedra(4, x + z), e: piedra(8, x), ev: piedra(6, z) } });
 // Orilla: del borde del suelo hacia dentro. pasos: [radio, altura, oscuridad]
 function orillaT(k, [X, Y, a, b, tipo]) {
-  const N = Math.round(14 + (a + b) * 3), L = tipo === 'sima' ? [[1.05, -.05, 1], [.985, -.9, .85], [.95, -2.4, .62], [.93, -4.4, .4], [.86, -6.8, .22], [.8, -10, .1]] : [[1.05, -.05, 1], [.955, -.2, .8], [.87, -.42, .5], [.7, -.7, .2]], C = new THREE.Color();
-  const P = (i, j) => { const t = i % N / N * 6.2832, q = azarO((i % N) >> 1, j >> 1, X) - .5, r = L[j][0] + (j ? q * .1 : 0) /* caras planas de dos en dos */; return V(X + Math.cos(t) * a * r, L[j][1] + (j ? (azarO(i % N, j, Y + 5) - .5) * Math.min(.9, -L[j][1] * .35) : 0), Y + Math.sin(t) * b * r); };
-  for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < N; i++) { const p = P(i, j), q = P(i + 1, j), r = P(i + 1, j + 1), s = P(i, j + 1), f = (t, v) => { C.set(piedra(t[0].y * .7, t[0].x + t[0].z * 1.3 + v)); if (!j) C.lerp(new THREE.Color('#5c5052'), .5); C.multiplyScalar(L[j + 1][2]); k.f('cueva', t, '#' + C.getHexString()); }; if ((i + j) % 2) { f([p, s, r], 0); f([p, r, q], .4); } else { f([p, s, q], 0); f([q, s, r], .4); } }
+  const sima = tipo === 'sima', N = Math.round((a + b) * (sima ? 7 : 6)), L = sima ? [[1.05, -.05, 1], [.985, -.9, .85], [.95, -2.4, .62], [.93, -4.4, .4], [.86, -6.8, .22], [.8, -10, .1]] : [[1.05, -.05, 1], [.955, -.2, .8], [.87, -.42, .5], [.7, -.7, .2]], nj = sima ? 15 : 4, tz = new THREE.Color('#5c5052');
+  const F = (i, j) => { const t = i % N / N * 6.2832, u = j / nj * (L.length - 1), n = Math.min(L.length - 2, u | 0), f = u - n, [r, y, s] = L[n].map((v, q) => v + (L[n + 1][q] - v) * f); return [V(X + Math.cos(t) * a * r, y, Y + Math.sin(t) * b * r), -Math.cos(t), -Math.sin(t), j ? (sima ? Math.min(1, .35 + j * .2) : .4) : 0, s * 1.6]; };
+  talud(k, F, N, nj, sima ? { sale: .42, entra: .5, tinte: tz, kt: .22 } : { sale: .2, entra: .2, tinte: tz, kt: .3 });
 }
 // Lava: roca fundida que corre despacio bajo placas de costra. El color sale de la temperatura: negro, rojo oscuro, naranja y casi amarillo donde se abre
 const lavaM = () => { const m = new THREE.MeshPhongMaterial({ color: '#0a0608', specular: '#000000' }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>

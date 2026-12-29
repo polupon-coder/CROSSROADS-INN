@@ -29,6 +29,7 @@ function esquirlas(x, y, z, n, o = {}) {
 }
 // Polvo que se levanta y se abre: discos blandos que reutilizan los mismos sprites
 function polvo(x, y, z, n, o = {}) {
+  if (n > 7) brumaGolpe(x, z, Math.min(1, n / 14));
   const R_ = (a, b) => a + Math.random() * (b - a); for (let k = 0; k < n; k++) { let p = ESQ.P.find(q => q.t >= q.d && q.m.parent === scene); if (!p) { if (ESQ.P.length > 70) ESQ.P = ESQ.P.filter(q => q.m.parent === scene); if (ESQ.P.length > 70) return; p = { m: new THREE.Sprite(new THREE.SpriteMaterial({ map: volutaMapa(), transparent: true, depthWrite: false, opacity: 0 })), t: 9, d: 0 }; p.m.renderOrder = 7; scene.add(p.m); velo(p.m.material); ESQ.P.push(p); }
     const a = o.aro ? k / n * 6.283 + R_(-.2, .2) : R_(0, 6.28), v = R_(.5, 1) * (o.v || 1); Object.assign(p, { t: 0, d: R_(.7, 1.2) * (o.d || 1), x: x + Math.cos(a) * .1, y: y + R_(.05, .2), z: z + Math.sin(a) * .1, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: R_(.1, .5) * (o.sube || 1), s: R_(.6, 1) * (o.s || .8), o: o.o || .3 }); p.m.material.color.set(o.col || '#77707e'); p.m.material.rotation = R_(0, 6); }
 }
@@ -75,7 +76,7 @@ function brumaInit() {
         float g=dot(l,vec3(.3,.59,.11)); l=mix(vec3(g),l,.42)/(1.+.8*g); gl_FragColor=vec4(vec3(.085,.088,.13)+l*.12,min(.5,a*d*(1.-uH*.36)*uK*uDe)); }` })); m.frustumCulled = false; m.renderOrder = 5; m.userData.h = h; BRUMA.g.add(m); BRUMA.L.push(m); }
 }
 function brumaPaso(dt) {
-  if (BRUMA.g?.parent !== scene) return; const v = !!view.den && LUX.q > 0 && LUZ.on; BRUMA.g.visible = v; if (!v) return; const y = jefe().z, r = clamp(view.dist * 1.05, 20, 48); BRUMA.y = BRUMA.y === undefined || Math.abs(BRUMA.y - y) > 3 ? y : BRUMA.y + (y - BRUMA.y) * Math.min(1, dt * 3);
+  if (BRUMA.g?.parent !== scene) return; const v = !!view.den && LUX.q > 0 && LUZ.on && (!brumaVale() || !!NB.corta); /* con la niebla de fluido (js/bruma.js) estas láminas sobran */ BRUMA.g.visible = v; if (!v) return; const y = jefe().z, r = clamp(view.dist * 1.05, 20, 48); BRUMA.y = BRUMA.y === undefined || Math.abs(BRUMA.y - y) > 3 ? y : BRUMA.y + (y - BRUMA.y) * Math.min(1, dt * 3);
   for (const m of BRUMA.L) { m.position.set(view.tx, BRUMA.y + m.userData.h, view.tz); m.scale.set(r, 1, r); const U = m.material.uniforms; U.uCe.value.set(view.tx, view.tz, r); U.uDe.value = NIV.bruma ?? 1.1; }
 }
 function efectosPaso(t, dt) { dinPaso(t, dt); estalloPaso(dt); rotoPaso(); brumaPaso(dt); }
