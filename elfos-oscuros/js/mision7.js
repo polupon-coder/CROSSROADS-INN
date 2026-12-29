@@ -51,7 +51,7 @@ NIVELES.m10 = {
   gana: 'La cofradía está debajo.', exit: { x0: 94, x1: 99, y0: 29.6, y1: 34.4 }, alt: () => 0,
   pasos: [{ ok: S => S.con_as || dist(jefe(), who('il')) < 9, en: () => [27.5, 30, 1.8, 1] }, { ok: S => S.con_as, en: () => [who('il').x, who('il').y, 2.4] }, { ok: S => S.rejas.B, en: () => [53.4, 29.4, 1.2] }, { ok: S => S.moneda, en: () => [who('c1').x, who('c1').y, 2.4] }, { ok: S => S.rejas.E, en: () => [90, 32, 1.6] }, { ok: () => false, en: () => [96.4, 32, .3] }],
   avisos: [
-    { id: 'llega', ok: S => S.t > 1.4, dial: ['Nyra: «Huele a casa»', 'Malvek: «Huele a cloaca»', 'Nyra: «Pues eso»', 'Draek: «¿Quién manda aquí?»', 'Nyra: «De día, la Segunda Casa. De noche, los cuchillos»'] },
+    { id: 'llega', ok: S => S.t > 1.4, dial: ['Nyra: «Huele a casa»', 'Malvek: «Apesta a cloaca»', 'Nyra: «Pues eso»', 'Draek: «¿Quién manda aquí?»', 'Nyra: «De día, la Segunda Casa. De noche, los cuchillos»'] },
     { id: 'calles', ok: () => jefe().x > 15.4 && !S.guards.some(q => q.st === 'alert'), dice: 'Nyra: «Por los callejones. Las calles anchas son para quien no debe nada»' },
     { id: 'ilzar', ok: S => !S.con_as && dist(jefe(), who('il')) < 8, dial: ['Ilzar: «Cuatro, y pisando charcos. Me lo ponéis muy fácil»', 'Draek: «¿Quién paga?»', 'Ilzar: «La Segunda Casa. Tu cabeza vale más que esta calle»'] },
     { id: 'canal', ok: S => S.con_as && !S.rejas.B && jefe().x > 41, dice: 'Ilzar: «Puente izado. Dadme un momento y una sombra»' },
