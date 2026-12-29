@@ -835,9 +835,9 @@ if (AAA) {
   C.fog_fragment += "\n#if defined(USE_FOG) && defined(STANDARD) && defined(USE_ENVMAP)\n if (gl_FragColor.a > 0.999) gl_FragColor.a = 1.0 - 0.6 * (1.0 - smoothstep(0.25, 0.95, roughnessFactor)) * (1.0 - 0.8 * nieveA) * (1.0 - fogFactor);\n#endif";
   // Sombras de penumbra variable: nítidas junto a lo que las da y más difusas cuanto más lejos.
   { const a = C.shadowmap_pars_fragment, i = a.indexOf("vec2 texelSize", a.indexOf("SHADOWMAP_TYPE_PCF_SOFT")), j = a.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )");
-    if (i > 0 && j > i) C.shadowmap_pars_fragment = a.slice(0, i) + `vec2 tx = vec2(1.0) / shadowMapSize; 
-      float tapa = 0.0, nT = 0.0; for (int i = 0; i < 6; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 6.0) * 6.0; float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * r * tx)); if (z < shadowCoord.z) { tapa += z; nT += 1.0; } }
-      if (nT > 0.5) { float pen = clamp(1.1 + (shadowCoord.z - tapa / nT) * 119.0 * 0.4, 1.1, 5.5), su = 0.0; for (int i = 0; i < 18; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 18.0) * pen; su += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * r * tx, shadowCoord.z); } shadow = su / 18.0; }
+    if (i > 0 && j > i) C.shadowmap_pars_fragment = a.slice(0, i) + `vec2 tx = vec2(1.0) / shadowMapSize, pT = shadowCoord.xy * shadowMapSize - 0.5, bT = floor(pT), fT = pT - bT; float su = 0.0, sn = 0.0, wT = 0.0, wN = 0.0, tapa = 0.0, nT = 0.0;
+      for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec2 o = vec2(float(i), float(j)), d = o - fT; float z = unpackRGBAToDepth(texture2D(shadowMap, (bT + o + 0.5) * tx)), lu = step(shadowCoord.z, z); vec2 a = max(vec2(0.0), 1.0 - d * d * 0.25), c = max(vec2(0.0), 1.0 - abs(d)); float w = a.x * a.x * a.y * a.y, n = c.x * c.y; su += lu * w; wT += w; sn += lu * n; tapa += (1.0 - lu) * w * (shadowCoord.z - z); nT += (1.0 - lu) * w; }
+      shadow = mix(sn, su / wT, clamp(tapa / max(nT, 1e-3) * 119.0 * 1.2, 0.35, 1.0));   /* (pesos continuos sobre los texels: penumbra lisa, sin cuadros ni tiras) */
      ` + a.slice(j); }
 }
 const scene = new THREE.Scene();
@@ -3890,20 +3890,40 @@ const puzle = (() => {
 // ─── Bastón (láminas 27 y 28) ──────────────────────────────────────────────
 const madera = plano("#3b3633");
 const LARGO_BASTON = 1.3, AGARRE_BASTON = 0.74;
+// El bastón: fuste oscuro algo torcido, con vetas y golpes, empuñadura liada con cuero, anillas y media luna afilada.
+const ruidoB = (a, b) => Math.sin(a * 3.1 + 1.7 * Math.sin(b * 2.3)) * 0.5 + Math.sin(a * 7.9 + b * 5.3) * 0.3 + Math.sin(a * 17.3 - b * 11.1) * 0.2;
+function tuboB(filas, lados, centro, radio, tono) {   // superficie de revolución a lo largo de una curva, con su desgaste en el color de cada vértice
+  const p = [], c = [], uv = [], ix = [], P = Array.from({ length: filas + 1 }, (_, i) => centro(i / filas)), U = new THREE.Vector3(), V = new THREE.Vector3(), T = new THREE.Vector3();
+  for (let i = 0; i <= filas; i++) { T.subVectors(P[Math.min(filas, i + 1)].p, P[Math.max(0, i - 1)].p).normalize(); U.copy(P[i].u).addScaledVector(T, -T.dot(P[i].u)).normalize(); V.crossVectors(T, U);
+    for (let j = 0; j <= lados; j++) { const a = j % lados / lados * Math.PI * 2, r = radio(i / filas, a), k = tono(i / filas, a);
+      p.push(P[i].p.x + (U.x * Math.cos(a) * r[0] + V.x * Math.sin(a) * r[1]), P[i].p.y + (U.y * Math.cos(a) * r[0] + V.y * Math.sin(a) * r[1]), P[i].p.z + (U.z * Math.cos(a) * r[0] + V.z * Math.sin(a) * r[1])); c.push(k[0], k[1], k[2]); uv.push(j / lados, i / filas); } }
+  for (let i = 0; i < filas; i++) for (let j = 0; j < lados; j++) { const a = i * (lados + 1) + j, b = a + lados + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals();
+  const n = g.attributes.normal; for (let i = 0; i <= filas; i++) { const a = i * (lados + 1), b = a + lados; for (const e of ["X", "Y", "Z"]) { const m = (n["get" + e](a) + n["get" + e](b)) / 2; n["set" + e](a, m); n["set" + e](b, m); } }   // (sin raya en la costura)
+  return g; }
+const R_LUNA = 0.105;
+// La media luna: sección de hoja (filo hacia fuera, lomo grueso por dentro), más gruesa en el nacimiento y rematada en punta. Con cada etapa, un trozo más del aro.
+function geoLuna(etapa) { const arco = Math.PI * 2 * (0.22 + (etapa - 1) / 6 * 0.78), cerrado = etapa >= 7;
+  return tuboB(56, 12, t => { const a = -Math.PI / 2 + arco * t, R = R_LUNA * (1 + 0.02 * Math.sin(a * 3)); return { p: new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, 0.002 * Math.sin(a * 5)), u: new THREE.Vector3(Math.cos(a), Math.sin(a), 0) }; },
+    (t, a) => { const g = 0.026 * (cerrado ? 1 : Math.pow(1 - Math.max(0, (t - 0.45) / 0.55) ** 2, 0.55) * 0.97 + 0.03) * (1 + 0.05 * ruidoB(t * 9, a)), filo = Math.max(0, Math.cos(a)); return [g * (1 + 0.35 * filo ** 6 - 0.12 * Math.max(0, -Math.cos(a))), g * (0.78 - 0.22 * filo ** 2)]; },
+    (t, a) => { const w = Math.max(0, Math.cos(a)) ** 5 * (0.55 + 0.45 * ruidoB(t * 14, 2)), k = 0.92 + 0.12 * ruidoB(t * 11, a * 1.5) + 0.75 * w; return [k, k * 0.99, k * 0.97]; }); }
 function crearBaston(etapa) {
-  // Remate como la referencia: aro grueso y facetado, abierto por arriba, unido al fuste por una
-  // horquilla en Y. Una luz flota sobre el aro mientras se hace magia.
-  const g = new THREE.Group(), piedra = new THREE.MeshStandardMaterial({ color: "#3e3834", roughness: 0.85, flatShading: true });
-  const fuste = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.016, LARGO_BASTON, 6), piedra);
-  fuste.position.y = LARGO_BASTON / 2;
-  // Etapa 1: apenas un gesto, un arco corto que sale de la base hacia un lado (lámina 27).
-  // Con cada etapa el arco sube hasta cerrar el círculo.
-  const R = 0.105, arco = Math.PI * 2 * (0.22 + (etapa - 1) / 6 * 0.78);
-  const remate = new THREE.Mesh(new THREE.TorusGeometry(R, 0.025, 5, 11, arco), piedra);
-  remate.rotation.z = -Math.PI / 2;                              // empieza abajo, en la unión con el fuste
-  remate.position.y = LARGO_BASTON + 0.06 + R;
-  const horquilla = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.021, 0.08, 6), piedra);
-  horquilla.position.y = LARGO_BASTON + 0.04;
+  const g = new THREE.Group(), piedra = new THREE.MeshStandardMaterial({ color: "#3e3834", roughness: 0.78, vertexColors: true });
+  // Lo fino, en el sombreado: vetas a lo largo, arañazos y brillo desigual.
+  piedra.onBeforeCompile = sh => { sh.vertexShader = "varying vec3 vPB;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPB = position;");
+    sh.fragmentShader = `varying vec3 vPB; float hB(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float nB(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hB(i), hB(i + vec2(1, 0)), f.x), mix(hB(i + vec2(0, 1)), hB(i + 1.0), f.x), f.y); }
+float vetaB(vec3 p) { float a = atan(p.z, p.x) * 3.0; return nB(vec2(a * 4.0 + nB(vec2(p.y * 9.0, a)) * 2.0, p.y * 14.0)) * 0.6 + nB(vec2(a * 11.0, p.y * 40.0)) * 0.4; }
+` + sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n float veB = vetaB(vPB), arB = smoothstep(0.86, 0.95, nB(vec2(vPB.y * 160.0 + vPB.x * 90.0, vPB.x * 30.0 - vPB.y * 22.0))); diffuseColor.rgb *= 0.72 + 0.5 * veB + 0.35 * arB; roughnessFactor = clamp(roughnessFactor + (veB - 0.5) * 0.3 - arB * 0.2, 0.3, 1.0);"); };
+  piedra.customProgramCacheKey = () => "bastonNuevo";
+  const L = LARGO_BASTON, mano0 = 0.60, mano1 = 0.74;   // (tramo de la empuñadura)
+  const fuste = new THREE.Mesh(tuboB(120, 12, t => ({ p: new THREE.Vector3(0.0045 * Math.sin(t * 7.1) + 0.002 * Math.sin(t * 17), t * L, 0.004 * Math.sin(t * 5.3 + 1)), u: new THREE.Vector3(1, 0, 0) }),
+    (t, a) => { const m = t > mano0 && t < mano1, an = [0.585, 0.755, 0.965].some(q => Math.abs(t - q) < 0.007), base = 0.0165 + 0.004 * t - 0.003 * Math.max(0, 1 - t * 18); let r = base * (1 + 0.07 * ruidoB(t * 13, a) + 0.05 * Math.cos(a * 3 + t * 6)); if (m) r = base * 1.16 * (1 + 0.075 * Math.abs(Math.sin(t * 118 + a * 0.5))); if (an) r = base * 1.42; return [r, r]; },
+    (t, a) => { const m = t > mano0 && t < mano1, an = [0.585, 0.755, 0.965].some(q => Math.abs(t - q) < 0.007), k = 0.9 + 0.16 * ruidoB(t * 21, a) - 0.25 * Math.max(0, 1 - t * 9); return m ? [0.95 * k, 0.72 * k, 0.55 * k] : an ? [1.55, 1.45, 1.25] : [k, k, k]; }), piedra);
+  const remate = new THREE.Mesh(geoLuna(etapa), piedra);
+  remate.position.y = L + 0.06 + R_LUNA;                         // empieza abajo, en la unión con el fuste
+  const horquilla = new THREE.Mesh(tuboB(18, 12, t => ({ p: new THREE.Vector3(0.0045 * Math.sin(7.1) * (1 - t), L - 0.004 + t * 0.075, 0), u: new THREE.Vector3(1, 0, 0) }),
+    (t, a) => { const r = 0.021 + 0.017 * t * t * (3 - 2 * t) + 0.002 * ruidoB(t * 5, a); return [r, r * (1 - 0.35 * t)]; }, (t, a) => { const k = 0.95 + 0.15 * ruidoB(t * 6, a); return [k, k, k]; }), piedra);
   const luz = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false }));
   luz.position.y = remate.position.y;                            // en el centro del futuro círculo
   const hl = halo(0xe8f2ff); hl.scale.setScalar(1.3); luz.add(hl); luz.userData.halo = hl;   // su resplandor
@@ -3913,7 +3933,7 @@ function crearBaston(etapa) {
   return g;
 }
 const baston = crearBaston(1);
-function crecerBaston(etapa) { const m = baston.userData.remate; m.geometry.dispose(); m.geometry = new THREE.TorusGeometry(0.105, 0.025, 5, 11, Math.PI * 2 * (0.22 + (etapa - 1) / 6 * 0.78)); }   // (un trozo más del aro)
+function crecerBaston(etapa) { const m = baston.userData.remate; m.geometry.dispose(); m.geometry = geoLuna(etapa); }   // (un trozo más del aro)
 baston.position.set(PLATAFORMA.x, PLATAFORMA.techo - 0.35, PLATAFORMA.z);
 scene.add(baston);
 
@@ -3975,12 +3995,26 @@ blizzard.updateMatrixWorld(true);
 // La del propio modelo: viene amarilla en su textura, con sus pliegues. La capa usa ese mismo tono.
 const AMARILLO = new THREE.Color(0.72, 0.52, 0.13);   // el de la textura de la capucha (se apaga igual que ella, en el sombreado)
 
+// La tela de cerca: su trama (hilos cruzados, solo a corta distancia) y la pelusa que coge la luz al sesgo.
+const corteCapa = { value: 0.25 };   /* (el bajo de la capa: gastado; 0.5, rasgado del todo) */
+function hacerTela(mat, hu, hv, capa) {
+  const prev = mat.onBeforeCompile, ck = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.uniforms.corteCapa = corteCapa;
+    sh.fragmentShader = `uniform float corteCapa; vec2 tramaT(vec2 uv) { vec2 p = uv * vec2(${hu.toFixed(1)}, ${hv.toFixed(1)}), w = fwidth(p); float f = 1.0 - smoothstep(0.18, 0.55, max(w.x, w.y)); if (f <= 0.0) return vec2(0.0);
+  vec2 c = floor(p), q = fract(p) - 0.5; float s = mod(c.x + c.y, 2.0); return f * 0.42 * (s < 0.5 ? vec2(q.x * 1.6, q.y * 0.5) : vec2(q.x * 0.5, q.y * 1.6)); }
+` + sh.fragmentShader.replace("#include <normal_fragment_maps>", THREE.ShaderChunk.normal_fragment_maps.replace("mapN.xy *= normalScale;", `${capa ? "mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy)));" : ""} mapN.xy *= normalScale; mapN.xy += tramaT(vUv);`) + `
+    { float rasT = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0); diffuseColor.rgb *= 0.97 + 0.4 * rasT * rasT * rasT; }`);
+    if (capa === "bajo") sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (texture2D(normalMap, vUv).b < corteCapa) discard;"); };
+  mat.customProgramCacheKey = () => ck + "|tela" + hu + (capa || ""); mat.needsUpdate = true; }
+{ const c = figura.getObjectByName("cuerpo"); if (c && c.material && c.material.name === "tela") { hacerTela(c.material, 800, 800); for (const x of [c.material.map, c.material.normalMap]) x.anisotropy = 8; } }
+
 // ─── Esclavina ─────────────────────────────────────────────────────────────
 // La parte de arriba de la capa es una copia exacta de la espalda, la nuca y lo alto de los hombros del
 // propio modelo, algo separada hacia fuera: va con los mismos huesos y encaja en cualquier gesto. La tela
 // de la capa sale de su borde de abajo («anclas»).
 const esclavina = (() => {
-  let cuerpo = null; figura.traverse(o => { if (o.isSkinnedMesh && !cuerpo) cuerpo = o; });
+  let cuerpo = null, telaC = null; figura.traverse(o => { if (o.isSkinnedMesh && !cuerpo) cuerpo = o; });
+  { const t = figura.getObjectByName("telaCapa"); if (t) { telaC = t.material; t.parent.remove(t); for (const x of [telaC.map, telaC.normalMap]) x.anisotropy = 8; } }   /* (el personaje trae también la tela de la capa) */
   const g = cuerpo.geometry, pz = g.attributes.position, nm = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, sk = cuerpo.skeleton;
   g.computeBoundingBox();
   const m = (g.boundingBox.max.y - g.boundingBox.min.y) / 1.75, C = ["getX", "getY", "getZ", "getW"], arriba = new THREE.Vector3(0, 1, 0);
@@ -3998,7 +4032,7 @@ const esclavina = (() => {
   const sepDe = y => (0.014 + 0.1 * clamp((yH - y) / (yH - yAbajo), 0, 1) ** 1.5) * m;
   const L = mitad * 1.2;                                            // media anchura: laterales rectos
   // Por debajo de la costura de arriba de la capa no se dibuja: ahí solo se ve la tela (nada en los omoplatos).
-  const yCostura = yAbajo + 0.17 * m;
+  const yCostura = yAbajo + (telaC ? 0.135 : 0.17) * m;
   const tronco = new Set(["Spine", "Spine1", "Spine2", "Neck", "LeftShoulder", "RightShoulder"].map(idx));
   const lat = new Float32Array(pz.count), fondo = new Float32Array(pz.count), dentro = new Uint8Array(pz.count), cerca = new Uint8Array(pz.count), _p = new THREE.Vector3();
   for (let k = 0; k < pz.count; k++) {
@@ -4059,7 +4093,9 @@ const esclavina = (() => {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(ski, 4)); geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skw, 4)); geo.setIndex(ind.filter((_, n) => { const t = n - n % 3; return [0, 1, 2].every(q => pos[ind[t + q] * 3 + 1] >= yCostura); }));
-  const malla = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ color: AMARILLO, roughness: 1, metalness: 0, skinning: true, side: THREE.DoubleSide }));
+  if (telaC) { const uvE = []; for (let v = 0; v < pos.length / 3; v++) { _p.set(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]).sub(cuello); uvE.push(_p.dot(ladoV) / (2 * L) * 0.94 + 0.5, 0.97 - (pos[v * 3 + 1] - yCostura) / m * 0.6); } geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvE, 2)); }
+  const malla = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ color: AMARILLO, roughness: 1, metalness: 0, skinning: true, side: THREE.DoubleSide, map: telaC ? telaC.map : null, normalMap: telaC ? telaC.normalMap : null }));
+  if (telaC) { malla.material.name = "capa"; malla.material.color.multiplyScalar(1.22); malla.material.normalScale.multiplyScalar(0.3); hacerTela(malla.material, 300, 500, true); }
   malla.bind(sk, cuerpo.bindMatrix); malla.frustumCulled = false; malla.castShadow = true; malla.receiveShadow = false;
   malla.position.copy(cuerpo.position); malla.quaternion.copy(cuerpo.quaternion); malla.scale.copy(cuerpo.scale); cuerpo.parent.add(malla);
   // Anclas de la tela: dos filas de puntos justo sobre la superficie de la esclavina (de un lado al
@@ -4093,7 +4129,7 @@ const esclavina = (() => {
   };
   const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
   return {
-    malla,
+    malla, telaC,
     // Las dos filas de anclas en el mundo, en el gesto de ahora (encima de la esclavina, hacia fuera).
     anclas(arriba, abajo, fuera) {
       [arriba, abajo].forEach((out, f) => filas[f].forEach((a, j) => {
@@ -4110,8 +4146,8 @@ const esclavina = (() => {
 // de doblado (sin pliegues horizontales) y choques con el cuerpo, el suelo y el plano del pecho (nunca
 // pasa por delante). Se dibuja con una malla lisa interpolada sobre la red, con pliegues verticales.
 const capaTela = (() => {
-  const NI = 13, NJ = 11, LARGO_CAPA = 0.8, VUELO_ABAJO = 1.9;
-  const NR = 30, NC = 24;
+  const NI = 13, NJ = 11, LARGO_CAPA = esclavina.telaC ? 1.04 : 0.8, VUELO_ABAJO = esclavina.telaC ? 2.0 : 1.9;
+  const telaC = esclavina.telaC, NR = 30, NC = telaC ? 40 : 24;
   const P = [], Q = [], A = [];
   for (let k = 0; k < NI * NJ; k++) { P.push(new THREE.Vector3()); Q.push(new THREE.Vector3()); A.push(new THREE.Vector3()); }
   // Malla visible.
@@ -4119,7 +4155,7 @@ const capaTela = (() => {
   const N = NR * NC, GROSOR = 0.014, tono = new Float32Array(N * 2 * 3).fill(1);
   const geo = new THREE.BufferGeometry(), vert = new Float32Array(N * 2 * 3), uv = new Float32Array(N * 2 * 2), idx = [];
   for (let r = 0; r < NR; r++) for (let c = 0; c < NC; c++) for (const l of [0, N]) { uv[(l + r * NC + c) * 2] = c / (NC - 1); uv[(l + r * NC + c) * 2 + 1] = 1 - r / (NR - 1); }
-  const corte0 = c => [0, 1, 0, 2, 1, 0, 0, 1, 3, 1, 0, 0, 2, 0, 1, 2, 0, 1, 0, 0, 2, 1, 0, 1][c] || 0;   // (el borde de abajo, rasgado: desde el santuario de la onda)
+  const corte0 = c => [0, 1, 0, 2, 1, 0, 0, 1, 3, 1, 0, 0, 2, 0, 1, 2, 0, 1, 0, 0, 2, 1, 0, 1][Math.floor(c * 24 / NC)] || 0;   // (el borde de abajo, rasgado: desde el santuario de la onda)
   const hacerIdx = rasgada => { const idx = [], corte = c => rasgada ? corte0(c) : 0;
     for (let r = 0; r < NR - 1; r++) for (let c = 0; c < NC - 1; c++) { if (r >= NR - 1 - corte(c)) continue; const a = r * NC + c; idx.push(a, a + NC, a + 1, a + 1, a + NC, a + NC + 1); idx.push(N + a, N + a + 1, N + a + NC, N + a + 1, N + a + NC + 1, N + a + NC); }
     const canto = (a, b) => idx.push(a, b, N + a, b, N + b, N + a);
@@ -4128,12 +4164,13 @@ const capaTela = (() => {
   return idx; };
   const idxEntera = hacerIdx(false), idxRasgada = hacerIdx(true); idx.push(...idxEntera);
   geo.setAttribute("position", new THREE.BufferAttribute(vert, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("color", new THREE.BufferAttribute(tono, 3)); geo.setIndex(idx);
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide, vertexColors: true });   // como la capucha (el amarillo va en el color de cada vértice: así caben manchas de nieve)
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide, vertexColors: true, map: telaC ? telaC.map : null, normalMap: telaC ? telaC.normalMap : null });   // como la capucha (el amarillo va en el color de cada vértice: así caben manchas de nieve)
   const amaC = new THREE.Color(AMARILLO), nieveCapa = new THREE.Color(TONO_NIEVE).multiplyScalar(0.93);
   // Por dentro, algo más oscura.
   mat.onBeforeCompile = sh => { sh.uniforms.uMuescas = capaE.u; sh.vertexShader = "varying vec2 vUvCapa;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vUvCapa = uv;"); sh.fragmentShader = "uniform vec3 uMuescas; varying vec2 vUvCapa;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb *= 0.9;").replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
  if (uMuescas.x > 0.5) { float N = floor(uMuescas.x + 0.001), u = vUvCapa.x * N, k = floor(u), f = fract(u) - 0.5, v = abs(vUvCapa.y - 0.62) * 9.0; float rombo = 1.0 - smoothstep(0.26, 0.34, abs(f) * 1.6 + v);   /* (las muescas: rombos en una fila de la capa) */
    float llena = clamp(uMuescas.y - k, 0.0, 1.0); vec3 cM = mix(vec3(0.35, 0.32, 0.28), vec3(1.0, 0.86, 0.5) * (1.6 + 0.4 * sin(uMuescas.z * 3.0 + k)), llena); diffuseColor.rgb = mix(diffuseColor.rgb, cM * 0.5, rombo * 0.85); totalEmissiveRadiance += cM * rombo * llena * 0.9; }`); };   /* (por dentro, algo más oscura; y las muescas de la capa) */
+  if (telaC) { mat.name = "capa"; mat.defines.SIN_RELIEVE = ""; hacerTela(mat, 300, 500, "bajo"); }   /* (sin el relieve de las rocas) */
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.castShadow = false; malla.receiveShadow = false;   // sin sombra sobre el cuerpo
   scene.add(malla);
   const hIzq = hueso("LeftArm"), hDer = hueso("RightArm"), hCuello = hueso("Neck"), hEspalda = hueso("Spine2");
@@ -4181,11 +4218,14 @@ const capaTela = (() => {
   const largoH = [];
   let iniciada = false, ultimo = new THREE.Vector3(), alzado = 0, desvio = 0;
   const hManos = [hueso("LeftHand"), hueso("RightHand")], _m = new THREE.Vector3();
+  // Pliegues: lomos anchos y redondos con valles estrechos, de anchos distintos, que nacen de la costura y se abren al caer.
+  const curva = (a, b, c, d, t) => { if (!telaC) return catmull(a, b, c, d, t); const s = 1 - t, B = (s * s * s * a + (3 * t * t * t - 6 * t * t + 4) * b + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * c + t * t * t * d) / 6; return lerp(catmull(a, b, c, d, t), B, 0.9); };   /* (tela pesada: la curva alisa el temblor de la red) */
+  const pliegue = (u, b) => { const w = u + 0.012 * Math.sin(b * 3.1 + u * 9), a = w * 3.3 + 0.3 * Math.sin(w * 5.3 + 0.6), f = Math.abs(Math.sin(a * Math.PI * 0.5 + 0.4)), g = Math.abs(Math.sin(w * 17.5 + 0.9 + 0.5 * Math.sin(w * 5.1))); return (Math.pow(f, 0.65) * 1.7 - 1.05) * (0.25 + 0.75 * b) * 0.8 + (Math.pow(g, 0.7) * 1.4 - 0.85) * 0.07; };
   const catmull = (p0, p1, p2, p3, t) => 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
   const coord = (i, j, e) => P[clamp(i, 0, NI - 1) * NJ + clamp(j, 0, NJ - 1)].getComponent(e);
   return {
     malla, P, A, estado: () => [+desvio.toFixed(2), +alzado.toFixed(2)],
-    rasgar(si) { geo.setIndex(si ? idxRasgada : idxEntera); },
+    rasgar(si) { if (telaC) corteCapa.value = si ? 0.5 : 0.25; else geo.setIndex(si ? idxRasgada : idxEntera); },
     actualizar(dt, viento, suelo) {
       dt = clamp(dt, 0, 1 / 30);
       blizzard.updateMatrixWorld(true);
@@ -4241,11 +4281,11 @@ const capaTela = (() => {
         for (let c = 0; c < NC; c++) {
           const fj = c / (NC - 1) * (NJ - 1), j = Math.min(NJ - 2, Math.floor(fj)), tj = fj - j, o = (r * NC + c) * 3;
           for (let e = 0; e < 3; e++) {
-            const fila = d => catmull(coord(i + d, j - 1, e), coord(i + d, j, e), coord(i + d, j + 1, e), coord(i + d, j + 2, e), tj);
-            vert[o + e] = catmull(fila(-1), fila(0), fila(1), fila(2), ti);
+            const fila = d => curva(coord(i + d, j - 1, e), coord(i + d, j, e), coord(i + d, j + 1, e), coord(i + d, j + 2, e), tj);
+            vert[o + e] = curva(fila(-1), fila(0), fila(1), fila(2), ti);
           }
-          const u = c / (NC - 1), onda = Math.sin(u * Math.PI * 5 + 0.5) * 0.65 + Math.sin(u * Math.PI * 11 + 1.3) * 0.35, pl = onda * 0.026 * (0.15 + 0.85 * r / (NR - 1));
-          const sombra = 1.1 * (1 - 0.13 * (0.5 - 0.5 * onda) * (0.3 + 0.7 * r / (NR - 1))) * (0.95 + 0.05 * Math.min(1, r / (NR - 1) * 2.5)) * (1 - 0.05 * (2 * u - 1) * (2 * u - 1));   // (más clara)   // el fondo de cada pliegue, más oscuro; y volumen: más oscura bajo la esclavina y hacia los bordes
+          const u = c / (NC - 1), onda = telaC ? pliegue(u, r / (NR - 1)) : Math.sin(u * Math.PI * 5 + 0.5) * 0.65 + Math.sin(u * Math.PI * 11 + 1.3) * 0.35, pl = onda * (telaC ? 0.036 : 0.026) * (0.15 + 0.85 * r / (NR - 1));
+          const sombra = (telaC ? 1.38 : 1.1) * (1 - 0.13 * (0.5 - 0.5 * onda) * (0.3 + 0.7 * r / (NR - 1))) * (0.95 + 0.05 * Math.min(1, r / (NR - 1) * 2.5)) * (1 - 0.05 * (2 * u - 1) * (2 * u - 1));   // (más clara)   // el fondo de cada pliegue, más oscuro; y volumen: más oscura bajo la esclavina y hacia los bordes
           // Manchas de nieve en la zona baja, pegadas a la tela (no resbalan): más hacia el borde de abajo.
           const rr = r / (NR - 1), n = (Math.sin(u * 23 + rr * 9.3) * Math.sin(u * 8.7 - rr * 5.1 + 1.3) * 0.5 + 0.5) * 0.65 + (Math.sin(u * 41 + rr * 17) * 0.5 + 0.5) * 0.35;
           const nv = suave(0.6, 0.76, n * 0.75 + (rr - 0.72) * 1.3) * 0.6;   // (sutil)
@@ -7285,7 +7325,7 @@ function facetarNieve(m) {
         }` : ""}
         ${apagar < 1 ? `diffuseColor.rgb *= mix(${apagar.toFixed(3)}, 0.64, smoothstep(0.08, 0.2, diffuseColor.r - diffuseColor.b));` : ""}
         ${polvo > 0 ? `{
-          vec3 nWP = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          vec3 nWP = normalize((vec4(${mat.name === "tela" || mat.name === "capa" ? "mix(normalize(vNormal), normal, 0.25)" : "normal"}, 0.0) * viewMatrix).xyz);   /* (la escarcha sigue el volumen de la tela, no cada arruga) */
           float motasP = texture2D(texNievePie, vMundoPie.xz * 2.3 + vMundoPie.y * 1.7).r;
           ${piedra ? `diffuseColor.rgb = mix(diffuseColor.rgb, tonoNievePie * texture2D(texNievePie, vMundoPie.xz * 0.28).rgb${piedra === "arco" ? " * vec3(0.985, 0.992, 1.008)" : ""}, smoothstep(${piedra === "pista" ? "0.8, 0.95" : "0.35, 0.7"}, nWP.y + (motasP - 0.5) * ${piedra === "pista" ? "0.15" : "0.5"}) * ${polvo.toFixed(3)}${piedra === "arco" ? " * smoothstep(0.32, 0.6, motasP)" : ""});` : ""}
           if (${piedra || apagar >= 1 ? "false" : "true"}) {   // hombros, brazo de arriba y pantorrillas: motas finas y apagadas, también sobre el traje negro
@@ -7295,7 +7335,7 @@ function facetarNieve(m) {
             float hombro = smoothstep(1.05, 1.2, hb) * (1.0 - smoothstep(1.42, 1.56, hb)) * smoothstep(0.35, 0.8, nWP.y);
             float brazo = smoothstep(0.88, 1.0, hb) * (1.0 - smoothstep(1.3, 1.42, hb)) * smoothstep(0.17, 0.24, lat) * smoothstep(-0.35, 0.25, nWP.y) * 0.75;
             float pant = smoothstep(0.1, 0.18, hb) * (1.0 - smoothstep(0.45, 0.58, hb)) * smoothstep(-0.45, 0.15, nWP.y) * 0.7;
-            diffuseColor.rgb = mix(diffuseColor.rgb, tonoNievePie * 0.72, max(hombro, max(brazo, pant * 0.5)) * granoH * 0.5);
+            diffuseColor.rgb = mix(diffuseColor.rgb, tonoNievePie * 0.72, max(hombro, max(brazo, pant * 0.5)) * granoH * ${mat.name === "tela" ? "0.34 * smoothstep(0.012, 0.05, dot(diffuseColor.rgb, vec3(0.333)))" : "0.5"});   /* (dentro de la capucha, negro: sin escarcha) */
           }
           if (${piedra ? "false" : "true"}) diffuseColor.rgb = mix(diffuseColor.rgb, tonoNievePie * 0.95, smoothstep(0.3, 0.8, nWP.y) * smoothstep(0.5, 0.85, motasP) * ${polvo.toFixed(3)} * ${apagar < 1 ? "smoothstep(0.06, 0.16, diffuseColor.r - diffuseColor.b)" : "1.0"});   // en el cuerpo, solo sobre lo amarillo (en el traje negro brillaba)
         }` : ""}
