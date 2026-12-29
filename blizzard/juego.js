@@ -165,24 +165,28 @@ if (window.BLIZZARD_EDITOR) await extrasListos;
 // Con «celdas», además se simplifica la pieza (vértices agrupados en una rejilla: menos triángulos). Sin ellas,
 // la forma queda exacta (lo que se pisa o choca no cambia). Lo oscuro va en el atributo «oscuroF»: las mallas
 // que no lo llevan leen 0 (sin cambio).
-// La nieve sobre la piedra, triangulada como la del suelo: triángulos irregulares de ~0,5 m (vistos desde
-// arriba), cada uno con una leve inclinación y un tono propios.
-const NIEVE_TRI_R = `float hsR(vec2 p) { vec3 q = fract(vec3(mod(p.xyx, 289.0)) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-vec2 jpR(vec2 c) { return c * 0.5 + (vec2(hsR(c), hsR(c + 17.3)) - 0.5) * 0.3; }
-float ladoR(vec2 p, vec2 a, vec2 b) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); }
-bool dentroR(vec2 p, vec2 a, vec2 b, vec2 c) { float d1 = ladoR(p, a, b), d2 = ladoR(p, b, c), d3 = ladoR(p, c, a), e = 1e-3; return !((d1 < -e || d2 < -e || d3 < -e) && (d1 > e || d2 > e || d3 > e)); }
-vec2 celdaR(vec2 xz) { vec2 c0 = floor(xz / 0.5);
-  for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { vec2 c = c0 + vec2(float(dx), float(dy)), p00 = jpR(c), p10 = jpR(c + vec2(1.0, 0.0)), p01 = jpR(c + vec2(0.0, 1.0)), p11 = jpR(c + 1.0);
-    if (hsR(c + 3.7) > 0.5) { if (dentroR(xz, p00, p10, p11)) return c * 2.0 + 0.3; if (dentroR(xz, p00, p11, p01)) return c * 2.0 + 1.1; }
-    else { if (dentroR(xz, p00, p10, p01)) return c * 2.0 + 0.7; if (dentroR(xz, p10, p11, p01)) return c * 2.0 + 1.5; } }
-  return c0; }
-`;
 { const L = THREE.ShaderLib; for (const k of ["standard", "physical"]) if (L[k] && !L[k].vertexShader.includes("oscuroF")) {
     L[k].vertexShader = "attribute float oscuroF;\nattribute vec4 normalS;\nvarying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + L[k].vertexShader.replace("#include <begin_vertex>", "vNormalSV = vec4(normalMatrix * normalS.xyz, normalS.w); if (normalS.w < 0.5) objectNormal = normalS.xyz;\n#include <begin_vertex>\n vOscuroF = oscuroF; vMundoR = (modelMatrix * vec4(transformed, 1.0)).xyz;");   /* (la luz ya va con la normal plana de la cara; lo de después —la nieve— con la suave: sin bordes poligonales) */
-    L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + NIEVE_TRI_R + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n float nevS = vNormalSV.w < 0.5 ? smoothstep(0.38, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) : 0.0; diffuseColor.rgb *= 1.0 - vOscuroF * (1.0 - nevS);")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); float kP = 1.0 - kS; if (kP > 0.01) { vec3 nW = abs((vec4(normal, 0.0) * viewMatrix).xyz); vec2 pP = nW.y > max(nW.x, nW.z) ? vMundoR.xz : (nW.x > nW.z ? vMundoR.zy : vMundoR.xy); vec2 cP = celdaR(pP / 2.0); vec3 tP = vec3(hsR(cP) - 0.5, hsR(cP + 2.3) - 0.5, hsR(cP + 5.1) - 0.5) * 0.14; normal = normalize(normal + kP * (viewMatrix * vec4(tP, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.96 + 0.05 * hsR(cP + 9.7), kP); } if (kS > 0.01) { vec2 cR = celdaR(vMundoR.xz); vec3 tW = vec3(hsR(cR) - 0.5, 0.0, hsR(cR + 5.1) - 0.5) * 0.09; nS = normalize(nS + (viewMatrix * vec4(tW, 0.0)).xyz); diffuseColor.rgb *= mix(1.0, 0.985 + 0.015 * hsR(cR + 9.7), kS); } normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
+    L[k].fragmentShader = "varying float vOscuroF;\nvarying vec4 vNormalSV;\nvarying vec3 vMundoR;\n" + L[k].fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n float nevS = vNormalSV.w < 0.5 ? smoothstep(0.38, 0.6, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))) : 0.0; diffuseColor.rgb *= 1.0 - vOscuroF * (1.0 - nevS);")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n if (vNormalSV.w < 0.5 && dot(vNormalSV.xyz, vNormalSV.xyz) > 1e-6) { float lumN = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); float kS = max(nevS, smoothstep(0.5, 0.75, lumN)); vec3 nS = normalize(vNormalSV.xyz); normal = normalize(mix(normal, nS, kS)); }"); } }   /* (donde hay nieve —lo claro—, la luz con la normal suave: la nieve, redondeada; la piedra, en caras) */
 function facetarModelo(g, celdas = 0) { g.scene.traverse(o => { if (o.isMesh && !Object.keys(o.geometry.morphAttributes || {}).length) o.geometry = facetar(o.geometry, o.geometry.userData.celdasC ? 0 : celdas);   /* (los modelos que ya vienen simplificados de archivo, solo facetados) */ }); }
-function facetar(geo, celdas = 0) {
+// Normales por ángulo: las caras vecinas que apenas se doblan se funden (sin triángulos a la vista) y las
+// aristas de verdad (más de ~48°: esquinas de sillares, roturas) quedan marcadas.
+function suavizarCaras(g, ids) {
+  const p = g.attributes.position.array, N = p.length / 3, F = new Float32Array(N), L = new Float32Array(N / 3), sal = new Float32Array(N * 3); let id = ids;
+  if (!id) { let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 3) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); z0 = Math.min(z0, p[i + 2]); z1 = Math.max(z1, p[i + 2]); }
+    const e = 16000 / (Math.max(x1 - x0, y1 - y0, z1 - z0) || 1), M = new Map(); id = new Int32Array(N);
+    for (let i = 0; i < N; i++) { const k = (Math.round((p[i * 3] - x0) * e) * 16384 + Math.round((p[i * 3 + 1] - y0) * e)) * 16384 + Math.round((p[i * 3 + 2] - z0) * e); let q = M.get(k); if (q === undefined) { q = M.size; M.set(k, q); } id[i] = q; } }
+  for (let t = 0; t < N; t += 3) { const a = t * 3, ux = p[a + 3] - p[a], uy = p[a + 4] - p[a + 1], uz = p[a + 5] - p[a + 2], vx = p[a + 6] - p[a], vy = p[a + 7] - p[a + 1], vz = p[a + 8] - p[a + 2];
+    F[t] = uy * vz - uz * vy; F[t + 1] = uz * vx - ux * vz; F[t + 2] = ux * vy - uy * vx; L[t / 3] = Math.hypot(F[t], F[t + 1], F[t + 2]); }
+  let maxId = 0; for (let i = 0; i < N; i++) maxId = Math.max(maxId, id[i]); const cab = new Int32Array(maxId + 1).fill(-1), sig = new Int32Array(N); for (let i = 0; i < N; i++) { sig[i] = cab[id[i]]; cab[id[i]] = i; }
+  for (let i = 0; i < N; i++) { const t = i - i % 3, l = L[t / 3]; let x = 0, y = 0, z = 0;
+    for (let q = cab[id[i]]; q >= 0; q = sig[q]) { const u = q - q % 3, m = L[u / 3]; if (l > 0 && m > 0 && F[t] * F[u] + F[t + 1] * F[u + 1] + F[t + 2] * F[u + 2] < 0.67 * l * m) continue; x += F[u]; y += F[u + 1]; z += F[u + 2]; }
+    const n = Math.hypot(x, y, z) || 1; sal[i * 3] = x / n; sal[i * 3 + 1] = n === 1 && !x && !y && !z ? 1 : y / n; sal[i * 3 + 2] = z / n; }
+  g.setAttribute("normal", new THREE.BufferAttribute(sal, 3));
+}
+function facetar(geo, celdas = 0, aristas = false) {
+  const nO0 = geo.attributes.normal;
   const pa = geo.attributes.position, n0 = geo.index ? geo.index.count : pa.count, ix = geo.index ? geo.index.array : null, iv = i => ix ? ix[i] : i;
   const v = new THREE.Vector3(), bb = new THREE.Box3(); for (let i = 0; i < n0; i++) bb.expandByPoint(v.fromBufferAttribute(pa, iv(i)));
   const t = bb.getSize(new THREE.Vector3()), tam = Math.max(t.x, t.y, t.z) || 1, paso = celdas ? tam / celdas : 1e-4 * tam, pasoC = celdas ? paso : tam / ((geo.userData && geo.userData.celdasC) || 64), clave = new Map(), suma = [];
@@ -197,17 +201,17 @@ function facetar(geo, celdas = 0) {
   for (let i = 0; i < tri.length; i += 3) { const A = P3[tri[i]]; e1.subVectors(P3[tri[i + 1]], A); e2.subVectors(P3[tri[i + 2]], A); n.crossVectors(e1, e2);
     for (let j = 0; j < 3; j++) { const a = tri[i + j]; NV[a].add(n); for (let k = 1; k < 3; k++) { VC[a].add(P3[tri[i + (j + k) % 3]]); NC[a]++; } } }
   const cav = P3.map((p, a) => NC[a] ? VC[a].clone().divideScalar(NC[a]).sub(p).dot(NV[a].normalize()) / pasoC : 0);   /* (cuánto se hunde cada vértice entre sus vecinos: las grietas) */
-  const h = x => { const q = Math.sin(x * 12.9898) * 43758.5453; return q - Math.floor(q); };
   const N = tri.length, g = new THREE.BufferGeometry(), arr = new Float32Array(N * 3), osc = new Float32Array(N), extra = {};
   for (const nom in geo.attributes) if (nom !== "position" && nom !== "normal" && nom !== "oscuroF" && nom !== "normalS") { const a = geo.attributes[nom], T = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor; extra[nom] = [a, new T(N * a.itemSize)]; }   /* (mismo tipo: los pesos de los golems van en enteros normalizados) */
-  for (let i = 0; i < N; i += 3) { const A = P3[tri[i]], r = h(i * 0.37 + A.x * 3.1 + A.z * 1.7), cv = Math.max(cav[tri[i]], cav[tri[i + 1]], cav[tri[i + 2]]), grieta = Math.min(1, Math.max(0, (cv - 0.12) / 0.35)), o = 1 - (0.9 + r * 0.1) * (1 - grieta * 0.6);
-    for (let j = 0; j < 3; j++) { const p = P3[tri[i + j]]; arr[(i + j) * 3] = p.x; arr[(i + j) * 3 + 1] = p.y; arr[(i + j) * 3 + 2] = p.z; osc[i + j] = o;
+  for (let i = 0; i < N; i += 3) {
+    for (let j = 0; j < 3; j++) { const grieta = Math.min(1, Math.max(0, (cav[tri[i + j]] - 0.12) / 0.35)), o = 1 - 0.95 * (1 - grieta * 0.55);   /* (lo oscuro, por vértice: se funde entre caras) */
+      const p = P3[tri[i + j]]; arr[(i + j) * 3] = p.x; arr[(i + j) * 3 + 1] = p.y; arr[(i + j) * 3 + 2] = p.z; osc[i + j] = o;
       for (const nom in extra) { const [a, out] = extra[nom], s = a.itemSize, q = org[i + j], d = (i + j) * s; out[d] = a.getX(q); if (s > 1) out[d + 1] = a.getY(q); if (s > 2) out[d + 2] = a.getZ(q); if (s > 3) out[d + 3] = a.getW(q); } } }
   g.setAttribute("position", new THREE.BufferAttribute(arr, 3)); for (const nom in extra) g.setAttribute(nom, new THREE.BufferAttribute(extra[nom][1], extra[nom][0].itemSize, extra[nom][0].normalized));
   g.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1));
   { const ns = new Float32Array(N * 4), nO = !celdas && geo.attributes.normal;   /* (normal suave de cada esquina, para la nieve: la del modelo, o la media de las caras) */
     for (let i = 0; i < N; i++) { const q = nO ? org[i] : tri[i]; if (nO) { ns[i * 4] = nO.getX(q); ns[i * 4 + 1] = nO.getY(q); ns[i * 4 + 2] = nO.getZ(q); } else { ns[i * 4] = NV[q].x; ns[i * 4 + 1] = NV[q].y; ns[i * 4 + 2] = NV[q].z; } }
-    g.setAttribute("normalS", new THREE.BufferAttribute(ns, 4)); } g.setIndex(Array.from({ length: N }, (_, i) => i)); g.computeVertexNormals();   /* (sin vértices compartidos: normal plana por cara) */
+    g.setAttribute("normalS", new THREE.BufferAttribute(ns, 4)); } g.setIndex(Array.from({ length: N }, (_, i) => i)); if (nO0 && !celdas && !aristas) { const nn = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const q = org[i]; nn[i * 3] = nO0.getX(q); nn[i * 3 + 1] = nO0.getY(q); nn[i * 3 + 2] = nO0.getZ(q); } g.setAttribute("normal", new THREE.BufferAttribute(nn, 3)); } else suavizarCaras(g, celdas ? tri : null);   /* (la normal del propio modelo: su forma, sin caras a la vista) */
   if (!celdas) for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   return g;
 }
@@ -711,7 +715,7 @@ if (AAA) {
   C.fog_pars_vertex += "\n#if defined(USE_FOG) && defined(STANDARD)\n varying vec3 vDetP; varying vec3 vDetN; varying float vDetK;\n#endif";
   C.fog_vertex += `
 #if defined(USE_FOG) && defined(STANDARD)
-  { mat4 mD = MATMUNDO; vec3 eD = vec3(length(mD[0].xyz), length(mD[1].xyz), length(mD[2].xyz)); vDetP = position * eD; vDetN = normalize(objectNormal / max(eD, vec3(1e-4)));
+  { mat4 mD = MATMUNDO; vec3 eD = vec3(length(mD[0].xyz), length(mD[1].xyz), length(mD[2].xyz)); vDetP = position * eD; vDetN = objectNormal / max(eD, vec3(1e-4)); vDetN /= max(length(vDetN), 1e-5);
   #if defined(USE_SKINNING) || defined(SIN_RELIEVE)
     vDetK = 0.0;
   #else
@@ -721,25 +725,25 @@ if (AAA) {
 #endif`;
   C.fog_pars_fragment += `
 #if defined(USE_FOG) && defined(STANDARD)
-  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform sampler2D texRuidoA; float nieveA = 0.0; float brilloA = 0.0;
+  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform sampler2D texRuidoA; float nieveA = 0.0;
   ${GLSL_CIELO}
-  vec3 relieveA(vec3 p, vec3 w) { vec2 x = texture2D(texRuidoA, p.zy).rg * 2.0 - 1.0, y = texture2D(texRuidoA, p.xz).rg * 2.0 - 1.0, z = texture2D(texRuidoA, p.xy).rg * 2.0 - 1.0; return vec3(0.0, x.y, x.x) * w.x + vec3(y.x, 0.0, y.y) * w.y + vec3(z.x, z.y, 0.0) * w.z; }
+  vec4 relieveA(vec3 p, vec3 w) { vec3 x = texture2D(texRuidoA, p.zy).rgb, y = texture2D(texRuidoA, p.xz).rgb, z = texture2D(texRuidoA, p.xy).rgb; float b = x.z * w.x + y.z * w.y + z.z * w.z; x = x * 2.0 - 1.0; y = y * 2.0 - 1.0; z = z * 2.0 - 1.0; return vec4(vec3(0.0, x.y, x.x) * w.x + vec3(y.x, 0.0, y.y) * w.y + vec3(z.x, z.y, 0.0) * w.z, b); }
 #endif`;
   C.normal_fragment_maps += `
 #if defined(USE_FOG) && defined(STANDARD)
   { float lumA = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), satA = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) - min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
     nieveA = smoothstep(0.55, 0.78, lumA) * (1.0 - smoothstep(0.16, 0.34, satA)) * vDetK;
     float kD = vDetK * (1.0 - smoothstep(7.0, 24.0, fogDepth));
-    if (kD > 0.01) {
-      vec3 wD = pow(abs(normalize(vDetN)), vec3(4.0)); wD /= wD.x + wD.y + wD.z;
-      vec3 g = relieveA(vDetP * mix(0.34, 0.16, nieveA), wD) * mix(0.62, 0.3, nieveA) + relieveA(vDetP.zxy * 1.45 + 0.37, wD.zxy).yzx * mix(0.34, 0.12, nieveA) * (1.0 - smoothstep(3.0, 12.0, fogDepth));
+    {   /* (las texturas y las derivadas, siempre fuera de condiciones: dentro, en el móvil salían cuadros de 2 × 2) */
+      vec3 wD = pow(abs(vDetN) + 1e-3, vec3(4.0)); wD /= wD.x + wD.y + wD.z;
+      vec4 r1D = relieveA(vDetP * 0.34, wD), r2D = relieveA(vDetP.zxy * 1.45 + 0.37, wD.zxy);
+      vec3 g = r1D.xyz * mix(0.62, 0.2, nieveA) + r2D.yzx * mix(0.34, 0.06, nieveA) * (1.0 - smoothstep(3.0, 12.0, fogDepth));
       vec3 e1 = dFdx(-vViewPosition), e2 = dFdy(-vViewPosition), q1 = dFdx(vDetP), q2 = dFdy(vDetP);   /* (del espacio de la pieza al de la cámara, sin matrices) */
-      vec3 nP = normalize(cross(q1, q2)), nC = normalize(cross(e1, e2)); vec3 r1 = cross(q2, nP), r2 = cross(nP, q1); float dt = dot(q1, r1);
-      if (abs(dt) > 1e-9) { vec3 gC = (e1 * dot(g, r1) + e2 * dot(g, r2)) / dt; if (dot(gC, gC) < 4.0) normal = normalize(normal + gC * kD); }
-      float hD = texture2D(texRuidoA, (wD.y > 0.5 ? vDetP.xz : (wD.x > wD.z ? vDetP.zy : vDetP.xy)) * 0.21).b;
-      roughnessFactor = clamp(roughnessFactor * mix(0.72 + 0.4 * hD, 0.86 + 0.2 * hD, nieveA), 0.05, 1.0);   /* (rugosidad desigual: partes pulidas por el viento) */
-      diffuseColor.rgb *= mix(1.0, mix(0.8 + 0.4 * hD, 0.97 + 0.06 * hD, nieveA), kD);   /* (los huecos, algo más oscuros) */
-      brilloA = kD;
+      vec3 cP = cross(q1, q2); float lP = dot(cP, cP); vec3 nP = cP / sqrt(max(lP, 1e-20)), r1 = cross(q2, nP), r2 = cross(nP, q1); float dt = dot(q1, r1);
+      if (kD > 0.01 && lP > 1e-18 && abs(dt) > 1e-9) { vec3 gC = (e1 * dot(g, r1) + e2 * dot(g, r2)) / dt; if (dot(gC, gC) < 4.0) normal = normalize(normal + gC * kD); }
+      float hD = r1D.w;
+      roughnessFactor = clamp(roughnessFactor * mix(1.0, mix(0.72 + 0.4 * hD, 0.9 + 0.12 * hD, nieveA), kD), 0.05, 1.0);   /* (rugosidad desigual: partes pulidas por el viento) */
+      diffuseColor.rgb *= mix(1.0, mix(0.8 + 0.4 * hD, 0.98 + 0.04 * hD, nieveA), kD);   /* (los huecos, algo más oscuros) */
     } }
 #endif`;
   C.aomap_fragment += `
@@ -758,10 +762,7 @@ if (AAA) {
       #endif
       float pasa = smoothstep(-0.75, 0.25, nl) * (1.0 - smoothstep(0.15, 0.8, nl)), contra = pow(clamp(dot(vWA, -normalize(solDirA + nWA * 0.35)), 0.0, 1.0), 3.0);
       reflectedLight.directDiffuse += solColorA * solFuerzaA * hondoA * (vec3(0.05, 0.095, 0.17) * pasa + vec3(0.12, 0.2, 0.3) * contra) * 1.2;
-      // Cristales de nieve que destellan al moverse la cámara.
-      if (nieveA > 0.4 && fogDepth < 13.0) { vec2 cG = floor(vNieblaP.xz * 52.0); vec3 rG = fract(vec3(mod(cG.xyx, 289.0)) * vec3(0.1031, 0.1030, 0.0973)); rG += dot(rG, rG.yzx + 33.33); rG = fract((rG.xxy + rG.yzz) * rG.zyx);
-        vec3 nG = normalize(nWA + (rG - 0.5) * 1.5); float bG = pow(max(dot(nG, normalize(vWA + solDirA)), 0.0), 260.0), pG = 1.0 - smoothstep(0.1, 0.42, length(fract(vNieblaP.xz * 52.0) - 0.5));
-        reflectedLight.directSpecular += vec3(0.95, 0.98, 1.0) * bG * pG * step(0.93, rG.z) * (0.4 + solFuerzaA) * (1.0 - smoothstep(5.0, 13.0, fogDepth)) * brilloA; } }
+    }
     #endif
   }
 #endif`;
@@ -769,9 +770,9 @@ if (AAA) {
   C.fog_fragment += "\n#if defined(USE_FOG) && defined(STANDARD) && defined(USE_ENVMAP)\n if (gl_FragColor.a > 0.999) gl_FragColor.a = 1.0 - 0.6 * (1.0 - smoothstep(0.25, 0.95, roughnessFactor)) * (1.0 - 0.8 * nieveA) * (1.0 - fogFactor);\n#endif";
   // Sombras de penumbra variable: nítidas junto a lo que las da y más difusas cuanto más lejos.
   { const a = C.shadowmap_pars_fragment, i = a.indexOf("vec2 texelSize", a.indexOf("SHADOWMAP_TYPE_PCF_SOFT")), j = a.indexOf("#elif defined( SHADOWMAP_TYPE_VSM )");
-    if (i > 0 && j > i) C.shadowmap_pars_fragment = a.slice(0, i) + `vec2 tx = vec2(1.0) / shadowMapSize; float gI = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); float cI = cos(gI), sI = sin(gI); mat2 rI = mat2(cI, sI, -sI, cI);
-      float tapa = 0.0, nT = 0.0; for (int i = 0; i < 6; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 6.0) * 6.0; float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + rI * vec2(cos(a), sin(a)) * r * tx)); if (z < shadowCoord.z) { tapa += z; nT += 1.0; } }
-      if (nT > 0.5) { float pen = clamp(1.1 + (shadowCoord.z - tapa / nT) * 119.0 * 0.4, 1.1, 5.5), su = 0.0; for (int i = 0; i < 12; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 12.0) * pen; su += texture2DCompare(shadowMap, shadowCoord.xy + rI * vec2(cos(a), sin(a)) * r * tx, shadowCoord.z); } shadow = su / 12.0; }
+    if (i > 0 && j > i) C.shadowmap_pars_fragment = a.slice(0, i) + `vec2 tx = vec2(1.0) / shadowMapSize; 
+      float tapa = 0.0, nT = 0.0; for (int i = 0; i < 6; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 6.0) * 6.0; float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * r * tx)); if (z < shadowCoord.z) { tapa += z; nT += 1.0; } }
+      if (nT > 0.5) { float pen = clamp(1.1 + (shadowCoord.z - tapa / nT) * 119.0 * 0.4, 1.1, 5.5), su = 0.0; for (int i = 0; i < 18; i++) { float a = float(i) * 2.4, r = sqrt((float(i) + 0.5) / 18.0) * pen; su += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * r * tx, shadowCoord.z); } shadow = su / 18.0; }
      ` + a.slice(j); }
 }
 const scene = new THREE.Scene();
@@ -804,7 +805,7 @@ const plano = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, fla
 const BLANCO_SUELO = { value: 0 };   // (cuánto se blanquea la nieve del suelo: en la zona de hielo)
 // Nieve facetada: el suelo y la nieve acumulada se sombrean como hechos de triángulos irregulares de ~1,2 m
 // (solo la luz: la forma no cambia, ni lo que se pisa). false: la nieve lisa de antes.
-const NIEVE_FACETADA = true;
+const NIEVE_FACETADA = false;   // (apagado: la nieve, lisa y continua)
 let FACETA_NIEVE = null;
 let MAT_SUELO = null;                                        // el material del suelo (también lo usa la nieve acumulada)
 // Suelo nevado, con más detalle a lo largo del recorrido para que la grieta y el rellano tengan paredes netas.
@@ -1016,7 +1017,7 @@ const kitRocas = separarKit(gRocas), kitRuinas = separarKit(gRuinas), kitHielo =
 // Kit de piedra tallada: tres bloques (0-2) y tres pilares limpios (3-5), el 5 el más alto.
 const kitPilares = separarKit(gPilares), PILAR_ALTO = kitPilares[kitPilares.length - 1];
 // Las piezas sueltas de piedra, además simplificadas (unas 3,7 veces menos triángulos; las grietas grandes se conservan).
-for (const K of [kitRocas, kitRuinas, kitPilares, kitBloques]) for (const P of K) P.geo = facetar(P.geo, 32);
+for (const K of [kitRocas, kitRuinas, kitPilares, kitBloques]) for (const P of K) P.geo = facetar(P.geo);
 // Nieve fina, sin volumen: solo en la textura, en las caras que miran hacia arriba, con el borde
 // irregular. Normal en el mundo con la escala de cada eje corregida (las piezas se estiran).
 let cieloRefHielo = null;   // (el reflejo del hielo del lago: también para el hielo puesto en el editor)
@@ -2057,7 +2058,7 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
   { const C = 2, y0 = alturaTerreno(caminoX(HIELO.desde + 3), HIELO.desde + 3), geo = new THREE.BoxGeometry(C + 0.02, 0.5, C + 0.02); geo.translate(0, -0.25, 0);
     const cieloRef = (() => { const c = document.createElement("canvas"); c.width = 64; c.height = 32; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 32); g.addColorStop(0, "#e9dde0"); g.addColorStop(0.5, "#f4f1f2"); g.addColorStop(1, "#9fb3c9"); x.fillStyle = g; x.fillRect(0, 0, 64, 32); const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; return t; })(); cieloRefHielo = cieloRef;   // (lo que refleja el hielo)
     const tex = new THREE.TextureLoader().load("texturas/placas.jpg"); tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;   /* (en espejo: sin costuras entre repeticiones) */   // (el hielo del lago: tu textura de hielo roto, en grande)
-    const porMundo = (m, inst) => { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vUv = (modelMatrix * " + (inst ? "instanceMatrix * " : "") + "vec4(position, 1.0)).xz * 0.1;"); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), 0.5);   /* (la textura, suavizada y sin cian: el tono de las formas de hielo) */").replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n { vec2 cH = celdaR(vUv * 10.0 / 2.4); vec3 tH = vec3(hsR(cH) - 0.5, 0.0, hsR(cH + 5.1) - 0.5) * 0.3; normal = normalize(normal + (viewMatrix * vec4(tH, 0.0)).xyz); diffuseColor.rgb *= 0.95 + 0.08 * hsR(cH + 9.7); }   /* (el hielo, en triángulos irregulares de ~1,2 m, como la nieve) */").replace("#include <tonemapping_fragment>", LUZ_HIELO); }; m.customProgramCacheKey = () => "hieloTri" + (inst ? 1 : 0); return m; };   // (la textura por posición: sin juntas)
+    const porMundo = (m, inst) => { m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vUv = (modelMatrix * " + (inst ? "instanceMatrix * " : "") + "vec4(position, 1.0)).xz * 0.1;"); sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), 0.5);   /* (la textura, suavizada y sin cian: el tono de las formas de hielo) */").replace("#include <tonemapping_fragment>", LUZ_HIELO); }; m.customProgramCacheKey = () => "hieloTri" + (inst ? 1 : 0); return m; };   // (la textura por posición: sin juntas)
     const matCian = new THREE.MeshStandardMaterial({ color: 0x9fd6e4, emissive: 0x2b5f6e, roughness: 0.28, metalness: 0.05, envMap: cieloRef, envMapIntensity: 0.45 });   /* (todo el hielo de la zona: un cian uniforme, con algo de brillo) */
     const matH = porMundo(new THREE.MeshStandardMaterial({ map: tex, color: 0xe8f0f8, emissive: 0x1c2834, roughness: 0.3, metalness: 0.02, envMap: cieloRef, envMapIntensity: 0.2 }), true);   /* (tu textura de hielo, con matiz azulado) */
     const matL = porMundo(new THREE.MeshStandardMaterial({ map: tex, color: 0xe8f0f8, emissive: 0x1c2834, roughness: 0.3, metalness: 0.02, envMap: cieloRef, envMapIntensity: 0.2 }), false); void matCian;
@@ -3518,7 +3519,7 @@ const puzle = (() => {
       P.setXYZ(i, X, Y, Z);
     }
     geo.computeVertexNormals();
-    const gf = facetar(geo), oF = gf.attributes.oscuroF.array; for (let i = 0; i < oF.length; i++) oF[i] = Math.min(oF[i], 0.1);   // (sin el oscurecido de grietas: en las muescas salía en franjas negras)
+    const gf = facetar(geo, 0, true), oF = gf.attributes.oscuroF.array; for (let i = 0; i < oF.length; i++) oF[i] = Math.min(oF[i], 0.1);   // (sin el oscurecido de grietas: en las muescas salía en franjas negras)
     return gf;   // (en caras planas, como las rocas: se ven las roturas)
   };
   // Encima de las de arriba, un montón de nieve como el de las rocas: abombado, de borde irregular y
@@ -6408,7 +6409,7 @@ const desenfoque = (() => {
 // 3) Reflejo de la escena en el hielo, profundidad de campo, estela de movimiento, brillo y etalonaje.
 let AAA_P = null;
 const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
-  const HF = THREE.HalfFloatType, L = 48, NV = TACTIL ? 96 : 128, ND = TACTIL ? 192 : 256, PASOS = TACTIL ? 9 : 13, DIV = TACTIL ? 3 : 2, VUELTAS = TACTIL ? 6 : 10;
+  const HF = THREE.HalfFloatType, L = 48, NV = TACTIL ? 96 : 128, ND = TACTIL ? 192 : 256, PASOS = TACTIL ? 10 : 13, DIV = 2, VUELTAS = TACTIL ? 6 : 10;
   const rt = (w, h, x = {}) => new THREE.WebGLRenderTarget(w, h, { type: HF, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, ...x });
   const rep = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), malla = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); malla.frustumCulled = false; const esc = new THREE.Scene(); esc.add(malla);
@@ -6421,7 +6422,7 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
   let vA = rt(NV, NV, rep), vB = rt(NV, NV, rep), dA = rt(ND, ND, rep), dB = rt(ND, ND, rep), pA = rt(NV, NV, rep), pB = rt(NV, NV, rep); const dv = rt(NV, NV, rep);
   const golpes = Array.from({ length: 6 }, () => new THREE.Vector4()), golpesR = Array.from({ length: 6 }, () => new THREE.Vector4());   // (x, z, vx, vz) y (radio, empuje hacia fuera, hueco, luz)
   const fl = { tVel: U(null), tDen: U(null), tPre: U(null), tDiv: U(null), tRui: U(texRuido), dt: U(0.016), T: U(0), golpes: U(golpes), golpesR: U(golpesR), px: U(1 / NV) };
-  const CAB = `uniform sampler2D tVel; uniform sampler2D tDen; uniform sampler2D tPre; uniform sampler2D tDiv; uniform sampler2D tRui; uniform float dt; uniform float T; uniform float px; uniform vec4 golpes[6]; uniform vec4 golpesR[6];
+  const CAB = `uniform highp sampler2D tVel; uniform highp sampler2D tDen; uniform highp sampler2D tPre; uniform highp sampler2D tDiv; uniform highp sampler2D tRui; uniform float dt; uniform float T; uniform float px; uniform vec4 golpes[6]; uniform vec4 golpesR[6];
     const float L = ${L}.0; vec2 hacia(vec2 g) { return mod(vUv * L - g + L * 0.5, L) - L * 0.5; }\n`;
   const mVel = mat(CAB + `void main() { vec2 v = texture2D(tVel, vUv - texture2D(tVel, vUv).xy * dt / L).xy * exp(-dt * 0.75);
       float e = 1.0 / 128.0; vec2 q = vUv * 2.0 + vec2(T * 0.006, -T * 0.004); float a = texture2D(tRui, q).a; vec2 r = vec2(texture2D(tRui, q + vec2(0.0, e)).a - a, a - texture2D(tRui, q + vec2(e, 0.0)).a);
@@ -6457,28 +6458,32 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
     cerca: U(0.1), lejos: U(45), px: U(new THREE.Vector2()), invVP: U(new THREE.Matrix4()), VP: U(new THREE.Matrix4()), antesVP: U(new THREE.Matrix4()), ojo: U(new THREE.Vector3()), T: U(0), cuadro: U(0),
     tDen: U(null), tAlt: U(tAlt), tRui: U(texRuido), centro: U(new THREE.Vector2()), luzP: U(new THREE.Vector4()), luzC: U(new THREE.Color(0.75, 0.88, 1)), nieblaC: U(new THREE.Color()), nieblaFar: U(19), nieblaNear: U(2), densidad: U(1),
     enfoque: U(7), estela: U(0), solPant: U(new THREE.Vector4()), oscuro: U(0), calido: U(0), pleno: U(1), hayHielo: U(0), ...CIELO_U };
-  const COM = `uniform sampler2D tColor; uniform sampler2D tDepth; uniform sampler2D tNiebla; uniform sampler2D tOcl; uniform sampler2D tBrillo; uniform sampler2D tBrillo2; uniform sampler2D tFuente; uniform sampler2D tDen; uniform sampler2D tAlt; uniform sampler2D tRui;
+  const COM = `uniform highp sampler2D tColor; uniform highp sampler2D tDepth; uniform highp sampler2D tNiebla; uniform highp sampler2D tOcl; uniform highp sampler2D tBrillo; uniform highp sampler2D tBrillo2; uniform highp sampler2D tFuente; uniform highp sampler2D tDen; uniform highp sampler2D tAlt; uniform highp sampler2D tRui;
     uniform float cerca; uniform float lejos; uniform vec2 px; uniform vec2 eje; uniform mat4 invVP; uniform mat4 VP; uniform mat4 antesVP; uniform vec3 ojo; uniform float T; uniform float cuadro; uniform vec2 centro; uniform vec4 luzP; uniform vec3 luzC; uniform vec3 nieblaC; uniform float nieblaFar; uniform float nieblaNear; uniform float densidad;
     uniform float enfoque; uniform float estela; uniform vec4 solPant; uniform float oscuro; uniform float calido; uniform float pleno; uniform float hayHielo; ${GLSL_CIELO}
-    float prof(vec2 uv) { float z = texture2D(tDepth, uv).x * 2.0 - 1.0; return 2.0 * cerca * lejos / (lejos + cerca - z * (lejos - cerca)); }
-    vec3 mundo(vec2 uv) { vec4 w = invVP * vec4(vec3(uv, texture2D(tDepth, uv).x) * 2.0 - 1.0, 1.0); return w.xyz / w.w; }
+    /* (todas las texturas, en alta precisión: sin decirlo, en muchos móviles la profundidad se lee en 16 bits y la niebla sale a bloques) */
+    vec2 fijo(vec2 uv) { return (floor(uv / px + 0.01) + 0.5) * px; }   /* (el centro del píxel: justo en el borde, cada tarjeta elige uno) */
+    float prof(vec2 uv) { float z = texture2D(tDepth, fijo(uv)).x * 2.0 - 1.0; return 2.0 * cerca * lejos / (lejos + cerca - z * (lejos - cerca)); }
+    vec3 mundo(vec2 uv) { uv = fijo(uv); vec4 w = invVP * vec4(vec3(uv, texture2D(tDepth, uv).x) * 2.0 - 1.0, 1.0); return w.xyz / w.w; }
+    float damero(vec2 p) { vec2 a = mod(floor(p), 4.0), b = mod(a, 2.0), c = floor(a * 0.5); return (4.0 * (2.0 * mod(b.x + b.y, 2.0) + b.y) + 2.0 * mod(c.x + c.y, 2.0) + c.y + 0.5) / 16.0; }   /* (trama ordenada de 4 × 4: el suavizado, también de 4 × 4, la borra del todo) */
+    vec3 sana(vec3 c) { return min(max(c, vec3(0.0)), vec3(4.0)); }   /* (ni valores inválidos ni puntos desmedidos: daban destellos) */
     float trama(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     float luz(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n`;
   const mNie = mat(COM + `const float L = ${L}.0;
     void main() {
-      vec3 w = mundo(vUv), d = w - ojo; float D = length(d); d /= D;
+      vec3 w = mundo(vUv), d = w - ojo; float D = max(length(d), 1e-3); d /= D;
       float t1 = min(D, 30.0), t0 = max(t1 - min(1.9 / max(abs(d.y), 0.08), 15.0), 0.6);
-      float paso = (t1 - t0) / float(PASOS), t = t0 + paso * trama(gl_FragCoord.xy), tr = 1.0; vec3 suma = vec3(0.0); vec2 haciaSol = normalize(solDirA.xz + 1e-4) * 0.75 / L;
+      float paso = (t1 - t0) / float(PASOS), t = t0 + paso * damero(gl_FragCoord.xy), tr = 1.0; vec3 suma = vec3(0.0); vec2 haciaSol = normalize(solDirA.xz + 1e-4) * 0.75 / L;
       vec3 claro = mix(nieblaC, vec3(1.0), 0.3 * (1.0 - oscuro)) + solColorA * solFuerzaA * 0.1, sombra = nieblaC * vec3(0.76, 0.815, 0.895);
       for (int i = 0; i < PASOS; i++) {
-        vec3 p = ojo + d * t; vec2 uv = p.xz / L; vec4 a = texture2D(tAlt, uv); float h = p.y - a.r;
-        vec2 dn = vec2(0.0); if (h > -1.5 && h < a.g * 1.7 + 0.05 && a.g > 0.05) dn = texture2D(tDen, uv).rg;
+        vec3 p = ojo + d * t; vec2 uv = p.xz / L; vec4 a = texture2DLodEXT(tAlt, uv, 0.0); float h = p.y - a.r;
+        vec2 dn = vec2(0.0); if (h > -1.5 && h < a.g * 1.7 + 0.05 && a.g > 0.05) dn = texture2DLodEXT(tDen, uv, 0.0).rg;
         if (dn.r + dn.g > 0.04 && h < a.g * (0.14 + 1.65 * smoothstep(0.08, 0.95, dn.r))) {   /* (el aire vacío, sin leer más) */
-          float r = texture2D(tRui, p.xz * 0.115 + vec2(-T * 0.012, p.y * 0.16)).a * 0.6 + texture2D(tRui, p.xz * 0.41 + vec2(-T * 0.03, p.y * 0.5)).b * 0.4;
+          float nv = 1.0 + log2(1.0 + t * 0.35); float r = texture2DLodEXT(tRui, p.xz * 0.115 + vec2(-T * 0.012, p.y * 0.16), nv).a * 0.6 + texture2DLodEXT(tRui, p.xz * 0.41 + vec2(-T * 0.03, p.y * 0.5), nv + 1.8).b * 0.4;   /* (nivel de detalle dicho a mano: dentro de una condición la tarjeta no sabe cuál toca y salían cuadros) */
           float bulto = smoothstep(0.08, 0.95, dn.r), techo = a.g * (0.08 + 1.1 * bulto), s = smoothstep(1.0, 0.55, h / max(techo, 0.04) + (r - 0.5) * 1.5) * (0.05 + 1.15 * bulto);
           s *= (1.0 - smoothstep(15.0, 22.5, distance(p.xz, centro))) * smoothstep(2.0, 7.0, t) * step(0.05, a.g);
           if (s > 0.002) {
-            float s2 = texture2D(tDen, uv + haciaSol).r, alSol = clamp(0.5 + (dn.r - s2) * 2.6 + (r - 0.5) * 1.5, 0.0, 1.0), arriba = exp(-max(techo - h, 0.0) * 1.9);
+            float s2 = texture2DLodEXT(tDen, uv + haciaSol, 0.0).r, alSol = clamp(0.5 + (dn.r - s2) * 2.6 + (r - 0.5) * 1.5, 0.0, 1.0), arriba = exp(-max(techo - h, 0.0) * 1.9);
             vec3 col = mix(sombra, claro, clamp(arriba * 0.45 + alSol * 0.65 - 0.05, 0.0, 1.0));
             vec3 lp = p - luzP.xyz; col += luzC * (luzP.w * 0.34 / (1.0 + dot(lp, lp) * 0.55) + dn.g * 0.24);   /* (la luz del bastón y la de la onda, dentro de la niebla) */
             float ab = 1.0 - exp(-s * paso * 1.9 * densidad); suma += tr * ab * col; tr *= 1.0 - ab; if (tr < 0.03) break;
@@ -6487,9 +6492,9 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
       gl_FragColor = vec4(suma, 1.0 - tr);
     }`, c, { PASOS });
   // Suavizado que respeta los bordes (compara la profundidad): sirve para la niebla y para la oclusión.
-  const mSua = mat(COM + `void main() { float d0 = prof(vUv), n = 0.0; vec4 s = vec4(0.0); for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { vec2 uv = vUv + (vec2(float(x), float(y)) - 0.5) * eje; float k = 1.0 / (0.04 + abs(prof(uv) - d0) / (0.25 + d0 * 0.05)); s += texture2D(tFuente, uv) * k; n += k; } gl_FragColor = s / n; }`, c);
+  const mSua = mat(COM + `void main() { float d0 = prof(vUv), n = 0.0; vec4 s = vec4(0.0); for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { vec2 uv = vUv + (vec2(float(x), float(y)) - 0.5) * eje; float k = exp(-abs(prof(uv) - d0) / (0.12 + d0 * 0.07)) + 1e-3; s += texture2D(tFuente, uv) * k; n += k; } gl_FragColor = s / n; }`, c);
   const mOcl = mat(COM + `void main() {
-      float d0 = prof(vUv), g = trama(gl_FragCoord.xy), ao = 0.0, con = 0.0, ray = 0.0;
+      float d0 = prof(vUv), g = damero(gl_FragCoord.xy), ao = 0.0, con = 0.0, ray = 0.0;
       if (d0 < min(nieblaFar, 34.0)) {
         vec3 p = mundo(vUv); vec2 e = px * 2.0; vec3 dx1 = mundo(vUv + vec2(e.x, 0.0)) - p, dx2 = p - mundo(vUv - vec2(e.x, 0.0)), dy1 = mundo(vUv + vec2(0.0, e.y)) - p, dy2 = p - mundo(vUv - vec2(0.0, e.y));
         vec3 n = normalize(cross(dot(dx1, dx1) < dot(dx2, dx2) ? dx1 : dx2, dot(dy1, dy1) < dot(dy2, dy2) ? dy1 : dy2)); if (dot(n, ojo - p) < 0.0) n = -n;
@@ -6503,15 +6508,15 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
       // Rayos de sol: cuánto cielo libre hay entre el píxel y el sol.
       if (solPant.w > 0.01) { vec2 v = solPant.xy - vUv; v *= min(1.0, 0.6 / length(v)); float t = 0.0; for (int i = 0; i < 12; i++) { vec2 uv = vUv + v * (float(i) + g) / 12.0; if (uv.x < 0.0 || uv.x > 1.0 || uv.y > 1.0) { t += 0.75; continue; } t += smoothstep(nieblaFar * 0.45, nieblaFar * 0.95, prof(uv)); } ray = t / 12.0; }
       gl_FragColor = vec4(ao, con, ray, 1.0); }`, c, { MUES: TACTIL ? 7 : 12 });
-  const mUmb = mat(COM + `void main() { vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0); vec3 k = min(texture2D(tColor, vUv + o * px * 1.5).rgb, vec3(3.0)); s += k * smoothstep(0.93, 1.35, luz(k)); } gl_FragColor = vec4(s * 0.25, 1.0); }`, c);
+  const mUmb = mat(COM + `void main() { vec3 s = vec3(0.0); float n = 0.0; for (int i = 0; i < 4; i++) { vec2 o = vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0); vec3 k = min(sana(texture2D(tColor, vUv + o * px * 1.5).rgb), vec3(2.2)); float l = luz(k), pe = 1.0 / (1.0 + l * l); s += k * smoothstep(1.02, 1.9, l) * pe; n += pe; } gl_FragColor = vec4(s / n, 1.0); }`, c);
   const mBor = mat(COM + `void main() { vec3 s = texture2D(tFuente, vUv).rgb * 0.227; s += (texture2D(tFuente, vUv + eje * 1.385).rgb + texture2D(tFuente, vUv - eje * 1.385).rgb) * 0.316 + (texture2D(tFuente, vUv + eje * 3.231).rgb + texture2D(tFuente, vUv - eje * 3.231).rgb) * 0.0703; gl_FragColor = vec4(s, 1.0); }`, c);
   const MU = [[0.0, 0.5], [0.48, 0.16], [0.29, -0.4], [-0.29, -0.4], [-0.48, 0.16], [0.0, 1.0], [0.87, 0.5], [0.87, -0.5], [0.0, -1.0], [-0.87, -0.5], [-0.87, 0.5], [0.5, 0.87]];
   const mFin = mat(COM + `
     vec3 suavizar(vec2 uv) {
-      vec3 c = texture2D(tColor, uv).rgb; float n = luz(texture2D(tColor, uv + vec2(0.0, px.y)).rgb), s = luz(texture2D(tColor, uv - vec2(0.0, px.y)).rgb), e = luz(texture2D(tColor, uv + vec2(px.x, 0.0)).rgb), o = luz(texture2D(tColor, uv - vec2(px.x, 0.0)).rgb), l = luz(c);
+      vec3 c = sana(texture2D(tColor, uv).rgb); float n = luz(sana(texture2D(tColor, uv + vec2(0.0, px.y)).rgb)), s = luz(sana(texture2D(tColor, uv - vec2(0.0, px.y)).rgb)), e = luz(sana(texture2D(tColor, uv + vec2(px.x, 0.0)).rgb)), o = luz(sana(texture2D(tColor, uv - vec2(px.x, 0.0)).rgb)), l = luz(c);
       if (max(max(n, s), max(max(e, o), l)) - min(min(n, s), min(min(e, o), l)) < 0.04) return c;
-      vec2 b = normalize(vec2(-(n - s), e - o) + 1e-5) * px; return mix(c, 0.5 * (texture2D(tColor, uv + b * 0.6).rgb + texture2D(tColor, uv - b * 0.6).rgb), 0.7); }
-    vec4 niebla(vec2 uv, float d0) { vec4 s = vec4(0.0); float n = 0.0; for (int i = 0; i < 4; i++) { vec2 q = uv + vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0) * px * ${(DIV / 2).toFixed(1)}; float k = 1.0 / (0.03 + abs(prof(q) - d0)); s += texture2D(tNiebla, q) * k; n += k; } return s / n; }
+      vec2 b = normalize(vec2(-(n - s), e - o) + 1e-5) * px; return mix(c, 0.5 * (sana(texture2D(tColor, uv + b * 0.6).rgb) + sana(texture2D(tColor, uv - b * 0.6).rgb)), 0.7); }
+    vec4 niebla(vec2 uv, float d0) { vec4 s = vec4(0.0); float n = 0.0; for (int i = 0; i < 4; i++) { vec2 q = uv + vec2(i < 2 ? -1.0 : 1.0, (i == 0 || i == 2) ? -1.0 : 1.0) * px * ${(DIV / 2).toFixed(1)}; float k = exp(-abs(prof(q) - d0) / (0.1 + d0 * 0.06)) + 1e-3; s += texture2D(tNiebla, q) * k; n += k; } return s / n; }
     void main() {
       float d = prof(vUv), g = trama(gl_FragCoord.xy + cuadro * 5.588); vec3 w = mundo(vUv), dir = normalize(w - ojo); vec3 col = suavizar(vUv);
       // Estela de movimiento: según cuánto se ha movido cada punto del mundo en la imagen (el protagonista, nítido).
@@ -6524,19 +6529,20 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
       // Reflejo de la escena en lo pulido.
       if (hayHielo > 0.5 && pleno > 0.5) { float re = 1.0 - texture2D(tColor, vUv).a; if (re > 0.02 && velo < 0.95) {
         vec3 n = normalize(cross(dFdx(w), dFdy(w))); if (dot(n, dir) > 0.0) n = -n; if (n.y > 0.75) n = vec3(0.0, 1.0, 0.0);
-        n = normalize(n + (texture2D(tRui, w.xz * 0.35 + w.y * 0.2).rgb - 0.5) * 0.07); vec3 rf = reflect(dir, n), q = w + n * 0.05; vec3 cR = cieloHDR(rf, 0.2); float av = 0.22 * (0.7 + 0.6 * g);
-        for (int i = 0; i < 18; i++) { q += rf * av; av *= 1.2; vec4 s = VP * vec4(q, 1.0); if (s.w < 0.1) break; vec2 uv = s.xy / s.w * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break; float f = s.w - prof(uv); if (f > 0.02 && f < av * 1.8 + 0.25) { float bo = smoothstep(0.0, 0.12, uv.x) * smoothstep(1.0, 0.88, uv.x) * smoothstep(1.0, 0.85, uv.y) * smoothstep(0.0, 0.08, uv.y); cR = mix(cR, texture2D(tColor, uv).rgb, bo); break; } }
+        n = normalize(n + (texture2DLodEXT(tRui, w.xz * 0.35 + w.y * 0.2, 1.5).rgb - 0.5) * 0.07); vec3 rf = reflect(dir, n), q = w + n * 0.05; vec3 cR = cieloHDR(rf, 0.2); float av = 0.22 * (0.7 + 0.6 * g);
+        for (int i = 0; i < 18; i++) { q += rf * av; av *= 1.2; vec4 s = VP * vec4(q, 1.0); if (s.w < 0.1) break; vec2 uv = s.xy / s.w * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break; float f = s.w - prof(uv); if (f > 0.02 && f < av * 1.8 + 0.25) { float bo = smoothstep(0.0, 0.12, uv.x) * smoothstep(1.0, 0.88, uv.x) * smoothstep(1.0, 0.85, uv.y) * smoothstep(0.0, 0.08, uv.y); cR = mix(cR, sana(texture2D(tColor, uv).rgb), bo); break; } }
         col = mix(col, cR, re * (0.18 + 0.82 * pow(1.0 - max(dot(-dir, n), 0.0), 3.0))); } }
+      { float mx = max(col.r, max(col.g, col.b)); if (mx > 0.86) col *= (0.86 + (1.0 - exp(-(mx - 0.86) / 0.5)) * 0.16) / mx; }   /* (la nieve muy iluminada no se quema: conserva su dibujo) */
       vec4 oc = texture2D(tOcl, vUv);
       col *= mix(vec3(1.0), vec3(0.42, 0.5, 0.64), oc.r * (1.0 - velo) * 0.95);
       col *= mix(vec3(1.0), vec3(0.6, 0.68, 0.82), oc.g * (1.0 - velo) * (0.42 + 0.3 * min(1.0, solFuerzaA)));
       // La niebla general toma la luz del cielo hacia el que se mira, con bancos que pasan despacio.
-      { vec3 cd = cieloHDR(dir, 0.0); float az = atan(dir.x, -dir.z); float nu = texture2D(tRui, vec2(az * 0.32 + T * 0.0016, dir.y * 0.7 - T * 0.0007)).a * 0.65 + texture2D(tRui, vec2(az * 0.95 - T * 0.003, dir.y * 1.9)).b * 0.35;
+      { vec3 cd = cieloHDR(dir, 0.0); float az = atan(dir.x, -dir.z); float nu = texture2DLodEXT(tRui, vec2(az * 0.32 + T * 0.0016, dir.y * 0.7 - T * 0.0007), 1.0).a * 0.65 + texture2DLodEXT(tRui, vec2(az * 0.95 - T * 0.003, dir.y * 1.9), 2.0).b * 0.35;
         col += (cd - cieloC) * velo * (1.0 - oscuro); col *= 1.0 + (nu - 0.5) * 0.13 * velo * (1.0 - oscuro); }
       col += solColorA * solPant.w * (oc.b - 0.45) * (0.25 + 0.75 * velo) * 0.4;
       vec4 ni = niebla(vUv, d); col = col * (1.0 - ni.a) + ni.rgb;
       { float a = clamp(dot(luzP.xyz - ojo, dir), 0.0, d); vec3 q = ojo + dir * a - luzP.xyz; col += luzC * luzP.w * 0.022 / (0.16 + dot(q, q)); }   /* (el bastón ilumina el aire) */
-      col += texture2D(tBrillo, vUv).rgb * 0.55 + texture2D(tBrillo2, vUv).rgb * 0.75;
+      col += texture2D(tBrillo, vUv).rgb * 0.4 + texture2D(tBrillo2, vUv).rgb * 0.5;
       // Etalonaje: más cuerpo en las sombras, frías, y luces algo cálidas; las muy altas no se queman.
       { float l = luz(col); vec3 c1 = max(col * mix(vec3(0.965, 0.993, 1.03), vec3(1.004, 1.0, 0.998), smoothstep(0.3, 0.9, l)), 0.0); 
         c1 = mix(c1, pow(c1, vec3(1.42)) * 1.035, 0.72 * smoothstep(0.08, 0.55, l) * (1.0 - oscuro * 0.7)); c1 = mix(c1, 0.84 + (1.0 - exp(-(c1 - 0.84) / 0.16)) * 0.16, step(0.84, c1)); col = max(mix(vec3(luz(c1)), c1, mix(0.8, 1.0, smoothstep(0.4, 0.88, l)) + 0.25 * smoothstep(0.02, 0.12, c1.r - c1.b)), 0.0); }   /* (los azules de la sombra, contenidos; la capa, viva) */   /* (los medios bajan y los blancos se quedan: la nieve conserva su volumen) */
@@ -6558,13 +6564,13 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
     for (let i = 0; i < VUELTAS; i++) { fl.tPre.value = pA.texture; pasa(mPre, pB); [pA, pB] = [pB, pA]; } fl.tPre.value = pA.texture;
     pasa(mGra, vB); [vA, vB] = [vB, vA]; fl.tVel.value = vA.texture; fl.tDen.value = dA.texture; pasa(mDen, dB); [dA, dB] = [dB, dA]; c.tDen.value = dA.texture;
   }
-  let antesVy = 0, tAntes = 0;
+  let antesVy = 0, tAntes = 0, sinOcl = false;
   const api = {
     u: c, densidad: 1,
     ajustar(w, h) { const pr = renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)), m = [Math.ceil(W / 2), Math.ceil(H / 2)], q = [Math.ceil(W / 4), Math.ceil(H / 4)], o = [Math.ceil(W / 10), Math.ceil(H / 10)];
       rE.setSize(W, H); for (const r of [rO, rO2]) r.setSize(...m); for (const r of [rN, rN2]) r.setSize(Math.ceil(W / DIV), Math.ceil(H / DIV)); for (const r of [rB1, rB2]) r.setSize(...q); for (const r of [rB3, rB4]) r.setSize(...o); c.px.value.set(1 / W, 1 / H); },
     dibujar() {
-      const ahora = performance.now(), dt = clamp((ahora - tAntes) / 1000, 0.004, 0.034); tAntes = ahora; const pleno = calidad.nivel < 2, dF = scene.fog.color;
+      const ahora = performance.now(), dt = clamp((ahora - tAntes) / 1000, 0.004, 0.034); tAntes = ahora; const pleno = calidad.nivel < 2 && !TACTIL, dF = scene.fog.color;
       // Lo que cambia con la zona: el sol, el color de la bruma, la oscuridad de las cuevas.
       CIELO_U.cieloC.value.copy(dF); CIELO_U.solDirA.value.copy(sol.position).sub(sol.target.position).normalize(); CIELO_U.solColorA.value.copy(dF).multiplyScalar(1.08).lerp(sol.color, clamp(sol.intensity * 3, 0, 1)); CIELO_U.solFuerzaA.value = Math.max(0.12, sol.intensity * 1.6) * clamp(renderer.toneMappingExposure * 1.1, 0, 1); c.T.value += dt; c.cuadro.value = (c.cuadro.value + 1) % 64;
       const lum = dF.r * 0.3 + dF.g * 0.59 + dF.b * 0.11; c.oscuro.value = clamp(1 - lum / 0.7, 0, 1); c.nieblaC.value.copy(dF); c.nieblaFar.value = scene.fog.far; c.nieblaNear.value = scene.fog.near;
@@ -6576,7 +6582,7 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
       { const s = _s.copy(camara.position).addScaledVector(CIELO_U.solDirA.value, 100).project(camara), delante = CIELO_U.solDirA.value.dot(camara.getWorldDirection(_antesDir)) > 0.05; c.solPant.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5, 0, delante && pleno ? clamp(sol.intensity * 1.5, 0, 0.7) * (1 - c.oscuro.value) : 0); }
       alturas(); if (primera) { const n = primera; primera = 0; for (let i = 0; i < n; i++) fluido(0.033); } fluido(dt);
       pasa(mNie, rN); c.tFuente.value = rN.texture; c.eje.value.set(c.px.value.x * DIV, c.px.value.y * DIV); pasa(mSua, rN2);
-      c.eje.value.set(c.px.value.x * 2, c.px.value.y * 2); pasa(mOcl, rO); c.tFuente.value = rO.texture; pasa(mSua, rO2);
+      if (calidad.nivel < 3) { c.eje.value.set(c.px.value.x * 2, c.px.value.y * 2); pasa(mOcl, rO); c.tFuente.value = rO.texture; pasa(mSua, rO2); } else if (!sinOcl) { renderer.setRenderTarget(rO2); renderer.setClearColor(0x000000, 0); renderer.clear(); } sinOcl = calidad.nivel >= 3;
       pasa(mUmb, rB1); const X = c.px.value.x, Y = c.px.value.y; c.tFuente.value = rB1.texture; c.eje.value.set(X * 4, 0); pasa(mBor, rB2); c.tFuente.value = rB2.texture; c.eje.value.set(0, Y * 4); pasa(mBor, rB1);
       c.tFuente.value = rB1.texture; c.eje.value.set(X * 10, 0); pasa(mBor, rB3); c.tFuente.value = rB3.texture; c.eje.value.set(0, Y * 10); pasa(mBor, rB4); c.tBrillo.value = rB1.texture;
       pasa(mFin, null);
@@ -6909,7 +6915,7 @@ function vigilarCalidad(ms) {
   if (estado === "portada" || estado === "intro" || document.hidden) { calidad.desde = 0; calidad.suma = calidad.n = 0; return; }
   const ahora = performance.now();
   if (!calidad.desde) calidad.desde = ahora;
-  if (ahora - calidad.desde < 4000 || calidad.nivel >= (AAA ? 4 : 3)) return;   // los primeros segundos, aún preparando sombreados
+  if (ahora - calidad.desde < 4000 || calidad.nivel >= (AAA ? 5 : 3)) return;   // los primeros segundos, aún preparando sombreados
   calidad.suma += Math.min(ms, 100); calidad.n++;
   if (calidad.suma < 2000) return;
   const fps = 1000 * calidad.n / calidad.suma; calidad.suma = calidad.n = 0;
@@ -6918,7 +6924,7 @@ function vigilarCalidad(ms) {
   calidad.malas = 0; calidad.nivel++;
   if (calidad.nivel === 1) renderer.setPixelRatio(Math.min(1, window.devicePixelRatio || 1));
   if (calidad.nivel === 2) calidad.desenfoque = false;
-  if (calidad.nivel === 3) renderer.setPixelRatio(0.8);
+  if (calidad.nivel === (AAA ? 5 : 3)) renderer.setPixelRatio(0.8);   /* (con la imagen avanzada: 3, sin oclusión; 4, la imagen sencilla; y solo al final, menos resolución) */
   ajustar();   /* (las texturas de la imagen, al nuevo tamaño) */
   ajustar();
 }
@@ -6978,7 +6984,7 @@ function lodPiezas() {
 function bucle(ahora) {
   const anterior0 = anterior;
   medFotos++; medPeor = Math.max(medPeor, ahora - anterior);
-  if (ahora - medDesde > 500) { if (!medidor.hidden) medidor.textContent = `${Math.round(medFotos * 1000 / (ahora - medDesde))} fps · peor ${Math.round(medPeor)} ms · z ${Math.round(pos.z)} · calidad ${(AAA ? 4 : 3) - calidad.nivel}/${AAA ? 4 : 3}`; medFotos = 0; medDesde = ahora; medPeor = 0; }
+  if (ahora - medDesde > 500) { if (!medidor.hidden) medidor.textContent = `${Math.round(medFotos * 1000 / (ahora - medDesde))} fps · peor ${Math.round(medPeor)} ms · z ${Math.round(pos.z)} · calidad ${(AAA ? 5 : 3) - calidad.nivel}/${AAA ? 5 : 3}`; medFotos = 0; medDesde = ahora; medPeor = 0; }
   const dt = clamp((ahora - anterior) / 1000, 0, 0.05);           // nunca negativo (el primer fotograma tras cargar)
   anterior = ahora;
   if (!camaraFija && !window.BLIZZARD_EDITOR) { actualizar(dt); trazo.actualizar(dt); }   // (en el editor, la cámara la lleva el editor)   // con la cámara fija de pruebas, el mundo queda congelado
