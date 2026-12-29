@@ -369,6 +369,11 @@ const altoMont = z => 10 * suave(MONT.esc1[0], MONT.esc1[1], z) + 10 * suave(MON
 // Tras el desfiladero final: otras dunas, sembradas de nieve que se hunde (solo un paso serpenteante es
 // firme); luego, un campo de columnas de basalto nevadas; al final, el anillo.
 const DUNAS2 = { desde: -990, hasta: -1094 }, ACANT = { pie: -1121, cima: -1176, alto: 20.7 }, PLAT_ANTIGUA_Z = -1106, BASALTO = { desde: -1098, hasta: -1220 };
+// Los puentes, vistos de lado: [entra, sale, lado, distancia, altura]. La cámara se abre al pisarlos y vuelve detrás al otro lado.
+const CAM_PUENTES = [[-117, -128.5, 1, 5, 2]];
+/* (en el puente grande de la escalera, no: las rocas de los lados taparían la vista) */
+const ejePuente = z => { let x = caminoX(z), d = 1e9; for (const { A, B } of pasosNevados) { const zc = clamp(z, B.z, A.z), e = Math.abs(z - zc); if (e < d && e < 3) { d = e; x = lerp(lerp(A.x, B.x, (zc - A.z) / (B.z - A.z)), caminoX(z), e / 3); } } return x; };   /* (el centro de lo que se pisa, que no siempre es el del camino) */
+let camPuenteK = 0, camPuente = null, mandoPuente = false;
 const PLATAFORMA6 = { x: 0, z: ACANT.cima - 14, r: 3.6, alto: 0.7 }; PLATAFORMAS.push(PLATAFORMA6);
 const PLATAFORMA7 = { x: -6, z: -1612.5, r: 13, alto: 0.9, base: 27 }; PLATAFORMAS.push(PLATAFORMA7);   /* (la plataforma arcana flotante puesta en el editor: se toma su pieza al cargar la escena) */
 const CUEVA7 = { x: 0, z: HIELO.hasta - 100 };   /* (la sala de hielo de antes, con su anillo de icebergs) */
@@ -544,15 +549,16 @@ const huellasGigantes = () => _huellas || (_huellas = Array.from({ length: 5 }, 
 const cercaHuella = (x, z) => z > -93 || z < -120 ? 99 : Math.min(...huellasGigantes().map(H => Math.hypot(x - H.x, z - H.z)));
 function hoyoHuellas(x, z) {
   if (z > -93 || z < -120) return 0;
-  let hondo = -1;
+  let hondo = 0;
   for (const H of huellasGigantes()) {
     const dx = x - H.x, dz = z - H.z; if (dx * dx + dz * dz > 20) continue;
     const u = (dx * H.c - dz * H.s) / 1.9, v = (dx * H.s + dz * H.c) / 1.9;   // (casi el doble de grandes)          // u: a lo ancho; v: a lo largo (v < 0, la punta)
-    const planta = Math.hypot(u / 0.62, (v + 0.35) / 0.95), talon = Math.hypot(u / 0.46, (v - 0.85) / 0.48), d = Math.min(planta, talon);
-    hondo = Math.max(hondo, 0.45 * (1 - suave(0.8, 0.95, Math.hypot(u, v))));   // (el hoyo, bajo el fondo del modelo)
-    void d;   // (el hoyo, poco hondo: el modelo pone el reborde)
+    const n = 0.05 * Math.sin(x * 3.1 + z * 1.7 + H.x) + 0.04 * Math.sin(z * 4.3 - x * 2.3) + 0.025 * Math.sin(x * 8.1 + z * 6.7);
+    const planta = Math.hypot(u / 0.66, (v + 0.36) / 0.86), talon = Math.hypot(u / 0.5, (v - 0.62) / 0.52), k = clamp(0.5 + (talon - planta) / 0.7, 0, 1), d = lerp(talon, planta, k) - 0.35 * k * (1 - k) + n;   // (planta y talón, fundidos)
+    const e = 0.5 * (1 - suave(0.5, 1.12, d)) * (0.9 + 0.1 * Math.sin(x * 2.7) * Math.sin(z * 3.3)) - 0.13 * Math.exp(-(d - 1.32) * (d - 1.32) * 16) * (0.55 + 6 * n);   // (se hunde sin escalón y, alrededor, la nieve que apartó)
+    if (Math.abs(e) > Math.abs(hondo)) hondo = e;
   }
-  return Math.max(0, hondo);
+  return hondo;
 }
 const _dist = (a, b) => Math.sqrt(a * a + b * b);   /* (más rápido que Math.hypot: el terreno se calcula miles de veces al cargar) */
 function alturaTerreno(x, z) {
@@ -734,8 +740,9 @@ const GLSL_CIELO = `
     c += solColorA * solFuerzaA * (0.09 * pow(s, 3.0) + 0.3 * pow(s, 14.0) + nitido * 1.6 * pow(s, 220.0));
     return c;
   }`;
+const PISA_U = { texPisaA: { value: null }, pieA: { value: new THREE.Vector3(1e6, 0, 1e6) } };   /* (lo pisado, para la nieve de encima de las rocas) */
 if (AAA) {
-  const C = THREE.ShaderChunk; NIEBLA_U.texRuidoA = { value: texRuido }; { const t = new THREE.TextureLoader().load("texturas/roca.jpg"); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; NIEBLA_U.texRocaA = { value: t }; }   /* (RG, relieve de la roca; B, huecos y grietas) */ Object.assign(NIEBLA_U, CIELO_U);
+  const C = THREE.ShaderChunk; NIEBLA_U.texRuidoA = { value: texRuido }; Object.assign(NIEBLA_U, PISA_U); { const t = new THREE.TextureLoader().load("texturas/roca.jpg"); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; NIEBLA_U.texRocaA = { value: t }; }   /* (RG, relieve de la roca; B, huecos y grietas) */ Object.assign(NIEBLA_U, CIELO_U);
   // Coordenadas del relieve: las propias de cada pieza a tamaño real (se mueve pegado a ella). En lo que tiene
   // esqueleto (personajes, gólems) o es tela, no se pone.
   C.fog_pars_vertex += "\n#if defined(USE_FOG) && defined(STANDARD)\n varying vec3 vDetP; varying vec3 vDetN; varying float vDetK;\n#endif";
@@ -754,7 +761,7 @@ if (AAA) {
 #endif`;
   C.fog_pars_fragment += `
 #if defined(USE_FOG) && defined(STANDARD)
-  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform sampler2D texRuidoA; uniform sampler2D texRocaA; float nieveA = 0.0; float rocaR = 0.0; float crestaA = 0.0; float huecoR = 0.5; vec3 detR = vec3(0.0);
+  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform sampler2D texRuidoA; uniform sampler2D texRocaA; uniform highp sampler2D texPisaA; uniform vec3 pieA; float nieveA = 0.0; float rocaR = 0.0; float crestaA = 0.0; float huecoR = 0.5; vec3 detR = vec3(0.0);
   ${GLSL_CIELO}
   /* (zonas pequeñas de piedra desnuda, sin nieve ni hielo: en coordenadas de la pieza, van con ella) */
   float libreA(vec3 p) { float n = texture2DLodEXT(texRuidoA, p.xz * 0.13 + p.y * vec2(0.09, -0.07) + 0.21, 2.0).b * 0.6 + texture2DLodEXT(texRuidoA, vec2(p.x + p.y * 0.8, p.z - p.y * 0.6) * 0.36 + 0.57, 2.5).b * 0.4; return smoothstep(0.54, 0.63, n); }
@@ -778,12 +785,15 @@ if (AAA) {
         grietaR = smoothstep(0.74, 0.86, creR) * smoothstep(0.45, 0.6, mR.b); }
       float ledR = (e1R.y * 2.0 - 1.0) * 1.1 + (e2R.y * 2.0 - 1.0) * 0.65;
             huecoR = clamp(mix(r1D.w * 0.45 + r2D.w * 0.25 + (e1R.z * 0.6 + e2R.z * 0.4) * 0.3, r1D.w * 0.4 + e1R.z * 0.2 + 0.2, kF), 0.0, 1.0) - 0.45 * grietaR * (1.0 - 0.7 * kF) + (fR.b - 0.5) * 1.15 * kF; detR = vec3(mR.b, e1R.z, mR.a);
-      float libC = rocaR > 0.01 ? libreA(vDetP) : 0.0, altC = vCapa.z + (r1D.w - 0.5) * 0.6 + (r2D.w - 0.5) * 0.12 - 0.62 * libC, cubreC = smoothstep(0.44, 0.6, altC) * vCapa.y, filoC = cubreC * (1.0 - cubreC) * 4.0;   /* (la capa de nieve de encima: borde irregular, redondeado, con su sombra debajo) */
-      diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.26 * smoothstep(0.26, 0.5, altC) * vCapa.y), mix(vec3(0.71, 0.765, 0.87), vec3(0.87, 0.895, 0.935), smoothstep(0.25, 0.7, r1D.w * 0.7 + r2D.w * 0.3) * smoothstep(0.45, 0.95, vCapa.z)), cubreC); nieveA = max(nieveA, cubreC);   /* (los huecos y lo inclinado, más azul: volumen) */
+      vec3 piR = vec3(0.0); vec2 dpR = vec2(0.0); { vec3 dP = vMundoR - pieA; float ve = (1.0 - smoothstep(8.0, 10.0, length(dP.xz))) * (1.0 - smoothstep(0.9, 1.5, abs(dP.y))) * vCapa.y;   /* (la nieve de encima, pisada: se aplasta, se aparta y deja ver algo de piedra) */
+        if (ve > 0.01) { vec2 q = vMundoR.xz / 24.0; const float e = 0.0035; piR = texture2DLodEXT(texPisaA, q, 0.0).rgb * ve; dpR = (vec2(texture2DLodEXT(texPisaA, q + vec2(e, 0.0), 0.0).r, texture2DLodEXT(texPisaA, q + vec2(0.0, e), 0.0).r) - vec2(texture2DLodEXT(texPisaA, q - vec2(e, 0.0), 0.0).r, texture2DLodEXT(texPisaA, q - vec2(0.0, e), 0.0).r)) * ve; } }
+      float libC = rocaR > 0.01 ? libreA(vDetP) : 0.0, altC = vCapa.z + (r1D.w - 0.5) * 0.6 + (r2D.w - 0.5) * 0.12 - 0.62 * libC - 0.5 * piR.r + 0.25 * piR.g, cubreC = smoothstep(0.44, 0.6, altC) * vCapa.y, filoC = cubreC * (1.0 - cubreC) * 4.0;   /* (la capa de nieve de encima: borde irregular, redondeado, con su sombra debajo) */
+      diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.26 * smoothstep(0.26, 0.5, altC) * vCapa.y), mix(vec3(0.71, 0.765, 0.87), vec3(0.87, 0.895, 0.935), smoothstep(0.25, 0.7, r1D.w * 0.7 + r2D.w * 0.3) * smoothstep(0.45, 0.95, vCapa.z)) * mix(vec3(1.0), vec3(0.72, 0.79, 0.9), min(piR.r, 1.0) * 0.7), cubreC); nieveA = max(nieveA, cubreC);   /* (los huecos y lo inclinado, más azul: volumen) */
       vec3 g = (r1D.xyz * 1.5 + r2D.xyz * 0.3) * filoC + (vec3(0.0, ledR * latR * rocaR, 0.0) + ((r1D.xyz * 0.45 + r2D.yzx * 0.3) * (1.0 - 0.6 * kF) + gR * 1.5 * kF) * rocaR) * (1.0 - nieveA) + r1D.xyz * 0.32 * cubreC + r1D.xyz * mix(0.62, 0.2, nieveA) + r2D.yzx * mix(0.34, 0.06, nieveA) * (1.0 - smoothstep(3.0, 12.0, fogDepth));
       vec3 e1 = dFdx(-vViewPosition), e2 = dFdy(-vViewPosition), q1 = dFdx(vDetP), q2 = dFdy(vDetP);   /* (del espacio de la pieza al de la cámara, sin matrices) */
       vec3 cP = cross(q1, q2); float lP = dot(cP, cP); vec3 nP = cP / sqrt(max(lP, 1e-20)), r1 = cross(q2, nP), r2 = cross(nP, q1); float dt = dot(q1, r1);
       if (kD > 0.01 && lP > 1e-18 && abs(dt) > 1e-9) { vec3 gC = (e1 * dot(g, r1) + e2 * dot(g, r2)) / dt; if (dot(gC, gC) < 4.0) normal = normalize(normal + gC * kD); }
+      normal = normalize(normal + (viewMatrix * vec4(dpR.x, 0.0, dpR.y, 0.0)).xyz * 0.95 * cubreC);
       float hD = r1D.w;
       roughnessFactor = clamp(roughnessFactor * mix(1.0, mix(0.72 + 0.4 * hD, 0.9 + 0.12 * hD, nieveA), kD), 0.05, 1.0);   /* (rugosidad desigual: partes pulidas por el viento) */
       diffuseColor.rgb *= mix(1.0, mix(0.8 + 0.4 * hD, 0.98 + 0.04 * hD, nieveA), kD);   /* (los huecos, algo más oscuros) */
@@ -1053,6 +1063,7 @@ const colisiones = []; // { x, z, r, techo }
 
 // Separa un kit (varias piezas en una sola malla) en piezas sueltas, ordenadas por altura.
 // Los vértices que coinciden en posición se unen, para que las costuras de la textura no partan una pieza.
+const pasosNevados = [];   /* (las pasarelas de roca que llevan manto de nieve: ver nevarPaso) */
 function separarKit(gltf) {
   let malla; gltf.scene.traverse(o => { if (o.isMesh && !malla) malla = o; });
   gltf.scene.updateMatrixWorld(true);
@@ -1687,7 +1698,7 @@ monolito(-8, LARGO(-150), 7.5, 0.3); monolito(9, LARGO(-158), 9, -0.25); monolit
   const pasarela = (A, B, ancho, antes = 0, despues = 0) => {
     const dir = B.clone().sub(A).normalize(), lado = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
     const arriba = new THREE.Vector3().crossVectors(lado, dir), baja = arriba.multiplyScalar(-ancho * 0.48);
-    barra(A.clone().addScaledVector(dir, -antes).add(baja), B.clone().addScaledVector(dir, despues).add(baja), ancho, Math.PI / 2);
+    const g = barra(A.clone().addScaledVector(dir, -antes).add(baja), B.clone().addScaledVector(dir, despues).add(baja), ancho, Math.PI / 2); pasosNevados.push({ A, B, ancho, piezas: [g], otras: [gM], ext: 0.35 + Math.min(0.6, antes + despues), puntas: [antes > 1, despues > 1] });
     colisiones.push({ x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, r: A.distanceTo(B) / 2 + ancho, techo: Math.max(A.y, B.y), rampa: { a: A, b: B, ancho: ancho * 0.45 } });
   };
   const FONDO = alturaTerreno(caminoX(TRAS(-104.6)), TRAS(-104.6)) - 1;
@@ -1698,9 +1709,11 @@ monolito(-8, LARGO(-150), 7.5, 0.3); monolito(9, LARGO(-158), 9, -0.25); monolit
   // Columna: de una pieza, robusta, desde dentro de la niebla del abismo hasta la cima plana por la que
   // se pasa (el abismo es hondo: desde el fondo quedaría estirada).
   pilarTallado(kitPilares[4], new THREE.Vector3(M.x, M.y - 15, M.z), new THREE.Vector3(M.x, M.y, M.z), M.r * 2, 0.4);
-  colisiones.push({ x: M.x, z: M.z, r: M.r * 0.95, techo: M.y - 0.05, obj: pilarTallado.ultimo });
+  const gM = pilarTallado.ultimo; gM.matrix.elements[13] -= 0.75; gM.updateMatrixWorld(true);   /* (sus picos, por debajo del paso) */
+  colisiones.push({ x: M.x, z: M.z, r: M.r * 0.95, techo: M.y - 0.8, obj: gM });
   const B = new THREE.Vector3(M.x - 0.3, M.y, M.z + M.r - 0.4), C = new THREE.Vector3(M.x + 0.5, M.y, M.z - M.r + 0.4);
   pasarela(A, B, 2.4, 1.6);                                      // el pie, enterrado en el borde
+  pasarela(B, C, 2.6, 0.05, 0.05);   /* (por encima de la columna, seguido: antes se cruzaba por el aire entre picos) */
   pasarela(C, D, 2.4, 0, 1.6);
   // Puntales: del acantilado (por dentro de su pared) a la mitad de la pasarela, cruzados en planta.
   const puntal = (pie, A, B, t) => {
@@ -2673,7 +2686,7 @@ function moverBolas(dt) {
 }
 // Las huellas: el modelo del hoyo en la nieve (con su reborde), estirado a la forma de un pie.
 const matHuella = new THREE.MeshStandardMaterial({ color: 0xc8d5ec, roughness: 1 });   // (azulada)   // (el tono de la nieve del suelo; el relieve lo da la luz)
-for (const H of huellasGigantes()) {
+if (false) for (const H of huellasGigantes()) {   /* (quitado: su anillo redondo con un taco cuadrado cantaba; ahora son hoyos en la propia nieve) */
   // El modelo tal cual (su textura, sin teñir ni recortar), redondo, a ras de la nieve.
   const d = gHuella.scene.clone(), caja = new THREE.Box3().setFromObject(d), t = caja.getSize(new THREE.Vector3()), g = new THREE.Group();
   d.scale.set(3.8 / t.x, 0.55 / t.y, 3.8 / t.z); d.position.set(-(caja.min.x + caja.max.x) / 2 * d.scale.x, -caja.min.y * d.scale.y, -(caja.min.z + caja.max.z) / 2 * d.scale.z);
@@ -3009,7 +3022,7 @@ const AVISOS_TUNEL = [
   const pasarela = (zA, zB, ancho) => {
     const A = new THREE.Vector3(caminoX(zA), alturaTerreno(caminoX(zA), zA) + 0.05, zA), B = new THREE.Vector3(caminoX(zB), alturaTerreno(caminoX(zB), zB) + 0.05, zB);
     const dir = B.clone().sub(A).normalize(), baja = new THREE.Vector3(0, -ancho * 0.48, 0);
-    pilarTallado(kitPilares[5], A.clone().addScaledVector(dir, -1.5).add(baja), B.clone().addScaledVector(dir, 1.5).add(baja), ancho, Math.PI / 2);
+    pasosNevados.push({ A, B, ancho, piezas: [pilarTallado(kitPilares[5], A.clone().addScaledVector(dir, -1.5).add(baja), B.clone().addScaledVector(dir, 1.5).add(baja), ancho, Math.PI / 2)], ext: 0.8 });
     colisiones.push({ x: (A.x + B.x) / 2, z: (A.z + B.z) / 2, r: A.distanceTo(B) / 2 + ancho, techo: Math.max(A.y, B.y), rampa: { a: A, b: B, ancho: ancho * 0.45 } });
   };
   // Bloque caído, algo ladeado, junto a las paredes.
@@ -5718,8 +5731,12 @@ function actualizar(dt) {
   } else if (estado === "juego" || estado === "fin") {
     // Movimiento relativo a la cámara.
     const parado = vueltaPlat >= 0;   /* (mientras la cámara da la vuelta a la plataforma, todo quieto) */
-    const ix = parado ? 0 : clamp((tecla("KeyD", "ArrowRight") ? 1 : 0) - (tecla("KeyA", "ArrowLeft") ? 1 : 0) + joy.x, -1, 1);
-    const iz = parado ? 0 : clamp((tecla("KeyW", "ArrowUp") ? 1 : 0) - (tecla("KeyS", "ArrowDown") ? 1 : 0) + joy.y, -1, 1);
+    let ix = parado ? 0 : clamp((tecla("KeyD", "ArrowRight") ? 1 : 0) - (tecla("KeyA", "ArrowLeft") ? 1 : 0) + joy.x, -1, 1);
+    let iz = parado ? 0 : clamp((tecla("KeyW", "ArrowUp") ? 1 : 0) - (tecla("KeyS", "ArrowDown") ? 1 : 0) + joy.y, -1, 1);
+    if (camPuenteK > 0.35 && camPuente && pos.z < camPuente[0] + 1 && pos.z > camPuente[1] - 1) mandoPuente = true; else if (camPuenteK < 0.35 && (!ix || rescate || Math.abs(ix) < 0.4 * iz) || (!ix && !iz)) mandoPuente = false;   /* (al salir del puente, el empuje de lado sigue valiendo hasta soltarlo: si no, se caía por el borde) */
+    if (mandoPuente && camPuente) {   /* (en el puente, visto de lado: se avanza empujando arriba o hacia donde se ve avanzar; el paso va solo por el centro) */
+      const a = clamp(iz + ix * camPuente[2], -1, 1), t = pos.z + (a >= 0 ? -1.6 : 1.6), hx = ejePuente(t) - pos.x, l = Math.hypot(hx, 1.6), m = Math.abs(a), mx = hx / l * m, mz = (a >= 0 ? -1.6 : 1.6) / l * m;
+      iz = mx * adelante.x + mz * adelante.z; ix = mx * derecha.x + mz * derecha.z; }
     if (!ix && !iz) { bloqueoControl = false; yawControl = yawCamara; }   // (al soltar, los mandos vuelven a ir con la cámara)
     const deseo = new THREE.Vector3().addScaledVector(bloqueoControl ? adelanteC : adelante, iz).addScaledVector(bloqueoControl ? derechaC : derecha, ix);
     if (deseo.lengthSq() > 1) deseo.normalize();
@@ -5937,7 +5954,7 @@ function actualizar(dt) {
     if (v > 0.3) rumbo = lerpAngulo(rumbo, Math.atan2(vel.x, vel.z), 1 - Math.exp(-dt * (resbala ? 3 : 10)));
     if (resbala && v > 0.3) rumbo += (Math.sin(reloj * 0.8) + 0.5 * Math.sin(reloj * 1.9 + 1)) * 0.35 * dt;   // (y gira un poco, solo)
     fase += v * dt * 2.4;
-    if (enSuelo && v > 0.4 && !s.sobre && Math.floor(fase / Math.PI) !== ultimoPaso) {
+    if (enSuelo && v > 0.4 && (!s.sobre || nieveViva) && Math.floor(fase / Math.PI) !== ultimoPaso) {
       ultimoPaso = Math.floor(fase / Math.PI);
       const lado = ultimoPaso % 2 ? 0.13 : -0.13;
       if (nieveViva) nieveViva.huella(pos.x + Math.cos(rumbo) * lado, pos.z - Math.sin(rumbo) * lado, rumbo); else if (pos.z > HIELO.desde + 5) huellas(   /* (en la zona de hielo y la cueva, sin estas huellas: se veían como manchas; allí marca la propia nieve) */pos.x + Math.cos(rumbo) * lado, pos.z - Math.sin(rumbo) * lado, rumbo);
@@ -6083,6 +6100,7 @@ function actualizar(dt) {
     alturaVisual = lerp(escalonDesde, pos.y, suave(0.12, 0.8, t)); blizzard.position.y = alturaVisual;
   }
   // La altura que se ve sigue a la real con suavidad (escaleras, piedras y suelos a saltos: sin tirones).
+  blizzard.position.y += apoyo.actualizar(dt);   /* (los pies, en la piedra o la nieve que se ve) */
   if (yVis === null || !enSuelo || rescate || Math.abs(blizzard.position.y - yVis) > 1.4) yVis = blizzard.position.y;
   else { yVis = lerp(yVis, blizzard.position.y, 1 - Math.exp(-dt * 11)); blizzard.position.y = yVis; }
   blizzard.rotation.y = arrastre > 0 ? Math.PI : rumbo;   // (arrastrado por la bola: de espaldas)
@@ -6203,6 +6221,10 @@ function actualizar(dt) {
         const dO = Math.hypot(ojo.x - P.x, ojo.z - P.z), lim = P.r * 0.8; if (dO > lim) { const k = (lim / dO) * cenitalK + (1 - cenitalK); ojo.x = P.x + (ojo.x - P.x) * k; ojo.z = P.z + (ojo.z - P.z) * k; ojo.y += Math.min(3, (dO - lim) * 0.5) * cenitalK; } } }   /* (dentro del círculo: las columnas del borde no la tapan) */   /* (en la lucha, la cámara más lejos: se ve al gólem y el borde) */
     { let kL = 0, ld = 1; for (const C of CAM_LATERAL) { const k = suave(C[0] + 4, C[0] - 4, pos.z) * suave(C[1] - 4, C[1] + 4, pos.z); if (k > kL) { kL = k; ld = C[2]; } }   /* (en los pasos por el borde del precipicio: la cámara, un momento, de lado, desde el vacío) */
       if (kL > 0.001 && !rescate) { const cx = caminoX(pos.z); ojo.lerp(_ojoL.set(cx + ld * 14, pos.y + 2.2, pos.z + 2), kL); mira.lerp(_miraL.set(pos.x, pos.y + 1.1, pos.z - 2.5), kL); } }
+    { const C = estado === "juego" && !rescate && Math.abs(giroCam) < 0.4 && !vueltaCam ? CAM_PUENTES.find(C => pos.z < C[0] + 1 && pos.z > C[1] - 1 && Math.abs(pos.x - caminoX(pos.z)) < 8) : null; if (C) camPuente = C;
+      camPuenteK = clamp(camPuenteK + (C ? dt : -dt) / 1.3, 0, 1); const k = camPuenteK * camPuenteK * (3 - 2 * camPuenteK);
+      if (k > 0.001 && camPuente) { const [, , l, d, h] = camPuente;   /* (de lado y un poco por detrás, bajando algo la mirada: se ven el puente, el vacío y adónde se va) */
+        ojo.lerp(_ojoL.copy(pos).addScaledVector(derecha, l * d).addScaledVector(adelante, -2.6).add(_miraL.set(0, h, 0)), k); mira.lerp(_miraL.copy(pos).addScaledVector(adelante, 1.4).add(_ejeArriba.set(0, 0.7, 0)), k); } }
     camara.position.lerp(ojo, 1 - Math.exp(-dt * 4));
     camara.lookAt(mira);
     if (temblorCam > 0) { const k = temblorCam * temblorCam; camara.position.x += (Math.random() - 0.5) * 0.5 * k; camara.position.y += (Math.random() - 0.5) * 0.4 * k; camara.rotation.z += (Math.random() - 0.5) * 0.05 * k; temblorCam = Math.max(0, temblorCam - dt * 1.6); }   /* (los golpes del gólem: la pantalla tiembla) */
@@ -6530,7 +6552,7 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
   const mGra = mat(CAB + `void main() { vec2 v = texture2D(tVel, vUv).xy - 0.5 * vec2(texture2D(tPre, vUv + vec2(px, 0.0)).x - texture2D(tPre, vUv - vec2(px, 0.0)).x, texture2D(tPre, vUv + vec2(0.0, px)).x - texture2D(tPre, vUv - vec2(0.0, px)).x); gl_FragColor = vec4(v, 0.0, 1.0); }`, fl);
   const mDen = mat(CAB + `void main() { vec2 v = texture2D(tVel, vUv).xy, viento = vec2(0.42, 0.13); vec4 d = texture2D(tDen, vUv - (v + viento) * dt / L);
       vec2 q = vUv + viento * T / L; float n = texture2D(tRui, (vUv - viento * T / L) * 3.0).a * 0.62 + texture2D(tRui, (vUv - viento * T * 1.4 / L) * 7.0 + 0.3).a * 0.38;
-      float quiere = smoothstep(0.4, 0.74, n); d.r += (quiere - d.r) * (1.0 - exp(-dt * 0.35)); d.g *= exp(-dt * 1.3);
+      float quiere = smoothstep(0.36, 0.88, n); d.r += (quiere - d.r) * (1.0 - exp(-dt * 0.35)); d.g *= exp(-dt * 1.3);
       // La niebla suave de más arriba: la misma corriente, algo más floja, con su propio viento (va en el canal B).
       vec2 vientoA = vec2(0.8, 0.22); d.b = texture2D(tDen, vUv - (v * 0.75 + vientoA) * dt / L).b; float nA = texture2D(tRui, (vUv - vientoA * T / L) * 2.0 + 0.61).a * 0.6 + texture2D(tRui, (vUv - vientoA * T * 1.3 / L) * 5.0 + 0.17).a * 0.4; d.b += (smoothstep(0.42, 0.72, nA) - d.b) * (1.0 - exp(-dt * 0.3));
       for (int i = 0; i < 6; i++) { vec2 e = hacia(golpes[i].xy); float R = golpesR[i].x; if (R <= 0.0) continue; float g = exp(-dot(e, e) / (R * R * 0.6)); d.r *= 1.0 - min(1.0, dt * golpesR[i].z) * g; d.g = max(d.g, golpesR[i].w * g); d.b *= 1.0 - min(1.0, dt * golpesR[i].z * 0.7) * g; }
@@ -6577,14 +6599,14 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
         vec3 p = ojo + d * t; vec2 uv = p.xz / L; vec4 a = texture2DLodEXT(tAlt, uv, 0.0); float h = p.y - a.r;
         vec2 dn = vec2(0.0); if (h > -1.5 && h < a.g * 1.7 + 0.05 && a.g > 0.05) dn = texture2DLodEXT(tDen, uv, 0.0).rg;
         if (dn.r + dn.g > 0.04 && h < a.g * (0.14 + 1.65 * smoothstep(0.08, 0.95, dn.r))) {   /* (el aire vacío, sin leer más) */
-          float nv = 1.0 + log2(1.0 + t * 0.35); float r = texture2DLodEXT(tRui, p.xz * 0.115 + vec2(-T * 0.012, p.y * 0.16), nv).a * 0.6 + texture2DLodEXT(tRui, p.xz * 0.41 + vec2(-T * 0.03, p.y * 0.5), nv + 1.8).b * 0.4;   /* (nivel de detalle dicho a mano: dentro de una condición la tarjeta no sabe cuál toca y salían cuadros) */
-          float bulto = smoothstep(0.08, 0.95, dn.r), techo = a.g * (0.08 + 0.84 * bulto), s = smoothstep(1.0, 0.55, h / max(techo, 0.04) + (r - 0.5) * 1.5) * (0.05 + 1.0 * bulto);
-          s *= (1.0 - smoothstep(15.0, 22.5, distance(p.xz, centro))) * smoothstep(2.0, 7.0, t) * step(0.05, a.g);
+          float nv = 1.0 + log2(1.0 + t * 0.35); float r = texture2DLodEXT(tRui, vec2(dot(p.xz, vec2(0.95, 0.3)) * 0.062 - T * 0.014, dot(p.xz, vec2(-0.3, 0.95)) * 0.19 + p.y * 0.16), nv).a * 0.58 + texture2DLodEXT(tRui, vec2(dot(p.xz, vec2(0.95, 0.3)) * 0.17 - T * 0.034, dot(p.xz, vec2(-0.3, 0.95)) * 0.52 + p.y * 0.5), nv + 1.2).b * 0.42;   /* (estirada por el viento: jirones a ras, no bolas) */   /* (nivel de detalle dicho a mano: dentro de una condición la tarjeta no sabe cuál toca y salían cuadros) */
+          float bulto = smoothstep(0.08, 0.95, dn.r), techo = a.g * (0.08 + 0.84 * bulto), s = smoothstep(1.1, 0.25, h / max(techo, 0.04) + (r - 0.5) * 1.7) * (0.05 + 0.9 * bulto);
+          s *= (1.0 - smoothstep(15.0, 22.5, distance(p.xz, centro))) * smoothstep(3.0, 11.0, t) * step(0.05, a.g);
           if (s > 0.002) {
             float s2 = texture2DLodEXT(tDen, uv + haciaSol, 0.0).r, alSol = clamp(0.5 + (dn.r - s2) * 2.6 + (r - 0.5) * 1.5, 0.0, 1.0), arriba = exp(-max(techo - h, 0.0) * 1.9);
-            vec3 col = mix(sombra, claro, clamp(arriba * 0.45 + alSol * 0.65 - 0.05, 0.0, 1.0));
+            vec3 col = mix(sombra, claro, clamp(arriba * 0.4 + alSol * 0.45 + 0.05, 0.0, 1.0)); col = mix(col, luz(col) * vec3(0.95, 0.985, 1.06), 0.8 * (1.0 - oscuro));   /* (del color de la nieve que levanta el viento, no crema) */
             vec3 lp = p - luzP.xyz; col += luzC * (luzP.w * 0.34 / (1.0 + dot(lp, lp) * 0.55) + dn.g * 0.24);   /* (la luz del bastón y la de la onda, dentro de la niebla) */
-            float ab = 1.0 - exp(-s * paso * 1.65 * densidad); suma += tr * ab * col; tr *= 1.0 - ab; if (tr < 0.03) break;
+            float ab = 1.0 - exp(-s * paso * 0.95 * densidad); suma += tr * ab * col; tr *= 1.0 - ab; if (tr < 0.03) break;
           } }
         t += paso; }
       // La niebla suave de más arriba (de metro y medio a unos siete): velos que lleva la misma corriente, con pocos pasos.
@@ -6762,7 +6784,7 @@ const fx = (() => {
     vertexShader: `attribute vec4 vel; attribute vec4 dat; uniform float T; uniform vec3 punta; uniform float alto; uniform float lejos; varying vec4 vD; varying float vA;
       void main() { float t = T - vel.w, s = t / max(dat.x, 0.01), tam = dat.y; vec3 p = position; vA = 0.0; vD = vec4(dat.z, dat.w, s, 0.0);
         if (t < 0.0 || s >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
-        if (dat.z < 0.5) { p += vel.xyz * (1.0 - exp(-2.6 * t)) / 2.6; p.x -= 0.35 * t * t; tam *= 0.55 + 1.5 * sqrt(s); vA = smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.6) * 0.62; }
+        if (dat.z < 0.5) { p += vel.xyz * (1.0 - exp(-2.6 * t)) / 2.6; p.x -= 0.35 * t * t; tam *= 0.55 + 1.5 * sqrt(s); vA = smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.6) * 0.42; }
         else if (dat.z < 1.5) { p += vel.xyz * t; p.y = max(p.y - 4.9 * t * t, position.y - 0.12); vA = 1.0 - smoothstep(0.75, 1.0, s); }
         else if (dat.z < 2.5) { p += vel.xyz * (1.0 - exp(-2.0 * t)) / 2.0; p += 0.12 * vec3(sin(t * 5.0 + dat.w * 40.0), sin(t * 3.7 + dat.w * 17.0), cos(t * 4.3 + dat.w * 29.0)) * s; tam *= 1.0 - 0.6 * s; vA = smoothstep(0.0, 0.08, s) * (1.0 - s); }
         else { float a = s * s * (3.0 - 2.0 * s), g = (1.0 - a) * 0.7 * a * 4.0, w = t * 7.0 + dat.w * 6.28; p = mix(position, punta, a) + vec3(cos(w), 0.4 * sin(w * 0.7), sin(w)) * g * 0.35; tam *= 1.0 - 0.5 * s; vA = smoothstep(0.0, 0.15, s) * (1.0 - smoothstep(0.9, 1.0, s)); }
@@ -6791,7 +6813,7 @@ const fx = (() => {
       if (enSuelo && !antes && vy < -3.2) { const f = clamp(-vy / 9, 0.45, 1.5); if (nieva) nube(pos.x, y, pos.z, f, Math.round(8 + 10 * f), 0.35); else nube(pos.x, y, pos.z, f * 0.5, 5, 0.3); }   /* (al caer) */
       if (!enSuelo && antes && vel.y > 2 && nieva) nube(pos.x, y, pos.z, 0.5, 5, 0.25);   /* (al saltar) */
       if (enSuelo && nieva && v > 2.4) { paso += v * dt; const L = v > 4.6 ? 1.15 : 0.8; if (paso > L) { paso = 0; pie = -pie; const nx = vel.x / v, nz = vel.z / v, f = clamp((v - 2) / 5, 0.15, 0.7), x = pos.x - nz * 0.14 * pie - nx * 0.2, z = pos.z + nx * 0.14 * pie - nz * 0.2;   /* (la nieve que levanta cada pie) */
-        for (let k = 0; k < 2 + f * 3; k++) nace(0, x, y + 0.05, z, -nx * R(0, 1.2) * f + R(-0.5, 0.5), R(0.3, 1.3) * f, -nz * R(0, 1.2) * f + R(-0.5, 0.5), R(0.5, 1), R(0.22, 0.5) * (0.6 + f));
+        for (let k = 0; k < 2 + f * 3; k++) nace(0, x, y + 0.05, z, -nx * R(0, 1.2) * f + R(-0.5, 0.5), R(0.3, 1.3) * f, -nz * R(0, 1.2) * f + R(-0.5, 0.5), R(0.45, 0.85), R(0.16, 0.36) * (0.6 + f));
         for (let k = 0; k < 2 + f * 7; k++) nace(1, x, y + 0.04, z, -nx * R(0.2, 2.6) * f + R(-0.6, 0.6), R(0.8, 2.8) * (0.4 + f), -nz * R(0.2, 2.6) * f + R(-0.6, 0.6), R(0.35, 0.7), R(0.014, 0.036)); } }
       if (enSuelo) antes = true; else { antes = false; vy = vel.y; }
       if (cargaOnda > 0.05 && Math.random() < dt * 45) acude(u.punta.value.x, u.punta.value.y, u.punta.value.z, 2, 1.1 + cargaOnda, 0.55, 0.1);   /* (la magia se junta en el bastón) */
@@ -6857,8 +6879,17 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
     for (const o of scene.children) if (o.visible) mira(o);
   }
   const _h = new Float32Array((NT + 5) * (NT + 5));
+  // En crudo (sumas y máximos: con cortes rectos entre un montón y otro) y, después, suavizado con las celdas vecinas.
+  const crudas = new Map(), celdaC = (i, j, k) => { const I = Math.floor(i / NT), J = Math.floor(j / NT); return cruda(I, J)[((j - J * NT) * NT + i - I * NT) * 4 + k]; };
   function loseta(I, J) {
-    const kq = I * 65536 + J; let a = losetas.get(kq); if (a) return a; a = new Float32Array(NT * NT); losetas.set(kq, a);
+    const kq = I * 65536 + J; let a = losetas.get(kq); if (a) return a; a = new Float32Array(NT * NT); losetas.set(kq, a); const c0 = cruda(I, J), M = 2, W = NT + 2 * M, K = [1, 4, 6, 4, 1], t = new Float32Array(W * NT * 2);
+    for (let j = 0; j < W; j++) { const q = new Float32Array(W * 2); for (let i = 0; i < W; i++) { const di = i - M, dj = j - M, den = di >= 0 && dj >= 0 && di < NT && dj < NT, o = (dj * NT + di) * 4; q[i * 2] = den ? c0[o] : celdaC(I * NT + di, J * NT + dj, 0); q[i * 2 + 1] = den ? c0[o + 1] : celdaC(I * NT + di, J * NT + dj, 1); }
+      for (let i = 0; i < NT; i++) for (let k = 0; k < 5; k++) { t[(j * NT + i) * 2] += q[(i + k) * 2] * K[k] / 16; t[(j * NT + i) * 2 + 1] += q[(i + k) * 2 + 1] * K[k] / 16; } }
+    for (let j = 0; j < NT; j++) for (let i = 0; i < NT; i++) { let g = 0, roca = 0; for (let k = 0; k < 5; k++) { g += t[((j + k) * NT + i) * 2] * K[k] / 16; roca += t[((j + k) * NT + i) * 2 + 1] * K[k] / 16; } const o = (j * NT + i) * 4; g = Math.min(g * c0[o + 2], c0[o + 3]);
+      a[j * NT + i] = g < 0.012 ? 0 : g > 0.35 ? 0.35 + (0.22 + 0.4 * roca) * (1 - Math.exp((0.35 - g) / (0.22 + 0.4 * roca))) : g; }
+    return a; }
+  function cruda(I, J) {   // (por celda: grueso, amontonado contra rocas, cuánto se deja y tope)
+    const kq = I * 65536 + J; let a = crudas.get(kq); if (a) return a; a = new Float32Array(NT * NT * 4); crudas.set(kq, a); if (crudas.size > 90) { const v = crudas.keys().next().value; if (v !== kq) crudas.delete(v); }
     const x0 = I * NT * G, z0 = J * NT * G, W = NT + 5, tam = NT * G; if (Math.abs(x0 + tam / 2) > 40 + tam / 2) return a;
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) _h[j * W + i] = alturaTerreno(x0 + (i - 2) * G, z0 + (j - 2) * G);
     const cerca = (q, m, A = 0, B = 0) => q.x > x0 - m - A && q.x < x0 + tam + m + A && q.z > z0 - m - B && q.z < z0 + tam + m + B;
@@ -6871,19 +6902,23 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       let g = (0.07 + 0.44 * suave(0.25, 0.8, n1) + 0.13 * n2) * lerp(0.5, 1, suave(1.0, 3.6, d + (n2 - 0.5) * 1.4)) + clamp(hoya, 0, 0.35) * 0.5;
       let roca = 0; for (const q of cols) if (q.techo === undefined || q.techo > h + 0.7) { const dq = Math.hypot(x - q.x, z - q.z) - q.r; if (dq < 1.9) { const k = 1 - clamp(dq, 0, 1.9) / 1.9; roca = Math.max(roca, 0.62 * k * k * (3 - 2 * k) * (0.62 + 0.55 * n2)); } } g += roca;   /* (contra las rocas, amontonada) */
       for (const v of ms) { const u = ((x - v.cx) / v.ancho + 0.5) * (v.nx - 1), q = ((z - v.cz) / v.largo + 0.5) * (v.nz - 1); if (u < 0 || q < 0 || u >= v.nx - 1 || q >= v.nz - 1) continue; const iu = Math.floor(u), iq = Math.floor(q), fu = u - iu, fq = q - iq, B = v.base, k = iq * v.nx + iu; g = Math.max(g, lerp(lerp(B[k], B[k + 1], fu), lerp(B[k + v.nx], B[k + v.nx + 1], fu), fq) + g * 0.45); }
-      g *= suave(0.62, 0.26, salto) * suave(39, 33, Math.abs(x));
-      for (const P of plats) g *= suave(P.r + 0.2, P.r + 5, Math.hypot(x - P.x, z - P.z));   /* (alrededor, la nieve baja poco a poco: la plataforma se ve entera desde lejos) */
-      { const dh = cercaHuella(x, z); if (dh < 3.6) g *= suave(2.6, 3.6, dh); }
-      { const rz = z - RAMPA3.desde; if (rz > -1 && rz < RAMPA3.largo + 1) g *= suave(2.3, 3.2, Math.abs(x - PLATAFORMA3.x)); }
-      if (z < ESCALERA.desde + 1.5 && z > ESCALERA.hasta - 1.5) g *= suave(2.6, 3.8, d);
-      for (const v of mn) { const m = Math.min(v.ancho / 2 - Math.abs(x - v.cx), v.manto ? 9 : v.largo / 2 - Math.abs(z - v.cz)); if (Math.abs(z - v.cz) <= v.largo / 2 + 0.3) g *= suave(1.4, 0.2, m); }   /* (bajo un manto con dibujo propio, nada) */
-      for (const q of tp) { const dq = Math.hypot(Math.max(Math.abs(x - q.x) - q.a, 0), Math.max(Math.abs(z - q.z) - q.b, 0)); if (dq < 0.9) g = Math.min(g, lerp(Math.max(0, q.y - h - 0.07), 0.6, suave(0.25, 0.9, dq))); }
-      a[j * NT + i] = g < 0.012 ? 0 : g > 0.35 ? 0.35 + (0.22 + 0.4 * roca) * (1 - Math.exp((0.35 - g) / (0.22 + 0.4 * roca))) : g;
+      let m = 1, tope = 9; const dh = cercaHuella(x, z); if (dh < 3) salto *= 0.4;
+      m *= suave(0.62, 0.26, salto) * suave(39, 33, Math.abs(x));
+      for (const P of plats) m *= suave(P.r + 0.2, P.r + 5, Math.hypot(x - P.x, z - P.z));   /* (alrededor, la nieve baja poco a poco: la plataforma se ve entera desde lejos) */
+      if (dh < 2.8) m *= lerp(0.4, 1, suave(1.2, 2.8, dh));   /* (dentro de las huellas gigantes, apretada) */
+      { const rz = z - RAMPA3.desde; if (rz > -1 && rz < RAMPA3.largo + 1) m *= suave(2.3, 3.2, Math.abs(x - PLATAFORMA3.x)); }
+      if (z < ESCALERA.desde + 1.5 && z > ESCALERA.hasta - 1.5) m *= suave(2.6, 3.8, d);
+      for (const v of mn) { const q = Math.min(v.ancho / 2 - Math.abs(x - v.cx), v.manto ? 9 : v.largo / 2 - Math.abs(z - v.cz)); if (Math.abs(z - v.cz) <= v.largo / 2 + 0.3) m *= suave(1.4, 0.2, q); }   /* (bajo un manto con dibujo propio, nada) */
+      for (const q of tp) { const dq = Math.hypot(Math.max(Math.abs(x - q.x) - q.a, 0), Math.max(Math.abs(z - q.z) - q.b, 0)); if (dq < 1.6) tope = Math.min(tope, lerp(Math.max(0, q.y - h - 0.07), 0.8, suave(0.2, 1.6, dq))); }
+      const o4 = (j * NT + i) * 4; a[o4] = g; a[o4 + 1] = roca; a[o4 + 2] = m; a[o4 + 3] = tope;
     }
     return a;
   }
   const celdaG = (i, j) => { const I = Math.floor(i / NT), J = Math.floor(j / NT); return loseta(I, J)[(j - J * NT) * NT + i - I * NT]; };
-  function gruesoNieve(x, z) { const u = x / G, v = z / G, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j; return lerp(lerp(celdaG(i, j), celdaG(i + 1, j), fu), lerp(celdaG(i, j + 1), celdaG(i + 1, j + 1), fu), fv); }
+  // (interpolado con una curva de 3 × 3 celdas, no a tramos rectos: no se ve la rejilla en la luz)
+  function gruesoNieve(x, z) { const u = x / G, v = z / G, i = Math.round(u), j = Math.round(v), a = u - i, b = v - j, wa = [0.5 * (0.5 - a) * (0.5 - a), 0.75 - a * a, 0.5 * (0.5 + a) * (0.5 + a)], I = Math.floor((i - 1) / NT), J = Math.floor((j - 1) / NT), i0 = i - 1 - I * NT, j0 = j - 1 - J * NT; let s = 0;
+    if (i0 + 2 < NT && j0 + 2 < NT) { const L = loseta(I, J); for (let q = 0; q < 3; q++) { const o = (j0 + q) * NT + i0, w = q === 0 ? 0.5 * (0.5 - b) * (0.5 - b) : q === 1 ? 0.75 - b * b : 0.5 * (0.5 + b) * (0.5 + b); s += w * (L[o] * wa[0] + L[o + 1] * wa[1] + L[o + 2] * wa[2]); } return s; }
+    for (let q = 0; q < 3; q++) { const w = q === 0 ? 0.5 * (0.5 - b) * (0.5 - b) : q === 1 ? 0.75 - b * b : 0.5 * (0.5 + b) * (0.5 + b); s += w * (celdaG(i - 1, j - 1 + q) * wa[0] + celdaG(i, j - 1 + q) * wa[1] + celdaG(i + 1, j - 1 + q) * wa[2]); } return s; }
 
   // Tono por el relieve: los huecos entre montones, más azules y oscuros; las crestas, más claras (con el cielo cubierto, la luz sola no los dibuja).
   const relieveN = (x, z, g) => clamp((g - (gruesoNieve(x + 1.1, z) + gruesoNieve(x - 1.1, z) + gruesoNieve(x, z + 1.1) + gruesoNieve(x, z - 1.1)) / 4) * 1.5, -0.11, 0.05);
@@ -6930,8 +6965,8 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
   function mapa(dt) {
     pendiente += dt; const c = uP.centro.value, movido = Math.abs(c.x - pos.x) > 0.6 || Math.abs(c.y - pos.z) > 0.6; if (!cola.length && !movido && pendiente < 0.25) return;
     uP.centroAntes.value.copy(c); if (movido) c.set(pos.x, pos.z); uP.relleno.value = 0; if (pendiente >= 0.25) { uP.relleno.value = Math.min(pendiente, 1) / 26; pendiente = 0; }   /* (se rellena en unos 26 s) */
-    const m = Math.min(NG, cola.length); for (let i = 0; i < m; i++) { const q = cola[i]; trazos[i].set(q[0], q[1], q[2], q[3]); fuerzas[i].set(q[4], q[5], q[6], q[7]); } cola.splice(0, m); uP.n.value = m;
-    uP.tAntes.value = pA.texture; const antes = renderer.getRenderTarget(); renderer.setRenderTarget(pB); renderer.render(esc, cam); renderer.setRenderTarget(antes); [pA, pB] = [pB, pA]; uN.tPisa.value = pA.texture;
+    const m = Math.min(NG, cola.length); for (let i = 0; i < m; i++) { const q = cola[i]; trazos[i].set(q[0], q[1], q[2], q[3]); fuerzas[i].set(q[4], q[5], q[6], q[7]); } PISA_U.pieA.value.set(pos.x, pos.y, pos.z); cola.splice(0, m); uP.n.value = m;
+    uP.tAntes.value = pA.texture; const antes = renderer.getRenderTarget(); renderer.setRenderTarget(pB); renderer.render(esc, cam); renderer.setRenderTarget(antes); [pA, pB] = [pB, pA]; uN.tPisa.value = PISA_U.texPisaA.value = pA.texture;
   }
 
   // ── La malla de cerca ──
@@ -6982,7 +7017,7 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       if (d > 3) { xa = pos.x; za = pos.z; }
       if (alto < g + 0.12 && !rescate) { if (d > 0.05 || !antesSuelo) { pisa(xa, za, pos.x, pos.z, 0.34 + 0.12 * suave(0.05, 0.3, g), 0.3 + 0.55 * suave(0.06, 0.2, g), 0.75);   /* (el surco del cuerpo: más hondo cuanta más nieve; las huellas, aparte) */ xa = pos.x; za = pos.z; }
         if (!antesSuelo && vy < -3) pisa(pos.x, pos.z, pos.x, pos.z, 0.75, 0.9, 1.3); antesSuelo = true; }
-      else { if (d > 0.05) { xa = pos.x; za = pos.z; } antesSuelo = alto < 0.3; }
+      else { if (d > 0.05) { if (enSuelo && !rescate) { pisa(xa, za, pos.x, pos.z, 0.25, 0.62, 0.7); PISA_U.pieA.value.set(pos.x, pos.y, pos.z); } xa = pos.x; za = pos.z; } if (enSuelo && vy < -3) pisa(pos.x, pos.z, pos.x, pos.z, 0.6, 0.95, 1.2); antesSuelo = alto < 0.3; }   /* (encima de rocas y pasarelas: su nieve también se marca) */
       vy = vel.y; if (nieblaLago.aparta > antesOnda + 0.5) pisa(pos.x, pos.z, pos.x, pos.z, 2.4, 0.6, 1.2); antesOnda = nieblaLago.aparta;
       mapa(dt);
     },
@@ -7414,6 +7449,67 @@ function tallarRoca(geo, { semilla = 1, capas = 4, cortes = 2, prof = 0.09, mall
 const TALLADAS = new Map(), LOD_TALLA = 52;   // forma de siempre → tallada
 if (AAA && !window.BLIZZARD_EDITOR) for (const [K, op] of [[kitRocas.slice(1, 5), { capas: 3, prof: 0.12, pie: true }], [kitPilares, { capas: 5, prof: 0.13 }], [TALLAR_MAS, { capas: 4, prof: 0.12 }]]) for (const P of K) { const g = P.geo.clone(); g.userData = {}; TALLADAS.set(P.geo, () => { const t = tallarRoca(g, Object.assign({ semilla: semillaTalla(P) }, op)); TALLADAS.set(P.geo, t); return t; }); }
 function semillaTalla(P) { return 1 + kitRocas.indexOf(P) + (kitPilares.indexOf(P) + 1) * 7 + (TALLAR_MAS.indexOf(P) + 1) * 13; }
+// ─── Lo que se pisa, tal como se ve ────────────────────────────────────────
+// Alturas vistas desde arriba: vuelca los triángulos de una pieza en una rejilla (se queda con lo más alto bajo un tope).
+const _rA = new THREE.Vector3(), _rB = new THREE.Vector3(), _rC = new THREE.Vector3();
+function volcarAlturas(geo, M, R, t0 = 0, t1 = Infinity) {   // R: { nu, nv, c, de(v) → u, v en celdas e y, h, tope(u, v), dueño, quien }
+  const P = geo.attributes.position, ix = geo.index, n = ix ? ix.count : P.count, fin = Math.min(n, t1 * 3);
+  for (let t = t0 * 3; t + 2 < fin; t += 3) {
+    _rA.fromBufferAttribute(P, ix ? ix.getX(t) : t).applyMatrix4(M); _rB.fromBufferAttribute(P, ix ? ix.getX(t + 1) : t + 1).applyMatrix4(M); _rC.fromBufferAttribute(P, ix ? ix.getX(t + 2) : t + 2).applyMatrix4(M); R.de(_rA); R.de(_rB); R.de(_rC);
+    const u0 = Math.max(0, Math.ceil(Math.min(_rA.x, _rB.x, _rC.x))), u1 = Math.min(R.nu - 1, Math.floor(Math.max(_rA.x, _rB.x, _rC.x))); if (u0 > u1) continue; const v0 = Math.max(0, Math.ceil(Math.min(_rA.z, _rB.z, _rC.z))), v1 = Math.min(R.nv - 1, Math.floor(Math.max(_rA.z, _rB.z, _rC.z))); if (v0 > v1) continue;
+    const den = (_rB.z - _rC.z) * (_rA.x - _rC.x) + (_rC.x - _rB.x) * (_rA.z - _rC.z); if (Math.abs(den) < 1e-9) continue;
+    for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) { const a = ((_rB.z - _rC.z) * (u - _rC.x) + (_rC.x - _rB.x) * (v - _rC.z)) / den, b = ((_rC.z - _rA.z) * (u - _rC.x) + (_rA.x - _rC.x) * (v - _rC.z)) / den, c = 1 - a - b; if (a < -1e-4 || b < -1e-4 || c < -1e-4) continue;
+      const y = a * _rA.y + b * _rB.y + c * _rC.y, k = v * R.nu + u; if (y > R.h[k] && y < R.tope(u, v)) { R.h[k] = y; if (R.dueno) R.dueno[k] = R.quien; } } }
+  return fin >= n; }
+// Pasarelas de roca nevadas: la roca se arrima a la línea por la que se anda y encima va un manto de nieve de verdad, que
+// llega justo a los pies, cae por los lados y se hunde al pisarlo. (Se hace al final de la carga: con la roca ya tallada.)
+let _matManto = null;
+const matManto = () => { if (_matManto) return _matManto; const m = MAT_SUELO.clone(); m.vertexColors = false; m.color.set(TONO_NIEVE); m.userData.suelo = true;
+  m.onBeforeCompile = (sh, r) => { MAT_SUELO.onBeforeCompile(sh, r); sh.uniforms.nvRadio = { value: -1e4 }; Object.assign(sh.uniforms, PISA_U);
+    sh.vertexShader = "attribute float cuerpo; varying float vCuerpo; uniform highp sampler2D texPisaA; uniform vec3 pieA;\n" + sh.vertexShader.replace("vNormalS = objectNormal;", `vNormalS = objectNormal; vNevado = 1.0; vCuerpo = cuerpo;
+      { vec3 dP = position - pieA; vec2 ps = texture2D(texPisaA, position.xz / 24.0).rg * (1.0 - smoothstep(8.5, 10.5, length(dP.xz))) * (1.0 - smoothstep(1.2, 2.0, abs(dP.y))); transformed.y += cuerpo * (0.3 * ps.g - 0.85 * min(ps.r, 1.0)); }`);
+    sh.fragmentShader = "varying float vCuerpo;\n" + sh.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
+      { vec3 dP = vMundo - pieA; float ve = (1.0 - smoothstep(8.5, 10.5, length(dP.xz))) * (1.0 - smoothstep(1.2, 2.0, abs(dP.y))); vec2 q = vMundo.xz / 24.0; const float e = 0.0035;
+        vec2 c0 = texture2D(texPisaA, q).rg, x1 = texture2D(texPisaA, q + vec2(e, 0.0)).rg, x2 = texture2D(texPisaA, q - vec2(e, 0.0)).rg, z1 = texture2D(texPisaA, q + vec2(0.0, e)).rg, z2 = texture2D(texPisaA, q - vec2(0.0, e)).rg;
+        vec2 pd = vec2((x2.r - x1.r) * 0.85 + (x1.g - x2.g) * 0.3, (z2.r - z1.r) * 0.85 + (z1.g - z2.g) * 0.3) * max(vCuerpo, 0.12) * 1.5 * ve / (2.0 * e * 24.0); vec3 nw = normalize(vNormalS); nw /= max(nw.y, 0.25); nw = normalize(vec3(nw.x - clamp(pd.x, -1.5, 1.5), nw.y, nw.z - clamp(pd.y, -1.5, 1.5))); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); geometryNormal = normal;
+        float ho = clamp(c0.r, 0.0, 1.0) * ve * smoothstep(0.02, 0.12, vCuerpo); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.71, 0.86), ho * 0.75); }`); };
+  m.customProgramCacheKey = () => "manto"; return (_matManto = m); };
+// pasosNevados: { A, B, ancho, piezas (las suyas, que se arriman), otras (las que hay al lado) }
+function nevarPaso(W) {
+  const A = W.A, B = W.B, C = 0.15, L = Math.hypot(B.x - A.x, B.z - A.z), dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, ext = W.ext ?? 0.5, nu = Math.ceil((L + 2 * ext) / C) + 1, nv = Math.ceil(W.ancho * 1.3 / C) + 1, vm = (nv - 1) / 2, sem = Math.abs(Math.round(A.z * 7)) % 97;
+  const rui = (a, b) => 0.5 + 0.25 * (Math.sin(a * 1.7 + sem + Math.sin(b * 1.3 + sem * 2) * 1.4) + Math.sin(a * 0.63 - b * 2.1 + sem * 3)), anda = u => lerp(A.y, B.y, clamp((u * C - ext) / L, 0, 1));
+  const de = p => { const x = p.x - A.x, z = p.z - A.z; p.x = (x * dx + z * dz + ext) / C; p.z = (-x * dz + z * dx) / C + vm; };
+  const mira = (gs, tope) => { const R = { nu, nv, h: new Float32Array(nu * nv).fill(-1e3), de, tope: u => anda(u) + tope }; for (const g of gs) { g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; let q = TALLADAS.get(o.geometry) || o.geometry; if (typeof q === "function") q = q(); volcarAlturas(q, o.matrixWorld, R); }); } return R.h; };
+  if (W.piezas.length) { const h = mira(W.piezas, 3), d = []; for (let u = Math.ceil(ext / C); u < nu - ext / C; u++) for (let v = 0; v < nv; v++) if (Math.abs(v - vm) * C < W.ancho * 0.24 && h[v * nu + u] > -900) d.push(anda(u) - h[v * nu + u]); d.sort((a, b) => a - b);
+    if (d.length > 8) { const s = clamp(d[Math.floor(d.length * 0.06)] - 0.26, -1.2, 1.2); for (const g of W.piezas) { if (g.matrixAutoUpdate) g.position.y += s; else g.matrix.elements[13] += s; g.updateMatrixWorld(true); } } }   /* (lo más alto de la roca, un palmo por debajo de los pies: el manto lo cubre) */
+  const r = mira([...W.piezas, ...(W.otras || [])], 0.3).map(v => v > -900 ? v + 0.1 : v), Y = new Float32Array(nu * nv).fill(-1e3), ok = k => Y[k] > -900;
+  for (let u = 0; u < nu; u++) { let a = -99; const cerca = new Array(nv).fill(false); for (let v = 0; v < nv; v++) { for (let j = -5; j <= 5 && !cerca[v]; j++) if (u + j >= 0 && u + j < nu && r[v * nu + u + j] > anda(u) - 1.1) cerca[v] = true; void a; }
+    for (let v = 0; v < nv; v++) { const k = v * nu + u, d = Math.abs(v - vm) * C, s = u * C, pt = W.puntas || [true, true], fuera = clamp(Math.max(pt[0] ? ext + 0.55 - s : 0, pt[1] ? s - L - ext + 0.55 : 0, 0) / (ext + 0.55), 0, 1), lim = W.ancho * 0.5 * (1.0 + 0.36 * rui(s * 1.6, v < vm ? 3 : 9)) * Math.sqrt(Math.max(0, 1 - fuera * fuera)); if (d > lim) continue; const w = anda(u), c = suave(W.ancho * 0.46, W.ancho * 0.2, d) * (u * C < ext || u * C > L + ext ? 0.6 : 1), hay = r[k] > w - 1.3; if (!hay && !(cerca[v] && d < W.ancho * 0.34)) continue;
+      const roca = hay ? r[k] : w - 0.45; Y[k] = Math.max(roca + 0.03, lerp(roca + 0.05 + 0.16 * rui(s * 2.3, v * 0.4), w + 0.035 * (rui(s * 3.1, v * 0.7) - 0.5), c)); } }
+  for (let it = 0; it < 3; it++) { const Z = Y.slice(); for (let v = 1; v < nv - 1; v++) for (let u = 1; u < nu - 1; u++) { const k = v * nu + u; if (!ok(k)) continue; let s = Z[k] * 2, n = 2; for (const j of [k - 1, k + 1, k - nu, k + nu]) if (Z[j] > -900) { s += Z[j]; n++; } Y[k] = Math.max(s / n, r[k] > -900 ? Math.min(r[k] + 0.02, anda(u) + 0.3) : -1e3); } }
+  const borde = []; for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const k = v * nu + u; if (ok(k) && (u === 0 || v === 0 || u === nu - 1 || v === nv - 1 || !ok(k - 1) || !ok(k + 1) || !ok(k - nu) || !ok(k + nu))) borde.push(k); } for (const k of borde) Y[k] = Math.min(Y[k] - 0.1, r[k] > -900 ? r[k] - 0.03 : 1e3);
+  const id = new Int32Array(nu * nv).fill(-1), p = [], cu = [], uvs = [], ix = []; for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const k = v * nu + u; if (!ok(k)) continue; const s = u * C - ext, q = (v - vm) * C, x = A.x + dx * s - dz * q, z = A.z + dz * s + dx * q; id[k] = p.length / 3; p.push(x, Y[k], z); cu.push(clamp(Y[k] - (r[k] > -900 ? r[k] : Y[k] - 0.3), 0, 0.3)); uvs.push((x + 160) / 320, (80 - z) / 560); }
+  for (let v = 0; v < nv - 1; v++) for (let u = 0; u < nu - 1; u++) { const a = v * nu + u, b = a + 1, c = a + nu, d = c + 1; for (const [i, j, k] of (u + v) % 2 ? [[a, c, b], [b, c, d]] : [[a, c, d], [a, d, b]]) if (id[i] >= 0 && id[j] >= 0 && id[k] >= 0 && Math.max(Y[i], Y[j], Y[k]) - Math.min(Y[i], Y[j], Y[k]) < 0.55) ix.push(id[i], id[j], id[k]); }
+  if (!ix.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.setAttribute("cuerpo", new THREE.Float32BufferAttribute(cu, 1)); g.setAttribute("grueso", new THREE.Float32BufferAttribute(new Float32Array(p.length / 3).fill(1), 1)); g.setIndex(ix); g.computeVertexNormals();
+  if (g.attributes.normal.getY(ix[0]) < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } g.setIndex(ix); g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, matManto()); m.receiveShadow = true; m.userData.sinTape = true; m.userData.manto = true; scene.add(m); return m; }
+if (!window.BLIZZARD_EDITOR) for (const W of pasosNevados) try { nevarPaso(W); } catch (e) { console.warn("paso nevado", e); }
+// Los pies, en lo que se ve: encima de rocas y ruinas (su altura para andar es aproximada: un disco o una línea) se mide la
+// piedra o la nieve que hay debajo y el cuerpo baja hasta ella. Se calcula por partes alrededor, y solo al estar encima de algo.
+const apoyo = (() => {
+  const N = 52, C = 0.15, h = new Float32Array(N * N), dueno = new Int16Array(N * N), h2 = new Float32Array(N * N), dueno2 = new Int16Array(N * N); let x0 = 0, z0 = 0, y0 = 0, xa = 0, za = 0, listo = false, cola = null, tri = 0, piezas = [], sig = [], valor = 0, xn = 0, zn = 0, yn = 0;
+  const R = { nu: N, nv: N, h: h2, dueno: dueno2, quien: 0, de: p => { p.x = (p.x - xn) / C; p.z = (p.z - zn) / C; }, tope: () => yn + 0.32 }, s = new THREE.Sphere();
+  function empezar() { xn = pos.x - N / 2 * C; zn = pos.z - N / 2 * C; yn = pos.y; h2.fill(-1e3); cola = []; tri = 0; sig = [];
+    const mira = o => { if (!o.visible || o === blizzard || o === SUELO_TROZOS || o === cascotes || (nieveViva && o === nieveViva.malla) || o.isPoints || o.isSprite) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material && !(o.material.transparent && !o.material.depthWrite) && o.material !== MAT_SUELO) { const L = o.userData.lod, g = L && L.lejos ? L.full : L ? L.low : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); if (Math.hypot(s.center.x - pos.x, s.center.z - pos.z) < s.radius + 4 && s.center.y - s.radius < pos.y + 0.4 && s.center.y + s.radius > pos.y - 1.2) cola.push([o, g]); } for (const q of o.children) mira(q); };
+    for (const o of scene.children) mira(o); }
+  function sigue() { let queda = TACTIL ? 9000 : 30000; while (cola.length && queda > 0) { const [o, g] = cola[0], n = Math.min(queda, 9000); if (!tri) sig.push([o, o.matrixWorld.elements[13] - (g.attributes.capaN ? 0.08 : 0)]); R.quien = sig.length - 1; queda -= n; if (volcarAlturas(g, o.matrixWorld, R, tri, tri + n)) { cola.shift(); tri = 0; } else tri += n; }
+    if (!cola.length) { cola = null; h.set(h2); dueno.set(dueno2); piezas = sig; x0 = xn; z0 = zn; y0 = yn; xa = x0 + N / 2 * C; za = z0 + N / 2 * C; listo = true; } }
+  return { get valor() { return valor; }, actualizar(dt) {
+    const encima = enSuelo && !rescate && pos.y - alturaTerreno(pos.x, pos.z) > 0.1 && !PLATAFORMAS.some(P => Math.hypot(pos.x - P.x, pos.z - P.z) < P.r + 0.3); let q = 0;
+    if (encima) { if (!cola && (!listo || Math.hypot(pos.x - xa, pos.z - za) > 2.2 || Math.abs(pos.y - y0) > 0.28)) empezar(); if (cola) sigue();
+      if (listo && Math.abs(pos.y - y0) < 0.6) { const u = Math.round((pos.x - x0) / C), v = Math.round((pos.z - z0) / C); let m = -1e3; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = u + i, b = v + j; if (a < 0 || b < 0 || a >= N || b >= N) continue; const k = b * N + a; if (h[k] < -900) continue; const O = piezas[dueno[k]]; m = Math.max(m, h[k] + (O ? O[0].matrixWorld.elements[13] - O[1] : 0)); } if (m > pos.y - 1.7) q = clamp(m - pos.y + 0.01, -1.1, 0); if (q > -0.05) q = 0; } }
+    valor = lerp(valor, q, 1 - Math.exp(-dt * (enSuelo ? 14 : 5))); return valor; } };
+})();
 function lodPiezas() {
   if (window.BLIZZARD_EDITOR) return;
   if (--_lodRevisa <= 0) {   // de vez en cuando, las piezas nuevas (la escena se carga a trozos)
