@@ -6,7 +6,7 @@ const BICHOS = {
   mt: { bi: 1, ciego: 1, cu: .1, R: .1, near: 0, oido: 6, sp: .74 }, gp: { bi: 1, inmune: 1, cu: .6, R: 9, near: 5.6, fov: .6, oido: 6.5, sp: .74 }
 };
 const enSuelo = k => k === 'humo' || k === 'trampa' || k === 'paso', relojDe = (e, k) => k === e.skill2 ? 'cd2' : 'cd';
-const MINA = { r: 2.8, cebo: .85, max: 3 };
+const MINA = { r: 2.8, cebo: .85, max: 3, dura: 14 };
 // Revienta en un punto: abate a quien pille a la vista, resquebraja corazas y atrae a los demás
 function explota(x, y, r = MINA.r) {
   FX.push({ k: 'boom', x, y, z: FL[ix(x, y)], r }); hooks.sound('boom'); hooks.golpe?.(1);
@@ -16,7 +16,7 @@ function explota(x, y, r = MINA.r) {
 }
 function aturde(g, t) { g.st = 'stun'; g.t = t; g.path = null; g.det = 0; g.tos = 0; }
 function stepMinas(dt) {
-  for (const m of S.minas) { m.t += dt; if (m.t < .9) continue; if (S.guards.some(g => awake(g) && !g.high && hyp(g.x - m.x, g.y - m.y) < MINA.cebo + (g.cu || 0) * .6)) { m.fin = 1; explota(m.x, m.y); } } if (S.minas.some(m => m.fin)) S.minas = S.minas.filter(m => !m.fin);
+  for (const m of S.minas) { m.t += dt; if (m.t < .9) continue; if (S.guards.some(g => awake(g) && !g.high && hyp(g.x - m.x, g.y - m.y) < MINA.cebo + (g.cu || 0) * .6)) { m.fin = 1; explota(m.x, m.y); } else if (m.t > MINA.dura) { m.fin = 1; FX.push({ k: 'chispas', x: m.x, y: m.y, z: FL[ix(m.x, m.y)] + .15, n: 7, suelo: FL[ix(m.x, m.y)] + .03 }); hooks.say('La trampa se ha apagado'); } } if (S.minas.some(m => m.fin)) S.minas = S.minas.filter(m => !m.fin);
   for (const m of S.mechas) if ((m.t -= dt) <= 0) { m.fin = 1; if (m.reja) S.rejas[m.reja] = true; explota(m.x, m.y, m.r || 3); if (m.dice) hooks.say(m.dice); } if (S.mechas.some(m => m.fin)) S.mechas = S.mechas.filter(m => !m.fin);
   // Quien pasa un buen rato sin pelear recupera el aliento
   if (NIV.cura && !S.guards.some(g => g.st === 'alert')) for (const e of S.elves) if (e.hp > 0 && e.hp < 3 && S.t - (e.ult || 0) > NIV.cura) { e.hp++; e.ult = S.t; }

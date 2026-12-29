@@ -33,7 +33,7 @@ void RE_Direct_BlinnPhong`).replace(/BRDF_BlinnPhong\([^;]*?specularShininess \)
 Object.assign(LUX.u, { uRef: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uRefOn: { value: 0 }, uRefY: { value: 0 }, uFar: { value: new THREE.Vector4(0, -99, 0, 0) }, uFarC: { value: new THREE.Vector3(1.25, .74, .4) } });
 // Se aplica dentro de velo(): relieve y rugosidad en el sombreado, oclusión junto a los muros, farol y reflejo del suelo mojado
 function luxMat(m, s) {
-  Object.assign(s.uniforms, LUX.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
+  Object.assign(s.uniforms, LUX.u, LUZ.u); const fg = s.fragmentShader; if (!m.isMeshPhongMaterial || !fg.includes('#include <specularmap_fragment>')) return false; const figu = fg.includes('varying float vPi');
   if (!figu) s.fragmentShader = fg.replace('#include <common>', '#include <common>\n' + LUX_F).replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
       vec3 xN=normalize(cross(dFdx(vPo),dFdy(vPo))); vec4 xD=vec4(.5,.5,.5,.55); float xF=step(.62,abs(xN.y)), xW=0.;
       #if defined(METAL_)||defined(CHARCO)
@@ -47,14 +47,17 @@ function luxMat(m, s) {
       #endif`)
     .replace('#include <opaque_fragment>', `if(uLux>.5){ vec3 xV=normalize(vViewPosition), xR=inverseTransformDirection(reflect(-xV,normal),viewMatrix); float xE=.03+.5*pow(1.-clamp(dot(normal,xV),0.,1.),4.); outgoingLight+=luxCielo(xR,xD.a)*xE*xC*mix(1.25,.2,xD.a)*mix(vec3(.6),diffuseColor.rgb*5.,.45)*smoothstep(.002,.05,dot(diffuseColor.rgb,vec3(.3,.59,.11))); }
       #include <opaque_fragment>`);
+  s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', luzFrag(figu ? 'f' : 'e'));
+  if (figu) s.fragmentShader = s.fragmentShader.replace(/gl_FragColor\.rgb \+= diffuseColor\.rgb\*\.(32|22);/, (_, a) => `gl_FragColor.rgb += diffuseColor.rgb*mix(.${a},.15,uLz.x);`)
+    .replace(/gl_FragColor\.rgb \+= f \* mix\(vec3\(\.30,\.34,\.86\), vec3\(\.95,\.5,\.32\), smoothstep\(-\.35,\.35,normal\.x\)\) \* (\.\d+);/, (a, k) => `if(uLz.x<.5){ ${a} } else { vec3 zc=zC/(1.+dot(zC,vec3(.33))); gl_FragColor.rgb += f*(vec3(.30,.34,.62)*.34+zc*(.15+.85*smoothstep(-.5,.6,dot(normal,normalize((viewMatrix*vec4(zD,0.)).xyz)))))*${k}; }`);
   return figu ? 'f' : 'e';
 }
 // Lo que se suma después de la oscuridad, ya en color de pantalla. q: textura de lo descubierto (r visto, g farol, b oclusión)
-const LUX_V = `uniform vec4 uFar; uniform vec3 uFarC; uniform sampler2D uRef; uniform vec2 uRes; uniform float uRefOn, uRefY;`;
+const LUX_V = `uniform vec4 uFar; uniform vec3 uFarC; uniform sampler2D uRef; uniform vec2 uRes; uniform float uRefOn, uRefY;` + LUZ_V;
 const luxFin = k => `{ vec4 xq=texture2D(uNie,vec2(vPo.x-uNieX,vPo.z)/uNieWH); vec3 xn=normalize(cross(dFdx(vPo),dFdy(vPo))); float xp=step(.6,xn.y);
-  if(uNieOn>.5) gl_FragColor.rgb*=mix(1.,mix(.42,1.,xq.b),xp${k === 'f' ? '*0.' : ''});
+  if(uNieOn>.5) gl_FragColor.rgb*=mix(1.,mix(mix(.42,.66,uLz.x),1.,xq.b),xp${k === 'f' ? '*0.' : ''});
   ${k === 'e' ? `if(xp>.5&&uNieOn>.5){ float xg=dot(gl_FragColor.rgb,vec3(.3,.59,.11)); gl_FragColor.rgb=mix(vec3(xg),gl_FragColor.rgb,.84); }` : ''}
-  vec3 xl=uFar.xyz-vPo; float xd=length(xl), xi=uFar.w*xq.g/(1.+xd*xd*.16)*(.3+.7*max(0.,dot(${k === 'f' ? 'inverseTransformDirection(normal,viewMatrix)' : 'xn'},xl/xd))); xFar=pow(max(diffuseColor.rgb,vec3(.012)),vec3(.62))*uFarC*xi; }`;
+  vec3 xl=uFar.xyz-vPo; float xd=length(xl), xi=uFar.w*xq.g/(1.+xd*xd*.16)*(.3+.7*max(0.,dot(${k === 'f' ? 'inverseTransformDirection(normal,viewMatrix)' : 'xn'},xl/xd))); gl_FragColor.rgb*=1.-zS.b; xFar=(1.-zS.g)*pow(max(diffuseColor.rgb,vec3(.012)),vec3(.62))*uFarC*xi; }`;
 // ---------- Partículas y luz volumétrica ----------
 // Motas de polvo que flotan alrededor de la cámara y chispas que suben de cada fuego
 function luxMotas(n, F) {

@@ -62,7 +62,7 @@ function galFrame(t, dt) {
   c.position.set(dx + S_(GAL.yaw) * Math.cos(q) * W, Y_ + S_(q) * W, dz + Math.cos(GAL.yaw) * Math.cos(q) * W); c.lookAt(dx, Y_, dz);
   c.far = z ? Math.max(W, want) * 3 : 60; c.near = z && z.hull ? 1 : .1; const kl = z ? (z.r + z.t.y) / 4 + 1 : 1; GAL.suelo.visible = !!z && !z.arma; if (z && PMAT.water) WATER.uniforms.t.value = t; GAL.key.position.set(S_(GAL.yaw - .75) * 4.5 * kl, 5 * kl, Math.cos(GAL.yaw - .75) * 4.5 * kl); GAL.rim.position.set(S_(GAL.yaw + 2.6) * 4, 3, Math.cos(GAL.yaw + 2.6) * 4);
   if (z ? m && f && GAL.regla : m && f) { GAL.t += dt; if (m.mov) m.ph += dt * (m.run ? 4.6 : 1.55); if (GAL.act === 'atk' && !z) { const T_ = STYLE[GAL.kind].dur / .8 + 1; m.act = GAL.t % T_ < .1 ? 1 : 0; m.pose = 'idle'; } else if (GAL.act === 'fall' && !z) m.hp = GAL.t % 3.6 < 2.7 ? 0 : 3; animate(f, m, t, dt); for (const h of f.userData.gh) h.visible = false; GAL.base.rotation.y = 0; GAL.base.scale.set(me.r, 1, me.r); }
-  R.render(GAL.scene, c);
+  R.shadowMap.autoUpdate = true; R.render(GAL.scene, c);
 }
 fichas('#gtab', TABS, galTab);
 $('#hg').onclick = galOpen; $('#gx').onclick = galClose; $('#gplay').onclick = galPlay; $('#gcut').onclick = galPlanta;

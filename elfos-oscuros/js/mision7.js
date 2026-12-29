@@ -100,7 +100,7 @@ NIVELES.m11 = {
     { id: 'cisterna', ok: S => S.llavar && !S.rejas.B && jefe().x > 38, dice: 'Ilzar: «De noche izan el puente. Esperad aquí»' },
     { id: 'losa', ok: S => who('registro').hecho && !S.rejas.D && jefe().x > 66, dial: ['Ilzar: «Se abre con la mano de uno de los nuestros»', 'Orzeth: «¿Ha de estar vivo?»', 'Ilzar: «Nunca lo han especificado»'] },
     { id: 'maestra', ok: S => S.rejas.D && jefe().x > 77 && who('ma').st !== 'dead', dial: ['La Maestra: «Ilzar. Vuelves con la cabeza puesta en su sitio. Mal hecho»', 'Ilzar: «Ibais a pagarme con tierra encima»', 'La Maestra: «Como a todos. Y tú, principito… moriste muy barato»', 'Draek: «Repetídmelo de cerca»'] },
-    { id: 'salida', ok: S => who('contrato').hecho && !S.rejas.E && jefe().y > 41, dice: 'Malvek: «Portón macizo. Dadme diez segundos y guardadme la espalda»' }],
+    { id: 'salida', ok: S => who('contrato').hecho && !S.rejas.E && jefe().y > 41, dial: ['Nyra: «Sin cerradura. Lo han soldado por fuera»', 'Malvek: «Entonces me toca a mí. Dadme diez segundos y guardadme la espalda»'] }],
   portada: [58, 30, -1, 46, 0, 1.12, 22], ratas: [[24, 53.4], [66, 42]], cucarachas: [[6, 33, 5], [35, 54, 6], [68, 40, 6], [80, 26, 5]],
   cosas: [
     { id: 'verja', n: 'Forzar la cerradura', ico: 'llave', x: 14.2, y: 31, dir: EL, z: 1.3, reja: 'A', forzar: 'la', tarda: 4, dice: 'Nyra: «Cerradura de gremio. Qué mimo»' },

@@ -79,7 +79,7 @@ function noise(x, y, r, mudo) { desvela(x, y, r); if (!mudo) FX.push({ k: 'ring'
 const jefe = () => S.elves.find(e => !e.aux) || S.elves[0];
 function lidera(id) {
   const a = jefe(), b = who(id); if (a === b) return true; if (S.mode !== 'play' || S.preso || b.cap || b.hp <= 0) return false;
-  if (a.eje || a.dash || a.tiron || a.coge || a.salta || S.lid || (!NIV.trio && S.guards.some(g => g.st === 'alert'))) { hooks.say('Ahora no: os han visto', 1); return false; }
+  if (a.eje || a.dash || a.coge || a.salta || S.lid || (!NIV.trio && S.guards.some(g => g.st === 'alert'))) { hooks.say('Ahora no: os han visto', 1); return false; }
   for (const q of [a, b]) { q.order = q.path = q.drag = q.cola = null; q.run = false; q.rp = 0; } a.aux = true; b.aux = false; return true;
 }
 // Silbido: acude el guardia más cercano que pueda llegar
@@ -159,40 +159,35 @@ function wound(e) { e.hp--; e.hurt = .4; e.ult = S.t; hooks.golpe?.(.8, 1); hook
 function kill(g, e) { if (g.rinde) return seRinde(g); g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; const ll = g.llave === true ? 'llave' : g.llave; if (ll && !S[ll]) { S[ll] = true; hooks.sound('key'); hooks.say(g.conLlave || NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); }
 
 // ---------- Órdenes: {k:'move'|'kill'|'drag'|'chain'|'dagger'|'humo'|'swap'} ----------
-function order(e, o) { if (e.eje || e.coge) { e.cola = o; return; } if (e.hp <= 0 || e.dash || e.tiron || e.salta) return; if (o.k === 'use' && who(o.t).lejos && !who(o.t).hecho) return usar(e, who(o.t)); if (o.k in SKILLS && e[relojDe(e, o.k)] > 0) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag && !(S.sigilo && !e.aux); if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
+function order(e, o) { if (e.eje || e.coge) { e.cola = o; return; } if (e.hp <= 0 || e.dash || e.salta) return; if (o.k === 'use' && who(o.t).lejos && !who(o.t).hecho) return usar(e, who(o.t)); if (o.k in SKILLS && e[relojDe(e, o.k)] > 0 || o.k === 'dagger' && !S.armado) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag && !(S.sigilo && !e.aux); if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
 const reach = (a, b, r) => dist(a, b) <= r && clear(a.x, a.y, b.x, b.y, true) > 0;
 function ready(e, o) {
   if (o.k === 'humo' || o.k === 'paso') return reach(e, o, SKILLS[o.k].r); if (o.k === 'alza') return reach(e, who(o.t), SKILLS.alza.r); if (o.k === 'sombra') return reach(e, who(o.t), SKILLS.sombra.r); if (o.k === 'trampa') return dist(e, o) < .4;
   if (o.k === 'swap') return reach(e, who(o.a), SKILLS.swap.r) && reach(e, who(o.b), SKILLS.swap.r);
   const g = who(o.t); if (o.k === 'use') return dist(e, g) < .45; if (o.k === 'dagger' || o.k === 'hueso') return reach(e, g, SKILLS[o.k].r) && Math.abs(floorOf(g) - floorOf(e)) < 2.8;
-  if (Math.abs(floorOf(g) - floorOf(e)) > .6) return false; return o.k === 'chain' ? reach(e, g, SKILLS.chain.r) : dist(e, g) < 1 + (o.k === 'kill' && g.cu || 0);
+  if (Math.abs(floorOf(g) - floorOf(e)) > .6) return false; return o.k === 'chain' ? reach(e, g, SKILLS.chain.r) && !entreRejas(e, g) : dist(e, g) < 1 + (o.k === 'kill' && g.cu || 0);
 }
 function perform(e, o) {
-  e.order = null; e.path = null;
+  e.order = null; e.path = null; if (o.k in SKILLS) (S.usadas ||= {})[o.k] = 1;
   if (o.k === 'use') { const c = who(o.t), directo = c.hecho || (c.pide && !S[c.pide]) || c.forzar; e.dir = c.dir ?? e.dir; if (directo) return usar(e, c); const k = c.z < 1 ? 'recoge' : 'acciona'; e.coge = { t: c.id, n: 0, k, d: k === 'recoge' ? 1.1 : .75 }; gest(e, k); return; }
   if (o.k === 'trampa') { e[relojDe(e, 'trampa')] = SKILLS.trampa.cd; const p = { x: e.x + Math.cos(e.dir) * .45, y: e.y + Math.sin(e.dir) * .45 }; if (!walk(p.x, p.y)) Object.assign(p, { x: e.x, y: e.y }); e.coge = { mina: p, n: 0, k: 'recoge', d: 1 }; gest(e, 'recoge'); return; }
   if (o.k === 'paso') return aSombra(e, o); if (o.k === 'alza') return levanta(e, who(o.t)); if (o.k === 'sombra') return who(o.t).inmune || who(o.t).duro || who(o.t).coraza > 0 ? void aguanta(e, who(o.t), 'sombra') : aSombra(e, o);
   e.act = .35;
-  if (o.k === 'humo') { e.cd = SKILLS.humo.cd; e.dir = to(e, o); S.humos.push({ x: o.x, y: o.y, X: e.x, Y: e.y, Z: e.z + 1.2, r: HUMO.r, d: HUMO.d, t: -HUMO.vuela }); hooks.sound('throw'); return; }
+  if (o.k === 'humo') { e[relojDe(e, 'humo')] = SKILLS.humo.cd; e.dir = to(e, o); S.humos.push({ x: o.x, y: o.y, X: e.x, Y: e.y, Z: e.z + 1.2, r: HUMO.r, d: HUMO.d, t: -HUMO.vuela }); hooks.sound('throw'); return; }
   const g = who(o.t);
   if (o.k === 'drag') { e.act = 0; e.drag = g.id; return; }
   if (o.k === 'swap') { e.cd = SKILLS.swap.cd; const a = who(o.a), b = who(o.b); [a.x, b.x] = [b.x, a.x]; [a.y, b.y] = [b.y, a.y]; [a.z, b.z] = [b.z, a.z]; hooks.sound('swap');
     for (const q of [a, b]) { FX.push({ k: 'beam', x: q.x, y: q.y, z: q.z, d: .6 }); q.path = null; if (q.elf) { q.drag = null; if (q.order?.k === 'move') order(q, q.order); } else if (q.st !== 'dead') { q.st = 'stun'; q.t = 1.6; q.det = 0; q.tx = e.x; q.ty = e.y; } } return; }
   if (g.st === 'dead') return; if (aguanta(e, g, o.k)) return;
   if (o.k === 'dagger') { e.cd = SKILLS.dagger.cd; e.dir = to(e, g); FX.push({ k: 'bolt', x: e.x, y: e.y, z: e.z + 1.2, X: g.x, Y: g.y, Z: g.z + 1.1, d: .14, c: 0 }); hooks.sound('throw'); kill(g, e); return; }
-  if (o.k === 'chain') { e.cd = SKILLS.chain.cd; const n = S.guards.filter(q => q !== g && vivo_(q) && !q.duro && !(q.coraza > 0) && q.alt === undefined && dist(q, g) < 3.5 && Math.abs(floorOf(q) - floorOf(e)) < .6 && clear(g.x, g.y, q.x, q.y, true)).sort((a, b) => dist(a, g) - dist(b, g))[0]; const L = n ? [g.id, n.id] : [g.id]; hooks.sound('dash'); if (entreRejas(e, g)) { e.tiron = L; e.act = .8; e.dir = to(e, g); } else e.dash = L; return; }
+  if (o.k === 'chain') { e.cd = SKILLS.chain.cd; const L = [g]; while (L.length < SKILLS.chain.max) { const u = L[L.length - 1], n = S.guards.filter(q => !L.includes(q) && vivo_(q) && !q.duro && !q.inmune && !(q.coraza > 0) && q.alt === undefined && dist(q, u) < SKILLS.chain.salto && Math.abs(floorOf(q) - floorOf(e)) < .6 && clear(u.x, u.y, q.x, q.y, true) && !entreRejas(u, q)).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!n) break; L.push(n); } hooks.sound('dash'); e.dash = L.map(q => q.id); for (const q of L) if (awake(q)) { q.st = 'stun'; q.t = 1.6; q.path = null; q.det = 0; } return; } /* no les da tiempo a reaccionar */
   
   if (g.st === 'alert' && Math.abs(ang(to(g, e), g.dir)) < 1.2) { if (S.preso) hooks.say(`${g.name} te está viendo: espera`, 1); else lucha(e, g); return; }
   if (o.k === 'hueso') { e.cd = SKILLS.hueso.cd; e.dir = to(e, g); }
   e.act = 0; e.eje = { g: g.id, t: 0 }; gest(e, 'ejecuta'); g.st = 'stun'; g.t = 1.4; g.path = null; g.det = 0; hooks.sound('silba');
 }
-// La cadena pasa entre los barrotes: arrastra a cada guardia hasta la reja y lo deja allí
+// La cimitarra no pasa entre los barrotes
 function entreRejas(a, b) { const n = Math.ceil(dist(a, b) / .1); for (let k = 1; k < n; k++) if (cerrada(ix(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n))) return true; return false; }
-function tirar(e, dt) {
-  const g = who(e.tiron[0]), d = dist(e, g), l = 11 * dt, x = g.x + (e.x - g.x) / d * l, y = g.y + (e.y - g.y) / d * l; e.dir = to(e, g); e.act = .3; g.det = 0; if (g.st !== 'stun') { g.st = 'stun'; g.path = null; } g.t = 1; g.dir = to(g, e);
-  FX.push({ k: 'cadena', x: e.x, y: e.y, z: e.z + 1.2, X: g.x, Y: g.y, Z: g.z + 1.1, d: .05 });
-  if (cerrada(ix(x + (e.x - g.x) / d * .45, y + (e.y - g.y) / d * .45)) || !walk(x, y) || d < .9) { kill(g, e); e.tiron.shift(); if (e.tiron.length) hooks.sound('dash'); else e.tiron = null; } else { g.x = x; g.y = y; }
-}
 // Agacharse a por algo, o alargar la mano a una cerradura o una palanca: a mitad del gesto pasa lo que tenga que pasar
 function coger(e, dt) { const L = e.coge, c = L.mina ? L : who(L.t); L.n += dt; e.dir += ang(c.dir ?? e.dir, e.dir) * Math.min(1, dt * 12); if (!L.a && L.n >= L.d * .5) { L.a = 1; if (L.mina) { S.minas.push({ x: L.mina.x, y: L.mina.y, t: 0 }); if (S.minas.length > MINA.max) S.minas.shift(); hooks.sound('mina'); } else usar(e, c); } if (L.n >= L.d) { e.coge = null; if (e.cola) { const o = e.cola; e.cola = null; order(e, o); } } }
 // Cosas del escenario que se tocan: rejas, tornos y la cuerda de la campana
@@ -215,7 +210,7 @@ function forzar(e, o, dt) {
 }
 // Quien va de acompañante sigue los pasos del héroe y nadie lo ve
 function sigue(e, dt) {
-  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = jefe(), d = dist(e, h); e.sig = S.sigilo ? 1 : 0; for (const k of ['cd', 'cd2', 'act', 'hurt']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
+  e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; e.run = false; if (e.cap) return; const h = jefe(), d = dist(e, h); e.sig = S.sigilo ? 1 : 0; for (const k of ['cd', 'cd2', 'act', 'hurt', 'gv']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
   // Encargos: lanzar la daga o forzar una cerradura
   const o = e.order; if (o?.k === 'forzar') return forzar(e, o, dt); if (o) { const g = enSuelo(o.k) ? o : who(o.t);
     if (g.st === 'dead' || g.hecho) { e.order = e.path = null; } else if (ready(e, o)) { e.path = null; return perform(e, o); }
@@ -230,11 +225,11 @@ function sigue(e, dt) {
 function stepElf(e, dt) {
   if (e.aux) return sigue(e, dt);
   e.z += (floorOf(e) - e.z) * Math.min(1, dt * 9); e.mov = 0; if (e.hp <= 0) return;
-  for (const k of ['cd', 'cd2', 'act', 'hurt']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
-  e.guar = S.guards.some(g => g.st === 'alert' && !g.high && dist(g, e) < 3.4); if (e.eje) return ejecuta(e, dt); if (e.coge) return coger(e, dt); if (e.tiron) return tirar(e, dt); if (e.order?.k === 'forzar') return forzar(e, e.order, dt);
+  for (const k of ['cd', 'cd2', 'act', 'hurt', 'gv']) if (e[k] > 0) e[k] = Math.max(0, e[k] - dt);
+  e.guar = S.guards.some(g => g.st === 'alert' && !g.high && dist(g, e) < 3.4); if (e.eje) return ejecuta(e, dt); if (e.coge) return coger(e, dt); if (e.order?.k === 'forzar') return forzar(e, e.order, dt);
   if (e.salta) return stepSombra(e, dt);
-  if (e.dash) { const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
-    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }); kill(g, e); } e.act = .3; e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
+  if (e.dash) { if (e.gv > .12) return; /* un giro completo antes del siguiente salto */ const g = who(e.dash[0]), d = dist(e, g), l = 24 * dt; e.dir = to(e, g); FX.push({ k: 'trail', x: e.x, y: e.y, z: e.z, a: e.dir, d: .3 });
+    if (d - .55 > l) { e.x += (g.x - e.x) / d * l; e.y += (g.y - e.y) / d * l; } else { const s = Math.max(0, d - .55); const nx = e.x + (g.x - e.x) / (d || 1) * s, ny = e.y + (g.y - e.y) / (d || 1) * s; if (walk(nx, ny)) { e.x = nx; e.y = ny; } if (g.st !== 'dead') { FX.push({ k: 'slash', x: g.x, y: g.y, z: g.z, a: e.dir, d: .3 }, { k: 'slash', x: g.x, y: g.y, z: g.z + .25, a: e.dir + 2.4, d: .42 }); kill(g, e); hooks.golpe?.(.35); } e.act = .3; e.gv = .34; if (e.dash.length > 1) hooks.sound('dash'); e.dash.shift(); if (!e.dash.length) { e.dash = null; if (!walk(e.x, e.y)) { const p = { x: Math.floor(g.x) + .5, y: (g.y | 0) + .5 }; e.x = p.x; e.y = p.y; } } } return; }
   const o = e.order, sp = e.drag ? 1.3 : e.run ? 4.4 : S.sigilo ? 1.15 : 2.3; e.sig = S.sigilo ? 1 : 0;
   if (o && o.k !== 'move') {
     if (o.t && o.k !== 'drag' && o.k !== 'alza' && who(o.t).st === 'dead' || o.k === 'alza' && !alzable(who(o.t))) { e.order = null; e.path = null; }
