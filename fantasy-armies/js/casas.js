@@ -14,6 +14,39 @@ function azar(sem) { let s = sem >>> 0 || 1; return () => (s = (s * 16807) % 214
 export const PIEDRA = [0.5, 0.45, 0.39], PIEDRA_OSC = [0.36, 0.33, 0.29], REVOCO = [0.78, 0.68, 0.5], MADERA = [0.3, 0.18, 0.1],
   MADERA_CLARA = [0.42, 0.27, 0.15], HUECO = [0.07, 0.06, 0.05], CRISTAL = [0.16, 0.2, 0.2];
 
+// Piezas con las aristas achaflanadas (un bisel estrecho que recoge la luz): caja y prisma. Primero las caras de
+// cuatro lados (con uv de 0 a 1, para el degradado de bordes) y al final los triángulos de las esquinas y tapas.
+function geoDe(quads, tris) {
+  const pos = [], uv = [], add = (t, u) => { // triángulo orientado hacia fuera (las piezas son convexas y centradas)
+    const [a, b, c] = t, n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)), cen = new THREE.Vector3().add(a).add(b).add(c);
+    const o = n.dot(cen) < 0 ? [0, 2, 1] : [0, 1, 2];
+    for (const k of o) { pos.push(t[k].x, t[k].y, t[k].z); uv.push(...u[k]); }
+  };
+  for (const [a, b, c, d] of quads) { add([a, b, c], [[0, 0], [1, 0], [1, 1]]); add([a, c, d], [[0, 0], [1, 1], [0, 1]]); }
+  for (const t of tris) add(t, [[0, 0], [0, 0], [0, 0]]);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
+function cajaBisel(w, h, d, b) {
+  const H = [w / 2, h / 2, d / 2], I = H.map(v => v - b), V = (c) => new THREE.Vector3(c[0], c[1], c[2]), quads = [], tris = [];
+  const pt = (k, sk, i, si, j, sj) => { const c = [0, 0, 0]; c[k] = sk * H[k]; c[i] = si * I[i]; c[j] = sj * I[j]; return V(c); };
+  for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { const i = (k + 1) % 3, j = (k + 2) % 3; quads.push([pt(k, s, i, -1, j, -1), pt(k, s, i, 1, j, -1), pt(k, s, i, 1, j, 1), pt(k, s, i, -1, j, 1)]); }
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) { const m = 3 - i - j;
+    for (const si of [-1, 1]) for (const sj of [-1, 1]) {
+      const A = (sm) => { const c = [0, 0, 0]; c[i] = si * H[i]; c[j] = sj * I[j]; c[m] = sm * I[m]; return V(c); }, B = (sm) => { const c = [0, 0, 0]; c[i] = si * I[i]; c[j] = sj * H[j]; c[m] = sm * I[m]; return V(c); };
+      quads.push([A(-1), A(1), B(1), B(-1)]);
+    } }
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) tris.push([V([sx * H[0], sy * I[1], sz * I[2]]), V([sx * I[0], sy * H[1], sz * I[2]]), V([sx * I[0], sy * I[1], sz * H[2]])]);
+  return geoDe(quads, tris);
+}
+function prismaBisel(n, rA, rB, h, b) {
+  const P = (r, y, k) => { const t = k / n * Math.PI * 2; return new THREE.Vector3(r * Math.sin(t), y, r * Math.cos(t)); };
+  const an = [[rA - b, h / 2], [rA, h / 2 - b], [rB, -h / 2 + b], [rB - b, -h / 2]], quads = [], tris = [];
+  for (let k = 0; k < n; k++) for (let a = 0; a < 3; a++) quads.push([P(an[a][0], an[a][1], k), P(an[a][0], an[a][1], k + 1), P(an[a + 1][0], an[a + 1][1], k + 1), P(an[a + 1][0], an[a + 1][1], k)]);
+  for (let k = 0; k < n; k++) { tris.push([new THREE.Vector3(0, h / 2, 0), P(an[0][0], h / 2, k), P(an[0][0], h / 2, k + 1)]); tris.push([new THREE.Vector3(0, -h / 2, 0), P(an[3][0], -h / 2, k), P(an[3][0], -h / 2, k + 1)]); }
+  return geoDe(quads, tris);
+}
+
 export class Casa {
   constructor(sem) { this.r = azar(sem); this.pos = []; this.col = []; this.bor = []; }
   // bordes degradados: por vértice, la distancia (en metros) a los lados de su cara. Caras rectangulares (cajas, lados de
@@ -66,9 +99,15 @@ export class Casa {
     const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length(), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), 'YXZ');
     this.caja(g, L, g, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2, rgb, { ...op, rx: e.x, ry: e.y, rz: e.z });
   }
-  caja(w, h, d, x, y, z, rgb, op = {}) { this.meter(new THREE.BoxGeometry(w, h, d), x, y, z, rgb, op); }
+  caja(w, h, d, x, y, z, rgb, op = {}) {
+    const m = Math.min(w, h, d), b = op.bisel ?? Math.min(0.075, m * 0.2);
+    this.meter(!this.sinBordes && m >= 0.18 && b > 0.01 ? cajaBisel(w, h, d, b) : new THREE.BoxGeometry(w, h, d), x, y, z, rgb, op);
+  }
   // prisma de n lados (centro en y); con rA = 0 es un cono
-  prisma(n, rA, rB, h, x, y, z, rgb, op = {}) { this.meter(new THREE.CylinderGeometry(Math.max(rA, 0.001), rB, h, n, 1, op.abierto || false), x, y, z, rgb, op); }
+  prisma(n, rA, rB, h, x, y, z, rgb, op = {}) {
+    const b = op.bisel ?? Math.min(0.075, h * 0.2, Math.min(rA, rB) * 0.2);
+    this.meter(!this.sinBordes && !op.abierto && rA >= 0.2 && rB >= 0.2 && h >= 0.18 && b > 0.01 ? prismaBisel(n, rA, rB, h, b) : new THREE.CylinderGeometry(Math.max(rA, 0.001), rB, h, n, 1, op.abierto || false), x, y, z, rgb, op);
+  }
   bola(r, x, y, z, rgb, op = {}) { const g = new THREE.IcosahedronGeometry(r, op.det || 0); g.scale(op.sx || 1, op.sy || 1, op.sz || 1); this.meter(g, x, y, z, rgb, { porTri: true, ...op }); }
   aro(r, t, x, y, z, rgb, op = {}) { this.meter(new THREE.TorusGeometry(r, t, op.tl || 4, op.n || 10), x, y, z, rgb, op); }
   tri(a, b, c, rgb) { const v = 0.94 + this.r() * 0.1; for (const q of [a, b, c]) { this.pos.push(...q); this.col.push(rgb[0] * v, rgb[1] * v, rgb[2] * v); }

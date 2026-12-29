@@ -143,7 +143,7 @@ def('casa_elfa_03', 713, (c, r) => {
   for (const sx of [-1, 1]) for (const x of [-1.2, 1.2]) { c.caja(0.4, hm - 0.3, 0.36, x, 0.5 + (hm - 0.3) / 2, sx * (A / 2 + 0.16), BLANCO_S, { varia: 0.06 }); c.prisma(4, 0.02, 0.3, 0.5, x, hm + 0.55, sx * (A / 2 + 0.16), ORO, { ry: PI / 4 }); } // contrafuertes con pináculo
   for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const x = (k - 1) * 2.4; c.caja(0.5, 1.4, 0.14, x, 2.2, sx * (A / 2 + 0.02), VIDRIO_E, { varia: 0 }); c.prisma(4, 0.01, 0.36, 0.45, x, 3.1, sx * (A / 2 + 0.03), BLANCO_S, { ry: PI / 4 }); }
   const y0 = 0.5 + hm, hr = 3.6, ang = Math.atan2(hr, A / 2 + 0.5), lado = Math.hypot(hr, A / 2 + 0.5);
-  for (const sx of [-1, 1]) c.caja(L + 0.8, 0.26, lado, 0, y0 + hr / 2, sx * (A / 2 + 0.5) / 2, sx > 0 ? VIOLETA : VIOLETA_C, { rx: sx * ang, varia: 0.12 });
+  c.tejado(L + 0.8, A / 2 + 0.5, y0, y0 + hr, VIOLETA_C); // cubierta de tejas violetas
   for (const ex of [-1, 1]) { const x = ex * L / 2; c.tri([x, y0, -A / 2], [x, y0, A / 2], [x, y0 + hr - 0.2, 0], BLANCO); c.tri([x, y0, A / 2], [x, y0, -A / 2], [x, y0 + hr - 0.2, 0], BLANCO); }
   c.caja(L + 1.0, 0.14, 0.2, 0, y0 + hr + 0.05, 0, ORO);
   for (const ex of [-1, 1]) for (const ez of [-1, 1]) { const x = ex * (L / 2 + 0.2), z = ez * (A / 2 + 0.2); c.prisma(8, 0.55, 0.6, hm + 1.4, x, (hm + 1.4) / 2 + 0.3, z, BLANCO_S, { ry: PI / 8 }); conoVioleta(c, x, hm + 1.7, z, 0.75, 2.4, 8); }
