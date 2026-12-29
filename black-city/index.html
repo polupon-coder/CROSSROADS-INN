@@ -345,7 +345,7 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchP
 const LITE = (() => { try { const S = localStorage; if(DBG.has('full')){ S.removeItem('bc_lite'); S.removeItem('bc_boot'); return false; } if(DBG.has('lite') || DBG.has('lowmem')) return true;
   if(S.getItem('bc_boot') === '1' && IS_TOUCH) S.setItem('bc_lite', '1'); S.setItem('bc_boot', '1'); return S.getItem('bc_lite') === '1'; } catch(e){ return DBG.has('lite') || DBG.has('lowmem'); } })();
 const LOWMEM = LITE, FX_HI = !IS_TOUCH && !LITE;
-const DRAW = DBG.has('dibujo');
+const DRAW = !DBG.has('real');   /* the comic-ink look is the default again; ?real shows the plain render */
 const FX = DBG.has('fx');   /* the extra image effects (ground mist, procedural relief, sky reflections, ambient occlusion, light in the air, dust, motion blur, grade, eye adaptation, contact-hardening shadows) are kept for later: ?fx brings them back. By default the picture is the clean render */   /* the comic-ink look (outlines, halftone, hatching, posterised bands) is kept for later: ?dibujo brings it back. By default the image is photographic */   /* (the fuller image effects only on a computer) */
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, LITE ? 1 : IS_TOUCH ? 1.3 : 1.75));
 renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); try { localStorage.setItem('bc_lite', '1'); } catch(_){}
@@ -9679,7 +9679,10 @@ ink.mat = new THREE.ShaderMaterial({
       float lB = lum(B); return (lB < lMin || lB > lMax) ? A : B; }
     void main(){
       #if DRAW
-      vec2 uvE = vUv + (texture2D(tNoise, gl_FragCoord.xy/(pr*260.0)).gb - 0.5)*1.6*pr/res;   /* the line meanders a hair, as if drawn by hand */
+      vec2 uvE = vUv;
+      #if FXON
+      uvE += (texture2D(tNoise, gl_FragCoord.xy/(pr*260.0)).gb - 0.5)*1.6*pr/res;
+      #endif   /* the line meanders a hair, as if drawn by hand */
       float wc = idp(uvE);
       vec2 t = pr/res * mix(1.2, 0.3, smoothstep(2.0, 22.0, 1.0/wc));   /* the ink line is thick close up and thins out with distance */
       float wl = idp(uvE-vec2(t.x,0.0)), wr = idp(uvE+vec2(t.x,0.0)), wd = idp(uvE-vec2(0.0,t.y)), wu = idp(uvE+vec2(0.0,t.y));
@@ -9734,8 +9737,12 @@ ink.mat = new THREE.ShaderMaterial({
       // the side turned away from the light becomes a flat inked shadow (stronger by day)
       float sh = (1.0 - smoothstep(uShade.y, uShade.z, l)) * uShade.x * fade * mix(0.35, 0.65, uComic) * (1.0 - isChar);
       col = mix(col, vec3(0.05, 0.036, 0.026), sh);
+      #if FXON
       inkAmt *= 0.72 + 0.56*texture2D(tNoise, gl_FragCoord.xy/(pr*70.0)).r;   /* the pen presses harder in places, lighter in others */
-      col = mix(col, mix(vec3(0.035, 0.025, 0.018), c*0.28, 0.3), inkAmt);   /* the ink takes a little of the colour beneath, like real ink on paper */
+      col = mix(col, mix(vec3(0.035, 0.025, 0.018), c*0.28, 0.3), inkAmt);
+      #else
+      col = mix(col, vec3(0.035, 0.025, 0.018), inkAmt);
+      #endif   /* the ink takes a little of the colour beneath, like real ink on paper */
       col = mix(col, c, isChar*uComic*0.15);   /* indoors the people keep their own clean colour: no print effects on them */
          /* and their dark lines softened, so they never look over-inked under the lamps */
       #else
