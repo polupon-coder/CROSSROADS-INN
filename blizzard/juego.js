@@ -1077,6 +1077,7 @@ function separarKit(gltf) {
 }
 const kitRocas = separarKit(gRocas), kitRuinas = separarKit(gRuinas), kitHielo = separarKit(gCristal), kitCubosHielo = separarKit(gHieloA), kitBloques = separarKit(gBloques);   // (kitHielo: las pilastras de hielo, una a una)
 // Kit de piedra tallada: tres bloques (0-2) y tres pilares limpios (3-5), el 5 el más alto.
+const TALLAR_MAS = [];   // (copias de estas piezas que también se tallan de cerca)
 const kitPilares = separarKit(gPilares), PILAR_ALTO = kitPilares[kitPilares.length - 1];
 // Las piezas sueltas de piedra, además simplificadas (unas 3,7 veces menos triángulos; las grietas grandes se conservan).
 for (const K of [kitRocas, kitRuinas, kitPilares, kitBloques]) for (const P of K) P.geo = capaNieve(facetar(P.geo), K === kitRocas ? 1 : 0.45);
@@ -1451,7 +1452,7 @@ function runaSobre(obj, ox, oy, oz, dx, dz, tam, mat) {
     if (!c || Math.abs(c.distance - 0.5) > 0.08) return null;
   }
   const m = new THREE.Mesh(geoRuna, mat); m.scale.setScalar(tam);
-  m.position.copy(h.point).addScaledVector(n, 0.02); m.lookAt(m.position.clone().add(n)); scene.add(m);
+  m.position.copy(h.point).addScaledVector(n, 0.02); m.lookAt(m.position.clone().add(n)); scene.add(m); obj.traverse(o => { o.userData.conRuna = true; });   /* (la cara de la runa se queda como está) */
   return m;
 }
 
@@ -2093,7 +2094,7 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
     const geos = [3, 4, 5].map(i => { const B = kitPilares[i], bb = new THREE.Box3(), v = new THREE.Vector3(), pa = B.geo.attributes.position, ix = B.geo.index.array;   // (las piezas modeladas: su caja, solo con sus vértices)
       for (let n = 0; n < ix.length; n++) bb.expandByPoint(v.fromBufferAttribute(pa, ix[n]));
       const g = new THREE.BufferGeometry(), t = bb.getSize(new THREE.Vector3()); for (const n in B.geo.attributes) g.setAttribute(n, B.geo.attributes[n].clone()); g.setIndex(Array.from(ix));
-      g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2); g.scale(2 * R / t.x, 6 / t.y, 2 * R / t.z); g.computeVertexNormals(); return g; });
+      g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2); g.scale(2 * R / t.x, 6 / t.y, 2 * R / t.z); g.computeVertexNormals(); TALLAR_MAS.push({ geo: g }); return g; });
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     // Por tramos de 12 m, cada uno con su esfera: así solo se dibuja lo que está a la vista (todo el campo, de
     // una vez y sin descartar, eran millones de triángulos en cada fotograma, desde el principio del juego).
@@ -7249,12 +7250,65 @@ function simplificarGeo(geo, div = 34) {
   }
   ck[div] = out; return out;
 }
+// ─── Rocas con volumen: capas, cortes y repisas de verdad ──────────────────
+// Cada pieza de piedra se parte por superficies algo onduladas —las capas del terreno y unas cuantas fracturas de
+// arriba abajo— y cada trozo se mete hacia dentro lo suyo: quedan bloques salientes, hendiduras y repisas donde se
+// apoya la nieve. Solo se quita piedra (nada sale de la forma de antes: lo que choca o se pisa sigue valiendo), y lo
+// que mira arriba apenas baja. Las piezas se colocan y chocan con su forma de siempre: la tallada se pone de cerca (lodPiezas).
+function tallarRoca(geo, { semilla = 1, capas = 4, cortes = 2, prof = 0.09, malla = 0.2, pie = false } = {}) {
+  const A = geo.attributes, P = A.position, ix = geo.index ? geo.index.array : null, N0 = ix ? ix.length : P.count, uvA = A.uv, nA = A.normal, oA = A.oscuroF, bruta = A.capaN ? A.capaN.getW(0) : 1;
+  let s = semilla * 7919 + 13; const azar = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; for (let i = 0; i < 5; i++) azar();
+  const b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < N0; i++) b.expandByPoint(v.fromBufferAttribute(P, ix ? ix[i] : i)); const c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()), H = t.y, W = Math.min(t.x, t.z, H * 1.5);
+  // Superficies de corte: [nx, ny, nz, d, tipo]. Tipo 0, capa; tipo k > 0, las dos caras de la hendidura k.
+  const F = [], nInc = 0.1 + azar() * 0.12, aInc = azar() * 6.28; let y = b.min.y + H * (0.1 + azar() * 0.12);
+  for (let k = 0; k < capas; k++) { F.push([Math.cos(aInc) * nInc, 1, Math.sin(aInc) * nInc, y, 0]); y += H * 0.86 / capas * (0.55 + azar() * 0.9); }
+  let az = azar() * 3.14; for (let k = 1; k <= cortes; k++) { az += 3.14 / cortes * (0.8 + azar() * 0.4); const ny = (azar() - 0.5) * 0.5, l = Math.hypot(1, ny), n = [Math.cos(az) / l, ny / l, Math.sin(az) / l], d = n[0] * c.x + n[1] * c.y + n[2] * c.z + (azar() - 0.5) * W * 0.42, an = W * (0.03 + azar() * 0.045); F.push([...n, d - an / 2, k], [...n, d + an / 2, k]); }
+  const K = F.length, f1 = 5.2 / W, fa = azar() * 9, fb = azar() * 9, onda = (x, y, z, q) => Math.sin(x * f1 + fa + q * 1.7) * Math.sin(z * f1 * 1.13 + fb - q) + 0.55 * Math.sin((x + y) * f1 * 2.3 + q * 2.1 + fb) * Math.sin((z - y) * f1 * 1.9 + fa);
+  // Vértice: 0-2 sitio, 3-5 normal, 6 oscuro, 7-8 uv, 9… distancia a cada superficie.
+  const L = 9 + K, vert = i => { const q = ix ? ix[i] : i, a = new Float32Array(L); a[0] = P.getX(q); a[1] = P.getY(q); a[2] = P.getZ(q); a[3] = nA.getX(q); a[4] = nA.getY(q); a[5] = nA.getZ(q); a[6] = oA ? oA.getX(q) : 0; if (uvA) { a[7] = uvA.getX(q); a[8] = uvA.getY(q); } dist(a); return a; };
+  const dist = a => { for (let k = 0; k < K; k++) { const f = F[k]; a[9 + k] = f[0] * a[0] + f[1] * a[1] + f[2] * a[2] - f[3] + onda(a[0], a[1], a[2], f[4] ? 3 + f[4] : k * 0.6) * W * (f[4] ? 0.035 : 0.045); } };
+  const mezcla = (p, q, u) => { const a = new Float32Array(L); for (let k = 0; k < L; k++) a[k] = p[k] + (q[k] - p[k]) * u; return a; }, medio = (p, q) => { const a = mezcla(p, q, 0.5); dist(a); return a; };
+  let T = []; for (let i = 0; i < N0; i += 3) T.push([vert(i), vert(i + 1), vert(i + 2)]);
+  const lim = (malla * W) ** 2, larga = (p, q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2 > lim;
+  for (let n = 0; n < 3; n++) { const R = []; let hubo = false; for (const [p, q, r] of T) { const a = larga(p, q), bb = larga(q, r), d = larga(r, p), k = a + bb + d; if (!k) { R.push([p, q, r]); continue; } hubo = true; const pq = a && medio(p, q), qr = bb && medio(q, r), rp = d && medio(r, p);
+      if (k === 3) R.push([p, pq, rp], [pq, q, qr], [rp, qr, r], [pq, qr, rp]); else if (k === 1) { if (a) R.push([p, pq, r], [pq, q, r]); else if (bb) R.push([p, q, qr], [p, qr, r]); else R.push([p, q, rp], [rp, q, r]); }
+      else if (!d) R.push([pq, q, qr], [p, pq, qr], [p, qr, r]); else if (!a) R.push([qr, r, rp], [p, q, qr], [p, qr, rp]); else R.push([p, pq, rp], [pq, q, r], [pq, r, rp]); } T = R; if (!hubo) break; }
+  // Cuánto se mete cada trozo: el suyo, algo inclinado, y un relieve suave común a toda la piedra.
+  const hs = (a, q) => { const x = Math.sin(a * 127.1 + q * 311.7 + semilla * 74.7) * 43758.5453; return x - Math.floor(x); }, memo = new Map();
+  const trozo = lados => { let m = memo.get(lados); if (m) return m; let capa = 0, llav = 0, hend = 0; for (let k = 0; k < K; k++) if (!F[k][4] && lados >> k & 1) capa++;
+    for (let k = 0; k < K; k++) if (F[k][4] && F[k + 1] && F[k + 1][4] === F[k][4]) { const g = F[k][4], hay = hs(capa + 1, g * 5) < 0.8, u = lados >> k & 1, w = lados >> (k + 1) & 1; if (hay) { if (u && !w) hend = 1; llav += (w ? 1 : 0) * 3 ** g; } }
+    const r = hs(capa + 1, 2 + llav), base = r < 0.3 ? 0 : 0.25 + (r - 0.3) * 1.15; m = [hend ? 1.5 : base, hend ? 0 : (hs(capa, 7 + llav) - 0.5) * 0.9, hend ? 0 : (hs(capa, 11 + llav) - 0.5) * 0.7, hend ? 0 : (hs(capa, 13 + llav) - 0.5) * 0.9, hend]; memo.set(lados, m); return m; };
+  const mete = (a, m) => (pie ? THREE.MathUtils.smoothstep(a[1], b.min.y + H * 0.06, b.min.y + H * 0.24) : 1) * Math.min(m[4] ? 0.34 : 0.23, 2 * prof * Math.max(0, m[0] + (m[1] * (a[0] - c.x) / t.x + m[2] * (a[1] - c.y) / H + m[3] * (a[2] - c.z) / t.z) * (m[0] > 0 ? 1 : 0.4) + 0.3 * (0.5 + 0.32 * onda(a[0] * 1.6, a[1] * 1.6, a[2] * 1.6, 9))));   // (fracción que se encoge hacia el eje de la pieza: así las caras nunca se cruzan)
+  const kY = 0.3 * Math.min(1, W / H), sal = [], pone = (a, d, n, osc) => { sal.push([a, d, n, osc]); };
+  const parte = (pol, bor, k, lados) => {   // (bor[i]: superficie en la que está el lado que sale del punto i, o −1)
+    if (pol.length < 3) return; if (k === K) { const m = trozo(lados), D = pol.map(a => mete(a, m)), oc = m[4] ? 0.5 : 0.16 * Math.min(1, m[0]); for (let i = 1; i + 1 < pol.length; i++) { pone(pol[0], D[0], null, oc); pone(pol[i], D[i], null, oc); pone(pol[i + 1], D[i + 1], null, oc); }
+      for (let i = 0; i < pol.length; i++) { const f = bor[i]; if (f < 0 || lados >> f & 1) continue; const p = pol[i], q = pol[(i + 1) % pol.length], m2 = trozo(lados | 1 << f), p1 = D[i], q1 = D[(i + 1) % pol.length], p2 = mete(p, m2), q2 = mete(q, m2); if (Math.abs(p1 - p2) + Math.abs(q1 - q2) < 2e-4) continue;
+        const vuela = !F[f][4] && p1 + q1 > p2 + q2, n = true, o = vuela ? 0.5 : m2[4] || m[4] ? 0.4 : 0.05;   /* (el lado de abajo de lo que sale, en sombra) */ for (const [a, d] of [[q, q1], [p, p1], [p, p2], [q, q1], [p, p2], [q, q2]]) pone(a, d, n, o); } return; }
+    const D = pol.map(a => a[9 + k]); if (D.every(d => d <= 0)) return parte(pol, bor, k + 1, lados); if (D.every(d => d >= 0)) return parte(pol, bor, k + 1, lados | 1 << k);
+    const A1 = [], B1 = [], A2 = [], B2 = []; for (let i = 0; i < pol.length; i++) { const j = (i + 1) % pol.length, p = pol[i], q = pol[j], dp = D[i], dq = D[j];
+      if (dp <= 0) { A1.push(p); B1.push(bor[i]); } if (dp >= 0) { A2.push(p); B2.push(bor[i]); }
+      if (dp === 0) { if (dq > 0) B1[B1.length - 1] = k; else if (dq < 0) B2[B2.length - 1] = k; }
+      if (dp < 0 && dq > 0 || dp > 0 && dq < 0) { const m = dp < 0 ? mezcla(p, q, dp / (dp - dq)) : mezcla(q, p, dq / (dq - dp)); m[9 + k] = 0; A1.push(m); B1.push(dp < 0 ? k : bor[i]); A2.push(m); B2.push(dp > 0 ? k : bor[i]); } }
+    parte(A1, B1, k + 1, lados); parte(A2, B2, k + 1, lados | 1 << k); };
+  for (const q of T) parte(q, [-1, -1, -1], 0, 0);
+  const N = sal.length, p0 = new Float32Array(N * 3), p1 = new Float32Array(N * 3), uv = uvA && new Float32Array(N * 2), osc = new Float32Array(N), ns = new Float32Array(N * 4), nn = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { const [a, d, , o] = sal[i]; for (let k = 0; k < 3; k++) p0[i * 3 + k] = a[k]; p1[i * 3] = a[0] - (a[0] - c.x) * d; p1[i * 3 + 1] = a[1] - (a[1] - b.min.y) * d * kY; p1[i * 3 + 2] = a[2] - (a[2] - c.z) * d; if (uv) { uv[i * 2] = a[7]; uv[i * 2 + 1] = a[8]; } osc[i] = Math.max(a[6], o); }
+  // La normal: la del modelo más lo que ha girado la cara al tallarla; en las repisas, la suya.
+  const g0 = new THREE.BufferGeometry(), g1 = new THREE.BufferGeometry(); g0.setAttribute("position", new THREE.BufferAttribute(p0, 3)); g1.setAttribute("position", new THREE.BufferAttribute(p1, 3)); suavizarCaras(g0); suavizarCaras(g1); const u0 = g0.attributes.normal.array, u1 = g1.attributes.normal.array;
+  for (let i = 0; i < N; i++) { const [a, , n] = sal[i], j = i * 3; let x = u1[j], y = u1[j + 1], z = u1[j + 2]; if (!n) { x += a[3] - u0[j]; y += a[4] - u0[j + 1]; z += a[5] - u0[j + 2]; } const l = Math.hypot(x, y, z) || 1; nn[j] = ns[i * 4] = x / l; nn[j + 1] = ns[i * 4 + 1] = y / l; nn[j + 2] = ns[i * 4 + 2] = z / l; }
+  const antes = N0; geo.dispose(); for (const k in A) geo.deleteAttribute(k); geo.setAttribute("position", new THREE.BufferAttribute(p1, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(nn, 3)); if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setAttribute("oscuroF", new THREE.BufferAttribute(osc, 1)); geo.setAttribute("normalS", new THREE.BufferAttribute(ns, 4)); geo.setIndex(Array.from({ length: N }, (_, i) => i)); geo.userData = Object.assign({}, geo.userData, { nFirma: geo.userData.nFirma || antes });
+  capaNieve(geo, bruta); geo.computeBoundingSphere(); return geo;
+}
+const TALLADAS = new Map(), LOD_TALLA = 52;   // forma de siempre → tallada
+if (AAA && !window.BLIZZARD_EDITOR) for (const [K, op] of [[kitRocas.slice(0, 5), { capas: 3, prof: 0.12, pie: true }], [kitPilares, { capas: 5, prof: 0.13 }], [TALLAR_MAS, { capas: 4, prof: 0.12 }]]) for (const P of K) { const g = P.geo.clone(); g.userData = {}; TALLADAS.set(P.geo, () => { const t = tallarRoca(g, Object.assign({ semilla: semillaTalla(P) }, op)); TALLADAS.set(P.geo, t); return t; }); }
+function semillaTalla(P) { return 1 + kitRocas.indexOf(P) + (kitPilares.indexOf(P) + 1) * 7 + (TALLAR_MAS.indexOf(P) + 1) * 13; }
 function lodPiezas() {
   if (window.BLIZZARD_EDITOR) return;
   if (--_lodRevisa <= 0) {   // de vez en cuando, las piezas nuevas (la escena se carga a trozos)
     _lodRevisa = 180;
     scene.traverse(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.salida !== undefined) return; o.userData.salida = true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _lodS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
       if (_lodS.radius > 5 && _lodS.center.z < SALIDA_CUEVA_Z + 25 && _lodS.center.z > SALIDA_CUEVA_Z - 30 && Math.abs(_lodS.center.x + 15) < 45) o.castShadow = false; });   /* (las rocas grandes de la boca de la cueva no echan su sombra sobre la salida) */
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.lod !== undefined || o.userData.conRuna || !TALLADAS.has(o.geometry)) return; let t = TALLADAS.get(o.geometry); if (typeof t === "function") t = t(); o.userData.lod = { full: t, low: o.geometry, muy: o.geometry, lejos: LOD_TALLA }; _lodPiezas.push(o); });
     scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.lod !== undefined || !o.geometry.index || o.geometry.index.count < 36000) return;
       const low = simplificarGeo(o.geometry), muyLejos = low && simplificarGeo(o.geometry, 18); o.userData.lod = low ? { full: o.geometry, low, muy: muyLejos || low } : null; if (low) _lodPiezas.push(o); });
   }
@@ -7262,7 +7316,7 @@ function lodPiezas() {
   for (let k = 0; k < n; k++) {
     const o = _lodPiezas[_lodI = (_lodI + 1) % _lodPiezas.length], L = o.userData.lod;
     _lodS.copy(L.full.boundingSphere).applyMatrix4(o.matrixWorld);
-    const d = _lodS.center.distanceTo(c) - _lodS.radius, g = d > LOD_MUY_LEJOS ? L.muy : d > LOD_LEJOS ? L.low : L.full; if (o.geometry !== g) o.geometry = g;
+    const d = _lodS.center.distanceTo(c) - _lodS.radius, g = d > LOD_MUY_LEJOS ? L.muy : d > (L.lejos || LOD_LEJOS) ? L.low : L.full; if (o.geometry !== g) o.geometry = g;
   }
 }
 function bucle(ahora) {
@@ -8256,7 +8310,7 @@ function cajaReal(o) { o.updateMatrixWorld(true); const b = new THREE.Box3();
     if (g.index && g.index.count < P.count * 3) { const ix = g.index.array, paso = Math.max(1, Math.floor(ix.length / 4000)); for (let i = 0; i < ix.length; i += paso) b.expandByPoint(_vCR.fromBufferAttribute(P, ix[i]).applyMatrix4(m.matrixWorld)); }
     else { if (!g.boundingBox) g.computeBoundingBox(); b.union(_bCR.copy(g.boundingBox).applyMatrix4(m.matrixWorld)); } });
   return b; }
-const firmaDe = o => { let n = 0; o.traverse(m => { if (m.geometry && m.geometry.attributes && m.geometry.attributes.position) n += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; }); const b = cajaReal(o), c = b.getCenter(new THREE.Vector3()); return { n, c: c.toArray().map(v => +v.toFixed(1)) }; };
+const firmaDe = o => { let n = 0; o.traverse(m => { if (m.geometry && m.geometry.attributes && m.geometry.attributes.position) n += m.geometry.userData.nFirma || (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count); }); const b = cajaReal(o), c = b.getCenter(new THREE.Vector3()); return { n, c: c.toArray().map(v => +v.toFixed(1)) }; };
 const pivotesEd = new Map(); let indiceMundo = null;
 // Las unidades que se pueden tocar: cada objeto suelto; dentro de un grupo grande, sus piezas; y en las mallas
 // instanciadas, cada copia (malla + índice).
@@ -8271,7 +8325,7 @@ function unidadesMundo() {
     L.push(o); };
   scene.children.forEach(o => ver(o, 0)); return (unidadesCache = L);
 }
-const cuentaGeo = g => g.index ? g.index.count : g.attributes.position.count;
+const cuentaGeo = g => g.userData.nFirma ? g.userData.nFirma : g.index ? g.index.count : g.attributes.position.count;
 function cajaInstancia(m, i) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); m.getMatrixAt(i, _mI); return new THREE.Box3().copy(m.geometry.boundingBox).applyMatrix4(_mI2.multiplyMatrices(m.matrixWorld, _mI)); }
 const firmaInstancia = (m, i) => ({ inst: true, n: cuentaGeo(m.geometry), c: cajaInstancia(m, i).getCenter(new THREE.Vector3()).toArray().map(v => +v.toFixed(1)) });
 function buscarMundo(f, todos) {
@@ -8328,7 +8382,7 @@ buscarMundo({ n: -1, c: [0, 0, 0] });   // (el índice de piezas del mundo, con 
     if (d > 10.8) { o.visible = false; for (let i = colisiones.length - 1; i >= 0; i--) if (dentro(colisiones[i])) colisiones.splice(i, 1); }
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { hielosSalida(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
