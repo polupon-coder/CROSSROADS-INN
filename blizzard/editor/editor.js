@@ -26,14 +26,14 @@
   const irA = z => { const x = E.caminoX(z), y = E.alturaTerreno(x, z); orbit.target.set(x, y + 1, z); cam.position.set(x + 10, y + 12, z + 18); orbit.update(); };
   // De entrada, el mundo entero en planta y sin niebla.
   cam.far = 6000; cam.updateProjectionMatrix();
-  const planta = () => { const z = -760, x = E.caminoX(z), y = E.alturaTerreno(x, z); orbit.target.set(x, y, z); cam.position.set(x, y + 1250, z + 0.01); orbit.update(); };
+  const planta = () => { const z = -810, x = E.caminoX(z), y = E.alturaTerreno(x, z); orbit.target.set(x, y, z); cam.position.set(x, y + 1250, z + 0.01); orbit.update(); };
   let conNiebla = false;
   const ponerNiebla = on => { conNiebla = on; $("niebla").textContent = "Niebla: " + (on ? "sí" : "no");
     if (scene.fog) { scene.fog.near = on ? 2 : 1e5; scene.fog.far = on ? 70 : 2e5; }
     (E.nieblaLago?.capas || []).forEach(m => m.visible = on); };
   // Bloques por santuario: solo se ve (y se dibuja) el tramo elegido.
-  const S = E.santuarios, bloques = [["Todo", 60, -2040], ["1 · Bastón", 40, (S[0] + S[1]) / 2], ["2 · Rocas", (S[0] + S[1]) / 2, (S[1] + S[2]) / 2], ["3 · Puerta", (S[1] + S[2]) / 2, (S[2] + S[3]) / 2],
-    ["4 · Giro", (S[2] + S[3]) / 2, (S[3] + S[4]) / 2], ["5 · Revelación", (S[3] + S[4]) / 2, (S[4] + S[5]) / 2], ["6 · Onda", (S[4] + S[5]) / 2, S[5] - 20], ["Pilares y lago", S[5] - 20, E.hielo.hasta], ["Cueva", E.hielo.hasta, E.cuevaZ - 40], ["Dunas tras la cueva", E.cuevaZ - 40, -2040]];
+  const S = E.santuarios, bloques = [["Todo", 60, -2136], ["1 · Bastón", 40, (S[0] + S[1]) / 2], ["2 · Rocas", (S[0] + S[1]) / 2, (S[1] + S[2]) / 2], ["3 · Puerta", (S[1] + S[2]) / 2, (S[2] + S[3]) / 2],
+    ["4 · Giro", (S[2] + S[3]) / 2, (S[3] + S[4]) / 2], ["5 · Revelación", (S[3] + S[4]) / 2, (S[4] + S[5]) / 2], ["6 · Onda", (S[4] + S[5]) / 2, S[5] - 20], ["Pilares y lago", S[5] - 20, E.hielo.hasta], ["Cueva", E.hielo.hasta, E.cuevaZ - 40], ["Dunas tras la cueva", E.cuevaZ - 40, -2136]];
   const cajas = new Map(), _b = new THREE.Box3();
   const cajaDe = o => { if (!cajas.has(o)) { _b.setFromObject(o); cajas.set(o, _b.isEmpty() ? null : [_b.min.z, _b.max.z]); } return cajas.get(o); };
   let bloque = bloques[0];
@@ -68,7 +68,7 @@
   const guardar = (it, sinHistorial) => {
     if (!sinHistorial) { const antes = ultimo.get(it.id) ?? null; if (!antes || JSON.stringify(antes) !== JSON.stringify(it)) { historial.push({ id: it.id, antes }); if (historial.length > 200) historial.shift(); ultimo.set(it.id, copia(it)); } }
     if (!col) return; clearTimeout(pendientes.get(it.id));
-    pendientes.set(it.id, setTimeout(async () => { try { const { id, ...datos } = it; await col.doc(id).set(datos); estado("Guardado"); } catch (e) { estado("No se guardó: " + (e.message || e.code), true); } }, 350));
+    pendientes.set(it.id, setTimeout(async () => { try { const { id, ...datos } = it; await col.doc(id).set({ ...datos, zd: 1 }); estado("Guardado"); } catch (e) { estado("No se guardó: " + (e.message || e.code), true); } }, 350));
   };
   const borrarDato = async id => { if (!col) return; try { await col.doc(id).delete(); estado("Borrado"); } catch (e) { estado("No se borró: " + (e.message || e.code), true); } };
 
@@ -370,7 +370,7 @@
     let db = null; try { db = window.claude ? await window.claude.use("db") : null; } catch { db = null; }
     col = db ? db.collection("escena") : null;
     if (!col) { estado("Sin guardado: abre esta página desde tu cuenta para que se guarde.", true); ponerChispas(); return; }
-    try { const snap = await col.get(); snap.docs.forEach(d => { const it = { ...d.data(), id: d.id }; items.set(it.id, it); ultimo.set(it.id, copia(it)); E.ponerEd(it); }); estado(`${items.size} piezas · se guarda solo`); pintarNieblas(); }
+    try { const snap = await col.get(); snap.docs.forEach(d => { const it = E.correrEd({ ...d.data(), id: d.id });   /* (lo guardado antes de las dunas del lago, corrido a su sitio de ahora; al guardarlo lleva la marca zd) */ items.set(it.id, it); ultimo.set(it.id, copia(it)); E.ponerEd(it); }); estado(`${items.size} piezas · se guarda solo`); pintarNieblas(); }
     catch (e) { estado("No se pudo leer lo guardado: " + (e.message || e.code), true); }
     ponerChispas();
   })();
@@ -381,7 +381,7 @@
     // El aviso sale en el mismo clic (si se espera a guardar todo antes, el navegador ya no lo deja enviar);
     // lo pendiente se guarda a la vez y Claude lo lee unos segundos después.
     for (const t of pendientes.values()) clearTimeout(t); pendientes.clear();
-    const guardado = col ? Promise.all([...items.values()].filter(it => !chispaSinCambio(it)).map(it => { const { id, ...datos } = it; return col.doc(id).set(datos).catch(() => {}); })) : Promise.resolve();
+    const guardado = col ? Promise.all([...items.values()].filter(it => !chispaSinCambio(it)).map(it => { const { id, ...datos } = it; return col.doc(id).set({ ...datos, zd: 1 }).catch(() => {}); })) : Promise.resolve();
     let puede = "off"; try { puede = com ? await com.canSendToClaude() : "off"; } catch {}
     const porChat = "Escríbele en el chat: «he publicado».";
     if (puede !== "available") { aviso((puede === "no_session" ? "Claude no está conectado ahora mismo. " : "No se puede avisar a Claude desde aquí. ") + porChat); await guardado; setTimeout(() => aviso(""), 9000); return; }
