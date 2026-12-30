@@ -728,6 +728,6 @@ const FIJOS = []; function traduceFijos() {
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) { const t = n.nodeValue.trim(); if (EN[t] && !n.parentElement.closest('script,style')) FIJOS.push(() => { n.nodeValue = n.nodeValue.replace(n._t || t, () => n._t = tr(t)); }); }
     for (const e of document.querySelectorAll('[title],[aria-label]')) if (e.id !== 'b1') for (const a of ['title', 'aria-label']) { const v = e.getAttribute(a); if (EN[v]) FIJOS.push(() => e.setAttribute(a, tr(v))); }
   }
-  document.documentElement.lang = idioma; for (const f of FIJOS) f(); const b = document.querySelector('#idi'); b.lastChild.textContent = idioma === 'es' ? 'English' : 'Español'; b.lang = idioma === 'es' ? 'en' : 'es';
+  document.documentElement.lang = idioma; for (const f of FIJOS) f(); const b = document.querySelector('#idi'); b.title = idioma === 'es' ? 'English' : 'Español'; b.setAttribute('aria-label', b.title); b.lang = idioma === 'es' ? 'en' : 'es';
 }
 function cambiaIdioma() { idioma = idioma === 'es' ? 'en' : 'es'; try { localStorage.setItem('darkedge-idioma', idioma); } catch { } traduceFijos(); }
