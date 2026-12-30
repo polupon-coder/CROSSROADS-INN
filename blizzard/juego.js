@@ -119,14 +119,33 @@ const INGLES = {
   "agacharse": "crouch",
   "WASD mover · Mayús correr · Espacio saltar · C agacharse · E viento · V B cámara": "WASD move · Shift run · Space jump · C crouch · E wind · V B camera",
   "Salir a la portada": "Back to the title",
-  "Viento": "Wind"
+  "Viento": "Wind",
+  "Gira el móvil": "Rotate your phone"
 };
 const tr = t => idioma === "en" ? INGLES[t] ?? t : t;
 document.documentElement.lang = idioma;
+const TACTIL = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+// En el móvil se juega siempre en horizontal: si la pantalla está en vertical (y el navegador no deja girarla), la página
+// entera se dibuja girada un cuarto de vuelta. GIRO.w y GIRO.h: ancho y alto del juego; GIRO.punto: un toque, en sus medidas.
+const GIRO = { si: false, w: innerWidth, h: innerHeight, punto: t => GIRO.si ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY } };
+function medirPantalla() {
+  GIRO.si = TACTIL && !window.BLIZZARD_EDITOR && innerHeight > innerWidth; GIRO.w = GIRO.si ? innerHeight : innerWidth; GIRO.h = GIRO.si ? innerWidth : innerHeight;
+  const e = document.documentElement.style, b = document.body.style, z = l => `env(safe-area-inset-${l}, 0px)`, q = GIRO.si ? ["top", "right", "bottom", "left"] : ["left", "top", "right", "bottom"];
+  e.setProperty("--vw", GIRO.w / 100 + "px"); e.setProperty("--vh", GIRO.h / 100 + "px"); ["--si", "--sa", "--sd", "--sb"].forEach((n, i) => e.setProperty(n, z(q[i])));   // (márgenes de la pantalla: izquierda, arriba, derecha y abajo, ya girados)
+  document.documentElement.style.touchAction = b.touchAction = GIRO.si ? "none" : "";   /* (girada, ningún gesto desplaza la página) */
+  if (GIRO.si) Object.assign(b, { position: "fixed", left: innerWidth + "px", top: "0", width: GIRO.w + "px", height: GIRO.h + "px", transformOrigin: "0 0", transform: "rotate(90deg)" });
+  else for (const k of ["position", "left", "top", "width", "height", "transformOrigin", "transform"]) b[k] = "";
+}
+medirPantalla(); addEventListener("resize", medirPantalla);
+const ponerHorizontal = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+if (TACTIL && !window.BLIZZARD_EDITOR && matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) ponerHorizontal();   // (instalado como app)
+// En vertical, desde la pantalla de carga: un aviso que pide girar el móvil (derecho para quien lo mira en vertical). Se quita al empezar.
+const avisoGiro = TACTIL && !window.BLIZZARD_EDITOR ? document.createElement("div") : null;
+if (avisoGiro) { avisoGiro.className = "giraMovil"; avisoGiro.innerHTML = `<svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="21" y="8" width="22" height="40" rx="4"/><path d="M30 43h4"/></svg><span>${tr("Gira el móvil")}</span><style>.giraMovil { display: none; position: fixed; z-index: 90; left: calc(var(--vw) * 100 - 74px); top: 50%; width: 220px; margin-left: -110px; transform: translateY(-50%) rotate(-90deg); text-align: center; font: 18px Georgia, serif; color: #1f2a3d; pointer-events: none; } .giraMovil svg { display: block; margin: 0 auto 8px; animation: giraMovil 2.6s ease-in-out infinite; } @keyframes giraMovil { 0%, 22% { transform: rotate(0) } 55%, 82% { transform: rotate(90deg) } 100% { transform: rotate(0) } } @media (orientation: portrait) { .giraMovil { display: block; } } body:has(.santuarios:not([hidden])) .giraMovil { display: none; }</style>`; document.body.appendChild(avisoGiro); }
 const aviso = document.createElement("p");
 aviso.innerHTML = `<span class="medita">${tr("Meditando…")}</span><small>${tr("La paciencia es amarga, pero sus frutos son dulces.").replace(/,\s*/, ",<br>")}</small><style>@keyframes medita { 0%, 100% { opacity: 1 } 50% { opacity: .25 } } .medita { animation: medita 2.4s ease-in-out infinite; } #carga, .carga { text-align: center; } #carga small, .carga small { display: block; margin-top: 44px; font-size: 15px; font-style: italic; opacity: .7; }</style>`; aviso.id = "carga";
 aviso.style.cssText = "position:fixed;inset:0;margin:0;display:grid;place-content:center;font:20px Georgia,serif;color:#1f2a3d;background:#c9d8ee;z-index:9";
-if (!window.BLIZZARD_EDITOR) aviso.innerHTML = `<video class="logoCarga" muted autoplay playsinline preload="auto" aria-label="Blizzard"><source src="video/portada.webm" type="video/webm"><source src="video/portada.mp4" type="video/mp4"></video>` + aviso.innerHTML.replace("margin-top: 44px", "margin-top: 14px") + `<style>.logoCarga { display: block; width: min(96vw, 980px, 128vh); aspect-ratio: 16 / 9; object-fit: cover; margin: calc(min(96vw, 980px, 128vh) * -0.13) auto calc(min(96vw, 980px, 128vh) * -0.15); --bh: linear-gradient(to right, transparent 4%, #000 11%, #000 89%, transparent 96%); --bv: linear-gradient(to bottom, transparent 24%, #000 36%, #000 60%, transparent 74%); -webkit-mask-image: var(--bh), var(--bv); -webkit-mask-composite: source-in; mask-image: var(--bh), var(--bv); mask-composite: intersect; mix-blend-mode: multiply; filter: brightness(1.32) contrast(1.7) saturate(.55) blur(.3px); opacity: .55; pointer-events: none; } #carga, .carga { overflow: hidden; }</style>`;
+if (!window.BLIZZARD_EDITOR) aviso.innerHTML = `<video class="logoCarga" muted autoplay playsinline preload="auto" aria-label="Blizzard"><source src="video/carga.webm" type="video/webm"><source src="video/carga.mp4" type="video/mp4"></video>` + aviso.innerHTML.replace("margin-top: 44px", "margin-top: 14px") + `<style>.logoCarga { display: block; width: min(calc(var(--vw) * 96), 980px, calc(var(--vh) * 128)); aspect-ratio: 16 / 9; object-fit: cover; margin: calc(min(calc(var(--vw) * 96), 980px, calc(var(--vh) * 128)) * -0.13) auto calc(min(calc(var(--vw) * 96), 980px, calc(var(--vh) * 128)) * -0.15); --bh: linear-gradient(to right, transparent 4%, #000 11%, #000 89%, transparent 96%); --bv: linear-gradient(to bottom, transparent 24%, #000 36%, #000 60%, transparent 74%); -webkit-mask-image: var(--bh), var(--bv); -webkit-mask-composite: source-in; mask-image: var(--bh), var(--bv); mask-composite: intersect; mix-blend-mode: multiply; filter: brightness(1.32) contrast(1.7) saturate(.55) blur(.3px); opacity: .55; pointer-events: none; } #carga, .carga { overflow: hidden; }</style>`;
 const avisoHTML = aviso.innerHTML, avisoCSS = aviso.style.cssText;   /* (la misma pantalla de carga, para cuando se empieza en un santuario) */
 // Mientras carga: el viento va descubriendo el logo letra a letra (despacio, para que dure lo que la carga) y se oye soplar.
 // Si el navegador no deja sonar nada antes de tocar la página, empieza al primer toque.
@@ -134,8 +153,23 @@ const VIENTO_CARGA = { a: null, meta: 0, reloj: 0 };
 function soplaCarga(si) { const V = VIENTO_CARGA; if (window.BLIZZARD_EDITOR) return; V.meta = si ? 0.6 : 0; if (si && !V.a) { V.a = new Audio("musica/viento-niebla.mp3"); V.a.loop = true; V.a.volume = 0; }
   if (!V.a) return; if (si) { const suena = () => { if (V.meta && V.a.paused) V.a.play().catch(() => {}); }; suena(); if (!V.oye) { V.oye = true; for (const e of ["pointerdown", "keydown"]) addEventListener(e, suena, true); } }
   if (!V.reloj) V.reloj = setInterval(() => { const v = V.a.volume + Math.sign(V.meta - V.a.volume) * 0.025; V.a.volume = Math.max(0, Math.min(1, Math.abs(V.meta - V.a.volume) < 0.03 ? V.meta : v)); if (!V.meta && V.a.volume <= 0.001) { V.a.pause(); clearInterval(V.reloj); V.reloj = 0; } }, 50); }
-function animaLogo(caja, ritmo = 0.4) { const v = caja.querySelector("video"); if (!v) return; v.muted = true; v.defaultPlaybackRate = v.playbackRate = ritmo; v.addEventListener("loadedmetadata", () => { v.playbackRate = ritmo; }); const ult = v.querySelector("source:last-of-type"); ult.addEventListener("error", () => { const t = document.createElement("div"); t.textContent = "BLIZZARD"; t.style.cssText = "font-size:clamp(30px,9vw,110px);letter-spacing:.3em;padding-left:.3em;margin-bottom:24px"; v.replaceWith(t); }); const pr = v.play(); if (pr) pr.catch(() => {}); }
-animaLogo(aviso); soplaCarga(true);
+// Las letras van al paso de la espera: se calcula cuánto falta (lo que tardó la vez anterior en este aparato y lo que ya se ha
+// bajado) y el logo se completa justo al acabar. Si se alarga, avanza cada vez más despacio; si acaba antes, se completa deprisa.
+const CARGA = { hechos: 0, total: 0, bajado: 0, LETRAS: 0.76 };   /* (LETRAS: a qué parte del vídeo está la última letra) */
+function animaLogo(caja, clave) { const v = caja.querySelector("video"), L = { fin: () => 0 }; if (!v) return L; v.muted = true;
+  const ult = v.querySelector("source:last-of-type"); ult.addEventListener("error", () => { const t = document.createElement("div"); t.textContent = "BLIZZARD"; t.style.cssText = "font-size:clamp(30px,9vw,110px);letter-spacing:.3em;padding-left:.3em;margin-bottom:24px"; v.replaceWith(t); });
+  let antes = 0; try { antes = +localStorage["blizzardCarga_" + clave] || 0; } catch (e) {}
+  const t0 = performance.now(), normal = { a: TACTIL ? 24 : 14, b: TACTIL ? 9 : 5, c: 6 }[clave] || 10; let T = antes || normal, acaba = false, reloj = 0;
+  const parte = t => { const u = t / T; return u < 0.8 ? u : 1 - 0.2 * Math.exp((0.8 - u) / 0.2); };   /* (cuánto debería ir hecho a los t segundos) */
+  const anda = r => { if (r < 0.07) { if (!v.paused) v.pause(); return; } v.playbackRate = Math.min(12, r); if (v.paused && !v.ended) { const p = v.play(); if (p) p.catch(() => {}); } };
+  const paso = () => { const D = v.duration; if (!v.isConnected || v.ended) { clearInterval(reloj); return; } if (!isFinite(D) || !D) return;
+    if (acaba) { anda(Math.max(1.6, (D * 0.86 - v.currentTime) / 0.9)); return; }
+    const t = (performance.now() - t0) / 1000; if (clave === "a" && !antes && CARGA.total) { const q = CARGA.hechos / CARGA.total; if (q >= 1 && !CARGA.bajado) CARGA.bajado = t; if (CARGA.bajado) T = Math.max(normal * 0.5, CARGA.bajado * 1.7); else if (q > 0.15) T = lerpT(T, Math.min(90, Math.max(normal * 0.5, t / (0.6 * q))), 0.2); }
+    anda((parte(t + 1.2) * D * CARGA.LETRAS - v.currentTime) / 1.2); };
+  const lerpT = (a, b, k) => a + (b - a) * k; v.addEventListener("loadedmetadata", paso); reloj = setInterval(paso, 200); paso();
+  L.fin = () => { if (acaba) return 0; acaba = true; const t = (performance.now() - t0) / 1000; try { localStorage["blizzardCarga_" + clave] = (antes ? antes * 0.3 + t * 0.7 : t).toFixed(1); } catch (e) {} paso(); return isFinite(v.duration) && v.currentTime < v.duration * CARGA.LETRAS ? 900 : 0; };   /* (ya está: lo que falte se completa enseguida; devuelve cuánto esperar) */
+  return L; }
+const logoAviso = animaLogo(aviso, "a"); soplaCarga(true);
 document.body.appendChild(aviso);
 const cargador = new THREE.GLTFLoader();
 // (si la página no trae el descompresor de modelos —la app instalada no lo traía—, el juego lo carga él mismo: sin él se quedaba en «Meditando…»)
@@ -150,7 +184,8 @@ function desempacar(gl) { if (!(gl.asset && gl.asset.extras && gl.asset.extras.b
     for (let i = 0; i < n; i++) f[i] = Math.max(-1, a.array[i] / d); g.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } });
   return gl; }
 // En el artefacto de claude.ai los GLB van en JSON (base64), porque allí no se sirven archivos .glb.
-const cargar = nombre => (window.BLIZZARD_MODELOS_JSON
+const cargar = nombre => { const cuenta = !CARGA.cerrado; if (cuenta) { if (!CARGA.total) setTimeout(() => { CARGA.cerrado = true; }, 0); CARGA.total++; } return bajar(nombre).then(g => { if (cuenta) CARGA.hechos++; return g; }); };
+const bajar = nombre => (window.BLIZZARD_MODELOS_JSON
   ? fetch("modelos/" + nombre + ".json").then(r => r.json()).then(o => fetch("data:application/octet-stream;base64," + o.glb).then(r => r.arrayBuffer()).catch(() => {
       const bin = atob(o.glb), buf = new Uint8Array(bin.length);   /* (si el navegador no deja leer data:, a mano) */
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -653,20 +688,6 @@ const CIELO = new THREE.Color("#c9d8ee"), AMANECER_ROSA = new THREE.Color("#d9dc
 const CIELO_LAGO = (() => { const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#cdd6e6"); g.addColorStop(0.35, "#d8dde8"); g.addColorStop(0.6, "#e1e1e7"); g.addColorStop(0.78, "#e6e3e3"); g.addColorStop(1, "#dee0e7");   /* (azulado apagado, apenas un toque cálido en el horizonte) */   /* (siempre más claro que lo lejano en la niebla) */ x.fillStyle = g; x.fillRect(0, 0, 4, 256); return new THREE.CanvasTexture(c); })();   // (azul violáceo arriba, rosa y oro al horizonte)
 { const rcS = THREE.Sprite.prototype.raycast; THREE.Sprite.prototype.raycast = function (r, i) { if (r.camera) rcS.call(this, r, i); }; }   /* (un rayo sin cámara que tocaba un sprite daba error y colgaba el juego) */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-const TACTIL = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
-// En el móvil se juega siempre en horizontal: si la pantalla está en vertical (y el navegador no deja girarla), la página
-// entera se dibuja girada un cuarto de vuelta. GIRO.w y GIRO.h: ancho y alto del juego; GIRO.punto: un toque, en sus medidas.
-const GIRO = { si: false, w: innerWidth, h: innerHeight, punto: t => GIRO.si ? { x: t.clientY, y: innerWidth - t.clientX } : { x: t.clientX, y: t.clientY } };
-function medirPantalla() {
-  GIRO.si = TACTIL && !window.BLIZZARD_EDITOR && innerHeight > innerWidth; GIRO.w = GIRO.si ? innerHeight : innerWidth; GIRO.h = GIRO.si ? innerWidth : innerHeight;
-  const e = document.documentElement.style, b = document.body.style, z = l => `env(safe-area-inset-${l}, 0px)`, q = GIRO.si ? ["top", "right", "bottom", "left"] : ["left", "top", "right", "bottom"];
-  e.setProperty("--vw", GIRO.w / 100 + "px"); e.setProperty("--vh", GIRO.h / 100 + "px"); ["--si", "--sa", "--sd", "--sb"].forEach((n, i) => e.setProperty(n, z(q[i])));   // (márgenes de la pantalla: izquierda, arriba, derecha y abajo, ya girados)
-  if (GIRO.si) Object.assign(b, { position: "fixed", left: innerWidth + "px", top: "0", width: GIRO.w + "px", height: GIRO.h + "px", transformOrigin: "0 0", transform: "rotate(90deg)" });
-  else for (const k of ["position", "left", "top", "width", "height", "transformOrigin", "transform"]) b[k] = "";
-}
-medirPantalla(); addEventListener("resize", medirPantalla);
-const ponerHorizontal = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape"); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
-if (TACTIL && !window.BLIZZARD_EDITOR && matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches) ponerHorizontal();   // (instalado como app)
 renderer.setPixelRatio(Math.min(TACTIL ? 1.5 : 1.25, window.devicePixelRatio || 1));   // en ordenador, con el desenfoque a pantalla completa, 2 era muy lento
 renderer.shadowMap.enabled = false;                           // sombras solo en las dunas (fuera, el sol casi no tiene fuerza): se encienden al llegar
 renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1;   /* (lineal: a 1 es igual que sin él; sirve para bajar la exposición por zonas) */
@@ -1205,31 +1226,51 @@ function matPiedraNevada(clara = false) { if (clara ? _matPiedraClara : _matPied
   mt.customProgramCacheKey = () => clara ? "platTriClara" : "platTri"; mt.side = THREE.DoubleSide; espolvorear(mt, clara ? 0.75 : 0.95, clara ? "triC" : "tri", true, !clara); if (clara) _matPiedraClara = mt; else _matPiedraNevada = mt; return mt; }   // (la original: luego se le añade la nieve al pie, y repetida no compilaba)
 // Hielo de verdad: se mira dentro de él. La luz se tiñe al atravesarlo (más azul cuanto más hondo), dentro hay fisuras, burbujas y velos
 // lechosos a distintas profundidades (se desplazan al moverse), la escarcha y la nieve lo cubren a zonas y lo pulido refleja el cielo.
-const hieloReal = (sh, lago = false) => {
+// HIELO_U: el plano del lago (R, nieve; G, alto de lo que hay encima; B, cercanía a su pie), que sirve para la nieve y para los reflejos;
+// y los agujeros abiertos en el hielo (centro, cuánto están abiertos y los vértices de su borde roto): dentro de ellos no se dibuja ni hielo ni nieve.
+const NHOYO = 6, VHOYO = 28, LAGO_M = { x: -42, z: HIELO.hasta - 6, ax: 84, az: HIELO.desde - HIELO.hasta + 12, alto: 25 };
+const HIELO_U = { lagoM: { value: (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat); t.needsUpdate = true; return t; })() }, hoyoA: { value: Array.from({ length: NHOYO }, () => new THREE.Vector4(0, 0, 0, 0)) }, hoyoR: { value: new Float32Array(NHOYO * VHOYO) }, nHoyos: { value: 0 } };
+const GLSL_HOYO = `uniform vec4 hoyoA[${NHOYO}]; uniform vec4 hoyoR[${NHOYO * VHOYO / 4}]; uniform int nHoyos;
+  float enHoyo(vec2 p) { float m = 9.0; for (int i = 0; i < ${NHOYO}; i++) { if (i >= nHoyos) break; vec2 d = p - hoyoA[i].xy; float l = length(d), e = hoyoA[i].z; if (e < 0.02 || l > 3.9) continue;
+    float a = atan(d.y, d.x) / 6.2831853; a = (a - floor(a)) * ${VHOYO.toFixed(1)}; int k = int(min(floor(a), ${(VHOYO - 1).toFixed(1)})), k2 = k == ${VHOYO - 1} ? 0 : k + 1; float f = a - float(k), ra = hoyoR[i * ${VHOYO / 4} + k / 4][k - (k / 4) * 4] * e, rb = hoyoR[i * ${VHOYO / 4} + k2 / 4][k2 - (k2 / 4) * 4] * e;
+    m = min(m, l - ra * rb * ${Math.sin(2 * Math.PI / VHOYO).toFixed(6)} / (ra * sin(f * ${(2 * Math.PI / VHOYO).toFixed(6)}) + rb * sin((1.0 - f) * ${(2 * Math.PI / VHOYO).toFixed(6)}))); } return m; }\n`;   /* (distancia al borde roto: negativa, dentro del agujero) */
+const hieloReal = (sh, lago = false, placa = false) => { if (lago) Object.assign(sh.uniforms, HIELO_U);
   sh.vertexShader = "varying vec3 vWI;\nvarying vec3 vNI;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n { mat4 mI = MATMUNDO; vWI = (mI * vec4(transformed, 1.0)).xyz; vNI = normalize(mat3(mI) * (objectNormal / vec3(dot(mI[0].xyz, mI[0].xyz), dot(mI[1].xyz, mI[1].xyz), dot(mI[2].xyz, mI[2].xyz)))); }");
-  sh.fragmentShader = "varying vec3 vWI;\nvarying vec3 vNI;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `
+  sh.fragmentShader = "varying vec3 vWI;\nvarying vec3 vNI;\n" + (lago ? "uniform sampler2D lagoM;\n" + GLSL_HOYO : "") + sh.fragmentShader.replace("#include <emissivemap_fragment>", `
 #if defined(USE_FOG) && defined(STANDARD)
-  { vec3 V = normalize(vWI - cameraPosition), N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), Ng = normalize(vNI);
-    ${lago ? "N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.8)); normal = normalize((viewMatrix * vec4(N, 0.0)).xyz);" : "N = normalize(mix(N, Ng, 0.35)); normal = normalize((viewMatrix * vec4(N, 0.0)).xyz);"}
+  { ${lago && !placa ? "float bH = enHoyo(vWI.xz); if (bH < 1.0) bH += 0.2 * smoothstep(0.35, 0.75, texture2DLodEXT(texRuidoA, vWI.xz * 0.9, 0.0).b) + 0.07 * texture2DLodEXT(texRuidoA, vWI.xz * 3.1, 0.0).b;   /* (el filo, desmenuzado) */ if (bH < 0.0) discard;" : ""}
+    vec3 V = normalize(vWI - cameraPosition), N = normalize((vec4(normal, 0.0) * viewMatrix).xyz), Ng = normalize(vNI);
+    ${lago && !placa ? "N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.86)); normal = normalize((viewMatrix * vec4(N, 0.0)).xyz);" : "N = normalize(mix(N, Ng, 0.35)); normal = normalize((viewMatrix * vec4(N, 0.0)).xyz);"}
     float nvI = clamp(-dot(N, V), 0.02, 1.0), lI = max(0.0, log2(max(fogDepth, 0.5)) - 1.2); vec3 aI = abs(Ng);
     #define PLANO_I(p) (aI.y > 0.62 ? (p).xz : (aI.x > aI.z ? (p).zy : (p).xy))
     vec2 qI = PLANO_I(vWI);
     float n1 = texture2DLodEXT(texRuidoA, vWI.xz * 0.17 + vWI.y * vec2(0.11, 0.07), lI).b, n2 = texture2DLodEXT(texRuidoA, qI * 0.62 + 0.3, lI).b, n3 = texture2DLodEXT(texRuidoA, qI * 2.7 + 0.7, lI + 0.6).b, n0 = texture2DLodEXT(texRuidoA, qI * vec2(0.055, 0.031) + 0.13, max(lI - 2.0, 0.0)).b; vec2 veta = aI.y > 0.62 ? vec2(1.0) : vec2(1.0, 0.36);
-    float posa = ${lago ? "smoothstep(0.6, 0.74, n1 * 0.72 + n2 * 0.2 + n3 * 0.08) * 0.92" : "smoothstep(0.5, 0.8, Ng.y * 0.62 + N.y * 0.34 + (n1 - 0.5) * 0.7 + (n3 - 0.5) * 0.12)"};
+    float posa = ${lago ? "posaLago(vWI.xz, n1, n2, n3)" : "smoothstep(0.5, 0.8, Ng.y * 0.62 + N.y * 0.34 + (n1 - 0.5) * 0.7 + (n3 - 0.5) * 0.12)"};
     vec3 R = refract(V, N, 0.763); float fis = 0.0, velo = 0.0, bur = 0.0, w = 1.0, sw = 0.0;
     for (int i = 0; i < 4; i++) { float f = float(i), h = 0.05 + 0.17 * f + 0.11 * f * f; vec2 q = PLANO_I(vWI + R * h); vec4 a = texture2DLodEXT(texRuidoA, q * veta * (0.125 + 0.03 * f) + f * 0.37, max(lI - 0.6, 0.0)), b = texture2DLodEXT(texRuidoA, q * 0.83 + f * 0.21, lI + 0.5);
       fis += w * smoothstep(0.7, 0.9, a.a) * smoothstep(0.42, 0.66, b.b); velo += w * (0.62 * a.b + 0.38 * n0); bur += w * smoothstep(0.8, 0.9, b.a) * smoothstep(0.5, 0.7, a.b); sw += w; w *= 0.7; }
     velo /= sw; fis = min(fis, 1.0); bur = min(bur, 1.0);
-    float esc = smoothstep(0.47, 0.72, n0 * 0.5 + n1 * 0.24 + n2 * 0.17 + n3 * 0.1) * ${lago ? "0.5" : "0.42"}, blanco = clamp(fis * 0.5 + bur * 0.3 + smoothstep(0.42, 0.75, velo) * 0.42 + esc, 0.0, 1.0);
+    float esc = smoothstep(${lago ? "0.54, 0.84" : "0.47, 0.72"}, n0 * 0.5 + n1 * 0.24 + n2 * 0.17 + n3 * 0.1) * ${lago ? "0.4" : "0.42"}, blanco = clamp(fis * 0.5 + bur * 0.3 + smoothstep(0.42, 0.75, velo) * ${lago ? "0.3" : "0.42"} + esc, 0.0, 1.0);
     float hondo = mix(1.75, 0.35, smoothstep(0.25, 0.75, velo)) * mix(1.25, 0.7, nvI); vec3 pasoL = exp(-vec3(1.2, 0.46, 0.27) * hondo);   /* (lo que queda de la luz tras cruzarlo: primero se pierde el rojo) */
-    ${lago ? "vec3 mL = diffuseColor.rgb; float gL = smoothstep(0.62, 0.4, dot(mL, vec3(0.33))); diffuseColor.rgb = mix(mL * vec3(0.4, 0.5, 0.58), mL * vec3(1.02, 1.06, 1.1), blanco) * (1.0 - 0.55 * gL);" : "diffuseColor.rgb = mix(vec3(0.15, 0.27, 0.35), vec3(0.76, 0.85, 0.92), blanco) * mix(0.86, 1.1, n1);"}
+    ${lago ? "vec3 mL = diffuseColor.rgb; float gL = smoothstep(0.62, 0.4, dot(mL, vec3(0.33))); diffuseColor.rgb = mix(mL * vec3(0.09, 0.2, 0.27), mL * vec3(0.72, 0.85, 0.93), blanco * 0.82) * (1.0 - 0.5 * gL);" + (placa ? "{ float ca = 1.0 - smoothstep(0.45, 0.75, Ng.y); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.36, 0.6, 0.68), vec3(0.86, 0.94, 0.97), clamp(n3 * 0.9 + n2 * 0.4 - 0.15, 0.0, 1.0)), ca); }" : "{ float bo = 1.0 - smoothstep(0.0, 0.05 + 0.5 * n2 * n2 + 0.12 * n3, bH); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.8, 0.86), bo * 0.55); blanco = max(blanco, bo * 0.6); }") : "diffuseColor.rgb = mix(vec3(0.15, 0.27, 0.35), vec3(0.76, 0.85, 0.92), blanco) * mix(0.86, 1.1, n1);"}
     float contra = pow(clamp(dot(V, normalize(solDirA + N * 0.3)), 0.0, 1.0), 3.0);
     totalEmissiveRadiance = cieloC * pasoL * (1.0 - 0.72 * blanco) * ${lago ? "0.3" : "0.5"} * (0.75 + 0.35 * smoothstep(-0.6, 0.8, Ng.y)) + solColorA * solFuerzaA * pasoL * contra * 0.55;
     roughnessFactor = mix(mix(0.07, 0.5, esc), 0.94, posa); metalnessFactor = 0.0;
-    vec3 rf = reflect(V, N); float F = (0.03 + 0.97 * pow(1.0 - nvI, 5.0)) * (1.0 - posa) * (1.0 - 0.65 * esc), monte = texture2DLodEXT(texRuidoA, vec2(atan(rf.x, rf.z) * 0.4, 0.3), 1.0).b;
-    totalEmissiveRadiance += cieloHDR(rf, 1.0 - roughnessFactor) * mix(0.6, 1.02, smoothstep(-0.1, 0.12, rf.y - 0.22 * monte + 0.04)) * F * 0.95;   /* (el cielo y, bajo el horizonte, los montes) */
+    vec3 rf = reflect(V, N); float F = (${lago ? "0.15 + 0.8 * pow(1.0 - nvI, 2.0)" : "0.03 + 0.97 * pow(1.0 - nvI, 5.0)"}) * (1.0 - posa) * (1.0 - 0.65 * esc), monte = texture2DLodEXT(texRuidoA, vec2(atan(rf.x, rf.z) * 0.4, 0.3), 1.0).b;
+    vec3 cRe = cieloHDR(rf, 1.0 - roughnessFactor) * ${lago ? "0.86" : "1.0"} * mix(0.6, 1.02, smoothstep(-0.1, 0.12, rf.y - 0.22 * monte + 0.04));
+    ${lago ? `{ /* (lo que hay sobre el lago, reflejado: se recorre el plano de alturas; así se ve también sin la pasada de reflejos) */
+      vec2 dR = normalize(rf.xz + (vec2(n2, n3) - 0.5) * 0.1); float sube = rf.y / max(length(rf.xz), 0.15), hit = 0.0, hR = 0.0, lR = 0.0;
+      for (int i = 0; i < 8; i++) { float f = float(i), t = 0.3 + 0.75 * f + 0.27 * f * f; vec2 g = texture2DLodEXT(lagoM, (vWI.xz + dR * t - vec2(${LAGO_M.x.toFixed(1)}, ${LAGO_M.z.toFixed(1)})) / vec2(${LAGO_M.ax.toFixed(1)}, ${LAGO_M.az.toFixed(1)}), 0.0).gb; float al = g.x * ${LAGO_M.alto.toFixed(1)}, y = t * sube, c = smoothstep(0.0, 0.7 + 0.1 * t, al - y) * (1.0 - hit); hit += c; hR += c * y / max(al, 0.5); lR += c * t; }
+      vec3 cO = mix(vec3(0.13, 0.27, 0.38), vec3(0.6, 0.72, 0.8), clamp(0.1 + hR * 0.75 + (n2 - 0.5) * 0.5, 0.0, 1.0)) * (0.35 + 0.65 * cieloC); cRe = mix(cRe, cO, hit * (1.0 - smoothstep(12.0, 22.0, lR)) * 0.95); }` : ""}
+    totalEmissiveRadiance += cRe * F * 0.95;   /* (el cielo y, bajo el horizonte, los montes) */
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.875, 0.925) * mix(0.93, 1.03, n3), posa); totalEmissiveRadiance *= 1.0 - posa; totalEmissiveRadiance += vec3(0.05, 0.06, 0.08) * posa; nieveA = posa; }
-#endif`); };
+#endif`); if (lago) sh.fragmentShader = sh.fragmentShader.replace("void main() {", `
+  /* (la nieve del lago: donde dice el plano, deshecha en polvo por los bordes; y, suelta, en jirones finos que estira el viento) */
+  float posaLago(vec2 p, float a, float b, float c) { vec2 m = texture2DLodEXT(lagoM, (p - vec2(${LAGO_M.x.toFixed(1)}, ${LAGO_M.z.toFixed(1)})) / vec2(${LAGO_M.ax.toFixed(1)}, ${LAGO_M.az.toFixed(1)}), 0.0).rb;
+    float j = texture2DLodEXT(texRuidoA, vec2(p.x * 0.036 + p.y * 0.012, p.y * 0.15 - p.x * 0.03), 1.0).b, suelta = smoothstep(0.66, 0.9, j * 0.62 + a * 0.26 + c * 0.12) * 0.55;
+    float s = m.x + ((a - 0.5) * 0.55 + (b - 0.5) * 0.4 + (c - 0.5) * 0.22) * (1.0 - abs(m.x * 2.0 - 1.0) * 0.7); return clamp(max(suelta, smoothstep(0.3, 0.78, s)), 0.0, 0.97); }
+void main() {`);
+  if (placa) { sh.vertexShader = "uniform vec3 desp;\nvarying vec3 vPI;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPI = position + desp;"); const [ini, ...resto] = sh.fragmentShader.split("normalize(vWI - cameraPosition)"); sh.fragmentShader = "varying vec3 vPI;\n" + ini + "normalize(vWI - cameraPosition)" + resto.join("normalize(vWI - cameraPosition)").replace(/vWI/g, "vPI"); } };
 const hieloLago = sh => hieloReal(sh, true);
 const hieloPalidoNieve = sh => { if (AAA) return hieloReal(sh); nieveFinaBase(sh); hieloPalido(sh); };   // (con nieve encima)
 // Su textura es gris neutro y más clara: se tiñe al azul oscuro del resto de la roca.
@@ -1979,25 +2020,98 @@ for (const [modelo, dx, z, tam, giro, hunde, inclina] of [
 
 // ─── Tras las ruedas: plataforma antigua, acantilado de columnas con su escalera, campo de columnas ───
 // Coloca un modelo ajustado a una caja (ancho x, alto y, fondo z), con su base en y.
-const piedrasRuta = [], murosHielo = [], pilastrasOnda = [], movHex = [], losasHielo = [], grietasHielo = [], brumaLago = [], trozosHielo = [];
+const piedrasRuta = [], murosHielo = [], pilastrasOnda = [], movHex = [], losasHielo = [], brumaLago = [];
 const coposBajos = (() => { const n = 900, g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([(Math.random() - 0.5) * 34, Math.random() * 1.7, (Math.random() - 0.5) * 34], i * 3);
   g.setAttribute("position", new THREE.BufferAttribute(a, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.85, depthWrite: false })); m.visible = false; m.frustumCulled = false; scene.add(m); return m; })();   // (copos pequeños y bajos, volando con el viento)
 const nieblaLago = { capas: [], aparta: 0, u: { t: { value: 0 }, ap: { value: 0 }, apT: { value: 0 }, base: { value: 0 }, desde: { value: 0 }, hasta: { value: 0 }, color: { value: new THREE.Color() }, centro: { value: new THREE.Vector3() }, jug: { value: new THREE.Vector3() }, solDir: { value: new THREE.Vector3(0, 1, 0) }, solF: { value: 0 } } };
 const _mH = new THREE.Matrix4(), _qH = new THREE.Quaternion(), _vH = new THREE.Vector3(), _eH = new THREE.Vector3(1, 1, 1);
 const ancho = (gl, alto) => { const t = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()); return Math.max(t.x, t.z) * alto / t.y; };
 const propio = (gl, x, y, z, alto, giro = 0) => { const t = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()), k = alto / t.y; return encajar(gl, x, y, z, t.x * k, alto, t.z * k, giro); };   // (a su proporción: sin estirar)
-const hoyosHielo = [];
-function abrirHoyo(T) {   // (un agujero de agua oscura, de perímetro roto e irregular, sobre la losa)
-  let H = hoyosHielo.find(h => !h.visible);
-  if (!H) { const n = 16, g = new THREE.BufferGeometry(), v = [0, 0, 0], ix = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r0 = 1.15 + Math.random() * 0.75 * (i % 2 ? 1 : 0.55); v.push(Math.cos(a) * r0, 0, Math.sin(a) * r0); ix.push(0, 1 + ((i + 1) % n), 1 + i); }
-    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals();
-    H = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x5f7d93, roughness: 0.1, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 })); H.raycast = () => {}; scene.add(H); hoyosHielo.push(H); }
-  H.visible = true; H.position.set(T.x + (Math.random() - 0.5) * 0.3, T.top + 0.01, T.z + (Math.random() - 0.5) * 0.3); H.rotation.y = Math.random() * 6; H.scale.setScalar(0.9 + Math.random() * 0.25); T.hoyo = H;
-}
+// El hielo que se rompe: primero corren las grietas (justo por donde luego se partirá); al ceder, se abre un agujero de borde
+// roto con agua oscura y las placas, con su grueso, se hunden de un lado, cabecean, se separan y acaban bajo el agua. Pasado un rato
+// se vuelve a helar. placasHielo.agrieta(losa), rompe(losa), actualizar(dt).
+const placasHielo = (() => {
+  const L = [], R = (a, b) => a + Math.random() * (b - a), AGUA = 0.17; let matAgua = null, matBorde = null, tAgua = { value: 0 };
+  const api = { L, matSuelo: null };
+  const matPlaca = () => { const m = api.matSuelo.clone(), d = { value: new THREE.Vector3() }; m.userData.desp = d; m.onBeforeCompile = sh => { sh.uniforms.desp = d; sh.vertexShader = sh.vertexShader.replace("#include <uv_vertex>", "#include <uv_vertex>\n  vUv = (position + desp).xz * 0.1;"); if (AAA) hieloReal(sh, true, true); }; m.customProgramCacheKey = () => "placaHielo"; return m; };
+  function materiales() {
+    matAgua = new THREE.MeshStandardMaterial({ color: 0x0b2836, roughness: 0.08, metalness: 0 });
+    matAgua.onBeforeCompile = sh => { sh.uniforms.tAgua = tAgua; if (!AAA) return; sh.fragmentShader = "uniform float tAgua;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", `
+      { vec2 q = vNieblaP.xz; vec2 o = texture2D(texRuidoA, q * 0.21 + vec2(tAgua * 0.021, -tAgua * 0.013)).rg + texture2D(texRuidoA, q * 0.47 - vec2(tAgua * 0.034, tAgua * 0.02)).rg - 1.0; vec3 V = normalize(vNieblaP - cameraPosition), N = normalize(vec3(o.x * 0.2, 1.0, o.y * 0.2));
+        float nv = clamp(-dot(V, N), 0.0, 1.0), F = 0.04 + 0.96 * pow(1.0 - nv, 4.0), b = texture2D(texRuidoA, q * 0.33 + o * 0.05).b; normal = normalize((viewMatrix * vec4(N, 0.0)).xyz);
+        diffuseColor.rgb = mix(vec3(0.02, 0.15, 0.24), vec3(0.045, 0.24, 0.35), smoothstep(0.2, 0.9, b)); totalEmissiveRadiance += cieloHDR(reflect(V, N), 0.9) * F * 1.05; nieveA = 0.0; }`); }; matAgua.customProgramCacheKey = () => "aguaHielo";
+    matBorde = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0, side: THREE.DoubleSide, emissive: 0x12262e }); }
+  const matGrieta = av => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, uniforms: { av, op: { value: 1 } }, vertexShader: "attribute vec2 dato; varying vec2 vD; void main() { vD = dato; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform float av, op; varying vec2 vD; void main() { float a = smoothstep(av, av - 0.35, vD.y) * op, l = abs(vD.x), n = smoothstep(0.3, 0.05, l), b = smoothstep(1.0, 0.35, l), v = 0.55 + 0.45 * sin(vD.y * 7.0 + vD.y * vD.y * 3.1); gl_FragColor = vec4(mix(vec3(0.86, 0.94, 0.98), vec3(0.3, 0.46, 0.55), n * 0.5), a * b * (0.4 + 0.42 * v)); }" });
+  // Corta un polígono por la mediatriz de dos semillas (se queda con el lado de la primera).
+  const corta = (P, a, b) => { const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, nx = b[0] - a[0], nz = b[1] - a[1], f = p => (p[0] - mx) * nx + (p[1] - mz) * nz, O = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], u = f(p), v = f(q); if (u <= 0) O.push(p); if ((u < 0 && v > 0) || (u > 0 && v < 0)) { const t = u / (u - v); O.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } return O; };
+  function prisma(P, h) {   // placa: cara de arriba, canto en bisel y cara de abajo, algo menor
+    let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= P.length; cz /= P.length; const v = [], cara = (a, b, c) => v.push(...a, ...b, ...c), n = P.length, en = (p, k, y) => [(p[0] - cx) * k, y, (p[1] - cz) * k];
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], a0 = en(a, 0.94, 0), b0 = en(b, 0.94, 0), a1 = en(a, 0.985, -0.035), b1 = en(b, 0.985, -0.035), a2 = en(a, 0.9, -h), b2 = en(b, 0.9, -h);
+      cara([0, 0, 0], b0, a0); cara(a0, b0, b1); cara(a0, b1, a1); cara(a1, b1, b2); cara(a1, b2, a2); cara([0, -h, 0], a2, b2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); g.computeVertexNormals(); return { g, cx, cz }; }
+  function hueco() {   // uno libre; si no hay, el más viejo que quede lejos
+    let H = L.find(h => h.fase === 0); if (H) return H;
+    if (L.length < NHOYO) { if (!matAgua) materiales(); H = { fase: 0, k: L.length, av: { value: 0 }, placas: [], g: new THREE.Group(), celdas: [] };
+      const cg = new THREE.CircleGeometry(3.25, 28); cg.rotateX(-Math.PI / 2); H.agua = new THREE.Mesh(cg, matAgua); H.agua.position.y = -AGUA; H.borde = new THREE.Mesh(new THREE.BufferGeometry(), matBorde); H.grieta = new THREE.Mesh(new THREE.BufferGeometry(), matGrieta(H.av)); H.fisura = new THREE.Mesh(new THREE.BufferGeometry(), matGrieta({ value: 9 })); H.grieta.renderOrder = H.fisura.renderOrder = 2; H.g.add(H.agua, H.borde, H.grieta, H.fisura);
+      for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(new THREE.BufferGeometry(), matPlaca()); m.receiveShadow = true; H.g.add(m); H.placas.push({ m }); }
+      H.g.traverse(o => { o.raycast = () => {}; o.userData.sinTape = true; }); H.g.userData.sinApoyo = true; H.g.visible = false; scene.add(H.g); L.push(H); return H; }
+    H = L.filter(h => h.fase === 1).sort((a, b) => a.av.value - b.av.value)[0]; if (H) { suelta(H); return H; }
+    H = L.filter(h => Math.hypot(h.x - pos.x, h.z - pos.z) > 7).sort((a, b) => b.t - a.t)[0]; if (H) { suelta(H); return H; } return null; }
+  function suelta(H) { for (const T of H.celdas) { if (T.fuera) { T.fuera = 0; T.t = 0; colisiones.push(T.col); } } H.celdas = []; H.fase = 0; H.g.visible = false; if (H.T) H.T.H = null; H.T = null; uniformes(); }
+  function uniformes() { let n = 0; for (const H of L) { HIELO_U.hoyoA.value[H.k].set(H.x || 0, H.z || 0, H.fase >= 2 ? H.abre : 0, 0); if (H.fase >= 2) n = Math.max(n, H.k + 1); } HIELO_U.nHoyos.value = n; }
+  function prepara(T) {
+    const H = hueco(); if (!H) return null; const D = 2 * Math.PI / VHOYO, r = [], f1 = R(0, 6.28), f2 = R(0, 6.28), f3 = R(0, 6.28), punta = Array.from({ length: VHOYO }, () => R(-0.1, 0.1)), nieve = losasHielo.filter(q => q.tipo === "nieve" && Math.abs(q.x - T.x) < 5 && Math.abs(q.z - T.z) < 5);
+    for (let i = 0, k = Math.floor(R(1, 4)); i < VHOYO; i += k, k = 3 + Math.floor(R(0, 5))) { const h = Math.random() < 0.6 ? -R(0.25, 0.85) : R(0.2, 0.5), n = 1 + Math.floor(R(0, 3.2)); for (let j = 0; j < n; j++) punta[(i + j) % VHOYO] += h * (j ? R(0.35, 1) : 1); }   /* (entrantes, salientes y algún bocado más ancho) */
+    for (let i = 0; i < VHOYO; i++) { let q = clamp(2.42 + 0.34 * Math.sin(i * D * 2 + f1) + 0.24 * Math.sin(i * D * 3 + f2) + 0.14 * Math.sin(i * D * 5 + f3) + punta[i], 1.55, 3.15); const c = Math.cos(i * D), s = Math.sin(i * D); while (q > 0.9 && nieve.some(N => Math.abs(T.x + c * q - N.x) < 1.05 && Math.abs(T.z + s * q - N.z) < 1.05)) q -= R(0.06, 0.2); r.push(q); HIELO_U.hoyoR.value[H.k * VHOYO + i] = q; }
+    const V = r.map((q, i) => [Math.cos(i * D) * q, Math.sin(i * D) * q]), S = [[R(-0.35, 0.35), R(-0.35, 0.35)]], a0 = R(0, 6); for (let i = 0; i < 4; i++) { const a = a0 + i * 1.57 + R(-0.35, 0.35), q = R(0.95, 1.35); S.push([Math.cos(a) * q, Math.sin(a) * q]); } for (let i = 0; i < 5; i++) { const a = a0 + 0.6 + i * 1.257 + R(-0.3, 0.3), q = R(1.8, 2.4); S.push([Math.cos(a) * q, Math.sin(a) * q]); }
+    const gp = [], gd = [], tira = (a, b, w) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz); if (l < 0.02) return; const nx = -dz / l * w, nz = dx / l * w, ra = Math.hypot(...a), rb = Math.hypot(...b), q = [[a, 1, ra], [b, 1, rb], [b, -1, rb], [a, 1, ra], [b, -1, rb], [a, -1, ra]]; for (const [p, s, d] of q) { gp.push(p[0] + nx * s, 0.018, p[1] + nz * s); gd.push(s, d); } };
+    const hechas = [], quiebra = (a, b, w, n = 6) => { const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; if (hechas.some(h => Math.hypot(h[0] - mx, h[1] - mz) < 0.12)) return; hechas.push([mx, mz]); if (Math.hypot(mx, mz) > 2 && Math.random() < 0.45) return;   /* (cada junta, una vez; el borde de fuera, a trozos) */ let p = a; const w0 = w * R(0.45, 1.1); for (let i = 1; i <= n; i++) { const t = i / n, q = i === n ? b : [a[0] + (b[0] - a[0]) * t + R(-0.075, 0.075), a[1] + (b[1] - a[1]) * t + R(-0.075, 0.075)]; tira(p, q, w0 * R(0.55, 1.25)); p = q; } };
+    H.placas.forEach((F, i) => { let P = V; if (S[i]) for (let k = 0; k < S.length; k++) if (k !== i) P = corta(P, S[i], S[k]); F.vale = !!S[i] && P.length > 2; F.m.visible = false; if (!F.vale) return; for (let k = 0; k < P.length; k++) quiebra(P[k], P[(k + 1) % P.length], 0.044);
+      F.h = R(0.17, 0.26); const q = prisma(P, F.h); F.m.geometry.dispose(); F.m.geometry = q.g; F.x = q.cx; F.z = q.cz; F.d = Math.hypot(q.cx, q.cz); F.m.material.userData.desp.value.set(T.x + q.cx, T.top, T.z + q.cz); });
+    for (let i = 0; i < 9; i++) { let a = i * 0.7 + R(-0.2, 0.2), p = [Math.cos(a) * R(0.5, 2), Math.sin(a) * R(0.5, 2)]; const n = 3 + Math.floor(R(0, 4)); for (let k = 0; k < n; k++) { a += R(-0.5, 0.5); const l = R(0.25, 0.5), q = [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]; tira(p, q, 0.026 * (1 - k / n * 0.6)); if (Math.random() < 0.35) { const b = a + R(0.5, 1) * (Math.random() < 0.5 ? -1 : 1); tira(q, [q[0] + Math.cos(b) * 0.3, q[1] + Math.sin(b) * 0.3], 0.017); } p = q; } }
+    { const g = H.grieta.geometry; g.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)); g.setAttribute("dato", new THREE.Float32BufferAttribute(gd, 2)); g.computeBoundingSphere(); }
+    { gp.length = gd.length = 0; for (let i = Math.floor(R(0, 3)); i < VHOYO; i += 2 + Math.floor(R(0, 3))) { let a = i * D + R(-0.4, 0.4), p = V[i]; const n = 2 + Math.floor(R(0, 4)), w = R(0.016, 0.034); for (let k = 0; k < n; k++) { a += R(-0.55, 0.55); const l = R(0.18, 0.42), q = [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]; tira(p, q, w * (1 - k / n * 0.7)); if (Math.random() < 0.3) { const b = a + (Math.random() < 0.5 ? -0.8 : 0.8); tira(q, [q[0] + Math.cos(b) * 0.25, q[1] + Math.sin(b) * 0.25], w * 0.5); } p = q; } }
+      const g = H.fisura.geometry; g.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)); g.setAttribute("dato", new THREE.Float32BufferAttribute(gd, 2)); g.computeBoundingSphere(); }   /* (fisuras que salen del borde y se quedan en el hielo de alrededor) */
+    { const v = [], c = []; for (let i = 0; i < VHOYO; i++) { const a = V[i], b = V[(i + 1) % VHOYO], P = [[a, 0.002, 0], [b, 0.002, 0], [b, -0.09, 1], [a, -0.09, 1], [b, -0.34, 2], [a, -0.34, 2]], C = [[0.9, 0.96, 0.98], [0.56, 0.78, 0.84], [0.14, 0.34, 0.42]]; for (const k of [0, 1, 2, 0, 2, 3, 3, 2, 4, 3, 4, 5]) { const [p, y, t] = P[k]; v.push(p[0], y, p[1]); c.push(...C[t]); } }
+      const g = H.borde.geometry; g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); }
+    H.x = T.x; H.z = T.z; H.T = T; T.H = H; H.fase = 1; H.t = 0; H.abre = 0; H.av.value = 0; H.grieta.material.uniforms.op.value = 1; H.g.position.set(T.x, T.top, T.z); H.g.visible = true; H.agua.visible = H.borde.visible = H.fisura.visible = false; H.grieta.visible = true; return H; }
+  const cerca = T => L.find(h => h.fase === 1 && Math.hypot(h.x - T.x, h.z - T.z) < 2.6);
+  api.calienta = () => { if (!L.length) hueco(); };   /* (sus materiales, preparados durante la carga) */
+  api.agrieta = T => { if (T.H || cerca(T) || L.some(h => h.fase >= 2 && Math.hypot(h.x - T.x, h.z - T.z) < 2.3)) return; if (prepara(T)) { musica.crujido(0.35, 0.5); } };
+  api.rompe = T => { let H = T.H && T.H.fase === 1 ? T.H : cerca(T) || prepara(T); if (!H) { T.t = 1.3; return; } const C = H.T;
+    H.fase = 2; H.t = 0; H.abre = 1; H.agua.visible = H.borde.visible = H.fisura.visible = true; H.fisura.material.uniforms.op.value = 0.8; H.agua.scale.setScalar(1); H.borde.scale.setScalar(1); H.grieta.visible = false;
+    for (const O of losasHielo) if (O.tipo === "hielo" && !O.fuera && Math.abs(O.x - C.x) < 2.3 && Math.abs(O.z - C.z) < 2.3) { const i = colisiones.indexOf(O.col); if (i >= 0) colisiones.splice(i, 1); O.fuera = 1; O.t = 0; H.celdas.push(O); }
+    if (!T.fuera) { const i = colisiones.indexOf(T.col); if (i >= 0) colisiones.splice(i, 1); T.fuera = 1; T.t = 0; H.celdas.push(T); }
+    const px = pos.x - H.x, pz = pos.z - H.z; for (const F of H.placas) { if (!F.vale) continue; const dx = F.x - px, dz = F.z - pz, d = Math.hypot(dx, dz) || 1, c = suave(2.6, 0.3, d); F.m.visible = true; F.baja = 0.12 + 0.75 * c + R(0, 0.12); F.flota = R(0.05, 0.17); F.lad = R(0.09, 0.24) * (Math.random() < 0.3 ? -1 : 1); F.ex = -dz / d; F.ez = dx / d; F.a = (0.16 + 0.62 * c) * R(0.8, 1.25); F.w = R(4.2, 6); F.f = R(0, 6.28); F.gy = R(-0.22, 0.22); F.vx = F.x / (F.d + 0.4) * R(-0.02, 0.1) + R(-0.07, 0.07); F.vz = F.z / (F.d + 0.4) * R(-0.02, 0.1) + R(-0.07, 0.07); F.hunde = c > 0.5 ? R(0.2, 0.5) : R(2.4, 5.2); F.va = R(0.12, 0.3) * (Math.random() < 0.5 ? -1 : 1); }
+    uniformes(); magia.sacude({ x: C.x, y: C.top + 0.1, z: C.z, R: 1.6, n: 26, dur: 0.4, f: 1 }); fx.nube(C.x, C.top + 0.05, C.z, 1, 8, 0.7); for (let i = 0; i < 26; i++) { const a = R(0, 6.283), v = R(0.6, 2.4), q = R(0.3, 2); fx.nace(1, C.x + Math.cos(a) * q, C.top, C.z + Math.sin(a) * q, Math.cos(a) * v, R(1.4, 4.2), Math.sin(a) * v, R(0.7, 1.2), R(0.02, 0.07)); }
+    brumaHielo.sopla(C.x, C.z, 2.6, 5); temblorCam = Math.max(temblorCam, 0.22); musica.crujido(0.9, 0.9); musica.golpe(0.5); musica.viento(0.15, 1.2); };
+  api.actualizar = dt => { tAgua.value += dt; let cambia = false;
+    for (const H of L) { if (!H.fase) continue; H.t += dt;
+      if (H.fase === 1) { const T = H.T, q = clamp(((T.t || 0) - 0.35) / 0.95, 0, 1); H.av.value = Math.max(H.av.value - dt * 0.5, 0.5 + 3.2 * q * (0.75 + 0.25 * Math.floor(q * 6) / 6)); H.grieta.material.uniforms.op.value = clamp((T.t || 0) / 0.35, 0, 1); if (!(T.t > 0.02)) suelta(H); continue; }
+      const t = H.t; if (Math.abs(pos.x - H.x) < 2.8 && Math.abs(pos.z - H.z) < 2.8 && pos.y < losasHielo.y0 - 0.25 && !H.cae) { H.cae = true; fx.nube(pos.x, losasHielo.y0, pos.z, 0.9, 8, 1.1); for (let i = 0; i < 22; i++) { const a = R(0, 6.283), v = R(0.5, 1.9); fx.nace(1, pos.x, losasHielo.y0 - 0.1, pos.z, Math.cos(a) * v, R(2, 4.6), Math.sin(a) * v, R(0.7, 1.1), R(0.02, 0.06)); } musica.golpe(0.7); }
+      if (H.fase === 2) { for (const F of H.placas) { if (!F.vale || !F.m.visible) continue; const s = Math.max(0, t - F.hunde), e = 1 - Math.exp(-7 * t), am = Math.exp(-1.15 * t); const y = -F.flota * e - F.baja * Math.exp(-1.7 * t) * Math.sin(Math.min(t * F.w, 40)) * (t * F.w < 3.1416 ? 1 : 0.55) + 0.014 * Math.sin(t * 1.7 + F.f) * e - 0.16 * s * s; const k = F.a * (am * Math.cos(t * F.w * 0.8) * e) + F.lad * (1 - am) + 0.035 * Math.sin(t * 1.3 + F.f) * e + F.va * s;
+          const sep = 1 - Math.exp(-0.7 * t); F.m.position.set(F.x + F.vx * sep * 3, y, F.z + F.vz * sep * 3); F.m.rotation.set(F.ex * k, F.gy * sep * 1.6, F.ez * k); if (y < -1.1) F.m.visible = false; }
+        if (t > 7 && Math.hypot(pos.x - H.x, pos.z - H.z) > 3.8) { H.fase = 3; H.t = 0; for (const F of H.placas) F.m.visible = false; } }
+      else { H.abre = 1 - suave(0, 1.6, t); H.borde.scale.set(H.abre || 0.001, 1, H.abre || 0.001); H.agua.scale.setScalar(Math.max(0.001, H.abre)); H.fisura.material.uniforms.op.value = 0.8 * H.abre; cambia = true; if (t > 1.6) { H.cae = false; suelta(H); } } }
+    if (cambia) uniformes(); };
+  return api; })();
 // Saltos del camino de nieve del lago: tramos de 2 m sin nieve, de hielo frágil (se hunde al pisarlo): se cruzan saltando.
 const SALTOS_HIELO = [];   /* (sin saltos: el camino de nieve, continuo hasta la zona segura) */
 const enSaltoHielo = (z, m) => SALTOS_HIELO.some(g => Math.abs(z - g) < m);
-function centroLago(z) { return caminoX(z) + 4 * Math.sin((HIELO.desde - z) * 0.07) * suave(HIELO.hasta + 3, HIELO.hasta + 18, z); }   // (el camino del lago serpentea y vuelve al centro antes de los icebergs del final)
+// El camino del lago: eses amplias entre las columnas de hielo, de lado a lado (sus puntos: x, z). centroLagoV: el de antes; las columnas
+// se colocaron con él y siguen en su sitio.
+const SENDA_LAGO = [[0, -1326], [0.3, -1329.5], [1.7, -1332.5], [7, -1336], [8.1, -1339.5], [4.5, -1344], [0.85, -1347.2], [-3.5, -1349.5], [-6.3, -1354], [-6.05, -1360], [-3.25, -1364.8], [2.2, -1366.8], [4.5, -1370.4], [6.4, -1373], [2.8, -1376.6], [0.4, -1380.5], [-3.6, -1383.6], [-4.6, -1386.8], [-1.85, -1390.8], [-0.85, -1394], [-1.6, -1398], [-1.2, -1401], [0, -1404.5]];
+const centroLagoV = z => caminoX(z) + 4 * Math.sin((HIELO.desde - z) * 0.07) * suave(HIELO.hasta + 3, HIELO.hasta + 18, z);
+const centroLago = (() => { const P = SENDA_LAGO, n = P.length, h = [], d = [], m = [];   // (curva suave que pasa por los puntos sin pasarse)
+  for (let k = 0; k < n - 1; k++) { h[k] = P[k][1] - P[k + 1][1]; d[k] = (P[k + 1][0] - P[k][0]) / h[k]; } m[0] = m[n - 1] = 0;
+  for (let k = 1; k < n - 1; k++) { const a = 2 * h[k] + h[k - 1], b = h[k] + 2 * h[k - 1]; m[k] = d[k - 1] * d[k] > 0 ? (a + b) / (a / d[k - 1] + b / d[k]) : 0; }
+  return z => { if (z >= P[0][1] || z <= P[n - 1][1]) return caminoX(z); let k = 0; while (z < P[k + 1][1]) k++; const t = (P[k][1] - z) / h[k]; return caminoX(z) + (1 + 2 * t) * (1 - t) ** 2 * P[k][0] + t * (1 - t) ** 2 * h[k] * m[k] + t * t * (3 - 2 * t) * P[k + 1][0] + t * t * (t - 1) * h[k] * m[k + 1]; }; })();
+const _tramosSenda = []; for (let z = SENDA_LAGO[0][1]; z > SENDA_LAGO[SENDA_LAGO.length - 1][1]; z -= 0.4) _tramosSenda.push([centroLago(z), z]);
+function distSenda(x, z) {   // (distancia de verdad al camino: en las curvas cerradas no se estrecha)
+  const i0 = Math.max(0, Math.floor((SENDA_LAGO[0][1] - z - 7) / 0.4)), i1 = Math.min(_tramosSenda.length - 2, Math.ceil((SENDA_LAGO[0][1] - z + 7) / 0.4)); let m = 1e4;
+  for (let i = i0; i <= i1; i++) { const a = _tramosSenda[i], b = _tramosSenda[i + 1], vx = b[0] - a[0], vz = b[1] - a[1], t = clamp(((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz), 0, 1), dx = x - a[0] - vx * t, dz = z - a[1] - vz * t; m = Math.min(m, dx * dx + dz * dz); }
+  return Math.sqrt(m); }
 function hieloMatriz(T) { const sx = T.temblor ? (Math.random() - 0.5) * 0.08 : 0; T.im.setMatrixAt(T.i, _mH.compose(_vH.set(T.x + sx, T.top + (T.dy || 0), T.z), _qH.set(0, 0, 0, 1), _eH)); T.im.instanceMatrix.needsUpdate = true; }
 function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
   const g = new THREE.Group(), d = gltf.scene.clone(), caja = new THREE.Box3().setFromObject(d), t = caja.getSize(new THREE.Vector3());
@@ -2241,19 +2355,12 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
     const A1 = HIELO.desde - 20, A2 = HIELO.desde - 46, A3 = HIELO.hasta + 6;   // (fin del camino de nieve; fin de la nieve a trozos; donde empieza la nieve del otro lado)
     const celdas = []; void A1;
     for (let z = HIELO.desde - 1; z > HIELO.hasta - 0.5; z -= C) for (let k = -7; k <= 7; k++) {
-      const x = caminoX(z) + k * C, dx = Math.abs(x - (centroLago(z)));   // (el camino de nieve serpentea por el lago, continuo hasta el paso de la cueva)
-      const salto = enSaltoHielo(z, 1.01), nieve = !salto && (z <= A3 ? dx < 5 : dx < 3.2);   /* (los saltos: un tramo del camino sin nieve, de hielo frágil que se hunde al pisarlo) */
+      const x = caminoX(z) + k * C, dx = distSenda(x, z);   // (el camino de nieve serpentea por el lago, continuo hasta el paso de la cueva)
+      const salto = enSaltoHielo(z, 1.01), nieve = !salto && (z <= A3 ? dx < 4 : dx < 2.6);   /* (los saltos: un tramo del camino sin nieve, de hielo frágil que se hunde al pisarlo) */
       celdas.push({ x, z, top: y0, tipo: nieve ? "nieve" : "hielo", rapida: z <= A2 && z > A3, salto: salto && dx < 4.5 });
     }
     [["hielo", matH], ["nieve", matH]].forEach(([tipo, mat]) => { const L = celdas.filter(T => T.tipo === tipo), im = new THREE.InstancedMesh(geo, mat, L.length); im.receiveShadow = true; scene.add(im);    // (bajo las rocas del camino, el mismo hielo: no asoma el agua)
       L.forEach((T, i) => { T.im = im; T.i = i; T.col = { x: T.x, z: T.z, r: C * 0.72, techo: T.top, fija: true }; colisiones.push(T.col); im.setColorAt(i, new THREE.Color(1, 1, 1)); }); });
-    { const estrella = () => { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); x.translate(128, 128); x.lineCap = "round";   // (grieta en estrella, ancha e irregular)
-        const rama = (a, l, w, n) => { let px = 0, py = 0; x.beginPath(); x.moveTo(0, 0); for (let i = 1; i <= 6; i++) { const aa = a + (Math.random() - 0.5) * 0.5; px += Math.cos(aa) * l / 6; py += Math.sin(aa) * l / 6; x.lineTo(px, py); } x.lineWidth = w; x.stroke(); if (n > 0) for (let k = 0; k < 2; k++) { x.save(); x.translate(px * 0.5, py * 0.5); rama(a + (Math.random() - 0.5) * 1.6, l * 0.45, w * 0.6, n - 1); x.restore(); } };
-        x.strokeStyle = "rgba(235,245,255,0.95)"; x.shadowColor = "rgba(120,170,230,0.9)"; x.shadowBlur = 6; const n = 9 + Math.floor(Math.random() * 5);
-        for (let i = 0; i < n; i++) rama(i / n * Math.PI * 2 + Math.random() * 0.4, 60 + Math.random() * 64, 3.2, 1);
-        x.beginPath(); for (let k = 0; k < 3; k++) { x.arc(0, 0, 22 + k * 26 + Math.random() * 8, 0, Math.PI * 2); } x.lineWidth = 1.2; x.stroke(); return new THREE.CanvasTexture(c); };
-      const texG = new THREE.TextureLoader().load("texturas/grieta.png"), texE = [texG, texG, texG]; void estrella;   // (tu textura de hielo roto en estrella)
-      for (let i = 0; i < 6; i++) { const d = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshBasicMaterial({ map: texE[i % 3], transparent: true, depthWrite: false, opacity: 0, color: 0xd8e6f4 })); d.rotation.x = -Math.PI / 2; d.visible = false; d.renderOrder = 2; scene.add(d); grietasHielo.push({ d, x: 0, z: 0, t: -1 }); } }
     { // El camino: una cinta de nieve acumulada sobre el hielo, fina, sinuosa y de borde irregular (a tramos, donde hay nieve).
       const centro = z => centroLago(z), hay = z => !enSaltoHielo(z, 1.25);
       const tramos = []; let cur = null;
@@ -2267,16 +2374,7 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
       const matCinta = new THREE.MeshStandardMaterial({ map: texC, color: 0xf6f8fb, emissive: 0x4f525c, roughness: 1, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, bumpMap: texGranoNieve(), bumpScale: 0.035 });   /* (menos luz propia y con grano: no se ve quemada) */   // (clara, como nieve al sol)
       for (const m of [matCinta, matPolvo]) { m.stencilWrite = true; m.stencilRef = 0; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }   /* (donde la nieve tapa los pies, la niebla vuelve a pintarse encima: si no, se veían blancos) */
       _matsCinta = { matCinta, matPolvo };
-      for (const T of tramos) { if (T.length < 2) continue; const N = 10, geo = new THREE.PlaneGeometry(1, 1, N, T.length - 1), P = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(P.count * 4);
-        for (let j = 0; j < T.length; j++) for (let i = 0; i <= N; i++) { const z = T[j], u = i / N * 2 - 1, n = j * (N + 1) + i, ini = Math.min(j, T.length - 1 - j);
-          const ancho = (z <= A3 ? 4.6 : 2.7) * (0.7 + 0.22 * Math.sin(z * 0.9) + 0.16 * Math.sin(z * 2.3 + u * 3) + 0.1 * Math.sin(z * 5.3 + u * 7)) * Math.min(1, 0.35 + ini * 0.18), x = centro(z) + u * ancho / 2 + 0.45 * Math.sin(z * 1.7 + u) + 0.18 * Math.sin(z * 4.3);
-          const alto = (0.26 + 0.16 * Math.max(0, Math.sin(z * 0.45 + 1.3) * Math.sin(z * 1.1))) * Math.pow(1 - u * u, 1.8) * Math.min(1, ini * 0.3) * (0.8 + 0.2 * Math.sin(z * 3.1 + u * 2)) + 0.012;   /* (nieve acumulada, a montones suaves) */
-          P.setXYZ(n, x, y0 + alto, z + (ini === 0 ? (Math.random() - 0.5) * 0.3 : 0)); uv.setXY(n, (x + 160) / 320, (80 - z) / 560); col.set([c.r, c.g, c.b, suave(1, 0.55, Math.abs(u))], n * 4); }   /* (el borde se funde con el polvo) */
-        geo.setAttribute("color", new THREE.BufferAttribute(col, 4)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, matCinta); m.renderOrder = 2; m.receiveShadow = true; m.raycast = () => {}; scene.add(m);
-        { const gp = new THREE.PlaneGeometry(1, 1, N, T.length - 1), Q = gp.attributes.position, uq = gp.attributes.uv, ca = new Float32Array(Q.count * 4);   /* (polvo de nieve sobre el hielo, alrededor del camino) */
-          for (let j = 0; j < T.length; j++) for (let i = 0; i <= N; i++) { const z = T[j], u = i / N * 2 - 1, n = j * (N + 1) + i, ini = Math.min(j, T.length - 1 - j), an = (z <= A3 ? 4.6 : 2.7) * (1.55 + 0.25 * Math.sin(z * 0.6 + u)), x = centro(z) + u * an / 2 + 0.45 * Math.sin(z * 1.7 + u);
-            Q.setXYZ(n, x, y0 + 0.006, z); uq.setXY(n, x / 6, z / 6); ca.set([1, 1, 1, Math.pow(1 - Math.abs(u), 0.5) * Math.min(1, ini * 0.25)], n * 4); }
-          gp.setAttribute("color", new THREE.BufferAttribute(ca, 4)); gp.computeVertexNormals(); const mp = new THREE.Mesh(gp, matPolvo); mp.receiveShadow = true; mp.raycast = () => {}; mp.renderOrder = 1; scene.add(mp); } } }
+      void tramos; void centro; }   /* (la nieve del camino, la de la orilla y la del pie de las columnas son un solo manto: ver nevarLago) */
     { // La niebla baja: capas finas apiladas hasta la cintura; su techo ondea como olas (de rodillas a cintura).
       const largoN = HIELO.desde + 20 + 1545, zcN = (HIELO.desde + 20 - 1545) / 2;   /* (hasta la sala de la cueva) */
       for (let i = 0; i < (NIEBLA_NUEVA ? 0 : 40); i++) { const capa = 0.01 + i * 0.04,   /* (más alta: hasta el pecho y algo más) */ m = new THREE.Mesh(new THREE.PlaneGeometry(150, largoN), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, uniforms: nieblaLago.u,
@@ -2312,22 +2410,20 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
             " gl_FragColor = vec4(mix(color, vec3(0.86, 0.93, 0.98), 0.5), a); }" }));   /* (más fina y alta: velo sobre el lago) */
         m.rotation.x = -Math.PI / 2; m.position.set(caminoX((HIELO.desde + HIELO.hasta) / 2), y0 + capa, (HIELO.desde + HIELO.hasta) / 2); m.renderOrder = 4; m.raycast = () => {}; scene.add(m); }
       nieblaLago.u.base.value = y0; nieblaLago.u.desde.value = HIELO.desde; nieblaLago.u.hasta.value = HIELO.hasta; mapaNieblaSucio = true; }
-    { const kitB = separarKit(gBloques), texPl = new THREE.TextureLoader().load("texturas/placas.jpg"), matT = new THREE.MeshStandardMaterial({ map: texPl, emissive: 0x2a4050, color: 0xb4cadb, roughness: 0.05, metalness: AAA ? 0 : 0.45, envMap: cieloRef, envMapIntensity: AAA ? 0.1 : 1.2 }); if (AAA) { matT.onBeforeCompile = hieloPalidoNieve; matT.customProgramCacheKey = () => "trozoHielo"; }   /* (las placas, con tu textura de hielo roto) */   // (el hielo roto: tus bloques de piedra, en hielo)
-      for (let i = 0; i < 24; i++) { const B = kitB[i % kitB.length], m = new THREE.Mesh(B.geo, matT), g = new THREE.Group(); m.position.copy(B.desplaza); g.add(m); const k = 1.9 / Math.max(B.radio * 2, B.alto); g.scale.set(k, k * 0.35, k); /* (placas grandes) */ g.visible = false; scene.add(g); trozosHielo.push({ g, t: -1, vx: 0, vz: 0, giro: new THREE.Vector3() }); } }
     losasHielo.push(...celdas); losasHielo.y0 = y0; losasHielo.cols = new Set(celdas.filter(T => T.tipo === "hielo").map(T => T.col)); losasHielo.R = C * 0.72; losasHielo.forEach(hieloMatriz);
     // Fuera del paso, el lago sigue: el mismo hielo, sin junta; debajo, el agua oscura.
     const largo = HIELO.desde - HIELO.hasta - 0.5, zc = (HIELO.desde + HIELO.hasta) / 2, xc = caminoX(zc);   // (justo el lago: ni el agua ni el hielo asoman sobre los hexágonos)
-    for (const lado of [-1, 1]) { const lago = new THREE.Mesh(new THREE.PlaneGeometry(200, largo), matL); lago.rotation.x = -Math.PI / 2; lago.position.set(xc + lado * (15 + 100), y0 - 0.01, zc); lago.receiveShadow = true; scene.add(lago); }
-    const agua = new THREE.Mesh(new THREE.PlaneGeometry(500, largo), new THREE.MeshStandardMaterial({ color: 0x5f7d93, roughness: 0.08, metalness: 0.2 })); agua.rotation.x = -Math.PI / 2; agua.position.set(xc, y0 - 1.1, zc); scene.add(agua);
+    for (const lado of [-1, 1]) { const lago = new THREE.Mesh(new THREE.PlaneGeometry(200, largo), matL); lago.rotation.x = -Math.PI / 2; lago.position.set(xc + lado * (15 + 100), y0 - 0.01, zc); lago.receiveShadow = true; lago.userData.lago = true; scene.add(lago); }
+    const agua = new THREE.Mesh(new THREE.PlaneGeometry(500, largo), new THREE.MeshStandardMaterial({ color: 0x5f7d93, roughness: 0.08, metalness: 0.2 })); agua.rotation.x = -Math.PI / 2; agua.position.set(xc, y0 - 1.1, zc); agua.userData.lago = agua.userData.sinApoyo = true; scene.add(agua); placasHielo.matSuelo = matL;
     // Estructuras de hielo grandes saliendo del lago, e icebergs al fondo.
     const rI = generador(9191), claro = o => { if (o.isMesh) { const m = o.material.clone(); m.color = new THREE.Color(0xe8f0f8); m.emissive = new THREE.Color(0x1c2834); m.roughness = 0.85; m.metalness = 0; m.envMap = cieloRef; m.envMapIntensity = 0.08; rI(); m.onBeforeCompile = hieloPalidoNieve; o.material = m;   /* (todo el hielo, nevado por encima) */ } };   /* (en algunas, nieve encima) */   /* (con su textura, y un matiz azulado) */
     const columnasHielo = kitHielo;   /* (los tres tipos, combinados) */
     { const sitios = [];   // (formas sueltas, cada una por su lado: unas lejos, otras acompañando el camino)
-      for (let k = 0; k < 90; k++) { const z = HIELO.desde - 4 - rI() * (HIELO.desde - HIELO.hasta + 10), junto = k % 3 === 0, lado = rI() < 0.5 ? -1 : 1, x = centroLago(z) + lado * (junto ? 3.4 + rI() * 2 : 7 + rI() * 24);
+      for (let k = 0; k < 90; k++) { const z = HIELO.desde - 4 - rI() * (HIELO.desde - HIELO.hasta + 10), junto = k % 3 === 0, lado = rI() < 0.5 ? -1 : 1, x = centroLagoV(z) + lado * (junto ? 3.4 + rI() * 2 : 7 + rI() * 24);
         if (sitios.some(([a, b]) => Math.hypot(a - x, b - z) < 8) || enSaltoHielo(z, 4)) continue; sitios.push([x, z]);
         const C = columnasHielo[k % columnasHielo.length], h = junto ? 4 + rI() * 4 : 3.5 + Math.pow(rI(), 1.5) * 16, sc = h / C.alto, xx = x + lado * C.radio * sc * 0.8, g = new THREE.Group(), cm = new THREE.Mesh(C.geo, C.material); cm.position.copy(C.desplaza); g.add(cm); g.scale.setScalar(sc); g.position.set(xx, y0 - h * 0.28, z); g.rotation.y = rI() * 6; scene.add(g); colisiones.push({ x: xx, z, r: C.radio * sc * 0.75, techo: 99 });   /* (tus columnas de hielo, una a una, de todos los tamaños) */
         g.rotation.z = (rI() - 0.5) * 0.25; g.traverse(claro); }
-      for (let k = 0; k < 18; k++) { const z = HIELO.desde - 1 - rI() * 20, lado = k % 2 ? 1 : -1, x = centroLago(z) + lado * (3.6 + rI() * 11);   /* (en el tramo de nieve antes del hielo, junto al camino) */
+      for (let k = 0; k < 18; k++) { const z = HIELO.desde - 1 - rI() * 20, lado = k % 2 ? 1 : -1, x = centroLagoV(z) + lado * (3.6 + rI() * 11);   /* (en el tramo de nieve antes del hielo, junto al camino) */
         if (sitios.some(([a, b]) => Math.hypot(a - x, b - z) < 5)) continue; sitios.push([x, z]);
         const C = columnasHielo[k % columnasHielo.length], h = 3.5 + Math.pow(rI(), 1.3) * 11, sc = h / C.alto, g = new THREE.Group(), cm = new THREE.Mesh(C.geo, C.material); cm.position.copy(C.desplaza); g.add(cm); g.scale.setScalar(sc); g.position.set(x, y0 - h * 0.25, z); g.rotation.set(0, rI() * 6, (rI() - 0.5) * 0.25); scene.add(g); g.traverse(claro); colisiones.push({ x, z, r: C.radio * sc * 0.75, techo: 99 }); }
       for (let k = 0; k < 22; k++) { const z = HIELO.desde + 2 + rI() * 22, lado = rI() < 0.5 ? -1 : 1, x = caminoX(z) + lado * (5 + rI() * 26);   /* (y antes del lago, entre los hexágonos: sin vacío de transición) */
@@ -2341,7 +2437,7 @@ function encajar(gltf, x, y, z, ax, ay, az, giro = 0) {
     // Al terminar el camino del lago, dos icebergs inmensos: se pasa entre ellos.
     for (const lado of [-1, 1]) { const zI = HIELO.hasta + 2, h = 46, w = ancho(gIceberg, h), xI = caminoX(zI) + lado * (3.2 + w * 0.5); propio(gIceberg, xI, y0 - 6, zI, h, lado * 0.6).traverse(claro); colisiones.push({ x: xI, z: zI, r: w * 0.48, techo: 99 }); }
     // Al fondo del lago, a los lados: acantilados de hielo.
-    for (let z = HIELO.desde - 8, k = 0; z > HIELO.hasta - 10; z -= 10 + rI() * 4, k++) for (const lado of [-1, 1]) { const M = gHieloB, h = 26 + rI() * 14, w = ancho(M, h), x = centroLago(z) + lado * (46 + rI() * 8 + w * 0.5); propio(M, x, y0 - 4, z, h, rI() * 6).traverse(claro); }
+    for (let z = HIELO.desde - 8, k = 0; z > HIELO.hasta - 10; z -= 10 + rI() * 4, k++) for (const lado of [-1, 1]) { const M = gHieloB, h = 26 + rI() * 14, w = ancho(M, h), x = centroLagoV(z) + lado * (46 + rI() * 8 + w * 0.5); propio(M, x, y0 - 4, z, h, rI() * 6).traverse(claro); }
     // Antes de la cueva, un pasillo entre acantilados de hielo; luego se pasa bajo el iceberg más grande,
     // apoyado en dos paredes de hielo; y se entra en la cueva.
     const cx = z => caminoX(z), suelo = z => alturaTerreno(cx(z), z);
@@ -2687,6 +2783,7 @@ function moverZonas(dt) {
     if (!B.polvo) { B.f += dt * 0.35; B.m.position.x += B.vx * dt; const cx0 = caminoX(B.m.position.z); if (B.m.position.x > cx0 + 38) B.m.position.x -= 76; if (B.m.position.x < cx0 - 38) B.m.position.x += 76; const v = 0.5 + 0.5 * Math.sin(B.f); B.aparta = Math.max(0, (B.aparta || 0) - dt); const ap = B.aparta > 0 ? Math.max(0, 1 - Math.min(1, (5 - B.aparta) * 3)) + Math.max(0, 1 - B.aparta) : 1, dz = Math.abs(B.m.position.z - pos.z), cerca = Math.min(1, dz / 5), dentro = suave(HIELO.desde + 6, HIELO.desde - 4, pos.z); B.m.material.opacity = (B.y0 - losasHielo.y0 < 0.7 ? 0.7 + 0.25 * v : 0.35 + 0.2 * v) * Math.min(1, ap) * (0.5 + 0.5 * cerca) * dentro * Math.max(0, 1 - Math.max(0, dz - 28) / 18); const sc = B.m.userData.sc * (1 + 0.12 * Math.sin(B.f * 1.3)); B.m.scale.set(sc * 1.7, B.m.userData.alto * (1 + 0.15 * Math.sin(B.f * 0.9)), 1);   /* (espesa y ondeante, solo ya en el lago) */ B.m.position.y = B.y0 + 0.35 * Math.sin(B.f * 0.7); }   // (de lado, tapando a ratos tobillos, rodillas o cintura)
     if (B.polvo) { B.f += dt; const r = Math.max(0, Math.sin(B.f * 0.7)); B.m.material.opacity = 0.5 * r * r * (B.aparta > 0 ? 0 : 1) * suave(HIELO.desde + 6, HIELO.desde - 4, pos.z); B.aparta = Math.max(0, (B.aparta || 0) - dt); B.m.position.x = B.x0 + Math.sin(B.f * 0.35) * 14; B.m.position.y = losasHielo.y0 + 0.1 + r * 0.9; }
   }
+  brumaHielo.actualizar(dt);
   { const N = nieblaLago; N.u.t.value += dt; N.aparta = Math.max(0, N.aparta - dt); N.u.ap.value = Math.min(1, N.aparta * 1.5) * Math.min(1, (3 - N.aparta) * 4); N.u.apT.value = 3 - N.aparta; N.u.color.value.copy(scene.fog.color); N.u.jug.value.copy(pos); NIEBLA_U.nieblaT.value = N.u.t.value;
     N.u.solDir.value.copy(SOL_DIR_HIELO).normalize(); N.u.solF.value = suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) * Math.min(1, sol.intensity / 0.42);
     { const kL = suave(HIELO.desde + 18, HIELO.desde + 6, pos.z) * suave(HIELO.hasta - 10, HIELO.hasta + 2, pos.z), kP = pos.z < HIELO.hasta + 2 ? (1 - suave(HIELO.hasta - 10, HIELO.hasta + 2, pos.z)) * suave(-1528, -1517, pos.z) * 0 : 0, k = Math.max(kL, kP) * (1 - N.u.ap.value * (1 - suave(8, 26, Math.hypot(pos.x - N.u.centro.value.x, pos.z - N.u.centro.value.z)))); nieblaPersU.p.value.set(lerp(N.u.base.value, alturaTerreno(pos.x, pos.z), kP > kL ? 1 : 0), 0.54 + 0.05 * Math.sin(N.u.t.value * 1.9 + pos.x * 0.16 + pos.z * 0.05), !NIEBLA_NUEVA && kL > 0.001 && !murosHielo.some(M => M.roto && pos.z < M.z + 4) ? 1 : 0, (NIEBLA_NUEVA ? 0 : 1) * suave(HIELO.desde + 20, HIELO.desde + 4, pos.z) * lerp(0.2 * suave(SIMA7.desde - 4, SIMA7.desde + 6, pos.z), 0.62, suave(HIELO.hasta - 4, HIELO.hasta + 6, pos.z)) * (murosHielo.some(M => M.roto && pos.z < M.z + 4) ? 0 : 1)   /* (en el lago, velado; en el paso, ligeramente; roto el muro de hielo, ya no) */); void k; nieblaPersU.c.value.copy(N.u.color.value).lerp(_blancoNiebla, 0.45); if (kP > kL) nieblaPersU.c.value.lerp(_nieveSueloPaso, 0.75);   /* (en el paso, los pies se funden con el tono de la nieve del suelo, no con un blanco que resalta) */
@@ -2700,19 +2797,13 @@ function moverZonas(dt) {
   for (const T of losasHielo) {
     const sobre = !rescate && enSuelo && Math.hypot(pos.x - T.x, pos.z - T.z) < losasHielo.R * 0.95 && Math.abs(pos.y - T.top) < 0.45;
     if (T.tipo === "nieve") { if (sobre) seguroHielo = new THREE.Vector3(T.x, T.top + 0.05, T.z); continue; }
-    if (T.fuera > 0) { T.fuera -= dt; if (T.fuera <= 0) { if (Math.hypot(pos.x - T.x, pos.z - T.z) < 3) T.fuera = 0.5; else { T.dy = 0; T.vy = 0; T.t = 0; T.arrastrada = false; if (T.hoyo) { T.hoyo.visible = false; T.hoyo = null; } T.im.setColorAt(T.i, _cH.setRGB(1, 1, 1)); T.im.instanceColor.needsUpdate = true; colisiones.push(T.col); hieloMatriz(T); } } continue; }
-    if (T.cae) { T.vy += 14 * dt; T.dy -= T.vy * dt; if (T.dy < -30) { T.cae = false; T.fuera = 5; } continue; }
+    if (T.fuera) continue;   /* (hundida: la lleva su agujero, ver placasHielo) */
     if (T.salto && sobre) T.t = Math.max(T.t || 0, 1.36);   /* (el hielo de los saltos: se hunde en cuanto lo pisas) */
     if (T.rapida) { if (sobre || T.t > 0) T.t = (T.t || 0) + dt; } else if (sobre) T.t = (T.t || 0) + dt; else if (T.t) T.t = Math.max(0, T.t - dt * 0.4);   // (el de la carrera: pisado, se quiebra aunque sigas)
-    if (T.t > 0.55 && !T.temblor && !grietasHielo.some(G => G.t >= 0 && Math.hypot(G.x - T.x, G.z - T.z) < 2.6)) { const G = grietasHielo.reduce((a, b) => (b.t < 0 || b.t > a.t) && a.t >= 0 ? b : a); G.t = 0; G.x = T.x; G.z = T.z; G.d.position.set(T.x, T.top + 0.03, T.z); G.d.rotation.z = Math.random() * 6; G.d.visible = true; }   // (se abre una grieta en estrella)
-    if (T.t > 0.55) T.temblor = true;   /* (sin teñir ni mover la losa: no se marcan cuadrados) */   // (se agrieta: tiembla y se enturbia)
-    else if (T.temblor) { T.temblor = false; T.im.setColorAt(T.i, _cH.setRGB(1, 1, 1)); T.im.instanceColor.needsUpdate = true; hieloMatriz(T); }
-    if (T.t > 1.35) { if (!T.arrastrada) for (const O of losasHielo) if (O !== T && O.tipo === "hielo" && !O.cae && !(O.fuera > 0) && Math.hypot(O.x - T.x, O.z - T.z) < 2.3) { O.t = Math.max(O.t || 0, 1.3); O.arrastrada = true; }   /* (solo el anillo de al lado: sin cadena) */   // (se hunde la estrella entera)
-      { let n = 0; for (const F of trozosHielo) if (F.t < 0 && n < 5) { n++; F.t = 0; F.g.visible = true; const a = n / 5 * 6.28 + Math.random() * 0.6; F.g.position.set(T.x + Math.cos(a) * 1.1, T.top - 0.1, T.z + Math.sin(a) * 1.1); F.g.rotation.set(0, Math.random() * 6, 0); F.giro.set(Math.sin(a) * 2.6, 0, -Math.cos(a) * 2.6); }   /* (se abren hacia fuera, como una flor) */ abrirHoyo(T); }   // (se parte en trozos que se ladean y se hunden)
-      T.cae = true; T.temblor = false; magia.sacude({ x: T.x, y: T.top + 0.1, z: T.z, R: T.col.r, n: 24, dur: 0.4, f: 1 }); if (!T.arrastrada) fx.nube(T.x, T.top + 0.05, T.z, 0.8, 8, 0.9); T.vy = 0; T.dy = 0; const i = colisiones.indexOf(T.col); if (i >= 0) colisiones.splice(i, 1); musica.viento(0.2, 1.4); musica.golpe(0.5); }   // (se quiebra)
+    if (T.t > 0.35) placasHielo.agrieta(T);
+    if (T.t > 1.35) placasHielo.rompe(T);   // (se quiebra)
   }
-  for (const F of trozosHielo) if (F.t >= 0) { F.t += dt; if (F.t < 0.9) { F.g.rotation.x += F.giro.x * dt * (1 - F.t); F.g.rotation.z += F.giro.z * dt * (1 - F.t); } F.g.position.y -= dt * (0.15 + F.t * F.t * 0.7); if (F.t > 3.5) { F.t = -1; F.g.visible = false; } }
-  for (const G of grietasHielo) if (G.t >= 0) { G.t += dt; G.d.material.opacity = 0.4 * Math.min(1, G.t * 3) * (G.t > 5 ? Math.max(0, 1 - (G.t - 5)) : 1); if (G.t > 6) { G.t = -1; G.d.visible = false; } }
+  placasHielo.actualizar(dt);
   if (!rescate && pos.y < losasHielo.y0 - 1.6) { empezarRescate(); rescate.hacia = new THREE.Vector3(caminoX(HIELO.desde + 2), losasHielo.y0 + 0.05, HIELO.desde + 2); }   /* (si caes al agua, de vuelta al principio de la zona de hielo) */
 }
 function moverBolas(dt) {
@@ -4665,6 +4756,7 @@ if (!window.BLIZZARD_EDITOR) {
   if (terrones.length) { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.16 * Math.sin(x * 3.1 + y * 2) * Math.sin(z * 3.7 + 1) + 0.09 * Math.sin(x * 7 + z * 6) * Math.sin(y * 8); p.setXYZ(i, x * k, y * k * 0.78, z * k); } g.computeVertexNormals(); { const q = new Map(), n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); let s = q.get(k); if (!s) q.set(k, s = [0, 0, 0]); s[0] += n.getX(i); s[1] += n.getY(i); s[2] += n.getZ(i); } for (let i = 0; i < p.count; i++) { const s = q.get([p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join()), l = Math.hypot(...s) || 1; n.setXYZ(i, s[0] / l, s[1] / l, s[2] / l); } }
     const im = new THREE.InstancedMesh(g, matCaida(), terrones.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(); terrones.forEach(([x, y, z, e, q], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(q * 0.2 % 0.5, q, q * 0.3 % 0.5)), new THREE.Vector3(e * (1.1 + 0.5 * Math.sin(q)), e * (0.62 + 0.2 * Math.sin(q * 3)), e * (1 + 0.3 * Math.cos(q * 2)))))); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.userData.sinTape = true; im.raycast = () => {}; scene.add(im); } }
 for (const f of nievePendiente) f();
+if (window.BLIZZARD_EDITOR) setTimeout(() => { try { nevarLago(); } catch (e) { console.warn("nieve del lago", e); } }, 0);
 // Nieve acumulada alrededor de cada huella (por fuera del reborde).
 
 // Nieve acumulada contra parte del borde de la primera plataforma (del lado de fuera del camino).
@@ -5320,11 +5412,11 @@ portada.addEventListener("click", e => { if (!e.target.closest("button")) return
 // El título: el mismo logo de la pantalla de carga, que pasa a la portada tal como va (si aún le faltan letras, acaba de completarse).
 // Al quedar entero, el arpegio de piano (tres notas que suben) y el viento de la carga se apaga despacio.
 { const vt = portada.querySelector("video.titulo"), L = logoCarga && logoCarga.isConnected ? logoCarga : null; if (vt) vt.muted = true;
-  if (vt && L) { L.className = "titulo"; L.style.animation = "none"; vt.replaceWith(L); L.playbackRate = 1.25; if (L.paused && !L.ended) L.play().catch(() => { const fin = () => { if (isFinite(L.duration)) L.currentTime = L.duration; }; if (L.readyState >= 1) fin(); else L.addEventListener("loadedmetadata", fin, { once: true }); }); }
+  if (vt && L) { L.className = "titulo"; L.style.animation = "none"; vt.replaceWith(L); logoAviso.fin(); if (L.paused && !L.ended) L.play().catch(() => { const fin = () => { if (isFinite(L.duration)) L.currentTime = L.duration; }; if (L.readyState >= 1) fin(); else L.addEventListener("loadedmetadata", fin, { once: true }); }); }
   else if (vt) { const ult = vt.querySelector("source:last-of-type"); if (ult) ult.addEventListener("error", () => vt.remove()); if (!window.BLIZZARD_EDITOR && logoCarga) vt.remove(); }   /* (si el vídeo no ha cargado, el texto) */
   aviso.style.transition = "opacity .7s"; aviso.style.opacity = "0"; aviso.style.pointerEvents = "none"; setTimeout(() => aviso.remove(), window.BLIZZARD_EDITOR ? 0 : 750);
   if (!window.BLIZZARD_EDITOR) { let hecho = false; const remate = () => { if (hecho || estado !== "portada") return; hecho = true; const a = new Audio("musica/arpegio-especial.mp3"); a.volume = 0.5; a.play().catch(() => { hecho = false; }); setTimeout(() => soplaCarga(false), 2600); };
-    const espera = setInterval(() => { if (estado !== "portada") { clearInterval(espera); soplaCarga(false); return; } if (hecho) { clearInterval(espera); return; } const V = VIENTO_CARGA.a; if (V && !V.paused && V.volume > 0.3 && (!L || L.ended || L.currentTime > 3)) remate(); }, 250); } }
+    const espera = setInterval(() => { if (estado !== "portada") { clearInterval(espera); soplaCarga(false); return; } if (hecho) { clearInterval(espera); return; } const V = VIENTO_CARGA.a; if (V && !V.paused && V.volume > 0.3 && (!L || L.ended || L.currentTime > L.duration * 0.9)) remate(); }, 250); } }
 cerrar.addEventListener("click", () => location.reload());
 let rotuloHasta = 0;
 // Cada frase en su línea.
@@ -5583,9 +5675,10 @@ let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = 
 function empezar(santuario = 0) {
   if (estado !== "portada" || esperandoInicio) return;
   if (!preparado) {   // aún se está colocando la escena: un momento de meditar y luego, el viaje de corrido
-    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; animaLogo(c, 0.8); soplaCarga(true); c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
-    const t0 = performance.now(), mira = () => { if (preparado || performance.now() - t0 > 30000) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; soplaCarga(false); setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
+    esperandoInicio = true; const c = document.createElement("p"); c.innerHTML = avisoHTML; const logoB = animaLogo(c, "b"); let sale = 0; soplaCarga(true); c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:60;opacity:0;transition:opacity .5s"; document.body.appendChild(c); requestAnimationFrame(() => { c.style.opacity = "1"; });
+    const t0 = performance.now(), mira = () => { if (!sale && (preparado || performance.now() - t0 > 30000)) sale = performance.now() + logoB.fin(); if (sale && performance.now() >= sale) { esperandoInicio = false; preparado = true; empezar(santuario); c.style.opacity = "0"; soplaCarga(false); setTimeout(() => c.remove(), 600); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); return; }
   if (tactil) { mandos.hidden = false; try { const p = document.documentElement.requestFullscreen?.(); if (p && p.then) p.then(ponerHorizontal).catch(() => {}); else ponerHorizontal(); } catch (e) {} }
+  if (avisoGiro) avisoGiro.remove();
   estado = "intro"; tIntro = 0;
   efectoEspiral = 0; rescate = null;                          // sin espiral al empezar (la carga pudo dejar un rescate)
   musica.empezar();
@@ -5600,8 +5693,8 @@ function empezar(santuario = 0) {
 // sin la toma inicial.
 function empezarEnSantuario(n) {
   if (!window.BLIZZARD_EDITOR) {   /* (una cortina del color del cielo hasta que la escena esté entera y en su sitio: si no, se veía cargar por partes) */
-    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; animaLogo(c, 0.8); soplaCarga(true); c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
-    const mira = () => { const ahora = performance.now(); if (escenaLista && !listoT) listoT = ahora; if ((listoT && ahora - listoT > 1500 && ahora - t0 > 900) || ahora - t0 > 25000) { c.style.opacity = "0"; soplaCarga(false); setTimeout(() => c.remove(), 1000); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); }
+    const c = document.createElement("p"); c.id = aviso.id || "carga"; c.innerHTML = avisoHTML; const logoC = animaLogo(c, "c"); soplaCarga(true); c.className = "carga"; c.style.cssText = avisoCSS + ";z-index:40;opacity:1;transition:opacity .9s;pointer-events:none"; document.body.appendChild(c); const t0 = performance.now(); let listoT = 0;
+    const mira = () => { const ahora = performance.now(); if (escenaLista && !listoT) { listoT = ahora; logoC.fin(); } if ((listoT && ahora - listoT > 1500 && ahora - t0 > 900) || ahora - t0 > 25000) { c.style.opacity = "0"; soplaCarga(false); setTimeout(() => c.remove(), 1000); return; } requestAnimationFrame(mira); }; requestAnimationFrame(mira); }
   let inicioYaw = null;
   const P = n >= 7 ? PLATAFORMA7 : n === 6 ? PLATAFORMA6 : PLATAFORMAS[Math.min(n, 5) - 1];
   const z = n === 1 ? P.z + P.r + 4 : n === 2 ? P.z + ANILLO_R + 3.5 : n === 3 ? RAMPA3.desde + RAMPA3.largo + 2.5 : P.z + P.r + 5, x = n === 2 ? P.x : caminoX(z);
@@ -5707,8 +5800,8 @@ function rachas(dt) { desprender(dt);
   rachaAire = lerp(rachaAire, k, 1 - Math.exp(-dt * 7)); musica.aire(fuera * (0.16 + 0.6 * vendaval) + 0.05, rachaAire);
   // La nieve que arrastra: velos a ras de suelo y granos que cruzan junto a Blizzard. Y, al empezar, remolinos de copos a su alrededor.
   V.n += dt * (70 * rachaAire * rachaAire + (tIntro > 1 ? 58 * ventoleraT * fuera : 0)) * (TACTIL ? 0.8 : 1.2); while (V.n > 1) { V.n--; const giro = Math.random() * (70 * rachaAire * rachaAire + 58 * ventoleraT) < 58 * ventoleraT, z = Math.random();
-    if (giro) { const a = R(0, 6.283), q = R(0.7, 2.6), w = R(1.6, 3.4), c = Math.cos(a), n = Math.sin(a), y = R(0.1, 2.2); fx.nace(z < 0.7 ? 1 : 0, pos.x + c * q + 0.9, pos.y + y, pos.z + n * q, -n * w - 2.2 - 5 * rachaAire, R(1, 3), c * w, R(0.9, 1.6), z < 0.7 ? R(0.03, 0.075) : R(0.3, 0.75)); }
-    else { const x = pos.x + R(1, 11), zz = pos.z + R(-10, 5), h = alturaTerreno(x, zz); if (h < -5) continue; const v = R(9, 17) * (0.5 + 0.5 * rachaAire); if (z < 0.5) fx.nace(1, x, Math.max(h, pos.y) + R(0.1, 2.4), zz, -v, R(-0.2, 1.4), R(0.4, 2.4), R(0.7, 1.3), R(0.03, 0.08)); else fx.nace(z < 0.75 ? 0 : 0.25, x, h + R(0.1, 0.9), zz, -v * 1.3, R(0.3, 1.2), R(1, 2.6), R(0.9, 1.7), z < 0.75 ? R(0.35, 0.8) : R(1.1, 2.3)); } }
+    if (giro) { const a = R(0, 6.283), q = R(0.7, 2.6), w = R(1.6, 3.4), c = Math.cos(a), n = Math.sin(a), y = R(0.1, 2.2); fx.nace(z < 0.7 ? 1 : 0, pos.x + c * q + 0.9, pos.y + y, pos.z + n * q, -n * w - 2.2 - 5 * rachaAire, R(1, 3), c * w, R(0.9, 1.6), z < 0.7 ? R(0.02, 0.045) : R(0.3, 0.75)); }
+    else { const x = pos.x + R(1, 11), zz = pos.z + R(-10, 5), h = alturaTerreno(x, zz); if (h < -5) continue; const v = R(9, 17) * (0.5 + 0.5 * rachaAire); if (z < 0.5) fx.nace(1, x, Math.max(h, pos.y) + R(0.1, 2.4), zz, -v, R(-0.2, 1.4), R(0.4, 2.4), R(0.7, 1.3), R(0.02, 0.048)); else fx.nace(z < 0.75 ? 0 : 0.25, x, h + R(0.1, 0.9), zz, -v * 1.3, R(0.3, 1.2), R(1, 2.6), R(0.9, 1.7), z < 0.75 ? R(0.35, 0.8) : R(1.1, 2.3)); } }
 }
 function soplar(dt) {
   if (window.BLIZZARD_EDITOR) return; ventoleraT = estado === "portada" || estado === "intro" ? 1 : Math.max(0, ventoleraT - dt / 42); rachas(dt);
@@ -6602,7 +6695,7 @@ const nevada = (() => {   // la nevada de fuera de las cuevas: copos que caen
   const n = 2200, a = new Float32Array(n * 3); for (let i = 0; i < n * 3; i += 3) { a[i] = (Math.random() - 0.5) * 44; a[i + 1] = -4 + Math.random() * 22; a[i + 2] = (Math.random() - 0.5) * 44; }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3));
   const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,0.6)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false })); p.frustumCulled = false; p.visible = false; scene.add(p); return p; })();
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false })); p.frustumCulled = false; p.visible = false; scene.add(p); return p; })();
 // Lo que la niebla ya tapa del todo no se dibuja (capa 1, fuera de la cámara): tras los pozos la niebla es cerrada y el decorado es mucho.
 const _esfLejos = new Map(), _vLejos = new THREE.Vector3(); let _cuadroLejos = 0;
 function cortarLejos() {
@@ -7023,7 +7116,7 @@ const coposVivos = avanzado ? (() => {
         float suelo = texture2D(tAlt, p.xz / 48.0).r; if (semilla.w > 0.5) p.y = suelo + 0.04 + position.y * position.y * (1.5 + 2.2 * fuerte) + 0.1 * sin(T * 2.3 + f);
         vec2 v = texture2D(tVel, p.xz / 48.0).xy; float cerca = kFl * exp(-max(p.y - suelo - 1.4, 0.0) * 0.4); p.xz += v * 0.26 * cerca; p.y += min(length(v), 7.0) * (0.03 + 0.11 * semilla.x) * cerca;   /* (la corriente los aparta y los levanta) */
         vec3 e = p - ojo; float d = length(e); vec4 q = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q;
-        float px = alto * (semilla.w < 0.5 ? 0.038 + 0.075 * semilla.z : 0.024 + 0.03 * semilla.z) / max(-q.z, 0.1), pm = max(px, 2.4);
+        float px = alto * (semilla.w < 0.5 ? 0.023 + 0.04 * semilla.z : 0.016 + 0.018 * semilla.z) / max(-q.z, 0.1), pm; px = min(px, alto * 0.0125); pm = max(px, 1.8);   /* (copos finos; ni los que rozan la cámara se ven como bolas) */
         gl_PointSize = min(pm * (1.0 + 2.6 * raya.z), 80.0); vA = min(1.0, px * px / (pm * pm) + 0.45) * smoothstep(0.5, 2.2, d) * (1.0 - smoothstep(semilla.w < 0.5 ? 8.0 : 12.0, semilla.w < 0.5 ? 11.4 : 16.5, length(e.xz))) * (1.0 - 0.6 * smoothstep(3.0, nieblaFar, d)) * (semilla.w < 0.5 ? kCae : 0.6 + 0.4 * fuerte) * (suelo < -15.0 && semilla.w > 0.5 ? 0.0 : 1.0) / (1.0 + max(px - 11.0, 0.0) * 0.08);   /* (los que pasan rozando la cámara, grandes y tenues) */
         if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         vCielo = smoothstep(-0.06, 0.22, e.y / d); vec3 l = p - luzP.xyz; vLuz = luzP.w * 0.9 / (1.0 + dot(l, l) * 0.8); vForma = vec2(f, 0.03 + 0.07 * semilla.x);
@@ -7873,6 +7966,87 @@ const matManto = () => { if (_matManto) return _matManto; const m = MAT_SUELO.cl
         vec2 pd = vec2((x2.r - x1.r) * 0.85 + (x1.g - x2.g) * 0.3, (z2.r - z1.r) * 0.85 + (z1.g - z2.g) * 0.3) * max(vCuerpo, 0.12) * 1.5 * ve / (2.0 * e * 24.0); vec3 nw = normalize(vNormalS); nw /= max(nw.y, 0.25); nw = normalize(vec3(nw.x - clamp(pd.x, -1.5, 1.5), nw.y, nw.z - clamp(pd.y, -1.5, 1.5))); normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); geometryNormal = normal;
         float ho = clamp(c0.r, 0.0, 1.0) * ve * smoothstep(0.02, 0.12, vCuerpo); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.71, 0.86), ho * 0.75); }`); };
   m.customProgramCacheKey = () => "manto"; return (_matManto = m); };
+// ─── La nieve del lago ─────────────────────────────────────────────────────
+// Un solo manto: el camino que serpentea, la orilla (baja deshecha hacia el hielo) y los montoncitos al pie de las columnas y las rocas.
+// Se mide lo que de verdad asoma sobre el hielo (con lo movido en el editor) y sale un plano: con él el hielo sabe dónde lleva polvo de
+// nieve y qué refleja. (Se hace al final de la carga.)
+let _matNieveLago = null;
+const matNieveLago = () => { if (_matNieveLago) return _matNieveLago; const b = matManto(), m = b.clone(); m.transparent = true; m.depthWrite = true; m.defines = Object.assign({}, b.defines);
+  m.onBeforeCompile = (sh, r) => { b.onBeforeCompile(sh, r); Object.assign(sh.uniforms, HIELO_U); sh.fragmentShader = GLSL_HOYO + sh.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n if (enHoyo(vMundo.xz) < 0.0) discard;").replace("#include <alphamap_fragment>", "#include <alphamap_fragment>\n diffuseColor.a *= smoothstep(0.004, 0.075, vCuerpo);").replace("#include <tonemapping_fragment>", `{ float kB = smoothstep(${(HIELO.desde - 0.5).toFixed(1)}, ${(HIELO.desde - 6).toFixed(1)}, vMundo.z) * smoothstep(${(HIELO.hasta + 0.5).toFixed(1)}, ${(HIELO.hasta + 7).toFixed(1)}, vMundo.z); gl_FragColor.rgb = mix(gl_FragColor.rgb, min(gl_FragColor.rgb * vec3(1.12, 1.135, 1.14), vec3(0.955, 0.97, 0.99)), kB); }\n#include <tonemapping_fragment>`); };
+  m.customProgramCacheKey = () => "nieveLago"; return (_matNieveLago = m); };
+const lagoNieve = { mallas: [] };
+function nevarLago() {
+  if (losasHielo.y0 === undefined) return; const y0 = losasHielo.y0, C = 0.35, X0 = LAGO_M.x, Z0 = LAGO_M.z, NX = Math.round(LAGO_M.ax / C), NZ = Math.round(LAGO_M.az / C), alto = new Float32Array(NX * NZ), dO = new Float32Array(NX * NZ).fill(99), A = HIELO.desde, B = HIELO.hasta;
+  for (const m of lagoNieve.mallas) { scene.remove(m); m.geometry.dispose(); } lagoNieve.mallas = [];
+  const caja = new THREE.Box3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const punto = (x, y, z) => { const i = Math.floor((x - X0) / C), k = Math.floor((z - Z0) / C); if (i < 0 || k < 0 || i >= NX || k >= NZ) return; const n = k * NX + i; if (y > y0) alto[n] = Math.max(alto[n], y - y0); if (y > y0 - 0.15 && y < y0 + 0.75) dO[n] = 0; };
+  const mira = o => { if (!o.visible || o === blizzard || o === SUELO_TROZOS || o.userData.lago || o.userData.sinApoyo || o.userData.manto || (nieveViva && o === nieveViva.malla) || o.isPoints || o.isSprite) return;
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material && !o.material.transparent && o.material !== MAT_SUELO) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); caja.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+      if (caja.min.z < Z0 + LAGO_M.az && caja.max.z > Z0 && caja.min.x < X0 + LAGO_M.ax && caja.max.x > X0 && caja.max.y > y0 + 0.1 && caja.min.y < y0 + 0.75 && caja.max.x - caja.min.x < 90 && caja.max.z - caja.min.z < 90) {
+        const P = g.attributes.position, I = g.index ? g.index.array : null, n = I ? I.length : P.count, M = o.matrixWorld; for (let t = 0; t + 2 < n; t += 3) { a.fromBufferAttribute(P, I ? I[t] : t).applyMatrix4(M); b.fromBufferAttribute(P, I ? I[t + 1] : t + 1).applyMatrix4(M); c.fromBufferAttribute(P, I ? I[t + 2] : t + 2).applyMatrix4(M); const alta = Math.max(a.y, b.y, c.y), baja = Math.min(a.y, b.y, c.y); if (alta < y0 - 0.15) continue;
+          const l = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), q = Math.min(baja < y0 + 0.75 ? 24 : 6, Math.max(1, Math.ceil(l / 0.3))); for (let u = 0; u <= q; u++) for (let v = 0; v <= q - u; v++) { const e = u / q, f = v / q, h = 1 - e - f; punto(a.x * e + b.x * f + c.x * h, a.y * e + b.y * f + c.y * h, a.z * e + b.z * f + c.z * h); } } } }
+    for (const q of o.children) mira(q); };
+  scene.updateMatrixWorld(); for (const o of scene.children) mira(o);
+  // Distancia a lo que asoma (dos pasadas).
+  { const D = [[-1, 0, C], [0, -1, C], [-1, -1, C * 1.414], [1, -1, C * 1.414]], pasa = (k0, k1, dk, i0, i1, di, s) => { for (let k = k0; k !== k1; k += dk) for (let i = i0; i !== i1; i += di) { const n = k * NX + i; for (const [u, v, d] of D) { const x = i + u * s, z = k + v * s; if (x < 0 || z < 0 || x >= NX || z >= NZ) continue; const q = dO[z * NX + x] + d; if (q < dO[n]) dO[n] = q; } } }; pasa(0, NZ, 1, 0, NX, 1, 1); pasa(NZ - 1, -1, -1, NX - 1, -1, -1, -1); }
+  const lee = (F, x, z) => { const u = clamp((x - X0) / C - 0.5, 0, NX - 1.001), v = clamp((z - Z0) / C - 0.5, 0, NZ - 1.001), i = Math.floor(u), k = Math.floor(v), s = u - i, t = v - k, n = k * NX + i; return (F[n] * (1 - s) + F[n + 1] * s) * (1 - t) + (F[n + NX] * (1 - s) + F[n + NX + 1] * s) * t; };
+  const on = (x, z) => Math.sin(x * 0.9 + z * 0.37 + 1.3) * Math.sin(z * 0.71 - x * 0.24) * 0.5 + Math.sin(x * 2.1 - z * 1.3) * Math.sin(z * 1.9 + x * 0.6 + 2) * 0.3 + Math.sin(x * 4.3 + z * 3.1) * 0.12;   // (bultos: de −0,9 a 0,9)
+  const medio = (x, z) => (z < B + 7 ? lerp(2.1, 1.3, suave(B + 2, B + 7, z)) : 1.3) * (1 + 0.32 * on(x * 0.8, z * 0.8)), orilla = (x, z) => 3.4 + 1.9 * Math.sin(x * 0.31 + 1) + 1.1 * Math.sin(x * 0.83 + 2.2) + 0.5 * Math.sin(x * 2.1);   // (la orilla entra en el hielo en lenguas)
+  const px = new Uint8Array(NX * NZ * 4); for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const x = X0 + (i + 0.5) * C, z = Z0 + (k + 0.5) * C, n = k * NX + i, O = orilla(x, z), w = medio(x, z), senda = suave(w + 1.35, w * 0.7, distSenda(x, z)), pie = suave(1.7 + 0.5 * on(x, z), 0.15, dO[n]) * 0.95, costa = Math.max(suave(O * 1.45, O * 0.35, A - z), suave(O * 1.45, O * 0.35, z - B)), bo = i === 0 || k === 0 || i === NX - 1 || k === NZ - 1 ? 0 : 1;
+    px[n * 4] = 255 * Math.max(senda, pie, costa); px[n * 4 + 1] = 255 * bo * Math.min(1, alto[n] / LAGO_M.alto); px[n * 4 + 2] = 255 * suave(1.5, 0, dO[n]); px[n * 4 + 3] = 255; }
+  { const t = new THREE.DataTexture(px, NX, NZ, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; const v = HIELO_U.lagoM.value; HIELO_U.lagoM.value = t; if (v) v.dispose(); }
+  // El manto: su alto, y los triángulos donde hay nieve (en tramos, para no dibujar los que no se ven).
+  const alturaN = (x, z) => { const w = medio(x, z), g = on(x, z), s = (0.17 + 0.07 * g) * suave(w, w * 0.3, distSenda(x, z)), d = lee(dO, x, z), p = d < 2.2 ? (0.36 + 0.16 * g) * Math.exp(-Math.pow(d / 0.6, 1.4)) : 0, O = orilla(x, z), c1 = Math.max(suave(O, O * 0.1, A - z) * suave(-1, 0.2, A - z), suave(O, O * 0.1, z - B) * suave(-1, 0.2, z - B)) * (0.19 + 0.08 * g); return Math.sqrt(s * s + p * p + c1 * c1) - 0.022; };
+  const E = 0.3, xi = -33, nx = Math.round(66 / E) + 1, filas = Math.round((A - B + 2) / E) + 1, tramo = Math.ceil(filas / 5);
+  for (let q = 0; q < 5; q++) { const f0 = q * tramo, f1 = Math.min(filas - 1, f0 + tramo), nz = f1 - f0 + 1; if (nz < 2) continue; const H = new Float32Array((nx + 2) * (nz + 2)), W = nx + 2; for (let k = -1; k <= nz; k++) for (let i = -1; i <= nx; i++) H[(k + 1) * W + i + 1] = alturaN(xi + i * E, A + 1 - (f0 + k) * E);
+    const p = [], nm = [], uv = [], cu = [], ix = [], id = new Int32Array(nx * nz).fill(-1), v = (i, k) => { const n = k * nx + i; if (id[n] >= 0) return id[n]; const x = xi + i * E, z = A + 1 - (f0 + k) * E, j = (k + 1) * W + i + 1, h = H[j]; p.push(x, y0 + h, z); const gx = (H[j - 1] - H[j + 1]) / (2 * E), gz = (H[j + W] - H[j - W]) / (2 * E), l = Math.hypot(gx, 1, gz); nm.push(gx / l, 1 / l, gz / l); uv.push((x + 160) / 320, (80 - z) / 560); cu.push(clamp(h, 0, 0.3)); return (id[n] = p.length / 3 - 1); };
+    for (let k = 0; k < nz - 1; k++) for (let i = 0; i < nx - 1; i++) { const j = (k + 1) * W + i + 1; if (Math.max(H[j], H[j + 1], H[j + W], H[j + W + 1]) <= 0) continue; const a = v(i, k), b = v(i + 1, k), c = v(i, k + 1), d = v(i + 1, k + 1); ix.push(a, b, c, b, d, c); }
+    if (!ix.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nm, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("cuerpo", new THREE.Float32BufferAttribute(cu, 1)); g.setAttribute("grueso", new THREE.Float32BufferAttribute(new Float32Array(cu.length).fill(1), 1)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, window.BLIZZARD_EDITOR ? MAT_SUELO : matNieveLago()); m.receiveShadow = true; m.renderOrder = 1; m.raycast = () => {}; m.userData.sinTape = m.userData.manto = true; scene.add(m); lagoNieve.mallas.push(m); }
+  placasHielo.calienta(); brumaHielo.calienta();
+}
+// ─── La niebla del lago ────────────────────────────────────────────────────
+// Baja, de los tobillos a la rodilla. Una rejilla pequeña alrededor del protagonista lleva cuánta hay en cada sitio y hacia dónde va: el
+// paso la abre y la arrastra detrás, la magia y el hielo que se rompe la empujan en anillo, y luego vuelve a cerrarse. Se dibuja en
+// pocas láminas que se funden, igual en cualquier calidad.
+const brumaHielo = NIEBLA_NUEVA ? (() => {
+  const N = 64, C = 0.42, CAPAS = TACTIL ? 8 : 11; let D = new Float32Array(N * N).fill(1), U = new Float32Array(N * N), V = new Float32Array(N * N), D2 = new Float32Array(N * N), U2 = new Float32Array(N * N), V2 = new Float32Array(N * N), ox = 1e9, oz = 1e9, antes = 0, px = 0, pz = 0, onda = null, malla = null; const soplos = [];
+  const px8 = new Uint8Array(N * N * 4), tex = new THREE.DataTexture(px8, N, N, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  const u = { campo: { value: tex }, ruido: { value: texRuido }, org: { value: new THREE.Vector2() }, tam: { value: N * C }, cen: { value: new THREE.Vector3() }, t: { value: 0 }, color: { value: scene.fog.color }, k: { value: 0 }, sol2: { value: new THREE.Vector2(0.6, -0.4) }, lagoM: HIELO_U.lagoM };
+  function crea() { const p = [], ix = []; for (let c = 0; c < CAPAS; c++) { const n = p.length / 3; for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.push(x, c / (CAPAS - 1), z); ix.push(n, n + 2, n + 1, n, n + 3, n + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+    malla = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: "uniform vec3 cen; varying vec3 vP; varying float vC; void main() { vC = position.y; vP = vec3(cen.x + position.x * 32.0, cen.y + 0.035 + position.y * 0.82, cen.z + position.z * 32.0); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }",
+      fragmentShader: `uniform highp sampler2D campo; uniform highp sampler2D ruido; uniform vec2 org; uniform float tam; uniform vec3 cen; uniform float t; uniform vec3 color; uniform float k; uniform vec2 sol2; uniform sampler2D lagoM; varying vec3 vP; varying float vC;
+        float den(vec2 q) { vec2 uv = (q - org) / tam; vec2 b = abs(uv - 0.5); return mix(1.0, texture2D(campo, uv).r * 2.0, 1.0 - smoothstep(0.4, 0.49, max(b.x, b.y))); }
+        void main() { vec2 q = vP.xz; vec4 f = texture2D(campo, (q - org) / tam); float rho = den(q); vec2 m = (f.gb - 0.5) * 1.6;
+          float n = texture2D(ruido, vec2(q.x * 0.034 - t * 0.011, q.y * 0.05 + t * 0.004) - m * 0.05).b * 0.6 + texture2D(ruido, vec2(q.x * 0.1 - t * 0.026, q.y * 0.13) - m * 0.11 + vC * 0.07).b * 0.4;
+          float techo = rho * (0.12 + 1.5 * smoothstep(0.36, 0.74, n)), a = smoothstep(techo, techo * 0.25 - 0.06, vC) * smoothstep(0.02, 0.5, rho) * (0.55 + 0.45 * min(rho, 1.6));
+          { float pie = texture2D(lagoM, (q - vec2(${LAGO_M.x.toFixed(1)}, ${LAGO_M.z.toFixed(1)})) / vec2(${LAGO_M.ax.toFixed(1)}, ${LAGO_M.az.toFixed(1)})).b; a *= 1.0 - smoothstep(0.02, 0.75, pie); }   /* (junto a la roca se deshace: las láminas no la cortan a rayas) */
+          float d = distance(vP, cameraPosition), dc = distance(q, cen.xz); a *= smoothstep(0.7, 3.2, d) * (1.0 - smoothstep(17.0, 30.0, dc)) * smoothstep(${(HIELO.desde + 5).toFixed(1)}, ${(HIELO.desde - 5).toFixed(1)}, q.y) * smoothstep(${(HIELO.hasta - 3).toFixed(1)}, ${(HIELO.hasta + 7).toFixed(1)}, q.y);
+          vec3 v = normalize(vP - cameraPosition); a *= mix(0.55, 1.0, smoothstep(0.02, 0.2, abs(v.y)));
+          float luz = clamp(0.5 + (rho - den(q + sol2)) * 0.9 + (n - 0.5) * 0.9 + vC * 0.35, 0.0, 1.0);
+          gl_FragColor = vec4(mix(color * vec3(0.8, 0.86, 0.94), mix(color, vec3(1.0), 0.55), luz), a * k * ${(1.65 / CAPAS).toFixed(3)}); }` }));
+    malla.frustumCulled = false; malla.renderOrder = 5; malla.raycast = () => {}; malla.userData.sinTape = malla.userData.sinApoyo = malla.userData.lago = true; scene.add(malla); }
+  const mueve = (nx, nz) => { const dx = nx - ox, dz = nz - oz; if (!dx && !dz) return; D2.fill(1); U2.fill(0); V2.fill(0); if (Math.abs(dx) < N && Math.abs(dz) < N) for (let k = 0; k < N; k++) { const kk = k + dz; if (kk < 0 || kk >= N) continue; for (let i = 0; i < N; i++) { const ii = i + dx; if (ii < 0 || ii >= N) continue; const a = k * N + i, b = kk * N + ii; D2[a] = D[b]; U2[a] = U[b]; V2[a] = V[b]; } } [D, D2] = [D2, D]; [U, U2] = [U2, U]; [V, V2] = [V2, V]; ox = nx; oz = nz; };
+  return { get malla() { return malla; }, calienta() { if (!malla) { crea(); malla.visible = false; } }, sopla(x, z, r, f) { soplos.push({ x, z, r, f }); }, actualizar(dt) {
+    const dentro = losasHielo.y0 !== undefined && pos.z < HIELO.desde + 24 && pos.z > HIELO.hasta - 20; if (!dentro) { if (malla) malla.visible = false; antes = nieblaLago.aparta; return; }
+    if (!malla) crea(); malla.visible = true; dt = Math.min(dt, 0.04); u.t.value += dt; u.k.value = calidad.nivel >= 4 ? 1 : 0.6; u.cen.value.set(pos.x, losasHielo.y0, pos.z); if (dt <= 0) return;
+    mueve(Math.round(pos.x / C) - N / 2, Math.round(pos.z / C) - N / 2); u.org.value.set((ox - 0.5) * C, (oz - 0.5) * C);
+    let vx = (pos.x - px) / dt, vz = (pos.z - pz) / dt; px = pos.x; pz = pos.z; const vv = Math.hypot(vx, vz); if (vv > 14) vx = vz = 0; const s = Math.min(vv > 14 ? 0 : vv, 6), alto = pos.y - losasHielo.y0, toca = clamp(1 - alto / 1.1, 0, 1);
+    if (nieblaLago.aparta > antes + 0.5) onda = { x: nieblaLago.u.centro.value.x, z: nieblaLago.u.centro.value.z, t: 0 }; antes = nieblaLago.aparta; if (onda) { onda.t += dt; if (onda.t > 1.7) onda = null; }
+    const rO = onda ? 0.6 + onda.t * 12 : 0, giro = efectoEspiral > 0.25 && espiralEn ? Math.min(1.5, efectoEspiral) : 0, amort = Math.exp(-1.25 * dt), cierra = 1 - Math.exp(-0.42 * dt), kd = dt / C, viento = -0.35 - 0.8 * (rachaViento || 0);
+    for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) { const n = k * N + i, su = clamp(i - (U[n] + viento) * kd, 0, N - 1.001), sv = clamp(k - V[n] * kd, 0, N - 1.001), a = Math.floor(su), b = Math.floor(sv), p = su - a, q = sv - b, m = b * N + a, w0 = (1 - p) * (1 - q), w1 = p * (1 - q), w2 = (1 - p) * q, w3 = p * q;
+      let d = D[m] * w0 + D[m + 1] * w1 + D[m + N] * w2 + D[m + N + 1] * w3, uu = (U[m] * w0 + U[m + 1] * w1 + U[m + N] * w2 + U[m + N + 1] * w3) * amort, w = (V[m] * w0 + V[m + 1] * w1 + V[m + N] * w2 + V[m + N + 1] * w3) * amort;
+      const ii = i > 0 && i < N - 1, kk = k > 0 && k < N - 1, div = ((ii ? U[n + 1] - U[n - 1] : 0) + (kk ? V[n + N] - V[n - N] : 0)) / (2 * C); d *= clamp(1 - div * dt, 0.6, 1.25); d += (1 - d) * (d > 1 ? cierra * 4 : cierra);
+      const x = (ox + i) * C, z = (oz + k) * C, dx = x - pos.x, dz = z - pos.z, r2 = dx * dx + dz * dz;
+      if (toca > 0 && r2 < 5) { const r = Math.sqrt(r2) + 0.05, g = Math.exp(-r2 / 0.4) * toca, lado = (dx * vz - dz * vx) / (r * (vv + 0.1)); uu += (dx / r * (0.3 + s * 0.8) + vx * 0.5 - dz / r * lado * s * 0.9) * g * dt * 7; w += (dz / r * (0.3 + s * 0.8) + vz * 0.5 + dx / r * lado * s * 0.9) * g * dt * 7; d *= 1 - Math.min(0.9, g * (0.6 + s * 0.9) * dt * 3); }
+      if (giro && r2 < 20) { const r = Math.sqrt(r2) + 0.1, g = Math.exp(-r2 / 5) * giro * dt * 9; uu += (dx / r * 1.1 - dz / r * 2.2) * g; w += (dz / r * 1.1 + dx / r * 2.2) * g; d *= 1 - Math.min(0.5, Math.exp(-r2 / 2.2) * giro * dt * 2.5); }
+      if (onda) { const X = x - onda.x, Z = z - onda.z, r = Math.hypot(X, Z) + 0.05, g = Math.exp(-((r - rO) ** 2) / 1.6) * (1.25 - onda.t * 0.5); uu += X / r * g * dt * 70; w += Z / r * g * dt * 70; if (r < rO) d *= 1 - Math.min(0.9, dt * 5 * (1 - onda.t * 0.45)); }
+      for (const S of soplos) { const X = x - S.x, Z = z - S.z, r = Math.hypot(X, Z) + 0.05; if (r < S.r * 1.6) { const g = suave(S.r * 1.6, S.r * 0.4, r) * S.f; uu += X / r * g; w += Z / r * g; d *= 0.35; } }
+      D2[n] = clamp(d, 0, 2); U2[n] = clamp(uu, -9, 9); V2[n] = clamp(w, -9, 9); const j = n * 4; px8[j] = D2[n] * 127.5; px8[j + 1] = clamp(U2[n] / 8 + 0.5, 0, 1) * 255; px8[j + 2] = clamp(V2[n] / 8 + 0.5, 0, 1) * 255; px8[j + 3] = 255; }
+    soplos.length = 0; [D, D2] = [D2, D]; [U, U2] = [U2, U]; [V, V2] = [V2, V]; tex.needsUpdate = true; } };
+})() : { malla: null, calienta() {}, sopla() {}, actualizar() {} };
 // pasosNevados: { A, B, ancho, piezas (las suyas, que se arriman), otras (las que hay al lado) }
 function nevarPaso(W) {
   const A = W.A, B = W.B, C = 0.15, L = Math.hypot(B.x - A.x, B.z - A.z), dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, ext = W.ext ?? 0.5, nu = Math.ceil((L + 2 * ext) / C) + 1, nv = Math.ceil(W.ancho * 1.3 / C) + 1, vm = (nv - 1) / 2, sem = Math.abs(Math.round(A.z * 7)) % 97;
@@ -7905,14 +8079,14 @@ const apoyo = (() => {
   const N = 52, C = 0.15, h = new Float32Array(N * N), dueno = new Int16Array(N * N), h2 = new Float32Array(N * N), dueno2 = new Int16Array(N * N); let x0 = 0, z0 = 0, y0 = 0, xa = 0, za = 0, listo = false, cola = null, tri = 0, piezas = [], sig = [], valor = 0, xn = 0, zn = 0, yn = 0;
   const R = { nu: N, nv: N, h: h2, dueno: dueno2, quien: 0, de: p => { p.x = (p.x - xn) / C; p.z = (p.z - zn) / C; }, tope: () => yn + 0.32 }, s = new THREE.Sphere();
   function empezar() { xn = pos.x - N / 2 * C; zn = pos.z - N / 2 * C; yn = pos.y; h2.fill(-1e3); cola = []; tri = 0; sig = [];
-    const mira = o => { if (!o.visible || o === blizzard || o === SUELO_TROZOS || o === cascotes || (nieveViva && o === nieveViva.malla) || o.isPoints || o.isSprite) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material && !(o.material.transparent && !o.material.depthWrite) && o.material !== MAT_SUELO) { const L = o.userData.lod, g0 = L && L.lejos ? L.full : L ? L.low : o.geometry, g = g0 && g0.attributes ? g0 : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); if (Math.hypot(s.center.x - pos.x, s.center.z - pos.z) < s.radius + 4 && s.center.y - s.radius < pos.y + 0.4 && s.center.y + s.radius > pos.y - 1.2) cola.push([o, g]); } for (const q of o.children) mira(q); };
+    const mira = o => { if (!o.visible || o === blizzard || o === SUELO_TROZOS || o === cascotes || o.userData.sinApoyo || (nieveViva && o === nieveViva.malla) || o.isPoints || o.isSprite) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.material && !(o.material.transparent && !o.material.depthWrite) && o.material !== MAT_SUELO) { const L = o.userData.lod, g0 = L && L.lejos ? L.full : L ? L.low : o.geometry, g = g0 && g0.attributes ? g0 : o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); if (Math.hypot(s.center.x - pos.x, s.center.z - pos.z) < s.radius + 4 && s.center.y - s.radius < pos.y + 0.4 && s.center.y + s.radius > pos.y - 1.2) cola.push([o, g]); } for (const q of o.children) mira(q); };
     for (const o of scene.children) mira(o); }
   function sigue() { let queda = TACTIL ? 9000 : 30000; while (cola.length && queda > 0) { const [o, g] = cola[0], n = Math.min(queda, 9000); if (!tri) sig.push([o, o.matrixWorld.elements[13] - (g.attributes.capaN ? 0.08 : 0)]); R.quien = sig.length - 1; queda -= n; if (volcarAlturas(g, o.matrixWorld, R, tri, tri + n)) { cola.shift(); tri = 0; } else tri += n; }
     if (!cola.length) { cola = null; h.set(h2); dueno.set(dueno2); piezas = sig; x0 = xn; z0 = zn; y0 = yn; xa = x0 + N / 2 * C; za = z0 + N / 2 * C; listo = true; } }
   return { get valor() { return valor; }, actualizar(dt) {
     const encima = enSuelo && !rescate && pos.y - alturaTerreno(pos.x, pos.z) > 0.1 && !PLATAFORMAS.some(P => Math.hypot(pos.x - P.x, pos.z - P.z) < P.r + 0.3); let q = 0;
     if (encima) { if (!cola && (!listo || Math.hypot(pos.x - xa, pos.z - za) > 2.2 || Math.abs(pos.y - y0) > 0.28)) empezar(); if (cola) sigue();
-      if (listo && Math.abs(pos.y - y0) < 0.6) { const u = Math.round((pos.x - x0) / C), v = Math.round((pos.z - z0) / C); let m = -1e3; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = u + i, b = v + j; if (a < 0 || b < 0 || a >= N || b >= N) continue; const k = b * N + a; if (h[k] < -900) continue; const O = piezas[dueno[k]]; m = Math.max(m, h[k] + (O ? O[0].matrixWorld.elements[13] - O[1] : 0)); } if (m > pos.y - 1.7) q = clamp(m - pos.y + 0.01, -1.1, 0); if (q > -0.05) q = 0; } }
+      if (listo && Math.abs(pos.y - y0) < 0.6) { const u = Math.round((pos.x - x0) / C), v = Math.round((pos.z - z0) / C); let m = -1e3; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = u + i, b = v + j; if (a < 0 || b < 0 || a >= N || b >= N) continue; const k = b * N + a; if (h[k] < -900) continue; const O = piezas[dueno[k]]; m = Math.max(m, h[k] + (O ? O[0].matrixWorld.elements[13] - O[1] : 0)); } if (losasHielo.y0 !== undefined && pos.z < HIELO.desde + 1 && pos.z > HIELO.hasta - 1 && pos.y > losasHielo.y0 - 0.1) m = Math.max(m, losasHielo.y0);   /* (sobre el lago, el hielo sostiene: antes bajaba hasta el agua de debajo) */ if (m > pos.y - 1.7) q = clamp(m - pos.y + 0.01, -1.1, 0); if (q > -0.05) q = 0; } }
     valor = lerp(valor, q, 1 - Math.exp(-dt * (enSuelo ? 14 : 5))); return valor; } };
 })();
 function lodPiezas() {
@@ -9161,7 +9335,7 @@ buscarMundo({ n: -1, c: [0, 0, 0] });   // (el índice de piezas del mundo, con 
     if (d > 10.8) { o.visible = false; for (let i = colisiones.length - 1; i >= 0; i--) if (dentro(colisiones[i])) colisiones.splice(i, 1); }
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } try { nevarLago(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { try { renderer.compile(scene, camara); precalentar(); } catch (e) { } golemsListos.catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
