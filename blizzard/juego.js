@@ -4596,7 +4596,7 @@ const estelas = (() => {
 let rondaRoca = false, efectoAntes = 0;
 // Las luces que caen sobre la nieve: las chispas a la vista y las estelas de la roca, las más cercanas.
 const _luzL = []; function repartirLuces() {
-  _luzL.length = 0; if (chispas) for (const C of chispas) { if (!C.luz[1].visible || C.abs >= 1) continue; const d = C.p.distanceToSquared(pos); if (d < 2000) _luzL.push([d, C.p, (C.abs < 0 ? 1 : 1 + 2.2 * Math.sin(Math.PI * C.abs)) * (0.92 + 0.08 * Math.sin(reloj * 3 + C.t))]); }
+  _luzL.length = 0; if (chispas) for (const C of chispas) { if (!C.luz[1].visible || C.abs >= 1) continue; const d = C.p.distanceToSquared(pos); if (d < 2000) _luzL.push([d, C.p, (C.abs < 0 ? 1 : 1.25 * (1 - C.abs) * (1 - C.abs)) * (0.92 + 0.08 * Math.sin(reloj * 3 + C.t))]); }
   if (estelas.k > 0.02) for (const q of estelas.L) _luzL.push([q.p.distanceToSquared(pos) * 0.3, q.p, 0.75 * estelas.k]);
   _luzL.sort((a, b) => a[0] - b[0]); const n = Math.min(NLUZ, _luzL.length); LUCES_N.nLuzN.value = n; for (let i = 0; i < n; i++) { const q = _luzL[i]; LUCES_N.luzN.value[i].set(q[1].x, q[1].y, q[1].z, q[2] * 0.78); } }
 
@@ -6965,10 +6965,11 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
     u: c, densidad: 1,
     ajustar(w, h) { const pr = renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)), m = [Math.ceil(W / 2), Math.ceil(H / 2)], q = [Math.ceil(W / 4), Math.ceil(H / 4)], o = [Math.ceil(W / 10), Math.ceil(H / 10)];
       rE.setSize(W, H); for (const r of [rO, rO2]) r.setSize(...m); for (const r of [rN, rN2]) r.setSize(Math.ceil(W / DIV), Math.ceil(H / DIV)); for (const r of [rB1, rB2]) r.setSize(...q); for (const r of [rB3, rB4]) r.setSize(...o); c.px.value.set(1 / W, 1 / H); },
+    alDia() { const dF = scene.fog.color; repartirLuces(); CIELO_U.cieloC.value.copy(dF); CIELO_U.solDirA.value.copy(sol.position).sub(sol.target.position).normalize(); CIELO_U.solColorA.value.copy(dF).multiplyScalar(1.08).lerp(sol.color, clamp(sol.intensity * 3, 0, 1)); CIELO_U.solFuerzaA.value = Math.max(0.12, sol.intensity * 1.6) * clamp(renderer.toneMappingExposure * 1.1, 0, 1); },   /* (en cada fotograma, con cualquier calidad: si no, al bajarla, la luz de una chispa recogida se quedaba en la nieve) */
     dibujar() {
       const ahora = performance.now(), dt = clamp((ahora - tAntes) / 1000, 0.004, 0.034); tAntes = ahora; const pleno = calidad.nivel < 2 && !TACTIL, dF = scene.fog.color;
       // Lo que cambia con la zona: el sol, el color de la bruma, la oscuridad de las cuevas.
-      repartirLuces(); CIELO_U.cieloC.value.copy(dF); CIELO_U.solDirA.value.copy(sol.position).sub(sol.target.position).normalize(); CIELO_U.solColorA.value.copy(dF).multiplyScalar(1.08).lerp(sol.color, clamp(sol.intensity * 3, 0, 1)); CIELO_U.solFuerzaA.value = Math.max(0.12, sol.intensity * 1.6) * clamp(renderer.toneMappingExposure * 1.1, 0, 1); c.T.value += dt; c.cuadro.value = (c.cuadro.value + 1) % 64;
+      c.T.value += dt; c.cuadro.value = (c.cuadro.value + 1) % 64;
       const lum = dF.r * 0.3 + dF.g * 0.59 + dF.b * 0.11; c.oscuro.value = clamp(1 - lum / 0.7, 0, 1); c.cueva.value.set(suave(HIELO.desde + 25, HIELO.desde + 2, pos.z) * (1 - 0.35 * suave(SALIDA_CUEVA_Z - 2, SALIDA_CUEVA_Z - 30, pos.z)) * (1 - suave(-1768, -1800, pos.z)), suave(HIELO.hasta + 4, HIELO.hasta - 14, pos.z) * (1 - suave(SALIDA_CUEVA_Z - 2, SALIDA_CUEVA_Z - 30, pos.z))); c.nieblaC.value.copy(dF); c.nieblaFar.value = scene.fog.far; c.nieblaNear.value = scene.fog.near;
       const p6 = pos.z < CUEVA7.z + 30 && pos.z > CUEVA7.z - 30 ? 0.35 : 1 + 0.45 * suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) * suave(HIELO.hasta - 30, HIELO.hasta - 5, pos.z) + 0.5 * vendaval; api.densidad = lerp(api.densidad, p6, 1 - Math.exp(-dt * 2)); c.densidad.value = api.densidad; c.pleno.value = pleno ? 1 : 0; c.hayHielo.value = pos.z < HIELO.desde + 40 ? 1 : 0;
       renderer.setRenderTarget(rE); renderer.render(scene, camara);
@@ -7946,7 +7947,7 @@ function bucle(ahora) {
   if (!window.BLIZZARD_EDITOR) escalarPaseantes();   // (con la cámara de este fotograma)
   if (window.BLIZZARD_EDITOR) NIEBLA_U.nieblaLagoK.value = scene.fog && scene.fog.far > 1e4 ? 0 : 1;   // (en el editor, sin niebla, el lago se ve)
   if (window.BLIZZARD_EDITOR && window.__edRender && !window.__edRender()) {}   // (el editor dibuja solo cuando algo cambia)
-  else if (avanzado && calidad.nivel < 4) avanzado.dibujar(); else if (desenfoque && !avanzado && calidad.desenfoque && !window.BLIZZARD_EDITOR) desenfoque.dibujar(); else renderer.render(scene, camara);   // (en el editor, nítido y a resolución completa)
+  else if (avanzado && (avanzado.alDia(), calidad.nivel < 4)) avanzado.dibujar(); else if (desenfoque && !avanzado && calidad.desenfoque && !window.BLIZZARD_EDITOR) desenfoque.dibujar(); else renderer.render(scene, camara);   // (en el editor, nítido y a resolución completa)
   if (SUAVE && !window.BLIZZARD_EDITOR && !suavizado.hecho) suavizar();
   requestAnimationFrame(bucle);
 }
