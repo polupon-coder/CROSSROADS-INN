@@ -716,6 +716,7 @@ const EN = {
   "Modo sigilo (S)": "Stealth mode (S)",
   "Cerrar": "Close",
   "Resultado": "Result",
+  "Subtítulos": "Subtitles",
   "Sonido": "Sound",
   "Menú": "Menu",
   "Instrucciones": "How to play",
