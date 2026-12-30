@@ -2,7 +2,7 @@
 const $ = q => document.querySelector(q), cv = $('#c');
 const UI = { sel: 'es', plan: false, aim: null, mute: false, moved: false, planned: false };
 let hist = [], histT = 0, sayT = 0;
-hooks.say = (m, bad) => { const s = $('#say'); s.textContent = tr(m); s.className = 'on' + (bad ? ' bad' : ''); sayT = Math.max(2.4, 1.2 + m.length * .055, S.dial?.L[S.dial.i] === m ? S.dial.t : 0); if (m.endsWith('ha encontrado un cuerpo')) { const g = S.guards.find(g => m.startsWith(g.name)); if (g) grito(g, 'cuerpo'); } };
+hooks.say = (m, bad) => { const s = $('#say'); s.textContent = tr(m); s.className = 'on' + (bad ? ' bad' : ''); sayT = Math.max(2.4, 1.2 + m.length * .055, durVoz(m) + .6, S.dial?.L[S.dial.i] === m ? S.dial.t : 0); if (m.includes('«')) voz(m, S.dial?.rie && S.dial.rie[1] === S.dial.i ? 1.3 : 0); else if (m.endsWith('ha encontrado un cuerpo')) { const g = S.guards.find(g => m.startsWith(g.name)); if (g) grito(g, 'cuerpo'); } }; hooks.dura = durVoz; hooks.prepara = vozLista;
 
 // ---------- Interfaz ----------
 // Un retrato por personaje: solo brilla el que manda; tocar otro le pasa el mando
@@ -78,7 +78,7 @@ function select(id) { if (id === UI.sel || !lidera(id)) return; UI.sel = id; UI.
 function cierraPanel() { $('#panel').classList.remove('on', 'lista', 'guia'); }
 function abrePanel(c) { const P = $('#panel').classList; P.remove('lista', 'guia'); if (c) P.add(c); }
 function restart() { newGame(); UI.paso = 0; view.sigue = true; view.mira = null; hist = []; UI.plan = false; UI.aim = null; UI.look = false; UI.sel = 'es'; cierraPanel(); }
-hooks.calla = () => { sayT = Math.min(sayT, .1); };
+hooks.calla = () => { sayT = Math.min(sayT, .1); vozCalla(); };
 const ATRAS = 15; function rewind() { if (!hist.length) return hooks.say('Aún no has empezado'); const n = S.stats.rew + 1; let s, k = 0; while (k < ATRAS && hist.length) { s = hist.pop(); k++; } S = JSON.parse(s); S.stats.rew = n; FX = []; UI.aim = null; UI.look = false; hooks.sound('plan'); hooks.say(k > 1 ? `${k} segundos atrás` : 'Un segundo atrás'); histT = 0; }
 function togglePlan() { if (S.mode !== 'play') return; UI.plan = !UI.plan; UI.aim = null; hooks.sound(UI.plan ? 'plan' : 'go'); if (!UI.plan && S.elves.some(e => e.order)) UI.planned = true; }
 function toggleSigilo() { if (S.mode !== 'play' || S.preso) return; S.sigilo = !S.sigilo; const e = who(UI.sel); if (S.sigilo) e.run = false; hooks.sound(S.sigilo ? 'plan' : 'go'); }

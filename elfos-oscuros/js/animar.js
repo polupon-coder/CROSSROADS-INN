@@ -112,6 +112,7 @@ function figureData(n) {
 // Con la pose no cambia lo que ocupa: una esfera holgada basta para no dibujar a quien queda fuera de la vista
 function cabeEn(o, g) { if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = new THREE.Sphere(g.boundingSphere.center.clone(), g.boundingSphere.radius * 1.9 + .3); }
 function figure(kind) {
+  if (kind === 'mu') { /* murciélago: negro y mate, sin contraluz que lo aclare */ const m = bicho(kind); m.traverse(o => { if (o.isSkinnedMesh && !m.userData.gh?.includes(o)) o.material = new THREE.MeshLambertMaterial({ color: '#060509', flatShading: true, side: THREE.DoubleSide }); }); return m; }
   if (STYLE[kind].pose) return bicho(kind);
   const D = figureData(FIG[kind]), map = D.map, list = [], b = {}, B = {};
   for (const [n, up, x, y, z] of D.bones) { const o = new THREE.Bone(), u = D.bones[up]; o.position.set(x - (u ? u[2] : 0), y - (u ? u[3] : 0), z - (u ? u[4] : 0)); if (u) list[up].add(o); list.push(o); b[n] = o; B[n] = [x, y, z]; }

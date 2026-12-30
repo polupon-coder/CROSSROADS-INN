@@ -34,7 +34,7 @@ NIVELES.m6 = {
   elfos: TRIO(6.6, 24), vecinos: [],
   guardias: [
     { id: 'a1', kind: 'ra', name: 'La araña del lago', wp: [{ x: 19, y: 14.6, look: [[SL, 1.8]] }, { x: 28.6, y: 15.4, look: [[SL, 1.6], [EL, 1.2]] }] }, { id: 'a2', kind: 'ra', name: 'La tejedora', wp: [{ x: 29.4, y: 13, look: [[WL, 2.6], [SL, 1.8]] }] }, { id: 'a3', kind: 'ra', name: 'La araña del norte', wp: [{ x: 26.4, y: 7.6, look: [[SL, 2.4]] }, { x: 29, y: 12, look: [[SL, 1.4]] }] },
-    ...[[17, 34.6], [21, 32.6], [24.4, 35], [27.4, 36.4], [30.4, 33.6]].map(([x, y], i) => ({ id: 'b' + (i + 1), kind: 'mu', esc: .55, name: 'Un murciélago', wp: [{ x, y, look: [[SL, 3], [WL, 3]] }] })),
+    ...[[17, 34.6], [21, 32.6], [24.4, 35], [27.4, 36.4], [30.4, 33.6]].map(([x, y], i) => ({ id: 'b' + (i + 1), kind: 'mu', esc: .42, name: 'Un murciélago', wp: [{ x, y, look: [[SL, 3], [WL, 3]] }] })),
     { id: 'l1', kind: 'lg', name: 'El lagarto', wp: [{ x: 48.4, y: 19.4, look: [[WL, 2.6]] }, { x: 43.4, y: 18.4, look: [[SL, 1.6]] }] }, { id: 'l2', kind: 'lg', name: 'El lagarto viejo', wp: [{ x: 50.4, y: 18.8, look: [[SL, 2]] }, { x: 51, y: 26.6, look: [[WL, 2.4]] }] },
     { id: 'l3', kind: 'eb', name: 'El escarabajo acorazado', duro: 3, wp: [{ x: 53, y: 23.4, look: [[WL, 4], [NL, 1.6], [WL, 3], [SL, 1.6]] }] }, { id: 'l4', kind: 'co', name: 'La cobra', wp: [{ x: 41.4, y: 27, look: [[NL, 2.4], [WL, 2]] }] }],
   mapa: ZO6.mapa()
