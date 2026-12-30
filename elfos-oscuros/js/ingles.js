@@ -705,7 +705,6 @@ const EN = {
   "Pausa (espacio)": "Pause (space)",
   "Reintentar desde 15 segundos antes": "Try again from 15 seconds back",
   "Reintentar: 15 s atrás (R)": "Try again: 15 s back (R)",
-  "Ver el objetivo": "See the objective",
   "Orbitar la cámara: arrastra para girar, toca para un cuarto de vuelta": "Orbit the camera: drag to turn, tap for a quarter turn",
   "Orbitar (arrastra, o toca para girar)": "Orbit (drag, or tap to turn)",
   "Ajustes y ayuda": "Settings and help",

@@ -28,6 +28,18 @@ function straight(a, b) {
   return true;
 }
 const salto = (c, n) => { const h = FL[n] - FL[c]; return STA[c] || STA[n] ? Math.abs(h) < .55 : h < .1; };      // por la escalera se sube; de un borde solo se baja
+// Camino real hasta el objetivo, para la flecha guía: por donde se anda, dando un rodeo si hay guardias y cruzando una puerta cerrada solo si no queda otra. Devuelve los puntos por los que se pasa
+function caminoGuia(a, x, y) {
+  const N = W * H, s = ix(a.x, a.y), d = new Float32Array(N).fill(1e9), from = new Int16Array(N).fill(-1), done = new Uint8Array(N), pena = new Float32Array(N), B = []; const pon = (i, v) => (B[v | 0] ||= []).push(i);
+  for (const g of S.guards) if (g.st !== 'off' && g.st !== 'dead' && !g.high) for (const w of g.wp) for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) { const X = (w.x + u - WX) | 0, Y = (w.y + v) | 0; if (X >= 0 && Y >= 0 && X < W && Y < H && u * u + v * v < 11) pena[Y * W + X] = Math.min(3, pena[Y * W + X] + .7); }
+  const pasa = i => !TALL[i] && !bajo(i) && !WAT[i]; d[s] = 0; pon(s, 0); let m = -1, mejor = 1e9, m2 = -1, q2 = 1e9;
+  for (let k = 0; k < B.length; k++) for (let j = 0; j < (B[k]?.length || 0); j++) {
+    const c = B[k][j]; if (done[c]) continue; done[c] = 1; const cx = c % W, cy = c / W | 0, X = cx + .5 + WX, Y = cy + .5, l = hyp(X - x, Y - y);
+    if (l < q2) { q2 = l; m2 = c; } if (l < 2 && d[c] + l * 4 < mejor && (l < .8 || clear(X, Y, x, y, true))) { mejor = d[c] + l * 4; m = c; }
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { if (!u && !v) continue; const nx = cx + u, ny = cy + v; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const n = ny * W + nx; if (done[n] || !pasa(n) || !salto(c, n)) continue; const h = FL[n] - FL[c]; if (u && v && (Math.abs(h) > .1 || !pasa(cy * W + nx) || !pasa(ny * W + cx) || cerrada(n) || cerrada(c) || FL[cy * W + nx] !== FL[c] || FL[ny * W + cx] !== FL[c])) continue; const q = d[c] + hyp(u, v) + pena[n] + (cerrada(n) ? 40 : 0); if (q < d[n]) { d[n] = q; from[n] = c; pon(n, q); } }
+  }
+  const p = []; for (let i = m >= 0 ? m : m2; i >= 0 && i !== s; i = from[i]) p.unshift({ x: i % W + .5 + WX, y: (i / W | 0) + .5, z: FL[i] }); return p;
+}
 function findPath(a, x, y) {
   const s = ix(a.x, a.y), g = ix(x, y); if (!walk(x, y)) return null;
   const N = W * H, d = new Float32Array(N).fill(1e9), from = new Int16Array(N).fill(-1), done = new Uint8Array(N), Q = [], gx = g % W, gy = g / W | 0; d[s] = 0;
