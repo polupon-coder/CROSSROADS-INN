@@ -325,7 +325,7 @@ function stepElf(e, dt) {
 }
 // Conversación: una frase tras otra con el tiempo parado. da: lo que queda dicho al acabar
 function habla(L, da, en) { S.dial = { L, i: 0, t: 0, da, en }; hooks.prepara?.(L); for (const e of S.elves) { e.mov = 0; if (!e.aux) { e.order = e.path = null; e.run = false; } } for (const g of S.guards) g.mov = 0; frase(); }
-function frase() { const D = S.dial, m = D.L[D.i]; const v = hooks.dura?.(m); /* con voz, lo que dura; sin ella, lo que se tarda en leer */ D.t = v ? Math.max(1.6, v + .45) : Math.max(2.4, 1.2 + m.length * .055); if (D.rie?.[1] === D.i) { D.t += v ? 1.3 : .8; hooks.sound('rie'); } hooks.say(m); }
+function frase() { const D = S.dial, m = D.L[D.i]; const v = hooks.dura?.(m); /* con voz, lo que dura; sin ella, lo que se tarda en leer */ D.t = v ? Math.max(1.6, v + .45) : Math.max(2.4, 1.2 + m.length * .055); if (D.rie?.[1] === D.i) { D.t += v ? 2.1 : .8; hooks.sound('rie'); } hooks.say(m); }
 function sigueCharla() { const D = S.dial; if (!D) return; if (++D.i < D.L.length) return frase(); S.dial = null; if (D.da) S[D.da] = true; hooks.calla?.(); }
 function step(dt) {
   if (S.mode !== 'play') return; if (S.dial) { if ((S.dial.t -= dt) <= 0) sigueCharla(); return; } S.t += dt; if (S.llama > 0) S.llama -= dt; ascPaso(dt);

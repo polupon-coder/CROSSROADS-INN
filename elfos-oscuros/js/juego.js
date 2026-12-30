@@ -2,7 +2,7 @@
 const $ = q => document.querySelector(q), cv = $('#c');
 const UI = { sel: 'es', plan: false, aim: null, mute: false, moved: false, planned: false };
 let hist = [], histT = 0, sayT = 0;
-hooks.say = (m, bad) => { const s = $('#say'); s.textContent = tr(m); s.className = 'on' + (bad ? ' bad' : ''); sayT = Math.max(2.4, 1.2 + m.length * .055, durVoz(m) + .6, S.dial?.L[S.dial.i] === m ? S.dial.t : 0); if (m.includes('«')) voz(m, S.dial?.rie && S.dial.rie[1] === S.dial.i ? 1.3 : 0); else if (m.endsWith('ha encontrado un cuerpo')) { const g = S.guards.find(g => m.startsWith(g.name)); if (g) grito(g, 'cuerpo'); } }; hooks.dura = durVoz; hooks.prepara = vozLista;
+hooks.say = (m, bad) => { const s = $('#say'); s.textContent = tr(m); s.className = 'on' + (bad ? ' bad' : ''); sayT = Math.max(2.4, 1.2 + m.length * .055, durVoz(m) + .6, S.dial?.L[S.dial.i] === m ? S.dial.t : 0); if (m.includes('«')) voz(m, S.dial?.rie && S.dial.rie[1] === S.dial.i ? 2.1 : 0); else if (m.endsWith('ha encontrado un cuerpo')) { const g = S.guards.find(g => m.startsWith(g.name)); if (g) grito(g, 'cuerpo'); } }; hooks.dura = durVoz; hooks.prepara = vozLista;
 
 // ---------- Interfaz ----------
 // Un retrato por personaje: solo brilla el que manda; tocar otro le pasa el mando

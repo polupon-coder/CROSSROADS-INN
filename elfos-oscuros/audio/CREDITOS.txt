@@ -2,10 +2,11 @@ DARKEDGE - sonido y música
 
 Efectos (audio/efectos.mp3): mezcla propia de grabaciones CC0 1.0 y síntesis.
   Kenney (kenney.nl), rubberduck y otros autores de OpenGameArt, bb y CaptSubtle (Micro Packs), garsipal (Red Eclipse), autores CC0 de Freesound (FSD50K).
-Risa del carcelero (audio/risa.mp3): «evil laugh-04», de Nanakisan (https://freesound.org/people/Nanakisan/sounds/132747/), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), tomada de ESC-50 (K. J. Piczak); más grave, con distorsión y ecualización.
+Risa del carcelero (audio/risa.mp3): «evil laugh-04», de Nanakisan (https://freesound.org/people/Nanakisan/sounds/132747/), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), tomada de ESC-50. Cambiada: más lenta y grave, y con el timbre sintético del carcelero (K. J. Piczak); más grave, con distorsión y ecualización.
 Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonidos FluidR3 GM, de Frank Wen (licencia MIT).
 Voces de los personajes (audio/voces-*.mp3): voces sintéticas, que no imitan a ninguna persona real, creadas para este juego.
   Dichas con Chatterbox Multilingual V3, de Resemble AI (https://github.com/resemble-ai/chatterbox), licencia MIT, en la conversión ONNX de https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX.
+  Acento de España: a partir de una frase de Piper es_ES «sharvard» (https://github.com/rhasspy/piper), con el Sharvard Corpus (https://datashare.ed.ac.uk/handle/10283/574), CC BY 3.0.
   El timbre de cada personaje parte de mezclas de los estilos de Supertonic 3 (código MIT, modelo OpenRAIL).
 Gritos y quejidos (en audio/efectos.mp3: «q-ve», «q-muere», «q-duele» y «lej-grito»): grabaciones de 0 A.D., de Wildfire Games (http://www.wildfiregames.com/),
   con licencia CC BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/). Cambiadas: tono, duración y filtrado. Estas versiones se comparten con la misma licencia.
