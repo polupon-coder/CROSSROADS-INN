@@ -40,6 +40,13 @@ function caminoGuia(a, x, y) {
   }
   const p = []; for (let i = m >= 0 ? m : m2; i >= 0 && i !== s; i = from[i]) p.unshift({ x: i % W + .5 + WX, y: (i / W | 0) + .5, z: FL[i] }); return p;
 }
+// ¿Se llega andando en línea recta? Ni muros, ni agua, ni vacío, ni escalones imposibles
+function recto(a, b) { const n = Math.ceil(hyp(b.x - a.x, b.y - a.y) / .25); let c = ix(a.x, a.y); for (let k = 1; k <= n; k++) { const i = ix(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n); if (i === c) continue; if (TALL[i] || bajo(i) || WAT[i] || !salto(c, i)) return false; c = i; } return true; }
+// Siguiente esquina o puerta del camino: lo más lejos que se llega recto. Se mantiene hasta alcanzarla, para que la guía no baile
+function puntoGuia(h, L, i0, P, k) {
+  if (P && P.k === k && dist(P, h) > 2.2 && dist(P, h) < 24 && L.some(q => dist(q, P) < 2)) return P; let p = L[Math.min(L.length - 1, i0 + 3)];
+  for (let i = i0 + 3, r = 0; i < L.length && r < 20; i++) { r += dist(L[i], L[i - 1]); if (dist(L[i], h) > 2.6 && recto(h, L[i])) p = L[i]; } return { x: p.x, y: p.y, k };
+}
 function findPath(a, x, y) {
   const s = ix(a.x, a.y), g = ix(x, y); if (!walk(x, y)) return null;
   const N = W * H, d = new Float32Array(N).fill(1e9), from = new Int16Array(N).fill(-1), done = new Uint8Array(N), Q = [], gx = g % W, gy = g / W | 0; d[s] = 0;
