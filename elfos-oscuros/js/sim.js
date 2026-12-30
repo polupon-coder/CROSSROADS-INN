@@ -257,7 +257,7 @@ function entreRejas(a, b) { const n = Math.ceil(dist(a, b) / .1); for (let k = 1
 function coger(e, dt) { const L = e.coge, c = L.mina ? L : who(L.t); L.n += dt; e.dir += ang(c.dir ?? e.dir, e.dir) * Math.min(1, dt * 12); if (!L.a && L.n >= L.d * .5) { L.a = 1; if (L.mina) { S.minas.push({ x: L.mina.x, y: L.mina.y, t: 0 }); if (S.minas.length > MINA.max) S.minas.shift(); hooks.sound('mina'); } else usar(e, c); } if (L.n >= L.d) { e.coge = null; if (e.cola) { const o = e.cola; e.cola = null; order(e, o); } } }
 // Cosas del escenario que se tocan: rejas, tornos y la cuerda de la campana
 function usar(e, c) {
-  e.dir = c.dir ?? e.dir; if (c.hecho) return; if (c.muerto) return hooks.say(S.con_ni ? 'Orzeth: «Dadme un cuerpo y él la abrirá»' : 'La losa no cede. Solo obedece a los muertos'); if (c.pide && !S[c.pide]) return hooks.say(c.no);
+  e.dir = c.dir ?? e.dir; if (c.hecho) return; if (c.muerto) return hooks.say(S.con_ni ? 'Orzeth: «Necesito un cuerpo para abrirla»' : 'La losa no cede. Solo obedece a los muertos'); if (c.pide && !S[c.pide]) return hooks.say(c.no);
   if (c.forzar) { const l = experto(c); if (l !== e) return pideA(l, c); if (l.order?.t !== c.id || l.order.k !== 'forzar') { l.order = { k: 'forzar', t: c.id, n: c.tarda || 1 }; l.path = null; l.rp = 0; hooks.say(c.tarea || (c.lejos ? 'Nyra apunta' : 'Nyra se pone con la cerradura')); } return; } hecho(e, c);
 }
 function hecho(e, c) {

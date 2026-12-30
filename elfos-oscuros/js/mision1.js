@@ -69,9 +69,9 @@ NIVELES.m1 = {
   encierro: [9.5, 2.6, 8.4],
   // Al despertar habla solo; el carcelero, al pasar, le contesta sin querer
   avisos: [{ id: 'donde', ok: S => S.preso && S.t > .5, dice: '«¿Dónde estoy?»' }, { id: 'quien', ok: S => S.preso && S.t > 3.6, dice: '«¿Quién soy?»' },
-    { id: 'principito', ok: S => S.preso && S.t > 6.8 && S.guards[0].st === 'patrol' && Math.abs(S.guards[0].x - 9.5) < 5, dice: 'Carcelero: «Vaya, vaya… Por fin despierta el principito»' },
+    { id: 'principito', ok: S => S.preso && S.t > 6.8 && S.guards[0].st === 'patrol' && Math.abs(S.guards[0].x - 9.5) < 5, dice: 'Carcelero: «Por fin despiertas»' },
     { id: 'pregunta', ok: S => S.preso && S.t > 9.6 && S.guards[0].st === 'patrol' && !S.guards[0].mov && Math.abs(S.guards[0].x - 9.5) < .5, gira: 'd1', rie: ['d1', 1], dial: ['«¿Qué hago aquí?»', 'Carcelero: «Ja, ja, ja… Esa es una buena pregunta»'] }, { id: 'soplo', ok: S => !S.preso && !S.rejas.B && dist(jefe(), { x: 13, y: 12 }) < 3.4, dice: 'Preso: «¡Eh, tú! ¡Sácame de aquí!»' },
-    { id: 'viejo', ok: S => !S.preso && dist(jefe(), { x: 2.2, y: 8.6 }) < 2.6, dice: 'Preso: «Por favor… Sácanos de aquí»' }, { id: 'olvido', ok: S => !S.preso && dist(jefe(), { x: -18.6, y: 9 }) < 3, dice: 'Presa: «La Segunda Casa no mata. Olvida»' }],
+    { id: 'viejo', ok: S => !S.preso && dist(jefe(), { x: 2.2, y: 8.6 }) < 2.6, dice: 'Preso: «Por favor… Sácanos de aquí»' }, { id: 'olvido', ok: S => !S.preso && dist(jefe(), { x: -18.6, y: 9 }) < 3, dice: 'Presa: «Por favor… Ayúdanos»' }],
   portada: [9.5, 5.35, -2, 17, 0, 1.5, 9], cepo: [9.5, -.92, 3.5],   // cenital: el héroe tirado en el suelo de su celda, encadenado del cuello a la argolla
   // Ratas [x, y] y corros de cucarachas [x, y, cuántas]
   ratas: [[8.1, 5.3], [2.6, 9.6], [15.5, 10.5], [24, 10.4], [-3.4, 12], [-5.4, 23], [18.4, 15.4], [-7.6, 5.4], [21, 20], [-14, 10.5], [-23.4, 9.6], [28.4, 21.6]],
