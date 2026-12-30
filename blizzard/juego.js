@@ -751,9 +751,10 @@ const GLSL_CIELO = `
     return c;
   }`;
 const NIEBLA_NUEVA = AAA && !window.BLIZZARD_EDITOR; if (NIEBLA_NUEVA) NIEBLA_U.nieblaLagoK.value = 0;   /* (el lago ya no lleva su niebla en capas: la misma que el principio, algo más densa) */
+const NLUZ = 6, LUCES_N = { luzN: { value: Array.from({ length: NLUZ }, () => new THREE.Vector4(0, -999, 0, 0)) }, nLuzN: { value: 0 } };   /* (las chispas y las estelas más cercanas: su luz cae sobre la nieve y la piedra) */
 const PISA_U = { texPisaA: { value: null }, pieA: { value: new THREE.Vector3(1e6, 0, 1e6) } };   /* (lo pisado, para la nieve de encima de las rocas) */
 if (AAA) {
-  const C = THREE.ShaderChunk; NIEBLA_U.texRuidoA = { value: texRuido }; Object.assign(NIEBLA_U, PISA_U); { const t = new THREE.TextureLoader().load("texturas/roca.jpg"); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; NIEBLA_U.texRocaA = { value: t }; }   /* (RG, relieve de la roca; B, huecos y grietas) */ Object.assign(NIEBLA_U, CIELO_U);
+  const C = THREE.ShaderChunk; NIEBLA_U.texRuidoA = { value: texRuido }; Object.assign(NIEBLA_U, PISA_U); { const t = new THREE.TextureLoader().load("texturas/roca.jpg"); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; NIEBLA_U.texRocaA = { value: t }; }   /* (RG, relieve de la roca; B, huecos y grietas) */ Object.assign(NIEBLA_U, CIELO_U, LUCES_N);
   // Coordenadas del relieve: las propias de cada pieza a tamaño real (se mueve pegado a ella). En lo que tiene
   // esqueleto (personajes, gólems) o es tela, no se pone.
   C.fog_pars_vertex += "\n#if defined(USE_FOG) && defined(STANDARD)\n varying vec3 vDetP; varying vec3 vDetN; varying float vDetK;\n#endif";
@@ -775,7 +776,7 @@ if (AAA) {
 #endif`;
   C.fog_pars_fragment += `
 #if defined(USE_FOG) && defined(STANDARD)
-  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform sampler2D texRuidoA; uniform sampler2D texRocaA; uniform highp sampler2D texPisaA; uniform vec3 pieA; vec3 nDetA = vec3(0.0); float nieveA = 0.0; float cPlA = 0.0; float rocaR = 0.0; float crestaA = 0.0; float huecoR = 0.5; vec3 detR = vec3(0.0);
+  varying vec3 vDetP; varying vec3 vDetN; varying float vDetK; uniform vec4 luzN[${NLUZ}]; uniform int nLuzN; uniform sampler2D texRuidoA; uniform sampler2D texRocaA; uniform highp sampler2D texPisaA; uniform vec3 pieA; vec3 nDetA = vec3(0.0); float nieveA = 0.0; float cPlA = 0.0; float rocaR = 0.0; float crestaA = 0.0; float huecoR = 0.5; vec3 detR = vec3(0.0);
   ${GLSL_CIELO}
   /* (zonas pequeñas de piedra desnuda, sin nieve ni hielo: en coordenadas de la pieza, van con ella) */
   float libreA(vec3 p) { float n = texture2DLodEXT(texRuidoA, p.xz * 0.13 + p.y * vec2(0.09, -0.07) + 0.21, 2.0).b * 0.6 + texture2DLodEXT(texRuidoA, vec2(p.x + p.y * 0.8, p.z - p.y * 0.6) * 0.36 + 0.57, 2.5).b * 0.4; return smoothstep(0.54, 0.63, n); }
@@ -809,7 +810,7 @@ if (AAA) {
             huecoR = clamp(mix(r1D.w * 0.45 + r2D.w * 0.25 + (e1R.z * 0.6 + e2R.z * 0.4) * 0.3, r1D.w * 0.4 + e1R.z * 0.2 + 0.2, kF), 0.0, 1.0) - 0.45 * grietaR * (1.0 - 0.7 * kF) + (fR.b - 0.5) * 1.15 * kF; detR = vec3(mR.b, e1R.z, mR.a);
       vec3 piR = vec3(0.0); vec2 dpR = vec2(0.0); { vec3 dP = vMundoR - pieA; float ve = (1.0 - smoothstep(8.0, 10.0, length(dP.xz))) * (1.0 - smoothstep(0.9, 1.5, abs(dP.y))) * vCapa.y;   /* (la nieve de encima, pisada: se aplasta, se aparta y deja ver algo de piedra) */
         if (ve > 0.01) { vec2 q = vMundoR.xz / 24.0; const float e = 0.0035; piR = texture2DLodEXT(texPisaA, q, 0.0).rgb * ve; dpR = (vec2(texture2DLodEXT(texPisaA, q + vec2(e, 0.0), 0.0).r, texture2DLodEXT(texPisaA, q + vec2(0.0, e), 0.0).r) - vec2(texture2DLodEXT(texPisaA, q - vec2(e, 0.0), 0.0).r, texture2DLodEXT(texPisaA, q - vec2(0.0, e), 0.0).r)) * ve; } }
-      float libC = rocaR > 0.01 ? libreA(vDetP) : 0.0, altC = vCapa.z + (r1D.w - 0.5) * 0.6 + (r2D.w - 0.5) * 0.12 - 0.62 * libC - 0.5 * piR.r + 0.25 * piR.g, cubreC = smoothstep(0.44, 0.6, altC) * vCapa.y * (1.0 - cPl), filoC = cubreC * (1.0 - cubreC) * 4.0;   /* (la capa de nieve de encima: borde irregular, redondeado, con su sombra debajo) */
+      float libC = rocaR > 0.01 ? libreA(vDetP) : 0.0, altC = vCapa.z + (r1D.w - 0.5) * 0.6 + (r2D.w - 0.5) * 0.12 - 0.62 * libC - 0.5 * piR.r + 0.25 * min(piR.g, 1.3), cubreC = smoothstep(0.44, 0.6, altC) * vCapa.y * (1.0 - cPl), filoC = cubreC * (1.0 - cubreC) * 4.0;   /* (la capa de nieve de encima: borde irregular, redondeado, con su sombra debajo) */
       diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.26 * smoothstep(0.26, 0.5, altC) * vCapa.y), mix(vec3(0.71, 0.765, 0.87), vec3(0.87, 0.895, 0.935), smoothstep(0.25, 0.7, r1D.w * 0.7 + r2D.w * 0.3) * smoothstep(0.45, 0.95, vCapa.z)) * mix(vec3(1.0), vec3(0.72, 0.79, 0.9), min(piR.r, 1.0) * 0.7), cubreC); nieveA = max(nieveA, cubreC);   /* (los huecos y lo inclinado, más azul: volumen) */
       vec3 g = (r1D.xyz * 1.5 + r2D.xyz * 0.3) * filoC + (vec3(0.0, ledR * latR * rocaR, 0.0) + ((r1D.xyz * 0.45 + r2D.yzx * 0.3) * (1.0 - 0.6 * kF) + gR * 1.5 * kF) * rocaR) * (1.0 - nieveA) + r1D.xyz * 0.32 * cubreC + r1D.xyz * mix(0.62, 0.2, nieveA) + r2D.yzx * mix(0.34, 0.06, nieveA) * (1.0 - smoothstep(3.0, 12.0, fogDepth));
       vec3 e1 = dFdx(-vViewPosition), e2 = dFdy(-vViewPosition), q1 = dFdx(vDetP), q2 = dFdy(vDetP);   /* (del espacio de la pieza al de la cámara, sin matrices) */
@@ -848,6 +849,9 @@ if (AAA) {
     #ifndef USE_ENVMAP
     { vec3 cA = cieloHDR(reflect(-vWA, nWA), lisoA * lisoA); float fA = (0.04 + 0.5 * pow(1.0 - nvA, 5.0)) * (1.0 - 0.8 * nieveA); reflectedLight.indirectSpecular += cA * fA * (0.12 + 0.75 * lisoA); }
     #endif
+    if (nLuzN > 0) { vec3 sN = vec3(0.0); for (int i = 0; i < ${NLUZ}; i++) { if (i >= nLuzN) break; vec3 dL = luzN[i].xyz - vNieblaP; float d2 = dot(dL, dL), v = max(0.0, 1.0 - d2 / 42.0); if (v <= 0.0) continue; vec3 lL = dL / sqrt(d2 + 1e-4);
+        float ce = v * v / (1.0 + 0.42 * d2), nlL = dot(nWA, lL); sN += luzN[i].w * ce * (vec3(0.88, 0.95, 1.08) * max(nlL, 0.0) + vec3(0.26, 0.44, 0.8) * nieveA * 0.4 * smoothstep(-0.6, 0.5, nlL) * (1.0 - 0.6 * max(nlL, 0.0))); }   /* (de frente, blanca; y algo azulada donde se cuela por dentro de la nieve) */
+      reflectedLight.directDiffuse += sN * diffuseColor.rgb * (0.55 + 0.45 * nieveA); }
     // Luz que entra en la nieve y en el hielo y sale por otro lado: el paso de luz a sombra, más largo y azulado.
     #if NUM_DIR_LIGHTS > 0
     { float nl = dot(nWA, solDirA), hondoA = nieveA;
@@ -4554,6 +4558,35 @@ const espiral = (() => {
   return m;
 })();
 
+// Las estelas que rodean una roca: hermanas de las chispas. Tres luces que la rondan despacio, cada una a su aire, con su rastro fino y su resplandor.
+const estelas = (() => {
+  const J = 3, N = 46, L = [], T0 = new THREE.Vector3(), V0 = new THREE.Vector3(), E0 = new THREE.Vector3(), ce = new THREE.Vector3(); let K = 0, T = 0, R = 1, al = 1, paso = 0;
+  for (let j = 0; j < J; j++) { const g = new THREE.BufferGeometry(), uv = new Float32Array(N * 4), ix = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < N; i++) uv.set([i / (N - 1), 0, i / (N - 1), 1], i * 4); for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    { const co = new Float32Array(N * 8).fill(1); for (let i = 0; i < N; i++) co[i * 8 + 3] = co[i * 8 + 7] = Math.pow(1 - i / (N - 1), 1.15); g.setAttribute("color", new THREE.BufferAttribute(co, 4)); }   /* (la cola se deshace) */
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, map: espiral.material.map, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; m.userData.sinTape = true; scene.add(m);
+    const h = [1, 2, 1, 1].map(k => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texHaloChispa(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); s.material.color.setScalar(k); s.renderOrder = 4; s.visible = false; scene.add(s); return s; });
+    L.push({ m, h, a: j / J * Math.PI * 2, p: new THREE.Vector3(), cola: Array.from({ length: N }, () => new THREE.Vector3()) }); }
+  return { L, get k() { return K; },
+    mueve(dt, c, r, alto, sal) {   /* (c: el centro, o nada: se abren, suben y se apagan) */
+      if (c) { if (K < 0.02) { ce.copy(c); R = r; al = alto; } else ce.lerp(c, 1 - Math.exp(-dt * (sal < 1 ? 30 : 9))); R = lerp(R, r * (0.12 + 0.88 * sal), sal < 1 && K < 0.3 ? 1 : 1 - Math.exp(-dt * 4)); al = lerp(al, alto * (0.15 + 0.85 * sal), 1 - Math.exp(-dt * 4)); } else { R += dt * 0.7; ce.y += dt * 0.55; }
+      const nace = K < 0.02 && c; K = lerp(K, c ? 1 : 0, 1 - Math.exp(-dt * (c ? 3 : 1.9))); if (K < 0.02 && !c) { K = 0; if (L[0].m.visible) for (const q of L) { q.m.visible = false; for (const s of q.h) s.visible = false; } return; }
+      T += dt; paso += dt; const corre = paso > 0.034; if (corre) paso = 0; const w = 1.75 / Math.pow(Math.max(1, R), 0.45);
+      L.forEach((q, j) => { q.a += dt * w * (1 + 0.32 * Math.sin(T * 0.62 + j * 2.1)) * (1 + 0.1 * (j - 1)); const a = q.a, rr = R * (1.06 + 0.13 * Math.sin(T * 0.83 + j * 1.9) + 0.05 * Math.sin(T * 2.1 + j * 4));
+        q.p.set(ce.x + Math.cos(a) * rr, ce.y + al * 0.4 * Math.sin(T * (0.74 + 0.11 * j) + j * 2.2) + 0.07 * Math.sin(T * 2.7 + j * 1.3), ce.z + Math.sin(a) * rr); if (nace) for (const v of q.cola) v.copy(q.p); if (corre) for (let i = N - 1; i > 0; i--) { q.cola[i].copy(q.cola[i - 1]); } if (corre) for (let i = 2; i < N - 1; i++) { T0.addVectors(q.cola[i - 1], q.cola[i + 1]).multiplyScalar(0.5); q.cola[i].lerp(T0, 0.3); }   /* (el rastro se alisa solo, como la seda) */ q.cola[0].copy(q.p);
+        const P = q.m.geometry.attributes.position.array, an = clamp(0.03 + 0.012 * R, 0.035, 0.062) * (0.4 + 0.6 * K);
+        for (let i = 0; i < N; i++) { const v = q.cola[i]; T0.subVectors(q.cola[Math.max(0, i - 2)], q.cola[Math.min(N - 1, i + 2)]); V0.subVectors(camara.position, v); E0.crossVectors(T0, V0); const l = E0.length(), k = i / (N - 1); if (l > 1e-5) E0.multiplyScalar(an * clamp(V0.length() / 7, 0.3, 1) * Math.sin(Math.PI * Math.pow(k, 0.46)) * (0.8 + 0.25 * Math.sin(k * 9 - T * 1.6 + j)) / l); else E0.set(0, 0, 0); if (E0.y < 0) E0.negate();
+          P[i * 6] = v.x - E0.x; P[i * 6 + 1] = v.y - E0.y; P[i * 6 + 2] = v.z - E0.z; P[i * 6 + 3] = v.x + E0.x; P[i * 6 + 4] = v.y + E0.y; P[i * 6 + 5] = v.z + E0.z; }
+        q.m.geometry.attributes.position.needsUpdate = true; q.m.visible = true; q.m.material.opacity = 0.9 * K; const la = 0.9 + 0.1 * Math.sin(T * 3 + j * 2);
+        q.h.forEach((s, i) => { s.visible = true; s.position.copy(i < 2 ? q.p : q.cola[i === 2 ? 11 : 24]); s.scale.setScalar(i === 0 ? 1.35 * la * (0.5 + 0.5 * K) : i === 1 ? 0.17 * la : i === 2 ? 0.75 : 0.55); s.material.opacity = (i === 0 ? 0.4 : i === 1 ? 1 : i === 2 ? 0.26 : 0.16) * K * la; });
+        if (dt > 0 && Math.random() < dt * 5 * K) { const v = q.cola[Math.floor(Math.random() * 14)]; fx.nace(2, v.x, v.y, v.z, (Math.random() - 0.5) * 0.3, 0.1 + Math.random() * 0.3, (Math.random() - 0.5) * 0.3, 0.9 + Math.random() * 0.9, 0.03 + Math.random() * 0.05); } }); } };
+})();
+let rondaRoca = false, efectoAntes = 0;
+// Las luces que caen sobre la nieve: las chispas a la vista y las estelas de la roca, las más cercanas.
+const _luzL = []; function repartirLuces() {
+  _luzL.length = 0; if (chispas) for (const C of chispas) { if (!C.luz[1].visible || C.abs >= 1) continue; const d = C.p.distanceToSquared(pos); if (d < 2000) _luzL.push([d, C.p, (C.abs < 0 ? 1 : 1 + 2.2 * Math.sin(Math.PI * C.abs)) * (0.92 + 0.08 * Math.sin(reloj * 3 + C.t))]); }
+  if (estelas.k > 0.02) for (const q of estelas.L) _luzL.push([q.p.distanceToSquared(pos) * 0.3, q.p, 0.75 * estelas.k]);
+  _luzL.sort((a, b) => a[0] - b[0]); const n = Math.min(NLUZ, _luzL.length); LUCES_N.nLuzN.value = n; for (let i = 0; i < n; i++) { const q = _luzL[i]; LUCES_N.luzN.value[i].set(q[1].x, q[1].y, q[1].z, q[2] * 0.78); } }
+
 const ultimoSurco = new THREE.Vector3(1e9, 0, 1e9);
 // ─── Ventisquero ───────────────────────────────────────────────────────────
 // Nieve acumulada, blanda, que se cruza andando: bajo los pies se hunde de verdad y deja un surco que
@@ -5777,7 +5810,7 @@ const cineBaston = (() => {
       const u = (t - T3) / (T4 - T3), k = u * u * (2.2 - 1.2 * u); eu.set(0.08, rumbo, 0, "YXZ"); q1.setFromEuler(eu); _eje.set(0, 1, 0).applyQuaternion(q1); centroDelPuno(man).addScaledVector(_eje, -AGARRE_BASTON); baston.position.lerpVectors(des, man, k).add(A.copy(L).multiplyScalar(0.7 * Math.sin(Math.PI * k))); baston.position.y += 0.35 * Math.sin(Math.PI * k); eu.set(0, (1 - k) * 9, (1 - k) * 0.6 * Math.sin(k * 9)); baston.quaternion.copy(q0).slerp(q1, k); baston.quaternion.multiply(q1.setFromEuler(eu)); espiralEn = baston.position.clone().add(A.set(0, 0.6, 0)); efectoEspiral = 1; espiralTam = { r: 0.5, alto: 1.5 };
       for (let i = 0; i < 2; i++) fx.nace(2, baston.position.x + R(-0.1, 0.1), baston.position.y + R(0.2, 1.4), baston.position.z + R(-0.1, 0.1), R(-0.4, 0.4), R(-0.2, 0.4), R(-0.4, 0.4), R(0.5, 1), R(0.05, 0.12));
     } else {   // en la mano: la onda y la luz
-      if (!bastonEnMano) { bastonEnMano = true; inclinacionBaston = 0; magia.golpe(1.8, 1, 1, 0.24); musica.golpe(1); musica.rocas(0.7); musica.viento(0.7, 0.5); nieblaLago.aparta = 3; nieblaLago.u.centro.value.copy(pos); hazK = 1; fx.nube(pos.x, pos.y + 0.1, pos.z, 1.6, TACTIL ? 16 : 24, 0.8); S.copy(man); fx.luz(S.x, S.y + 0.9, S.z, 34, 5, 0.22); magia.sube(pos.x, pos.y, pos.z, 30, 1.4, 4.6);
+      if (!bastonEnMano) { bastonEnMano = true; inclinacionBaston = 0; magia.golpe(1.8, 1, 1, 0.24); musica.golpe(1); musica.rocas(0.7); musica.viento(0.7, 0.5); nieblaLago.aparta = 3; nieblaLago.u.centro.value.copy(pos); hazK = 1; magia.aparta({ x: pos.x, y: pos.y, z: pos.z, R0: 0.6, R1: 6.6, dur: 1.15, hondo: 0.93, borde: 2.9, siempre: 1, polvo: 1.7 });   /* (la nieve de alrededor se aparta) */ fx.nube(pos.x, pos.y + 0.1, pos.z, 1.6, TACTIL ? 16 : 24, 0.8); S.copy(man); fx.luz(S.x, S.y + 0.9, S.z, 34, 5, 0.22); magia.sube(pos.x, pos.y, pos.z, 30, 1.4, 4.6);
         for (let k = 0; k < 4; k++) magia.anillo({ x: pos.x, y: pos.y + 0.25 + k * 0.4, z: pos.z, r0: 0.5, r1: 17 - k * 3.6, dur: 1.4 - k * 0.13, ancho: 1.7 - k * 0.35, op: 0.75 - k * 0.12, tarda: k * 0.09 });
         magia.columna(5, 2.3, 0.66, 0.42, 1.5, 7, (k, q, p) => p.set(pos.x, pos.y + k * (2.4 + q * 2.2), pos.z), (k, q) => 0.75 + 0.6 * k + q * 0.35); }
       espiralEn = null; espiralTam = null; efectoEspiral = Math.max(efectoEspiral, 1 - sv(T5, FIN, t)); magia.capa = Math.max(magia.capa, 0.9 * (1 - sv(T4 + 1.2, T5, t))); if (pasa(T4 + 0.8)) magia.anillo({ x: pos.x, y: pos.y + 0.3, z: pos.z, r0: 0.6, r1: 8, dur: 1.2, ancho: 0.8, op: 0.5 });
@@ -6632,8 +6665,10 @@ function efectos(dt, adelante) {
   const e = espiral.geometry.attributes.position.array, n = espiral.userData.N;
   // Al marcar una roca, la espiral sale del bastón (con el gesto de la mano hacia delante) y viaja hasta ella.
   const objetivoEsp = espiralEn && espiralTam && espiralEn !== _espOnda && espiralEn !== _espArena ? espiralEn : null;
-  if (objetivoEsp) { if (salidaEsp.obj !== objetivoEsp && (!salidaEsp.pos || salidaEsp.pos.distanceTo(objetivoEsp) > 0.8)) { salidaEsp.t = 0; if (Math.hypot(vel.x, vel.z) < 0.6 && estado === "juego" && enSuelo) { estado = "empujando"; gesto = 0.55; } } salidaEsp.obj = objetivoEsp; salidaEsp.pos = (salidaEsp.pos || new THREE.Vector3()).copy(objetivoEsp); salidaEsp.t = Math.min(1, salidaEsp.t + dt / 0.55); } else { salidaEsp.obj = null; salidaEsp.pos = null; }
+  if (objetivoEsp) { if (salidaEsp.obj !== objetivoEsp && (!salidaEsp.pos || salidaEsp.pos.distanceTo(objetivoEsp) > 0.8)) { salidaEsp.t = 0; if (Math.hypot(vel.x, vel.z) < 0.6 && estado === "juego" && enSuelo) { estado = "empujando"; gesto = 0.55; } } salidaEsp.obj = objetivoEsp; salidaEsp.pos = (salidaEsp.pos || new THREE.Vector3()).copy(objetivoEsp); salidaEsp.t = Math.min(1, salidaEsp.t + dt / (estado === "llamando" ? 0.55 : 1.15)); } else { salidaEsp.obj = null; salidaEsp.pos = null; }
   const salk = objetivoEsp ? suave(0, 1, salidaEsp.t) : 1, centro = objetivoEsp && salk < 1 ? baston.userData.luz.getWorldPosition(_puntaEsp).lerp(objetivoEsp, salk) : (espiralEn || pos);
+  // En las rocas no hay espiral: la rondan las estelas (y al soltarla se van, sin volver a Blizzard).
+  { const enRoca = objetivoEsp && estado !== "llamando"; if (enRoca) rondaRoca = true; else if (efectoEspiral <= 0 || efectoEspiral > efectoAntes + 0.01 || espiralEn) rondaRoca = false; efectoAntes = efectoEspiral; estelas.mueve(dt, enRoca ? centro : null, espiralTam ? espiralTam.r : 1, espiralTam ? espiralTam.alto : 1, salk); if (rondaRoca) { espiral.material.opacity = 0; haloEspiral.material.opacity = enRoca ? intensidad * 0.1 : 0; } }
   for (let i = 0; i < n; i++) {
     const k = i / (n - 1), ancho = Math.sin(Math.PI * k) * (0.3 + 0.09 * Math.sin(reloj * 4 - k * 7)) * (espiralTam ? clamp(espiralTam.r * 0.9, 0.8, 1.7) : 1);   // fina en los extremos, ancha en el centro, y viva
     let x, y, z;
@@ -6658,7 +6693,7 @@ function efectos(dt, adelante) {
     e[i * 6 + 3] = x; e[i * 6 + 4] = y + ancho / 2; e[i * 6 + 5] = z;
   }
   espiral.geometry.attributes.position.needsUpdate = true;
-  magia.torbellino(centro, intensidad, !espiralEn && rachaViento > efectoEspiral, salk, dt);
+  magia.torbellino(centro, intensidad, rondaRoca || !espiralEn && rachaViento > efectoEspiral, salk, dt);
   animarPuerta(dt);
   animarLosas(dt);
 }
@@ -6925,7 +6960,7 @@ const avanzado = AAA && !window.BLIZZARD_EDITOR ? (() => {
     dibujar() {
       const ahora = performance.now(), dt = clamp((ahora - tAntes) / 1000, 0.004, 0.034); tAntes = ahora; const pleno = calidad.nivel < 2 && !TACTIL, dF = scene.fog.color;
       // Lo que cambia con la zona: el sol, el color de la bruma, la oscuridad de las cuevas.
-      CIELO_U.cieloC.value.copy(dF); CIELO_U.solDirA.value.copy(sol.position).sub(sol.target.position).normalize(); CIELO_U.solColorA.value.copy(dF).multiplyScalar(1.08).lerp(sol.color, clamp(sol.intensity * 3, 0, 1)); CIELO_U.solFuerzaA.value = Math.max(0.12, sol.intensity * 1.6) * clamp(renderer.toneMappingExposure * 1.1, 0, 1); c.T.value += dt; c.cuadro.value = (c.cuadro.value + 1) % 64;
+      repartirLuces(); CIELO_U.cieloC.value.copy(dF); CIELO_U.solDirA.value.copy(sol.position).sub(sol.target.position).normalize(); CIELO_U.solColorA.value.copy(dF).multiplyScalar(1.08).lerp(sol.color, clamp(sol.intensity * 3, 0, 1)); CIELO_U.solFuerzaA.value = Math.max(0.12, sol.intensity * 1.6) * clamp(renderer.toneMappingExposure * 1.1, 0, 1); c.T.value += dt; c.cuadro.value = (c.cuadro.value + 1) % 64;
       const lum = dF.r * 0.3 + dF.g * 0.59 + dF.b * 0.11; c.oscuro.value = clamp(1 - lum / 0.7, 0, 1); c.cueva.value.set(suave(HIELO.desde + 25, HIELO.desde + 2, pos.z) * (1 - 0.35 * suave(SALIDA_CUEVA_Z - 2, SALIDA_CUEVA_Z - 30, pos.z)) * (1 - suave(-1768, -1800, pos.z)), suave(HIELO.hasta + 4, HIELO.hasta - 14, pos.z) * (1 - suave(SALIDA_CUEVA_Z - 2, SALIDA_CUEVA_Z - 30, pos.z))); c.nieblaC.value.copy(dF); c.nieblaFar.value = scene.fog.far; c.nieblaNear.value = scene.fog.near;
       const p6 = pos.z < CUEVA7.z + 30 && pos.z > CUEVA7.z - 30 ? 0.35 : 1 + 0.45 * suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) * suave(HIELO.hasta - 30, HIELO.hasta - 5, pos.z) + 0.5 * vendaval; api.densidad = lerp(api.densidad, p6, 1 - Math.exp(-dt * 2)); c.densidad.value = api.densidad; c.pleno.value = pleno ? 1 : 0; c.hayHielo.value = pos.z < HIELO.desde + 40 ? 1 : 0;
       renderer.setRenderTarget(rE); renderer.render(scene, camara);
@@ -7079,11 +7114,11 @@ const cascotes = (() => {
 // Todo lo que acompaña a un hechizo: anillos y cintas de viento (la misma cinta de la espiral), el lazo del bastón a la
 // roca, las piedrecitas que giran con ella, el destello, la sacudida, el golpe de cámara y un instante de cámara lenta.
 const magia = (() => {
-  const nada = () => {}; if (window.BLIZZARD_EDITOR) return { golpeTierra: nada, grito: nada, barrida: nada, torbellino: nada, alzar: nada, cargando: () => false, vuelo: () => 0, choque: nada, soltar: nada, salto: nada, empuje: nada, onda: nada, camino: nada, puerta: nada, anillo: nada, columna: nada, golpe: nada, sube: nada, lente: 0, actualizar: nada, ritmo: () => 1, destello: 0, capa: 0 };
+  const nada = () => {}; if (window.BLIZZARD_EDITOR) return { golpeTierra: nada, grito: nada, barrida: nada, torbellino: nada, alzar: nada, cargando: () => false, vuelo: () => 0, choque: nada, soltar: nada, salto: nada, aparta: nada, empuje: nada, onda: nada, camino: nada, puerta: nada, anillo: nada, columna: nada, golpe: nada, sube: nada, lente: 0, actualizar: nada, ritmo: () => 1, destello: 0, capa: 0 };
   const N = 64, CARGA = 0.58, V = () => new THREE.Vector3(), _a = V(), _b = V(), _c = V(), _d = V(), _o = V(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = V(), R = (a, b) => a + Math.random() * (b - a);
   const tira = () => { const g = new THREE.BufferGeometry(), uv = new Float32Array(N * 4), ix = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < N; i++) uv.set([i / (N - 1), 0, i / (N - 1), 1], i * 4); for (let i = 0; i < N - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, conViento(new THREE.MeshBasicMaterial({ map: espiral.material.map, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }))); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.raycast = nada; m.userData.sinTape = true; scene.add(m); return m; };
-  const libres = Array.from({ length: 14 }, () => ({ m: tira(), t: -1 })), orbita = tira(), lazos = [tira(), tira()], hebras = [tira(), tira()]; let fijo = 0, fov = 0, lento = 0, polvo = 0, girar = 0; const espera = [];
+  const libres = Array.from({ length: 14 }, () => ({ m: tira(), t: -1 })), orbita = tira(), lazos = [tira(), tira()], hebras = [tira(), tira()]; const apartas = []; let fijo = 0, fov = 0, lento = 0, polvo = 0, girar = 0; const espera = [];
   const G = { destello: 0, capa: 0, lente: 0, anillo, columna, golpe: (a, b, c, d) => golpe(a, b, c, d), sube: (a, b, c, d, e, f) => sube(a, b, c, d, e, f) }, punta = v => baston.userData.luz.getWorldPosition(v), suelo = (x, z) => { const h = alturaSuelo(x, z); return h < -5 ? null : h + (nieveViva && h < alturaTerreno(x, z) + 0.2 ? nieveViva.gruesoNieve(x, z) * 0.7 : 0); };
   // Una tira viva: forma(k, t, p, e) pone el punto k (0 a 1) en p y la dirección del ancho en e (ya con su medida).
   function pinta(m, op, forma, t) { m.visible = op > 0.004; if (!m.visible) return; m.material.opacity = op; const a = m.geometry.attributes.position.array; for (let i = 0; i < N; i++) { forma(i / (N - 1), t, _a, _b); a[i * 6] = _a.x - _b.x; a[i * 6 + 1] = _a.y - _b.y; a[i * 6 + 2] = _a.z - _b.z; a[i * 6 + 3] = _a.x + _b.x; a[i * 6 + 4] = _a.y + _b.y; a[i * 6 + 5] = _a.z + _b.z; } m.geometry.attributes.position.needsUpdate = true; }
@@ -7098,11 +7133,19 @@ const magia = (() => {
   const sube = (x, y, z, n, r, v) => { for (let k = 0; k < n; k++) { const a = R(0, 6.28), q = r * R(0.5, 1); fx.nace(2, x + Math.cos(a) * q, y + R(0, 0.5), z + Math.sin(a) * q, -Math.sin(a) * v * 0.6, v * R(0.7, 1.7), Math.cos(a) * v * 0.6, R(0.6, 1.2), R(0.06, 0.16), R(0, 0.18)); } };
   // Piedrecitas alrededor de la roca alzada.
   const NP = TACTIL ? 9 : 13, piedras = cascotes.geo ? new THREE.InstancedMesh(cascotes.geo, cascotes.matR, NP) : null, datos = Array.from({ length: NP }, (_, i) => ({ a: i / NP * 6.28 + R(-0.2, 0.2), r: R(1.25, 1.75), h: R(-0.55, 0.5), v: R(0.7, 1.5), e: R(0.035, 0.1), g: R(0.5, 2) })); if (piedras) { piedras.frustumCulled = false; piedras.castShadow = true; piedras.raycast = nada; piedras.userData.sinTape = true; piedras.visible = false; scene.add(piedras); }
-  return Object.assign(G, {
+  // Un golpe de viento contra el suelo: la nieve se aparta en redondo desde el centro, se amontona alrededor y salta en terrones.
+  function aparta({ x, y, z, R0 = 0.4, R1, dur, hondo = 0.95, borde = 2.6, siempre = 0, rayos = 0, polvo: po = 1 }) { if (nieveViva) apartas.push({ x, y, z, R0, R1, dur, hondo, borde, siempre, t: 0, ang: Array.from({ length: rayos }, (_, i) => [(i + R(-0.3, 0.3)) / rayos * 6.283, R(0.45, 1), R(-0.35, 0.35)]), po, n: 0 }); }
+  function moverApartas(dt) { for (let i = apartas.length - 1; i >= 0; i--) { const A = apartas[i], k0 = Math.min(1, A.t / A.dur); A.t += dt; const k = Math.min(1, A.t / A.dur), s = 1 - Math.pow(1 - k, 2.4), s0 = 1 - Math.pow(1 - k0, 2.4), r = lerp(A.R0, A.R1, s), v = (s - s0) * (A.R1 - A.R0) / Math.max(dt, 0.001);
+      nieveViva.pisa(A.x, A.z, A.x, A.z, r, A.hondo, A.borde * (0.45 + 0.55 * k), k >= 1 ? A.siempre : 0);
+      for (const [a, l, c] of A.ang) { const q = lerp(A.R1 * 0.7, A.R1 * (1 + 0.75 * l), s), b = a + c * s, b0 = a + c * s0, q0 = lerp(A.R1 * 0.7, A.R1 * (1 + 0.75 * l), s0); nieveViva.pisa(A.x + Math.cos(b0) * q0, A.z + Math.sin(b0) * q0, A.x + Math.cos(b) * q, A.z + Math.sin(b) * q, 0.26 * (1 - 0.6 * s) * (0.6 + 0.4 * l), 0.6 * (1 - 0.5 * s), 0.7); }   /* (regueros que salen hacia fuera) */
+      A.n += (s - s0) * (TACTIL ? 34 : 60) * A.po * Math.sqrt(A.R1); while (A.n > 1) { A.n--; const a = R(0, 6.283), c = Math.cos(a), n = Math.sin(a), X = A.x + c * r, Z = A.z + n * r, g = nieveViva.gruesoNieve(X, Z), h = suelo(X, Z); if (h === null || g < 0.05) continue; const w = Math.min(5.5, v * R(0.35, 0.7)), q = Math.random();
+        if (q < 0.62) fx.nace(1, X, h + 0.08, Z, c * w, R(1.1, 3.2), n * w, R(0.6, 1.15), R(0.02, 0.02 + Math.min(0.08, g * 0.3))); else fx.nace(0, X, h + 0.12, Z, c * w * 1.3, R(0.2, 0.9), n * w * 1.3, R(0.8, 1.5), R(0.35, 0.75)); }
+      if (k >= 1) apartas.splice(i, 1); } }
+  return Object.assign(G, { aparta,
     // Alzar: el bastón junta la luz, el anillo se cierra sobre la roca, que tiembla clavada… y se arranca del suelo.
     alzar(p) { const g = p.g.position, y = g.y - p.medio; p.carga = 0; p.desde = g.clone(); gestoAnim = ["alzar", 0.14, 1.75, 0.3]; punta(_o); fx.acude(_o.x, _o.y, _o.z, 22, 1.7, 0.5, 0.13); golpe(0.35, 0.12, 0, 0);
       anillo({ x: g.x, y: y + 0.25, z: g.z, r0: p.R + 3.4, r1: p.R * 1.05, dur: 0.62, ancho: 0.5, op: 0.6 }); anillo({ x: g.x, y: y + 0.4, z: g.z, r0: p.R + 2.2, r1: p.R, dur: 0.5, ancho: 0.3, op: 0.45, tarda: 0.14 });
-      columna(2, 1.25, 0.6, 0.4, 1.3, 9, (k, t, q) => q.set(g.x, y + 0.1 + k * (0.6 + Math.min(1, t / 0.7) * p.alto * 1.25), g.z), (k, t) => p.R * (1.35 - 0.25 * k)); },
+      columna(2, 2, 0.4, 0.13, 0.7, 2.6, (k, t, q) => q.set(g.x, y + 0.1 + k * (0.5 + suave(0, 1.5, t) * p.alto * 1.2), g.z), (k, t) => p.R * (1.4 - 0.2 * k + 0.08 * Math.sin(k * 5 + t * 2))); },
     cargando(p, dt) { if (p.carga === undefined) return false; p.carga += dt; const g = p.g.position, D = p.desde, k = Math.min(1, p.carga / CARGA), y = D.y - p.medio, j = 0.012 + 0.045 * k;
       g.set(D.x + R(-j, j), D.y + k * k * 0.16, D.z + R(-j, j)); temblorCam = Math.max(temblorCam, 0.2 + 0.18 * k); polvo += dt * (14 + 40 * k); while (polvo > 1) { polvo--; const a = R(0, 6.28), c = Math.cos(a), n = Math.sin(a); fx.nace(Math.random() < 0.55 ? 1 : 0, D.x + c * p.R, y + 0.25, D.z + n * p.R, c * R(0, 0.6), R(0.8, 2.6) * (0.5 + k), n * R(0, 0.6), R(0.4, 0.8), Math.random() < 0.5 ? R(0.02, 0.05) : R(0.2, 0.4)); }
       if (p.carga < CARGA) return true;
@@ -7115,7 +7158,7 @@ const magia = (() => {
     // El salto: una columna de viento lo lanza desde el suelo, con el bastón en alto.
     salto() { const x = pos.x, z = pos.z, y = pos.y, s = suelo(x, z), bajo = s !== null && y - s < 4.5 ? s + 0.12 : y - 0.5; gestoAire = 0.75; G.capa = 1; golpe(1, 0.3, 1, 0.12); musica.golpe(0.3); punta(_o); fx.luz(_o.x, _o.y, _o.z, 24, 3.4, 0.2); sube(x, bajo, z, 22, 0.8, 4.2);
       anillo({ x, y: y + 0.1, z, r0: 0.25, r1: 2.7, dur: 0.55, ancho: 0.6, op: 0.75 }); anillo({ x, y: y + 0.7, z, r0: 0.2, r1: 1.7, dur: 0.45, ancho: 0.32, op: 0.5, tarda: 0.05, eje: _d.set(0.3, 1, -0.2) });
-      if (bajo > y - 4.4) { fx.nube(x, bajo, z, 1.25, 16, 0.5); anillo({ x, y: bajo + 0.12, z, r0: 0.5, r1: 4.4, dur: 0.8, ancho: 0.55, op: 0.55, tarda: 0.04 }); }
+      if (bajo > y - 4.4) { aparta({ x, y: bajo, z, R0: 0.45, R1: 1.75, dur: 0.42, hondo: 0.94, borde: 2.7, rayos: 5 }); fx.nube(x, bajo, z, 1.25, 16, 0.5); anillo({ x, y: bajo + 0.12, z, r0: 0.5, r1: 4.4, dur: 0.8, ancho: 0.55, op: 0.55, tarda: 0.04 }); }
       columna(3, 1.05, 0.62, 0.36, 1.15, 10, (k, t, p) => { const q = Math.pow(1 - k, 1.6); p.set(lerp(pos.x, x, q), lerp(bajo + Math.max(0, t - 0.35) * 2.2, pos.y + 1.7, k), lerp(pos.z, z, q)); }, (k, t) => (0.34 + 0.5 * k) * (0.6 + Math.min(1, t * 4) * 0.4) + t * 0.35); },
     // Empuje: tres anillos salen del bastón, uno tras otro, y dan en lo que se mueve.
     empuje(x, y, z, f = 1) { punta(_o); const d = new THREE.Vector3(x - _o.x, y - _o.y, z - _o.z), T = clamp(d.length() / 26, 0.22, 0.6), va = d.clone().divideScalar(T); if (d.lengthSq() < 0.05) return; golpe(0.8, 0.22, 0.35, 0); fx.acude(_o.x, _o.y, _o.z, 12, 1.2, 0.3, 0.12);
@@ -7141,12 +7184,12 @@ const magia = (() => {
       if (k < 0.15 || dt <= 0) return; girar += dt * (TACTIL ? 26 : 40) * k * Math.min(1.6, gr); while (girar > 1) { girar--; const a = R(0, 6.28), q = r * R(0.95, 1.3), v = R(3, 5), d = Math.random(); fx.nace(d < 0.4 ? 2 : d < 0.8 ? 1 : 0, c.x + Math.cos(a) * q, y0 + R(-0.55, 0.35) * al, c.z + Math.sin(a) * q, -Math.sin(a) * v * 0.55 - Math.cos(a) * 0.7, R(0.5, 1.5), Math.cos(a) * v * 0.55 - Math.sin(a) * 0.7, R(0.35, 0.8), d < 0.4 ? R(0.04, 0.11) : d < 0.8 ? R(0.015, 0.045) : R(0.18, 0.4)); } },
     ritmo(dt) { if (lento <= 0) return 1; lento -= Math.min(dt, 0.05); return 0.3; },
     actualizar(dt) { G.destello = Math.max(0, G.destello - dt * 2.6); G.capa = Math.max(0, G.capa - dt * 1.7); fov = Math.max(0, fov - dt * 2.2); const f = 55 + G.lente + 8 * fov * fov * (3 - 2 * fov); if (Math.abs(camara.fov - f) > 1e-3) { camara.fov = f; camara.updateProjectionMatrix(); }
-      for (let i = espera.length - 1; i >= 0; i--) if ((espera[i][0] -= dt) <= 0) espera.splice(i, 1)[0][1]();
+      moverApartas(dt); for (let i = espera.length - 1; i >= 0; i--) if ((espera[i][0] -= dt) <= 0) espera.splice(i, 1)[0][1]();
       for (const L of libres) { if (L.t < 0) continue; if (L.tarda > 0) { L.tarda -= dt; L.m.visible = false; continue; } L.t += dt; if (L.t >= L.dur) { L.t = -1; L.m.visible = false; continue; } const k = L.t / L.dur; pinta(L.m, L.op * Math.min(1, k * 9) * Math.pow(1 - k, 0.85), L.forma, L.t); }
       const p = llevando, alto = p && p.carga === undefined; fijo = lerp(fijo, alto ? 1 : 0, 1 - Math.exp(-dt * (alto ? 5 : 9))); if (p) G.roca = p; const q = G.roca; if (fijo < 0.01 || !q) { orbita.visible = lazos[0].visible = lazos[1].visible = false; if (piedras) piedras.visible = false; return; }
-      const g = q.g.position, r = q.R * 1.42; pinta(orbita, 0.5 * fijo, (k, t, v, e) => { const a = -reloj * 5 + k * 4.4, c = Math.cos(a), n = Math.sin(a); v.set(g.x + c * r, g.y + (c * 0.55 + n * 0.25) * q.alto * 0.42, g.z + n * r); e.set(0, Math.sin(Math.PI * k) * 0.13, 0); }, 0);
-      if (alto) { punta(_o); lazos.forEach((m, j) => pinta(m, (0.42 + 0.1 * Math.sin(reloj * 7 + j)) * fijo, (k, t, v, e) => { const a = k * 7 - reloj * 9 + j * Math.PI, w = Math.sin(Math.PI * k) * (0.2 + 0.08 * j); v.copy(_o).lerp(g, k * 0.86); v.y += w * Math.sin(a) + Math.sin(Math.PI * k) * 0.22; v.x += w * Math.cos(a) * 0.8; e.set(0, 0.015 + 0.05 * Math.sin(Math.PI * k), 0); }, 0)); polvo += dt * 9; while (polvo > 1) { polvo--; fx.nace(1, g.x + R(-1, 1) * q.R, g.y - q.medio * 0.8, g.z + R(-1, 1) * q.R, 0, -0.2, 0, R(0.4, 0.8), R(0.015, 0.04)); if (Math.random() < 0.25) fx.nace(0, g.x + R(-0.8, 0.8) * q.R, g.y - q.medio, g.z + R(-0.8, 0.8) * q.R, 0, -0.5, 0, 0.9, 0.3); } } else for (const m of lazos) m.visible = false;
-      if (piedras) { piedras.visible = alto; if (alto) { datos.forEach((d, i) => { const a = d.a + reloj * d.v; _q.setFromEuler(_eMag.set(reloj * d.g, a, reloj * d.g * 0.7)); piedras.setMatrixAt(i, _m.compose(_a.set(g.x + Math.cos(a) * d.r * q.R, g.y + (d.h + 0.08 * Math.sin(reloj * 1.7 + i)) * q.alto, g.z + Math.sin(a) * d.r * q.R), _q, _s.setScalar(d.e * (0.8 + 0.3 * q.R) * fijo))); }); piedras.instanceMatrix.needsUpdate = true; } } }
+      const g = q.g.position, r = q.R * 1.42; pinta(orbita, 0, (k, t, v, e) => { const a = -reloj * 1.4 + k * 3, c = Math.cos(a), n = Math.sin(a); v.set(g.x + c * r, g.y + (c * 0.55 + n * 0.25) * q.alto * 0.42, g.z + n * r); e.set(0, Math.sin(Math.PI * k) * 0.13, 0); }, 0);
+      if (alto) { punta(_o); lazos.forEach((m, j) => pinta(m, (0.36 + 0.08 * Math.sin(reloj * 2 + j)) * fijo, (k, t, v, e) => { const a = k * 5 - reloj * 2.4 + j * Math.PI + 0.6 * Math.sin(reloj * 0.9 + k * 3), w = Math.sin(Math.PI * k) * (0.2 + 0.08 * j); v.copy(_o).lerp(g, k * 0.86); v.y += w * Math.sin(a) + Math.sin(Math.PI * k) * 0.22; v.x += w * Math.cos(a) * 0.8; e.set(0, 0.015 + 0.05 * Math.sin(Math.PI * k), 0); }, 0)); polvo += dt * 9; while (polvo > 1) { polvo--; fx.nace(1, g.x + R(-1, 1) * q.R, g.y - q.medio * 0.8, g.z + R(-1, 1) * q.R, 0, -0.2, 0, R(0.4, 0.8), R(0.015, 0.04)); if (Math.random() < 0.25) fx.nace(0, g.x + R(-0.8, 0.8) * q.R, g.y - q.medio, g.z + R(-0.8, 0.8) * q.R, 0, -0.5, 0, 0.9, 0.3); } } else for (const m of lazos) m.visible = false;
+      if (piedras) { piedras.visible = alto; if (alto) { datos.forEach((d, i) => { const a = d.a + reloj * d.v * 0.5; _q.setFromEuler(_eMag.set(reloj * d.g, a, reloj * d.g * 0.7)); piedras.setMatrixAt(i, _m.compose(_a.set(g.x + Math.cos(a) * d.r * q.R, g.y + (d.h + 0.08 * Math.sin(reloj * 1.7 + i)) * q.alto, g.z + Math.sin(a) * d.r * q.R), _q, _s.setScalar(d.e * (0.8 + 0.3 * q.R) * fijo))); }); piedras.instanceMatrix.needsUpdate = true; } } }
   });
 })();
 const _eMag = new THREE.Euler();
@@ -7270,20 +7313,20 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       void main() {
         vec2 u = vUv * L, w = centro + mod(u - centro + L * 0.5, L) - L * 0.5, wa = centroAntes + mod(u - centroAntes + L * 0.5, L) - L * 0.5;
         vec3 s = distance(w, wa) > 0.5 ? vec3(0.0) : texture2D(tAntes, vUv).rgb;   /* (lo que entra por el borde, sin pisar) */
-        s.r = max(s.r - relleno, s.b); s.g = max(s.g - relleno * 0.8, 0.0);
+        s.r = max(s.r - relleno, s.b); s.g = max(s.g - relleno * 0.8 * max(1.0, s.g), 0.0);
         float r1 = ru(w * 3.1), r2 = ru(w * 9.0);
-        for (int i = 0; i < ${NG}; i++) { if (i >= n) break; vec2 a = trazos[i].xy, ab = trazos[i].zw - a, p = w - a; float l2 = dot(ab, ab), k0 = dot(p, ab) / max(l2, 1e-6), k = clamp(k0, 0.0, 1.0), d = length(p - ab * k) / fuerzas[i].x;
-          if (d > 2.2) continue; d *= 0.86 + 0.22 * r1 + 0.12 * r2;
-          float hondo = fuerzas[i].y * (1.0 - smoothstep(0.42, 1.05, d)), alza = fuerzas[i].z * exp(-(d - 1.18) * (d - 1.18) * 14.0) * (0.55 + 0.9 * r1);
+        for (int i = 0; i < ${NG}; i++) { if (i >= n) break; vec2 a = trazos[i].xy, ab = trazos[i].zw - a, p = w - a; float l2 = dot(ab, ab), k0 = dot(p, ab) / max(l2, 1e-6), k = clamp(k0, 0.0, 1.0), d = length(p - ab * k) / fuerzas[i].x, am = min(1.0, 0.8 / fuerzas[i].x);
+          if (d > 2.2) continue; d *= 1.0 + (0.22 * r1 + 0.12 * r2 - 0.14) * am + (ru(w * 0.33 + 31.0) - 0.5) * 0.3 * (1.0 - am);   /* (en los círculos grandes, el borde ondula a su escala: no se deshilacha) */
+          float hondo = fuerzas[i].y * (1.0 - smoothstep(mix(0.72, 0.42, am), 1.05, d)), alza = fuerzas[i].z * exp(-(d - 1.18) * (d - 1.18) * mix(9.0, 14.0, am)) * mix(0.62 + 0.62 * ru(w * 0.5 + 7.0) + 0.1 * r1, 0.55 + 0.9 * r1, am);
           if (l2 > 1e-5) alza *= step(abs(k0 - 0.5), 0.62);   /* (al avanzar, el reborde solo a los lados: delante dejaba un dibujo de espigas) */
           s.g = max(s.g, alza * (1.0 - s.r)) * (1.0 - smoothstep(0.0, 0.35, hondo)); s.r = max(s.r, hondo); if (fuerzas[i].w > 0.5) s.b = max(s.b, hondo); }
         gl_FragColor = vec4(s, 1.0); }` })); cuadro.frustumCulled = false; esc.add(cuadro);
-  const cola = []; let pendiente = 0;
+  const cola = []; let pendiente = 0, yPie = 0;
   const pisa = (x0, z0, x1, z1, r, hondo, borde = 0.6, siempre = 0) => { if (Math.abs(x1 - pos.x) > LN / 2 || Math.abs(z1 - pos.z) > LN / 2 || cola.length > 48) return; cola.push([x0, z0, x1, z1, r, hondo, borde, siempre]); };
   function mapa(dt) {
     pendiente += dt; const c = uP.centro.value, movido = Math.abs(c.x - pos.x) > 0.6 || Math.abs(c.y - pos.z) > 0.6; if (!cola.length && !movido && pendiente < 0.25) return;
     uP.centroAntes.value.copy(c); if (movido) c.set(pos.x, pos.z); uP.relleno.value = 0; if (pendiente >= 0.25) { uP.relleno.value = Math.min(pendiente, 1) / 26; pendiente = 0; }   /* (se rellena en unos 26 s) */
-    const m = Math.min(NG, cola.length); for (let i = 0; i < m; i++) { const q = cola[i]; trazos[i].set(q[0], q[1], q[2], q[3]); fuerzas[i].set(q[4], q[5], q[6], q[7]); } PISA_U.pieA.value.set(pos.x, pos.y, pos.z); cola.splice(0, m); uP.n.value = m;
+    const m = Math.min(NG, cola.length); for (let i = 0; i < m; i++) { const q = cola[i]; trazos[i].set(q[0], q[1], q[2], q[3]); fuerzas[i].set(q[4], q[5], q[6], q[7]); } if (enSuelo || Math.abs(pos.y - yPie) > 6) yPie = pos.y; PISA_U.pieA.value.set(pos.x, yPie, pos.z); cola.splice(0, m);   /* (en el aire, la altura del último suelo: lo apartado debajo sigue a la vista) */ uP.n.value = m;
     uP.tAntes.value = pA.texture; const antes = renderer.getRenderTarget(); renderer.setRenderTarget(pB); renderer.render(esc, cam); renderer.setRenderTarget(antes); [pA, pB] = [pB, pA]; uN.tPisa.value = PISA_U.texPisaA.value = pA.texture;
   }
 
@@ -7303,18 +7346,18 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       vVer = 1.0 - smoothstep(${(RN - 2.6).toFixed(2)}, ${(RN - 0.9).toFixed(2)}, rN); vec2 psN = texture2D(tPisa, wN / LN).rg * vVer;
       vec4 b1N = baseN(gN + vec2(1.0, 0.0)), b2N = baseN(gN - vec2(1.0, 0.0)), b3N = baseN(gN + vec2(0.0, 1.0)), b4N = baseN(gN - vec2(0.0, 1.0));
       vec3 nN = normalize(vec3(b2N.x - b1N.x + 1.6 * (b2N.y - b1N.y), ${(2 * C).toFixed(4)}, b4N.x - b3N.x + 1.6 * (b4N.y - b3N.y))); vGr = bN.y;
-      vec3 pN = vec3(wN.x, bN.x + bN.y * (1.0 - 0.93 * min(psN.r, 1.0)) + psN.g * min(bN.y * 0.42, 0.11) - 0.05 * (1.0 - smoothstep(0.0, 0.05, bN.y)) - 0.4 * smoothstep(${(RN - 0.1).toFixed(2)}, ${(RN + 0.25).toFixed(2)}, rN), wN.y);
+      vec3 pN = vec3(wN.x, bN.x + bN.y * (1.0 - 0.93 * min(psN.r, 1.0)) + (psN.g * min(bN.y * 0.42, 0.11) + max(psN.g - 1.75, 0.0) * min(bN.y * 0.6, 0.17)) - 0.05 * (1.0 - smoothstep(0.0, 0.05, bN.y)) - 0.4 * smoothstep(${(RN - 0.1).toFixed(2)}, ${(RN + 0.25).toFixed(2)}, rN), wN.y);
       vTonoN = vec3(${tono.r.toFixed(4)} * (1.0 - 0.07 * bN.z), ${tono.g.toFixed(4)} * (1.0 - 0.03 * bN.z), ${tono.b.toFixed(4)}) * bN.w * (1.0 - max(0.0, 1.0 - bN.w) * vec3(0.15, 0.0, -0.25));   /* (los huecos, azulados: no grises) */
       vUv = (uvTransform * vec3((wN.x + 160.0) / 320.0, (80.0 - wN.y) / 560.0, 1.0)).xy;`).replace("#include <beginnormal_vertex>", "vec3 objectNormal = nN;").replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = pN; vNevado = vGr;");
-    sh.fragmentShader = cabN + "varying float vGr; varying vec3 vTonoN; varying float vVer; float hondoN = 0.0;\n" + sh.fragmentShader.replace("vec4 n1 = texture2D(map, vUv);", "if (vGr < 0.004) discard;\n diffuseColor.rgb *= vTonoN; vec4 n1 = texture2D(map, vUv);")
+    sh.fragmentShader = cabN + "varying float vGr; varying vec3 vTonoN; varying float vVer; float hondoN = 0.0; float alN(float g) { return (g * min(vGr * 0.42, 0.11) + max(g - 1.75, 0.0) * min(vGr * 0.6, 0.17)); }\n" + sh.fragmentShader.replace("vec4 n1 = texture2D(map, vUv);", "if (vGr < 0.004) discard;\n diffuseColor.rgb *= vTonoN; vec4 n1 = texture2D(map, vUv);")
       .replace("float hondoP = ", "{ vec2 pz = texture2D(tPisa, vMundo.xz / LN).rg; roca *= 1.0 - smoothstep(0.0, 0.02, pz.r + pz.g) * vVer; }   /* (los lados de una pisada son nieve, no roca) */\n      float hondoP = ")
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
-      { vec2 q = vMundo.xz / LN; const float e = ${(1.25 / NP).toFixed(6)}; float hB = 0.93 * vGr, aB = min(vGr * 0.42, 0.11);
+      { vec2 q = vMundo.xz / LN; const float e = ${(1.25 / NP).toFixed(6)}; float hB = 0.93 * vGr;
         vec2 c0 = texture2D(tPisa, q).rg, x1 = texture2D(tPisa, q + vec2(e, 0.0)).rg, x2 = texture2D(tPisa, q - vec2(e, 0.0)).rg, z1 = texture2D(tPisa, q + vec2(0.0, e)).rg, z2 = texture2D(tPisa, q - vec2(0.0, e)).rg;
-        vec2 pdN = vec2((x2.r - x1.r) * hB + (x1.g - x2.g) * aB, (z2.r - z1.r) * hB + (z1.g - z2.g) * aB) * vVer / (2.0 * e * LN);
+        vec2 pdN = vec2((x2.r - x1.r) * hB + (alN(x1.g) - alN(x2.g)), (z2.r - z1.r) * hB + (alN(z1.g) - alN(z2.g))) * vVer / (2.0 * e * LN);
         vec3 nw = normalize(vNormalS); nw /= max(nw.y, 0.25); nw = normalize(vec3(nw.x - clamp(pdN.x, -1.6, 1.6), nw.y, nw.z - clamp(pdN.y, -1.6, 1.6)));
         normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz); geometryNormal = normal;
-        hondoN = clamp(c0.r, 0.0, 1.0) * vVer * smoothstep(0.02, 0.16, vGr); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.67, 0.75, 0.88), hondoN * 0.55 + 0.3 * smoothstep(0.25, 1.3, length(pdN)) * hondoN) * (1.0 + 0.05 * c0.g * vVer); }`); };
+        hondoN = clamp(c0.r, 0.0, 1.0) * vVer * smoothstep(0.02, 0.16, vGr); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.67, 0.75, 0.88), hondoN * 0.55 + 0.3 * smoothstep(0.25, 1.3, length(pdN)) * hondoN) * (1.0 + 0.05 * min(c0.g, 1.5) * vVer); }`); };
   mat.customProgramCacheKey = () => "nieveViva";
   const malla = new THREE.Mesh(geo, mat); malla.frustumCulled = false; malla.receiveShadow = true; malla.raycast = () => {}; malla.visible = false; malla.userData.sinTape = true; scene.add(malla);
   let gx0 = 1 << 30, gz0 = 1 << 30;
@@ -7791,7 +7834,7 @@ let _matManto = null;
 const matManto = () => { if (_matManto) return _matManto; const m = MAT_SUELO.clone(); m.vertexColors = false; m.color.set(TONO_NIEVE); m.userData.suelo = true; m.defines = Object.assign({ STANDARD: "" }, m.defines);
   m.onBeforeCompile = (sh, r) => { MAT_SUELO.onBeforeCompile(sh, r); sh.uniforms.nvRadio = { value: -1e4 }; Object.assign(sh.uniforms, PISA_U);
     sh.vertexShader = "attribute float cuerpo; varying float vCuerpo; uniform highp sampler2D texPisaA; uniform vec3 pieA;\n" + sh.vertexShader.replace("vNormalS = objectNormal;", `vNormalS = objectNormal; vNevado = 1.0; vCuerpo = cuerpo;
-      { vec3 dP = position - pieA; vec2 ps = texture2D(texPisaA, position.xz / 24.0).rg * (1.0 - smoothstep(8.5, 10.5, length(dP.xz))) * (1.0 - smoothstep(1.2, 2.0, abs(dP.y))); transformed.y += cuerpo * (0.3 * ps.g - 0.85 * min(ps.r, 1.0)); }`);
+      { vec3 dP = position - pieA; vec2 ps = texture2D(texPisaA, position.xz / 24.0).rg * (1.0 - smoothstep(8.5, 10.5, length(dP.xz))) * (1.0 - smoothstep(1.2, 2.0, abs(dP.y))); transformed.y += cuerpo * (0.3 * min(ps.g, 2.6) - 0.85 * min(ps.r, 1.0)); }`);
     sh.fragmentShader = "varying float vCuerpo;\n" + sh.fragmentShader.replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       { vec3 dP = vMundo - pieA; float ve = (1.0 - smoothstep(8.5, 10.5, length(dP.xz))) * (1.0 - smoothstep(1.2, 2.0, abs(dP.y))); vec2 q = vMundo.xz / 24.0; const float e = 0.0035;
         vec2 c0 = texture2D(texPisaA, q).rg, x1 = texture2D(texPisaA, q + vec2(e, 0.0)).rg, x2 = texture2D(texPisaA, q - vec2(e, 0.0)).rg, z1 = texture2D(texPisaA, q + vec2(0.0, e)).rg, z2 = texture2D(texPisaA, q - vec2(0.0, e)).rg;
