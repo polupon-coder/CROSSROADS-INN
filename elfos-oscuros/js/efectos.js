@@ -10,7 +10,7 @@ function farolRonda() {
   const l = brillo('#ff9a50', .5, .95); g.add(l); return { g, l, e: scene, x: 0, z: 0 };
 }
 function dinPaso(t, dt) {
-  const C = [], den = !!view.den; DIN.L = DIN.L.filter(l => (l.t += dt) < l.d); for (const l of DIN.L) C.push([l.x, l.z, l.y, l.r, l.c, l.k * (1 - l.t / l.d) ** 2]);
+  const C = [], den = !!view.den; if (view.ce > .01 && NIV.encierro) C.push([NIV.encierro[0], 4.6, 5.3, 7.2, '#8f93e0', 5 * view.ce]); /* en la toma inicial, claridad fría en lo alto de la celda */ DIN.L = DIN.L.filter(l => (l.t += dt) < l.d); for (const l of DIN.L) C.push([l.x, l.z, l.y, l.r, l.c, l.k * (1 - l.t / l.d) ** 2]);
   for (const m of S.minas || []) if (m.t > .4) C.push([m.x, FL[ix(m.x, m.y)] + .35, m.y, 3.2, '#ff8a48', m.t < .9 ? 1.2 : 2.6 + 2 * Math.sin(t * (m.t > MINA.dura * .75 ? 14 : 5))]);
   for (const m of S.mechas || []) C.push([m.x, .6, m.y, 5.5, '#ffb068', 6 + 3 * Math.sin(t * 31) + 2 * Math.sin(t * 47)]);
   let n = 0; for (const g of S.guards) { if (g.kind !== 'rc' || g.st === 'off' || g.st === 'yace') continue; let f = DIN.F[n]; if (!f || f.e !== scene) { f = DIN.F[n] = farolRonda(); scene.add(f.g); velar(f.g); } n++; const c = chars[g.id], v = !!c && c.visible && den; f.g.visible = v; if (!v) continue;

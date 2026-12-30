@@ -75,7 +75,7 @@ function niebla(dt) {
   NIE.on.value = view.den ? 1 : 0; NIE.gan.value += ((S.preso ? .74 : 1) - NIE.gan.value) * (NIE.ya ? 1 - Math.exp(-dt * 1.3) : 1); if (!view.den) return; const { n, w, h, vis, fin, cur, d } = NIE, e = jefe();
   if ((NIE.t -= dt) <= 0) { NIE.t = .12;
     for (let j = 0, i = 0; j < h; j++) for (let k = 0; k < w; k++, i++) { const x = (k + .5) / n + WX, y = (j + .5) / n;
-      if (S.preso) { vis[i] = NIV.preso(x, y) * (view.tumba ? 1 - suave(7.7, 8.5, y) : 1); continue; }
+      if (S.preso) { vis[i] = NIV.preso(x, y); continue; }
       const D = Math.hypot(x - e.x, y - e.y), v = 1 - suave(...(NIV.ojo || [9, 12.5]), D); if (v <= vis[i]) continue;
       // Rayo hasta ese punto: un muro se ve por su cara, no lo que hay detrás
       let hondo = 0, ok = 1; for (let r = .3; r < D; r += .3) { const q = ix(e.x + (x - e.x) * r / D, e.y + (y - e.y) * r / D); if (NIE.muro[q]) { if ((hondo += .3) > 1.9) { ok = 0; break; } } else if (hondo) { ok = 0; break; } } if (ok) vis[i] = v; }
@@ -97,7 +97,7 @@ function viste() { for (const k in view.cuerpos || {}) { const q = view.cuerpos[
 const velar = g => g.traverse(o => { if (o.material) for (const m of [].concat(o.material)) velo(m); });
 const NR = 44;
 function camUpdate() {
-  camera.fov = fv() * 360 / Math.PI; camera.near = view.vuelo?.quieto ? view.dist - NIV.portada[6] : 1;
+  camera.fov = fv() * 360 / Math.PI; camera.near = view.vuelo?.quieto ? view.dist - view.corta : 1;
   camera.aspect = VW / VH; view.side ? camera.setViewOffset(VW, VH, -view.side, 0, VW, VH) : camera.clearViewOffset(); camera.updateProjectionMatrix();
   const { yaw: a, pitch: b, dist: d } = view; if (scene?.fog) { scene.fog.near = d + 9; scene.fog.far = d + 95; } camera.position.set(view.tx + Math.sin(a) * Math.cos(b) * d, Math.sin(b) * d, view.tz + Math.cos(a) * Math.cos(b) * d); camera.position.y += view.ty || 0; camera.lookAt(view.tx, view.ty || 0, view.tz); if (IMP.ti > .01) { const q = IMP.ti * IMP.ti * .07, n = performance.now() / 1000; camera.position.x += Math.sin(n * 71) * q; camera.position.y += Math.sin(n * 83 + 1) * q; } camera.updateMatrixWorld();
 }
@@ -121,14 +121,14 @@ function acompana(dt) {
 const calma = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function vuelo(L) { if (calma()) return; view.vuelo = { L, i: 0, t: 0, a: [view.tx, view.tz, view.ty || 0, view.dist, view.yaw, view.pitch] }; view.vuelo.lejos = true; view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; document.body.classList.add('cine'); if (L[0][6] === 0) { view.vuelo.a = L[0].slice(0, 6); view.vuelo.i = 1; } }
 // Portada: encuadre fijo y de frente. Lo que queda por delante del corte no se dibuja: [x, z, altura, distancia, giro, inclinación, corte]
-function encuadraPortada(F) { view.tumba = true; view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; view.vuelo = { quieto: true }; [view.tx, view.tz, view.ty, view.dist, view.yaw, view.pitch] = F; document.body.classList.add('cine'); }
+function encuadraPortada(F) { view.tumba = true; view.antes = { yaw: view.yaw, pitch: view.pitch, dist: view.dist }; view.vuelo = { quieto: true }; [view.tx, view.tz, view.ty, view.dist, view.yaw, view.pitch, view.corta] = F; document.body.classList.add('cine'); }
 // Al pulsar jugar se levanta mientras la cámara baja a la vista de juego
 function despierta() { view.tumba = false; if (calma()) return finVuelo(); view.vuelo = { alza: true, L: [['heroe', 4.4]], i: 0, t: 0, a: [view.tx, view.tz, view.ty || 0, view.dist, view.yaw, view.pitch] }; }
-function finVuelo() { if (!view.vuelo) return; view.tumba = false; view.vuelo = null; Object.assign(view, view.antes, { ty: jefe().z, sigue: true, mira: null }); const e = jefe(); view.tx = e.x; view.tz = e.y; document.body.classList.remove('cine'); frame_(); acompana(9); }
+function finVuelo() { if (!view.vuelo) return; view.tumba = false; view.vuelo = null; view.ce = 0; Object.assign(view, view.antes, { ty: jefe().z, sigue: true, mira: null }); const e = jefe(); view.tx = e.x; view.tz = e.y; document.body.classList.remove('cine'); frame_(); acompana(9); }
 function vuela(dt) {
-  if (view.vuelo.quieto) { camUpdate(); return alrededor(dt); }
+  if (view.vuelo.quieto) { view.ce = 1; camUpdate(); return alrededor(dt); }
   const v = view.vuelo, e = jefe(), fin = v.i === v.L.length - 1, q = v.L[v.i], b = q === 'heroe' || q[0] === 'heroe' ? [e.x, e.y + (S.preso ? 2.4 : 0), e.z, view.antes.dist, view.antes.yaw, view.antes.pitch, q[1]] : q; v.t += dt; const u = Math.min(1, v.t / b[6]), k = v.alza ? u * u * u * (u * (u * 6 - 15) + 10) : u * u * (3 - 2 * u), m = j => v.a[j] + (b[j] - v.a[j]) * k;
-  view.tx = m(0); view.tz = m(1); view.ty = m(2); view.dist = m(3); view.yaw = m(4); view.pitch = m(5); v.cerca = fin ? k : 0; camUpdate(); alrededor(dt); if (u >= 1) { if (fin) finVuelo(); else { v.a = b.slice(0, 6); v.i++; v.t = 0; } }
+  view.tx = m(0); view.tz = m(1); view.ty = m(2); view.dist = m(3); view.yaw = m(4); view.pitch = m(5); v.cerca = fin ? k : 0; view.ce = v.alza ? 1 - k : 0; camUpdate(); alrededor(dt); if (u >= 1) { if (fin) finVuelo(); else { v.a = b.slice(0, 6); v.i++; v.t = 0; } }
 }
 // Corte macizo: lo que tapa al personaje se rebaja a la altura de una puerta y se cierra con su sección. La roca de la mazmorra siempre está seccionada
 const enDen = (x, z) => !!NIV.dentro && NIV.dentro(x, z), TAPA_Y = 8.3;
@@ -187,7 +187,7 @@ function cortes(dt) {
   let cx = camera.position.x - view.tx, cz = camera.position.z - view.tz; const cl = Math.hypot(cx, cz) || 1; cx /= cl; cz /= cl;
   const C = NIV.encierro && e.y < NIV.encierro[2] && Math.abs(e.x - NIV.encierro[0]) < NIV.encierro[1] ? NIV.encierro : null; /* dentro de su celda no se rebajan las paredes para enseñar las vecinas */
   if (quiero) for (const [x, z] of [[e.x, e.y], ...(v || view.sigue ? [] : [[view.tx, view.tz]])]) for (const [r, n] of [[0, 1], [1.2, 6], [2.6, 8], [5.6, 12], ...(D && (!v || v.alza) ? [[9, 16], [12.5, 22]] : [])]) for (let i = 0; i < n; i++) { const X = x + r * Math.cos(i / n * 6.283), Z = z + r * Math.sin(i / n * 6.283); if (!r || (inB(X, Z) && !TALL[ix(X, Z)] && MUN.den(X, Z) === D && (r < 3 || !D || Math.abs(FL[ix(X, Z)] - FL[ix(x, z)]) < 1.1) && (!D || (X - x) * cx + (Z - z) * cz > (r < 2 ? -.3 : -1.5)) && (!C || Z > C[2] || Math.abs(X - C[0]) < C[1] - 1.1))) P.push([X, e.z + .3, Z, r]); }
-  for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; if (C && (o.lado && Math.abs(cx) < .35 || o.fondo && cz > .25)) { /* ni los lados ni el fondo de la celda se rebajan */ o.hasta = 0; rebaja(q, o.max || TAPA_Y); continue; } const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5 || o.casa && p[3] > 6) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : p[3] < 3 ? 2 : p[3] < 6 ? .9 : .4; if (n * (o.peso || 1) > 1.5) break; } }
+  for (const q of world.children) { const o = q.userData; if (!o.uC || !q.visible) continue; if (C && (v?.quieto || o.lado && Math.abs(cx) < .35 || o.fondo && cz > .25)) { /* ni los lados ni el fondo de la celda se rebajan */ o.hasta = 0; rebaja(q, o.max || TAPA_Y); continue; } const baja = Math.min(bajo, D && o.baja?.[e.z < -.6 ? 1 : 0] || 99); let n = 0; for (const p of P) { if (o.fino && p[3] > 1.5 || o.casa && p[3] > 6) break; d.set(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2]).normalize(); if (oculta(p, d, o, baja)) { n += p[3] < 1.5 ? 9 : p[3] < 3 ? 2 : p[3] < 6 ? .9 : .4; if (n * (o.peso || 1) > 1.5) break; } }
     n = n * (o.peso || 1) > 1.5 ? 2 : 0; if (D && quiero && o.roca === 2) n = corta_(o) ? 2 : 0; /* dos rincones lejanos tapados no bastan para rebajar toda una pared */ if (n > 1) o.hasta = 4; else o.hasta = (o.hasta || 0) - 1; rebaja(q, n > 1 || (quiero && o.hasta > 0 && o.y === baja) ? baja : o.roca === 2 ? o.max || TAPA_Y : 0); if (o.luces.length && o.uC.value < 900) luces_(o); }
 }
 // Las secciones que más se usan se preparan mientras se lee la historia
