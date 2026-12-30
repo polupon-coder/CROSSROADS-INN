@@ -15,6 +15,9 @@ const luzFrag = k => `#include <lights_fragment_begin>
     ${k === 'e' ? `if(zN.y>.6){ vec2 zp=(vPo.xz-uSbC.xy)/(2.*uSbC.z)+.5; if(min(min(zp.x,zp.y),min(1.-zp.x,1.-zp.y))>0.){ vec4 z1=texture2D(uSbA,zp), z2=texture2D(uSbB,zp); zS=mix(z1,z2,vec4(vec2(smoothstep(.02,.45,z2.a)*.85+.15),1.,1.)); } }` : ''}
     if(zB.w>1e-4){ vec3 zL=zB.xyz/zB.w; zL.y-=vPo.y; float h2=dot(zL.xz,zL.xz), fu=smoothstep(.02,.35,(zA.r-zA.b)/(zA.r+1e-4)); if(fu>.01) zA.rgb=mix(zA.rgb,texture2D(uLzA,zu+mece(zB.xz/zB.w,uLz.w)*.085*clamp(sqrt(h2),.3,3.4)/uNieWH).rgb,fu); /* las sombras de los muros se mecen con la llama, más cuanto más lejos */
       zC=zA.rgb*uLz.y*((${LUZ.C2.toFixed(2)}+h2)/(${LUZ.C2.toFixed(2)}+h2+zL.y*zL.y))*(1.+fu*.27*llamea(zB.xz/zB.w,uLz.w)); zC/=1.+.12*dot(zC,vec3(.3,.59,.11)); ${k === 'e' ? `float zO=zN.y>.6?smoothstep(.15,.7,zA.a):1.; /* 1 en los objetos, 0 en el suelo */
+      #if defined(LENA)||defined(OXIDO)
+      zO=max(zO,smoothstep(1.2,1.7,vPo.y)); zC*=1.-.45*smoothstep(1.2,2.2,vPo.y)*step(.6,zN.y); /* una viga en lo alto no es suelo: de cerca, el foco la quemaba */
+      #endif
       #ifndef ROCA
       { vec4 zm=luxPlano(vPo+1.3,xN,.37), zn=luxPlano(vPo,xN,1.3); float zt=mix(.62,1.12,smoothstep(.3,.72,zm.b*.62+zn.b*.38)); /* piedra, madera y hierro gastados: nada de un solo tono */
         zt*=mix(1.,.52+.48*smoothstep(.0,1.5,h2),smoothstep(.05,.45,zL.y)); /* la copa tapa a su propio pie */ zt*=1.-.4*smoothstep(1.1,.1,h2)*smoothstep(.5,.8,zm.r); /* hollín */

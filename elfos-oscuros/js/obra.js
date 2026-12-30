@@ -3,8 +3,10 @@
 // losada(x, y): dónde el suelo va enlosado; mordisco: cuánto se comen las paredes; canal con agua: 1 lleva agua negra. Puede haber varios canales
 // puertas: { id, t: hoja | rastrillo | derrumbe | tela | cristal | porton | losa | puente, x0, y0, x1, y1, h: dintel }
 const azarO = (a, b, k = 0) => { const s = Math.sin(a * 91.7 + b * 263.3 + k * 47.1) * 43758.5453; return s - Math.floor(s); };
+// Contorno de un hoyo: quebrado, como roca partida. h: [x, y, radio x, radio y]; t: ángulo. Devuelve cuánto se aparta de la elipse
+function quiebro([X, Y, a, b], t) { const n = Math.max(7, Math.round((a + b) * 1.6)), u = ((t / 6.28318) % 1 + 1) % 1 * n, i = u | 0, g = k => { const v = azarO(k % n, X * 3 + Y, 5); return .64 + .44 * v; }; return g(i) + (g(i + 1) - g(i)) * (u - i); }
 function excava(D) {
-  const en = (L, x, y, m = 0) => (L || []).some(([a, b, c, d]) => x >= a - m && x <= c + m && y >= b - m && y <= d + m), PU = D.puertas || [], CA = [].concat(D.canal || []), CS = [...D.casas || [], ...D.pegotes || []].map(([x, y, w, d]) => [x, y, x + w - 1, y + d - 1]), PE = PU.filter(p => p.t === 'puente').map(p => [p.x0, p.y0, p.x1, p.y1]), ell = (h, x, y, k = 1) => ((x - h[0]) / h[2]) ** 2 + ((y - h[1]) / h[3]) ** 2 < k * k;
+  const en = (L, x, y, m = 0) => (L || []).some(([a, b, c, d]) => x >= a - m && x <= c + m && y >= b - m && y <= d + m), PU = D.puertas || [], CA = [].concat(D.canal || []), CS = [...D.casas || [], ...D.pegotes || []].map(([x, y, w, d]) => [x, y, x + w - 1, y + d - 1]), PE = PU.filter(p => p.t === 'puente').map(p => [p.x0, p.y0, p.x1, p.y1]), ell = (h, x, y) => { const u = (x - h[0]) / h[2], v = (y - h[1]) / h[3]; return Math.hypot(u, v) < quiebro(h, Math.atan2(v, u)); };
   const M = {
     D, w: D.w, h: D.h, C: 0, den: () => true, lim: [0, D.w, 0, D.h], losa: [D.w - 1, D.h - 1], pie: [D.w - 2, D.h - 2], cota: () => 0, recorta: () => {}, losada: (x, y) => { if (!D.losada?.(x, y) || en(CS, x, y, -1)) return false; const B = M.B0 || (M.B0 = M.base()); for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) if (B[y + v]?.[x + u] === '~' || en(PE, x + u, y + v)) return false; return true; }, piso: () => 'irregular', tono: D.tono, vias: D.vias || [], pilares: D.pilares || [], hoyos: D.hoyos || [], charcos: D.charcos,
     manchas: k => (D.manchas || []).map(([x, y, r, c, a = .34], i) => [x, y, r, k[c], a, i % 2]),
@@ -36,25 +38,36 @@ function portonT(k) { for (const s of [-1, 1]) { k.box(s > 0 ? .02 : -1.56, s > 
 const rocaO = (k, x, z, w, h, y) => k.crag(x, z, w, w * .85, h, { y, tilt: .4, o: { m: 'cueva', tm: 'cueva', c: piedra(1, x + z), tc: piedra(4, x + z), e: piedra(8, x), ev: piedra(6, z) } });
 // Orilla: del borde del suelo hacia dentro. pasos: [radio, altura, oscuridad]
 function orillaT(k, [X, Y, a, b, tipo]) {
-  const sima = tipo === 'sima', N = Math.round((a + b) * (sima ? 7 : 6)), L = sima ? [[1.05, -.05, 1], [.985, -.9, .85], [.95, -2.4, .62], [.93, -4.4, .4], [.86, -6.8, .22], [.8, -10, .1]] : [[1.05, -.05, 1], [.955, -.2, .8], [.87, -.42, .5], [.7, -.7, .2]], nj = sima ? 15 : 4, tz = new THREE.Color('#5c5052');
-  const F = (i, j) => { const t = i % N / N * 6.2832, u = j / nj * (L.length - 1), n = Math.min(L.length - 2, u | 0), f = u - n, [r, y, s] = L[n].map((v, q) => v + (L[n + 1][q] - v) * f); return [V(X + Math.cos(t) * a * r, y, Y + Math.sin(t) * b * r), -Math.cos(t), -Math.sin(t), j ? (sima ? Math.min(1, .35 + j * .2) : .4) : 0, s * 1.6]; };
+  const sima = tipo === 'sima', N = Math.round((a + b) * (sima ? 7 : 6)), L = sima ? [[1.09, -.05, 1], [.985, -.9, .85], [.95, -2.4, .62], [.93, -4.4, .4], [.86, -6.8, .22], [.8, -10, .1]] : [[1.05, -.05, 1], [.955, -.2, .8], [.87, -.42, .5], [.7, -.7, .2]], nj = sima ? 15 : 4, tz = new THREE.Color('#5c5052');
+  const F = (i, j) => { const t = i % N / N * 6.2832, u = j / nj * (L.length - 1), n = Math.min(L.length - 2, u | 0), f = u - n, [r0, y, s] = L[n].map((v, q) => v + (L[n + 1][q] - v) * f), r = r0 * quiebro([X, Y, a, b], t); return [V(X + Math.cos(t) * a * r, y, Y + Math.sin(t) * b * r), -Math.cos(t), -Math.sin(t), j ? (sima ? Math.min(1, .35 + j * .2) : .4) : 0, s * 1.6]; };
   talud(k, F, N, nj, sima ? { sale: .42, entra: .5, tinte: tz, kt: .22 } : { sale: .2, entra: .2, tinte: tz, kt: .3 });
 }
-// Lava: roca fundida que corre despacio bajo placas de costra. El color sale de la temperatura: negro, rojo oscuro, naranja y casi amarillo donde se abre
+// Lava: roca fundida que corre despacio bajo placas de costra. Es espesa y de poco contraste: de la costra parda al rojo y al naranja apagado, sin negros ni amarillos
 const lavaM = () => { const m = new THREE.MeshPhongMaterial({ color: '#0a0608', specular: '#000000' }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
   float lvN(vec2 q){ return clamp((texture2D(uDet,q).b-.65)*2.3+.5,0.,1.); }
   vec4 lvC(vec2 q, float f){ /* q viaja con la corriente; f: cuánto se ha estirado */ vec2 w=vec2(lvN(q*.045+uT*.004),lvN(q*.045+.4-uT*.003))-.5; q+=w*2.6; vec4 a=texture2D(uRoc,q*vec2(.115,.082)), b=texture2D(uRoc,q*vec2(.31,.25)+.3); float n=lvN(q*.19+w), h=lvN(q*.62+2.);
     float fu=smoothstep(.56,.8,lvN(q*.05+vec2(.2,uT*.006))*.62+n*.42); /* zonas donde la costra se ha fundido */
-    float an=.035+.16*fu+.04*n, gr=smoothstep(an,.0,a.r), g2=smoothstep(.10+.12*fu,.0,b.r)*(.3+.7*fu), ca=exp(-a.r*(9.-5.*fu))*.3;
-    float T_=max(gr,g2*.72)+ca*(.55+.6*h)+fu*(.22+.5*n); return vec4(T_,h,b.g,a.b); }
-  vec3 lvK(float t){ return vec3(1.15*smoothstep(.04,.62,t),.62*pow(smoothstep(.26,1.12,t),1.7),.2*pow(smoothstep(.72,1.45,t),2.)); }`).replace('#include <fog_fragment>', `
-  { float ve=.2+.1*lvN(vec2(vPo.x*.11,.5)), c1=fract(uT*.03), c2=fract(uT*.03+.5); /* dos fases que se relevan: corre sin deformarse */ vec2 q=vPo.xz; vec4 A=lvC(q-vec2(0.,c1*ve/.03),c1), B=lvC(q-vec2(0.,c2*ve/.03)+3.7,c2), C=mix(A,B,abs(c1*2.-1.));
+    float an=.07+.17*fu+.05*n, gr=smoothstep(an,.0,a.r), g2=smoothstep(.10+.12*fu,.0,b.r)*(.3+.7*fu), ca=exp(-a.r*(9.-5.*fu))*.3;
+    float T_=max(gr,g2*.45)+ca*(.55+.6*h)+fu*(.22+.5*n); return vec4(T_,h,b.g,a.b); }
+  vec3 lvK(float t){ return vec3(.74*smoothstep(-.05,.95,t),.27*pow(smoothstep(.12,1.3,t),1.5),.06*pow(smoothstep(.6,1.5,t),2.)); }`).replace('#include <fog_fragment>', `
+  { float ve=.1+.05*lvN(vec2(vPo.x*.11,.5)), c1=fract(uT*.03), c2=fract(uT*.03+.5); /* dos fases que se relevan: corre sin deformarse */ vec2 q=vPo.xz; vec4 A=lvC(q-vec2(0.,c1*ve/.03),c1), B=lvC(q-vec2(0.,c2*ve/.03)+3.7,c2), C=mix(A,B,abs(c1*2.-1.));
     float T_=C.r*(.9+.1*sin(uT*.9+vPo.z*.6+C.a*6.)), or=min(abs(fract(vPo.x)-.5),1.);
     vec2 bi=floor(q*.8), bf=fract(q*.8)-.5; float bh=fract(sin(dot(bi,vec2(12.9898,78.233)))*43758.5453), bt=fract(uT*(.12+.1*bh)+bh*7.), bd=length(bf-(vec2(bh,fract(bh*17.))-.5)*.5); /* burbujas que hinchan y revientan */
     float bu=step(.72,bh)*smoothstep(.0,.03,.03-abs(bd-bt*.2))*(1.-bt)*1.1; T_+=bu*smoothstep(.2,.7,T_+.25);
-    vec3 cos_=mix(vec3(.022,.017,.021),vec3(.085,.066,.07),smoothstep(.3,.7,C.g))*(.7+.6*C.b); float fr=1.-smoothstep(.2,.75,T_);
-    gl_FragColor.rgb=cos_*fr+lvK(T_)*.92+vec3(.10,.018,.004)*fr*smoothstep(.0,.35,T_); }
-  #include <fog_fragment>`); }; m.customProgramCacheKey = () => 'lava2'; return m; };
+    vec3 cos_=mix(vec3(.082,.047,.05),vec3(.15,.09,.088),smoothstep(.2,.8,C.g))*(.7+.6*C.b); float fr=1.-smoothstep(.2,.75,T_);
+    gl_FragColor.rgb=cos_*fr+lvK(T_)*.92+vec3(.13,.024,.012)*fr*(.45+.55*smoothstep(.0,.4,T_)); }
+  #include <fog_fragment>`); }; m.customProgramCacheKey = () => 'lava4'; return m; };
+// Vapor que sube de la lava y de las simas: bocanadas que nacen abajo, se abren y se deshacen. P: puntos [x, y, z]; alto: hasta dónde suben; t: tamaño; c0 y c1: color al nacer y al deshacerse; k: cuánto se ve
+function vaporT(P, { alto = 3, t = 1.3, c0 = '#6a3830', c1 = '#4a4656', k = .3, ve = .11 } = {}) {
+  const G = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); G.index = q.index; G.setAttribute('position', q.attributes.position); G.instanceCount = P.length; G.setAttribute('aP', new THREE.InstancedBufferAttribute(new Float32Array(P.flat()), 3)); G.setAttribute('aS', new THREE.InstancedBufferAttribute(Float32Array.from(P, (_, i) => azarO(i, P.length, 3)), 1));
+  const V_ = a => ({ value: a }), m = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...LUX.u, ...LUZ.u, uNie: NIE.tex, uNieWH: NIE.wh, uNieX: NIE.x0, uAlt: V_(alto), uTa: V_(t), uC0: V_(new THREE.Color(c0)), uC1: V_(new THREE.Color(c1)), uKa: V_(k), uVe: V_(ve) },
+    vertexShader: `attribute vec3 aP; attribute float aS; uniform float uT,uAlt,uTa,uVe; varying vec3 p; varying vec2 c; varying float f,s; void main(){ s=aS; f=fract(uT*uVe*(.75+.5*aS)+aS*17.3); c=position.xy; vec3 o=aP+vec3(sin(uT*.23+aS*40.)*.22*f+f*f*.7,f*uAlt*(.7+.6*fract(aS*7.7)),cos(uT*.19+aS*31.)*.2*f); p=o; vec4 v=viewMatrix*vec4(o,1.); float r=uTa*(.55+1.1*f)*(.75+.5*fract(aS*13.1)); v.xy+=c*r*vec2(1.,1.15); gl_Position=projectionMatrix*v; }`,
+    fragmentShader: `varying vec3 p; varying vec2 c; varying float f,s; uniform sampler2D uNie,uDet,uLzA; uniform vec2 uNieWH; uniform vec4 uLz; uniform vec3 uC0,uC1; uniform float uNieX,uT,uKa;
+      void main(){ float d=1.-dot(c,c); if(d<=0.) discard; vec2 u=(p.xz-vec2(uNieX,0.))/uNieWH; float vis=smoothstep(.25,.95,texture2D(uNie,u).r); if(vis<.01) discard;
+        float n=texture2D(uDet,c*.075+vec2(s*3.7,s*9.1-uT*.012)).b*.62+texture2D(uDet,c*.19+vec2(s*5.1+uT*.006,s*2.3-uT*.03)).b*.38; float a=smoothstep(.46,.82,n+.24*d-.08*f)*d*d*smoothstep(0.,.2,f)*pow(1.-f,1.3);
+        vec3 l=texture2D(uLzA,u).rgb*uLz.x; float g=dot(l,vec3(.3,.59,.11)); l=mix(vec3(g),l,.5)/(1.+.8*g); gl_FragColor=vec4(mix(uC0,uC1,smoothstep(0.,.6,f))+l*.07,a*vis*uKa); }` }));
+  m.frustumCulled = false; m.renderOrder = 5; m.userData.dentro = 1; return m;
+}
 // Techo hundido: rocas hasta arriba y dos puntales vencidos
 function derrumbeT(k, w) { for (let y = 0, j = 0; y < 3.7; y += .74, j++) for (let i = 0; i < 4 - (j >> 1); i++) { const f = 4 - (j >> 1); rocaO(k, (i - (f - 1) / 2) * w / f + k.r(-.14, .14), k.r(-.25, .25), k.r(1, 1.5), k.r(.8, 1.15), y - .08); } for (const s of [-1, 1]) maderoT(k, [s * 1.1, 0, .75], [s * -.5, 2.9, .5], .22, MIN.m2); }
 // A qué sala da un trozo de muro: 'a' si la tiene al sur (pared de fondo), 'b' si la tiene al norte (tapa la vista). Así se rebaja la de delante y la del fondo queda entera
@@ -68,8 +81,8 @@ async function montaObra(M, g) {
   for (const id of ids) await T(k => cueva(k, id, base, grupo, [-26, -14, M.w + 22, M.h + 16]), { corte: 1, mudo: 1, roca: 2, s: 7, ...(id[0] === 'd' ? { alt_: [2.3], sombra: 1 } : { alt_: [-.1, .4], baja: [.4, -.1], sombra: 1, peso: 5 }) });
   for (const [x, y, gr = .85] of M.pilares) await T(k => { k.columna(x, y, HM_, gr); for (const [a, b, r, q] of [[1.05, .5, .24, .8], [-1.1, -.5, .28, 1]]) k.pincho(x + a, 0, y + b, r, q); }, { corte: 1, mudo: 1, roca: 2, fino: 1, max: 3, sombra: 3.4, alt_: [2.3] });
   // Lagos, simas y metal fundido
-  for (const h of M.hoyos) { await T(k => orillaT(k, h), { mudo: 1 }); const [X, Y, a, b, tp] = h; if (tp === 'sima') { const k = brillo('#6b52c8', .3, a * 3.4); k.position.set(X, -7, Y); k.userData.dentro = 1; g.add(k); } else { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Q), aguaNegra()); m.scale.set(a, 1, b); m.position.set(X, -.17, Y); m.userData.dentro = 1; g.add(m); } }
-  for (const c of [].concat(D.canal || [])) { const X0 = c.x0, X1 = c.x1 + 1, Z0 = c.y0, Z1 = c.y1 + 1, m = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0).rotateX(-Q), c.agua ? aguaNegra() : lavaM()); m.position.set((X0 + X1) / 2, c.agua ? -.42 : -.5, (Z0 + Z1) / 2); m.userData.dentro = 1; g.add(m); await T(k => { const N = { c: '#1a1218', tc: '#1a1218', b: 0 }; for (const [a, b] of [[X0 - .35, X0], [X1, X1 + .35]]) k.box(a, b, -.8, -.03, Z0, Z1, N); }, { mudo: 1 }); tinte(await T(k => { sillares(k, X0 - .05, Z0, X0 - .05, Z1, 0, .4); sillares(k, X1 + .05, Z0, X1 + .05, Z1, 0, .4); }, { mudo: 1 })); }
+  for (const h of M.hoyos) { await T(k => orillaT(k, h), { mudo: 1 }); const [X, Y, a, b, tp] = h; if (tp === 'sima') { const k = brillo('#6b52c8', .3, a * 3.4); k.position.set(X, -7, Y); k.userData.dentro = 1; g.add(k); g.add(vaporT(Array.from({ length: Math.round(a * b * 1.5) + 6 }, (_, i) => { const t = azarO(i, X, 1) * 6.2832, r = Math.sqrt(azarO(i, Y, 2)) * .7; return [X + Math.cos(t) * a * r, -2.6, Y + Math.sin(t) * b * r]; }), { alto: 5.4, t: 1.6, c0: '#6f68a0', c1: '#8d8ba8', k: .5, ve: .085 })); } else { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Q), aguaNegra()); m.scale.set(a * 1.12, 1, b * 1.12); m.position.set(X, -.17, Y); m.userData.dentro = 1; g.add(m); } }
+  for (const c of [].concat(D.canal || [])) { const X0 = c.x0, X1 = c.x1 + 1, Z0 = c.y0, Z1 = c.y1 + 1, m = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0).rotateX(-Q), c.agua ? aguaNegra() : lavaM()); m.position.set((X0 + X1) / 2, c.agua ? -.42 : -.5, (Z0 + Z1) / 2); m.userData.dentro = 1; g.add(m); if (!c.agua) g.add(vaporT(Array.from({ length: Math.round((Z1 - Z0) * 2.6) }, (_, i) => [X0 + .4 + azarO(i, 1, 4) * (X1 - X0 - .8), -.4, Z0 + azarO(i, 2, 5) * (Z1 - Z0)]), { alto: 4.2, t: 1.5, c0: '#d08a72', c1: '#b3a8b8', k: .85, ve: .13 })); await T(k => { const N = { c: '#1a1218', tc: '#1a1218', b: 0 }; for (const [a, b] of [[X0 - .35, X0], [X1, X1 + .35]]) k.box(a, b, -.8, -.03, Z0, Z1, N); }, { mudo: 1 }); tinte(await T(k => { sillares(k, X0 - .05, Z0, X0 - .05, Z1, 0, .4); sillares(k, X1 + .05, Z0, X1 + .05, Z1, 0, .4); }, { mudo: 1 })); }
   // Puertas y lo que cierra el paso
   for (const p of PU) {
     const v = p.x0 === p.x1, X = (p.x0 + p.x1 + 1) / 2, Z = (p.y0 + p.y1 + 1) / 2, a = v ? Q : 0, w = Math.max(p.x1 - p.x0, p.y1 - p.y0) + 1, quita = m => anima.push(() => { m.visible = !S.rejas[p.id]; });
