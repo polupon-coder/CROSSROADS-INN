@@ -7,6 +7,7 @@ Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonido
 Voces de los personajes (audio/voces-*.mp3): voces sintéticas, que no imitan a ninguna persona real, creadas para este juego.
   Dichas con Chatterbox Multilingual V3, de Resemble AI (https://github.com/resemble-ai/chatterbox), licencia MIT, en la conversión ONNX de https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX.
   Acento de España: a partir de una frase de Piper es_ES «sharvard» (https://github.com/rhasspy/piper), con el Sharvard Corpus (https://datashare.ed.ac.uk/handle/10283/574), CC BY 3.0.
+  También guía el acento, sin copiar el timbre, una grabación de «dave», de Nabu Casa Voice Datasets (https://github.com/NabuCasa/voice-datasets), CC0 1.0.
   El timbre de cada personaje parte de mezclas de los estilos de Supertonic 3 (código MIT, modelo OpenRAIL).
 Gritos y quejidos (en audio/efectos.mp3: «q-ve», «q-muere», «q-duele» y «lej-grito»): grabaciones de 0 A.D., de Wildfire Games (http://www.wildfiregames.com/),
   con licencia CC BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/). Cambiadas: tono, duración y filtrado. Estas versiones se comparten con la misma licencia.
