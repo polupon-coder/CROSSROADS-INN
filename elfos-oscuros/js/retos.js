@@ -10,7 +10,7 @@ const MINA = { r: 2.8, cebo: .85, max: 3, dura: 14 };
 // Revienta en un punto: abate a quien pille a la vista, resquebraja corazas y atrae a los demás
 function explota(x, y, r = MINA.r) {
   FX.push({ k: 'boom', x, y, z: FL[ix(x, y)], r }); hooks.sound('boom'); hooks.golpe?.(1);
-  for (const g of S.guards) { const d = hyp(g.x - x, g.y - y); if (!vivo_(g) || g.high || d > r + (g.cu || 0) || (d > .8 && !clear(x, y, g.x, g.y, true))) continue; if (S.lid?.g === g.id) S.lid = null; if (g.inmune) { if (g.st !== 'alza') { aturde(g, 6); encaja(g, { x, y }, 1.6); hooks.say('El guardián se tambalea'); } continue; }
+  for (const g of S.guards) { const d = hyp(g.x - x, g.y - y); if (!vivo_(g) || g.high || d > r + (g.cu || 0) || (d > .8 && !clear(x, y, g.x, g.y, true))) continue; suelta(g.id); if (g.inmune) { if (g.st !== 'alza') { aturde(g, 6); encaja(g, { x, y }, 1.6); hooks.say('El guardián se tambalea'); } continue; }
     if (g.coraza > 0) { g.coraza--; aturde(g, 2.6); encaja(g, { x, y }, 1.5, 3); hooks.say(g.coraza ? `La coraza se resquebraja. ${g.coraza === 1 ? 'Una vez más' : 'Aún aguanta'}` : 'Malvek: «¡Sin coraza! ¡Ahora, Draek!»'); } else if (g.duro > 2) { g.duro -= 2; aturde(g, 2.6); encaja(g, { x, y }, 1.6, 3); } else { kill(g); g.fall = Math.atan2(g.y - y, g.x - x); } }
   rompe(x, y, r + .4); noise(x, y, 10, 1);
 }
@@ -24,7 +24,7 @@ function stepMinas(dt) {
   if (NIV.cura && !S.guards.some(g => g.st === 'alert')) for (const e of S.elves) if (e.hp > 0 && e.hp < 3 && S.t - (e.ult || 0) > NIV.cura) { e.hp++; e.ult = S.t; }
 }
 // Si alcanzan a Nyra o a Malvek, Draek se pone delante
-function relevo(e, g) { const d = S.elves[0]; if (!NIV.trio || e === d || d.cap || d.hp <= 0 || dist(d, e) > 8) return false; for (const q of [e, d]) { q.order = q.path = q.drag = q.cola = q.coge = null; q.run = false; q.rp = 0; } e.aux = true; d.aux = false; g.tgt = d.id; g.tx = d.x; g.ty = d.y; d.order = { k: 'kill', t: g.id }; hooks.say('Draek se pone delante'); return true; }
+function relevo(e, g) { const d = S.elves[0]; if (!NIV.trio || !g.duro || e === d || d.cap || d.hp <= 0 || dist(d, e) > 8) return false; for (const q of [e, d]) { q.order = q.path = q.drag = q.cola = q.coge = null; q.run = false; q.rp = 0; } S.lid = d.duo = e.duo = null; e.aux = true; d.aux = false; g.tgt = d.id; g.tx = d.x; g.ty = d.y; d.order = { k: 'kill', t: g.id }; hooks.say('Draek se pone delante'); return true; }
 // Campeones y corazas: ni la daga ni la sorpresa bastan
 function aguanta(e, g, k) {
   if (!g.duro && !(g.coraza > 0) && !g.inmune) return false; e.dir = to(e, g); const lejos = k === 'dagger' || k === 'chain'; if (g.inmune) { if (k === 'dagger') e.cd = SKILLS.dagger.cd / 2; choca(e, g); hooks.say('La piedra no siente el acero', 1); if (g.st !== 'stun') lejos ? suspect(g, e.x, e.y) : alarm(g, e); return true; }

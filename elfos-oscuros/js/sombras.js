@@ -17,7 +17,7 @@ function stepAlza(z, dt) {
   if (b) { if ((z.rp -= dt) <= 0 || !z.path) { z.rp = .4; z.path = near(z, b.x, b.y); } if (z.path) { follow(z, MUERTO.anda * (z.fiel ? .9 : 1), dt); return; } }
   if (dist(z, j) > 2.4) { if ((z.rp -= dt) <= 0) { z.rp = .5; z.path = near(z, j.x, j.y); } if (z.path) follow(z, 2.2, dt); } else z.path = null;
 }
-function planta(g, z) { if (S.lid?.g === g.id) S.lid = null; Object.assign(g, { st: 'lidia', con: z.id, t: 0, hit: .3, path: null, det: 0, rp: 0 }); if (!S.susto || S.t - S.susto > 12) { S.susto = S.t; hooks.say(z.fiel ? 'El guardián pelea por vosotros' : `${g.name}: «¡Se ha levantado! ¡Se ha levantado!»`); } }
+function planta(g, z) { suelta(g.id); Object.assign(g, { st: 'lidia', con: z.id, t: 0, hit: .3, path: null, det: 0, rp: 0 }); if (!S.susto || S.t - S.susto > 12) { S.susto = S.t; hooks.say(z.fiel ? 'El guardián pelea por vosotros' : `${g.name}: «¡Se ha levantado! ¡Se ha levantado!»`); } }
 // Quien ve a un muerto en pie deja lo que esté haciendo y va a por él
 function ve_muerto(g) { if (g.bi || g.high || g.pacto) return false; for (const z of S.guards) if (z.st === 'alza' && !(z.sur > 0) && (g.st === 'alert' ? dist(g, z) < 4.5 : zone(g, z.x, z.y) > 0) && clear(g.x, g.y, z.x, z.y, true)) { planta(g, z); return true; } return false; }
 function stepLidia(g, dt) {
@@ -31,7 +31,7 @@ function stepLidia(g, dt) {
 function desvela(x, y, r) { for (const g of S.guards) if (g.st === 'yace' && hyp(g.x - x, g.y - y) < r) { Object.assign(g, { st: 'surge', t: 1.5, lento: 1, tx: x, ty: y, dir: Math.atan2(y - g.y, x - g.x) }); hooks.sound('bicho', 'mt'); FX.push({ k: 'nube', x: g.x, y: g.y, z: g.z, r: .9, col: '#4f6cc8' }); } }
 function surge(g, dt) { if ((g.t -= dt) <= 0) { g.st = 'patrol'; g.path = null; suspect(g, g.tx, g.ty); } }
 // Campeón que se rinde en vez de morir: el personaje que lleva dentro se une al grupo
-function seRinde(g) { const e = who(g.rinde); S.lid = null; Object.assign(g, { st: 'off', path: null }); Object.assign(e, { x: g.x, y: g.y, z: g.z, dir: g.dir, cap: false, aux: true }); S[g.pacta || 'pacto'] = true; hooks.sound('choque'); if (g.dial) habla(g.dial); return true; }
+function seRinde(g) { const e = who(g.rinde); suelta(g.id); Object.assign(g, { st: 'off', path: null }); Object.assign(e, { x: g.x, y: g.y, z: g.z, dir: g.dir, cap: false, aux: true }); S[g.pacta || 'pacto'] = true; hooks.sound('choque'); if (g.dial) habla(g.dial); return true; }
 // Paso de sombra: [desaparece, aparece]. Con un guardia delante, sale a su espalda y remata
 function aSombra(e, o) {
   const g = o.t && who(o.t); let x = o.x, y = o.y; if (g) { e.dir = to(e, g); if (g.high) { x = e.x; y = e.y; } else { const L = [0, .7, -.7, 1.5, -1.5, 3.14].map(a => [g.x - Math.cos(g.dir + a) * .82, g.y - Math.sin(g.dir + a) * .82]).find(p => walk(...p) && Math.abs(FL[ix(...p)] - floorOf(g)) < .6); if (!L) { hooks.say('No hay sitio a su espalda', 1); return; } [x, y] = L; } }

@@ -37,15 +37,15 @@ const GESTOS = {
 // Variantes: la captura manda (ACTUA, en captura.js); debajo va la postura de un golpe parecido. [segundos, base]
 for (const [n, [d, b]] of Object.entries({ mandoble: [.84, 'tajo'], molino: [.84, 'reves'], fondo: [.84, 'tajo'], patada: [.84, 'reves'], gancho: [.7, 'tajo'], ganchoZ: [.7, 'reves'], alza: [.74, 'tajo'], bajaZ: [.74, 'reves'], aspa: [.84, 'tajo'], ejDoble: [.95, 'ejecuta'], ejFondo: [.95, 'ejecuta'], ejMolino: [.95, 'ejecuta'], ejPunzadas: [.95, 'ejecuta'], ejAspa: [.95, 'ejecuta'], ejDerriba: [.95, 'ejecuta'], finMolino: [1.15, 'remate'], finGiro: [1.15, 'remate'], finPunzadas: [1.15, 'remate'], finDerriba: [1.15, 'remate'], danza1: [.5, 'tajo'], danza2: [.5, 'tajo'], danza3: [.6, 'tajo'], lanza1: [.8, 'tajo'], lanza2: [.8, 'tajo'], lanza3: [.8, 'tajo'] })) GESTOS.heroe[n] = { ...GESTOS.heroe[b], d, k: GESTOS.heroe[b].k.map(([t, p]) => { const { giro, salto, lado, step, ...q } = p; return [t, q]; }) };
 // Los puñales de Nyra: uno en cada mano, a la vista solo mientras lucha o lanza
-const PUN = {};
+const PUN = {}, HOJAS = { la: 2, as: 2, al: 1, ni: 1 }; // cuántas hojas saca cada uno: con una, en la derecha
 function punales(c, a) {
-  const u = c.userData, w = u.w; if (u.kind !== 'la' || !w) return; const g = w.atk >= 0 && w.K && !w.K.manso && !/^duele|esquiva/.test(w.gk) ? w.gk : '', on = !!S.armado && a.hp > 0 && (!!g || S.lid && a === jefe()); if (!on && !u.pun) return;
+  const u = c.userData, w = u.w; if (!HOJAS[u.kind] || !w) return; const g = w.atk >= 0 && w.K && !w.K.manso && !/^duele|esquiva/.test(w.gk) ? w.gk : '', on = !!S.armado && a.hp > 0 && (!!g || !!lidDe(a)); if (!on && !u.pun) return;
   if (!u.pun) {
     if (!PUN.m) { const M = (c, s) => new THREE.MeshPhongMaterial({ color: c, flatShading: true, shininess: s, specular: '#5b5878' }); PUN.m = [M('#6d6a80', 60), M('#2a2029', 12), M('#5a4636', 30)]; PUN.g = [new THREE.ConeGeometry(.024, .3, 4).rotateY(Math.PI / 4).scale(1, 1, .38).rotateX(Math.PI / 2).translate(0, 0, .2), new THREE.CylinderGeometry(.013, .016, .11, 6).rotateX(Math.PI / 2).translate(0, 0, -.02), new THREE.BoxGeometry(.085, .02, .02).translate(0, 0, .045)]; }
     const C = capMedidas(u).C; u.pun = ['L', 'R'].map((s, i) => { const G = new THREE.Group(), q = C[i ? 8 : 5].clone().invert(); PUN.g.forEach((g, k) => G.add(new THREE.Mesh(g, PUN.m[k]))); G.quaternion.copy(q); G.position.set(0, -.075, .01).applyQuaternion(q); u.b['h' + s].add(G); return G; });
     u.filo = null; if (NIV.ciudad) for (const G of u.pun) velar(G);
   }
-  const [L, D] = u.pun; L.visible = on && !(g === 'lanza2' && w.atk > .2); D.visible = on && !(/lanza[13]/.test(g) && w.atk > .2); u.filo = { b: /Z$|lanza2/.test(g) ? L : D, a: new V3(0, 0, .08), z: new V3(0, 0, .36) };
+  const [L, D] = u.pun; L.visible = on && HOJAS[u.kind] > 1 && !(g === 'lanza2' && w.atk > .2); D.visible = on && !(/lanza[13]/.test(g) && w.atk > .2); u.filo = { b: /Z$|lanza2/.test(g) && L.visible ? L : D, a: new V3(0, 0, .08), z: new V3(0, 0, .36) };
 }
 GESTOS.puno = {
   reves: { d: .95, k: [[.22, { R: [-.34, .06, .2], Ru: [-.75, .5, -.4], torso: [.05, .7, 0], c: .45, step: 0 }], [.42, { R: [.3, .04, .54], Ru: [.8, .05, .6], torso: [.2, -.35, .06], c: .65, step: 1 }], [.6, { R: [.6, .08, .12], Ru: [.95, .3, .1], torso: [.15, -.65, .1], c: .6, step: 1 }], [.84, { R: [.16, -.3, .24], Ru: [.1, .5, .8], torso: [.1, -.1, 0], c: .35, step: .3 }]] },

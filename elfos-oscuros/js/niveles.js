@@ -6,8 +6,8 @@ const PH = 1.2, EL = 0, SL = Math.PI / 2, WL = Math.PI, NL = -Math.PI / 2;
 const at = (x, y) => MAP[y]?.[x - WX] ?? '#';
 const NIVELES = {};
 const rompible = e => e[0] === 'muelles' && (e[1] === 0 || e[1] === 2) && e[6]?.length === 1;
-// Tres guardias de la ronda, fuera de escena hasta que alguien da aviso (ronda, en sim.js)
-function ronda_(N) { const G = N.guardias.filter(g => !BICHOS[g.kind]?.bi && !g.duro && !g.inmune && !g.difunto && !g.yace && !g.reserva && g.alt === undefined && !g.pacto && !['cc', 'gd'].includes(g.kind)), K = [...new Set(G.map(g => g.kind))]; return K.length ? [0, 1, 2].map(i => ({ id: 'rz' + (i + 1), kind: K[i % K.length], name: 'La ronda', reserva: 'ronda', wp: [{ ...G[0].wp[0] }] })) : []; }
+// Guardias de la ronda (tres, y dos más por cada acompañante posible), fuera de escena hasta que alguien da aviso (ronda, en sim.js)
+function ronda_(N) { const G = N.guardias.filter(g => !BICHOS[g.kind]?.bi && !g.duro && !g.inmune && !g.difunto && !g.yace && !g.reserva && g.alt === undefined && !g.pacto && !['cc', 'gd'].includes(g.kind)), K = [...new Set(G.map(g => g.kind))]; return K.length ? Array.from({ length: 3 + 2 * (N.elfos.length - 1) }, (_, i) => ({ id: 'rz' + (i + 1), kind: K[i % K.length], name: 'La ronda', reserva: 'ronda', wp: [{ ...G[0].wp[0] }] })) : []; }
 // alt(x, y, c): altura del suelo; tope(x, y, c): altura a la que un muro deja de tapar
 function usaNivel(id) {
   const N = NIV = NIVELES[id]; N.id = id; MUN = N.mundo; MAP = N.mapa; W = MAP[0].length; H = MAP.length; WX = N.x0 || 0; WR = WX + W; EXIT = N.exit; DX = N.puerta || 0; GUARDS = [...N.guardias, ...ronda_(N)]; ELVES = N.elfos; for (const a of [TALL, LOW, FL, WAT, HID, STA, HT, REJ]) a.length = 0;
