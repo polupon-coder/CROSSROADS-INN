@@ -7,3 +7,4 @@ Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonido
 Gritos y quejidos (en audio/efectos.mp3: «q-ve», «q-muere», «q-duele» y «lej-grito»): grabaciones de 0 A.D., de Wildfire Games (http://www.wildfiregames.com/),
   con licencia CC BY-SA 3.0 (http://creativecommons.org/licenses/by-sa/3.0/). Cambiadas: tono, duración y filtrado. Estas versiones se comparten con la misma licencia.
 Murmullos, resoplidos y risas lejanas: rubberduck y otros autores de OpenGameArt, y Freesound (FSD50K), CC0 1.0.
+latigo.mp3: sintetizado para este juego.

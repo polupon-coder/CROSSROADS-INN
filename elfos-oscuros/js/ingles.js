@@ -293,6 +293,7 @@ const EN = {
   "Tienes la llave del rastrillo": "You have the key to the portcullis",
   "El centinela del portón": "The great door sentry",
   "La patrulla del portón": "The great door patrol",
+  "El esclavista": "The slaver",
   "La patrulla de la escoria": "The slag patrol",
   "El guardia de la escoria": "The slag guard",
   "El sargento de la escoria": "The slag sergeant",

@@ -74,6 +74,7 @@ NIVELES.m1 = {
     { id: 'viejo', ok: S => !S.preso && dist(jefe(), { x: 2.2, y: 8.6 }) < 2.6, dice: 'Preso: «Por favor… Sácanos de aquí»' }, { id: 'olvido', ok: S => !S.preso && dist(jefe(), { x: -18.6, y: 9 }) < 3, dice: 'Presa: «Por favor… Ayúdanos»' }],
   portada: [9.5, 5.25, -2, 12.7, 0, 1.5, 11.7], cepo: [9.5, -.92, 3.5],   // cenital: el héroe tirado en el suelo de su celda, encadenado del cuello a la argolla
   // Ratas [x, y] y corros de cucarachas [x, y, cuántas]
+  fuegos: [[-11.3, 19.4], [3.3, 18.3], [22.3, 18.6], [-2.1, 2.9], [-8.2, 6.6]],
   ratas: [[8.1, 5.3], [2.6, 9.6], [15.5, 10.5], [24, 10.4], [-3.4, 12], [-5.4, 23], [18.4, 15.4], [-7.6, 5.4], [21, 20], [-14, 10.5], [-23.4, 9.6], [28.4, 21.6]],
   cucarachas: [[8.5, 4.4, 6], [11.2, 6.9, 5], [8.3, 9.7, 6], [17, 10.5, 5], [23.6, 6.2, 5], [13, 14.4, 5], [7.4, 14, 4], [2.6, 19.6, 6], [-10.4, 23.6, 6], [19, 20.6, 6], [-3, 25.8, 5], [-20, 4.6, 5], [-2.4, 3.6, 5], [-12.6, 10, 5]],
   cosas: [{ id: 'hueso', n: 'Hueso', x: 10.6, y: 5.6, dir: -.4, z: .8, reja: 'hueso', da: 'hueso', dice: 'Un hueso afilado. Servirá' }, { id: 'celda', n: 'Puerta de la celda', x: 9.5, y: 7.4, dir: NL, z: 1.6, reja: 'A', pide: 'llave', no: 'Está cerrada. El carcelero lleva las llaves.' },

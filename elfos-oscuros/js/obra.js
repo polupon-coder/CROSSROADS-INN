@@ -108,7 +108,7 @@ async function montaObra(M, g) {
   await T(async k => { for (const [x, z] of D.fuegos || []) await P(k, 'fuegos', 3, x, z, 0, 1.15); }, { mudo: 1 }); LZ.push(...(D.fuegos || []).map(([x, z]) => [x, z, 3.2, F, .72]), ...D.luces || []);
   await trenes({ T, anima }, D.trenes);
   await D.extra?.({ g, T, P, anima, mueve, LZ, Q });
-  M.haces = LZ.filter(l => l[3] !== F && l[2] > 2.7).slice(0, 14).map(([x, y, r, c]) => [x, 0, y, r * .72, 5.8, c === CI ? '#8fa0d8' : '#9a84d8', .14]); g.add(guijarros(true), manchas(true), aguaSuelta(), charcos(LZ));
+  M.fuegos = D.fuegos || []; M.haces = LZ.filter(l => l[3] !== F && l[2] > 2.7).slice(0, 14).map(([x, y, r, c]) => [x, 0, y, r * .72, 5.8, c === CI ? '#8fa0d8' : '#9a84d8', .14]); g.add(guijarros(true), manchas(true), aguaSuelta(), charcos(LZ));
 }
 // Cristal inestable: late hasta que revienta
 async function inestable({ T, anima }, id, x, z, s = 1.4) { const m = await T(k => { k.crystals(x, 0, z, 8, s, '#b48af2'); k.crystals(x + .2, 0, z + .1, 5, s * .7, '#d3b8ff'); }, { mudo: 1 }), l = brillo('#a066ff', .4, s * 3.2); l.position.set(x, s * .7, z); l.userData.dentro = 1; m.parent.add(l); let t = x; anima.push(dt => { const c = who(id), v = !c?.hecho; m.visible = v; l.visible = v && claro(x, z) > .2; t += dt; if (v) l.material.opacity = .3 + .16 * Math.sin(t * 4.4) + .06 * Math.sin(t * 11); }); }
