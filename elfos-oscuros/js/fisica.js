@@ -54,7 +54,7 @@ function fisQuita(u, blando) { const R = u.fis; if (!R) return; fisSuelta(u); fo
 // Tras poner la postura de cada fotograma: si está muerto y ya se vence, manda la física
 function fisPose(c, a, dt) {
   const u = c.userData, b = u.b, w = u.w; if (u.fisB) { const B = u.fisB, k = 1 - smooth(0, .4, B.t += dt); if (k <= 0) u.fisB = null; else { for (const n in B.q) b[n].quaternion.slerp(B.q[n], k); b.hip.position.lerp(B.y, k); } }
-  const muerto = !a.elf && a.wp && a.st === 'dead' && !a.tumbado && !a.yace; if (u.fis && (!muerto || FIS.esc !== scene)) { if (FIS.esc === scene) fisQuita(u, true); else u.fis = null; } if (!muerto) { u.fisA = null; return; } if (!FIS.s || FIS.esc !== scene) return;
+  const muerto = !a.elf && a.wp && a.st === 'dead' && !a.tumbado && !a.yace && !a.caida; if (u.fis && (!muerto || FIS.esc !== scene)) { if (FIS.esc === scene) fisQuita(u, true); else u.fis = null; } if (!muerto) { u.fisA = null; return; } if (!FIS.s || FIS.esc !== scene) return;
   if (!u.fis) { if (!fisVale(c) || w.mv0 || w.ko > 4) return; const bo = FIS.boom && FIS.boom.t > 0 && Math.hypot(FIS.boom.x - a.x, FIS.boom.z - a.y) < FIS.boom.r * 1.35; if (!bo && w.ko < FIS_T[w.mc] - .12) return; c.updateMatrixWorld(true); const A = u.fisA; if (!A) { u.fisA = { P: fisPartes(b, c.scale.y) }; return; } if (!bo && w.ko < FIS_T[w.mc]) { A.P = fisPartes(b, c.scale.y); return; } fisCrea(c, a, A.P, dt); u.fisA = null; }
   fisPon(c);
 }

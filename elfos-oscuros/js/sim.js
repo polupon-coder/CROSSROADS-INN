@@ -100,6 +100,7 @@ const barre = g => Math.sin(S.t * 2.3 + g.wp[0].x) * .34;
 const turn = (g, a, dt, k = 3) => { g.dir += clamp(ang(a, g.dir), -k * dt, k * dt); };
 
 function stepGuard(g, dt) {
+  if (g.caida) return;
   g.z += (floorOf(g) - g.z) * Math.min(1, dt * 9); g.mov = 0; if (g.act > 0) g.act -= dt; if (g.av > 0 && awake(g)) avisa(g, dt);
   if (g.st === 'yace') { if (S.elves.some(e => e.hp > 0 && !e.cap && dist(e, g) < .7)) desvela(g.x, g.y, .1); return; } if (g.st === 'dead' || g.st === 'off') return; const sp = g.sp || 1; if (g.st === 'alza') return stepAlza(g, dt); if (g.st === 'lidia') return stepLidia(g, dt); if (g.st === 'surge') return surge(g, dt); if (g.pacto && S[g.pacto]) { g.det = 0; if (g.st !== 'patrol') patrol(g); }
   if (g.st === 'stun') { if ((g.t -= dt) <= 0) { g.st = 'sus'; g.t = .6; g.go = false; } return; }
