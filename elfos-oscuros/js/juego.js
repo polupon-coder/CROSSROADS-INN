@@ -24,15 +24,18 @@ function syncUI() {
   const over = S.mode !== 'play', E = $('#end'); if (over && !E.classList.contains('on')) { const win = S.mode === 'win', m = Math.floor(S.t / 60), s2 = String(Math.floor(S.t % 60)).padStart(2, '0'), st = S.stats; E.querySelector('h1').textContent = tr(win ? 'Continuará' : 'Has muerto'); E.querySelector('p').textContent = tr(win ? `${C ? NIV.gana + ' ' : ''}Tiempo ${m}:${s2}. Enemigos abatidos: ${st.kills} de ${S.guards.filter(g => (g.st !== 'off' || g.caido) && !g.difunto && !g.inmune).length}. Veces descubiertos: ${st.alerts}. Reintentos: ${st.rew}.` : 'Reintenta desde unos segundos antes, o empieza de nuevo.'); $('#e1').textContent = tr(win ? 'Jugar otra vez' : 'Reintentar'); $('#e2').textContent = tr(win ? 'Seguir mirando' : 'Empezar de nuevo'); }
   E.classList.toggle('on', over && !UI.look); E.classList.toggle('muere', S.mode === 'lose');
 }
-// Flecha guía: va unos pasos por delante del héroe, sobre el camino que de verdad lleva al objetivo, y dobla las esquinas con él
-const RUM = { t: 0, L: [], x: 0, y: 0, c: 1, s: 0 };
+// Flecha guía: discreta, junto al borde de la pantalla. Señala hacia dónde sigue el camino que de verdad lleva al objetivo
+const RUM = { t: 0, L: [], c: 1, s: 0 };
 function rumbo(dt) {
   const f = $('#rumbo'), fuera = () => { if (!f.hidden) f.hidden = true; }; if (!NIV.ciudad || S.preso || S.dial || view.vuelo || UI.cine || S.mode !== 'play' || /\bon\b/.test($('#brief').className)) return fuera();
   const h = jefe(); if ((RUM.t -= dt) <= 0) { RUM.t = .4; const d = destino(), k = [NIV.id, S.paso, ...Object.keys(S.rejas).filter(q => S.rejas[q])].join(); if (k !== RUM.k || dist(h, RUM.h) > 1.5 || dist(d, RUM.d) > 1.5) { RUM.k = k; RUM.h = { x: h.x, y: h.y }; RUM.d = d; RUM.L = caminoGuia(h, d.x, d.y); } } /* solo se recalcula si algo ha cambiado */ const L = RUM.L; if (L.length < 4) return fuera();
-  /* dónde queda el héroe en el camino, y de ahí tres metros más allá */ let i0 = 0, b = 1e9; for (let i = 0; i < Math.min(L.length, 8); i++) { const q = dist(L[i], h); if (q < b) { b = q; i0 = i; } }
+  /* dónde queda el héroe en el camino, y hacia dónde sigue desde ahí */ let i0 = 0, b = 1e9; for (let i = 0; i < Math.min(L.length, 8); i++) { const q = dist(L[i], h); if (q < b) { b = q; i0 = i; } }
   const en = m => { let r = m, i = i0, p = h; for (; i < L.length; i++) { const l = dist(p, L[i]); if (l >= r) { const k = r / l; return new V3(p.x + (L[i].x - p.x) * k, (p.z || 0) + ((L[i].z || 0) - (p.z || 0)) * k + .1, p.y + (L[i].y - p.y) * k); } r -= l; p = L[i]; } return new V3(p.x, (p.z || 0) + .1, p.y); }, px = v => { v.project(camera); return [(v.x + 1) / 2 * VW, (1 - v.y) / 2 * VH, v.z]; };
-  const A = px(en(2.5)), B = px(en(3.1)), C = px(en(4)), l = Math.hypot(C[0] - A[0], C[1] - A[1]); if (B[2] > 1 || l < 2 || B[0] < 20 || B[0] > VW - 20 || B[1] < 20 || B[1] > VH - 20) return fuera();
-  const k = f.hidden ? 1 : 1 - Math.exp(-dt * 9), t = (o, v) => RUM[o] += (v - RUM[o]) * k; t('x', B[0]); t('y', B[1]); t('c', (C[0] - A[0]) / l); t('s', (C[1] - A[1]) / l); f.hidden = false; f.style.transform = `translate(${RUM.x}px,${RUM.y}px) translate(-50%,-50%) rotate(${Math.atan2(RUM.s, RUM.c)}rad)`;
+  const A = px(en(.2)), C = px(en(4.5)), l = Math.hypot(C[0] - A[0], C[1] - A[1]); let queda = 0; for (let i = i0; i < L.length - 1 && queda < 6; i++) queda += dist(L[i], L[i + 1]); /* al lado del objetivo ya no hace falta */ if (C[2] > 1 || l < 2 || queda < 5) return fuera();
+  const k = f.hidden ? 1 : 1 - Math.exp(-dt * 5); RUM.c += ((C[0] - A[0]) / l - RUM.c) * k; RUM.s += ((C[1] - A[1]) / l - RUM.s) * k; const n = Math.hypot(RUM.c, RUM.s) || 1, c = RUM.c / n, s = RUM.s / n;
+  /* pegada al borde; solo se mete hacia dentro si ahí hay un botón */ if (f.hidden || (RUM.v = (RUM.v || 0) - dt) <= 0) RUM.v = .3, RUM.B = [...document.querySelectorAll('.lado button,#pj button,#set,#orb')].map(q => q.getBoundingClientRect()).filter(q => q.width);
+  const m = VW > 1000 ? 30 : 22, z = m * .5 + 6; let e = 1 / Math.max(Math.abs(c) / (VW / 2 - m), Math.abs(s) / (VH / 2 - m)); const borde = e; for (let i = 0; i < 60 && RUM.B.some(q => { const x = VW / 2 + c * e, y = VH / 2 + s * e; return x > q.left - z && x < q.right + z && y > q.top - z && y < q.bottom + z; }); i++) e -= 6; RUM.e = f.hidden ? borde - e : RUM.e + (borde - e - RUM.e) * k; e = borde - RUM.e;
+  f.hidden = false; f.style.transform = `translate(${VW / 2 + c * e}px,${VH / 2 + s * e}px) translate(-50%,-50%) rotate(${Math.atan2(s, c)}rad)`;
 }
 // ---------- Niveles ----------
 // Vídeo en memoria: así se repite sin cortes y funciona aunque el servidor no lo sirva por trozos
