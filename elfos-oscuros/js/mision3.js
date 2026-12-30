@@ -135,9 +135,9 @@ NIVELES.m3 = {
   mapa: M3.mapa()
 };
 // ---------- Obra de la mina ----------
-const MIN = { m: { c: '#3d302f', tc: '#51403d', e: '#66504a', b: .02 }, m2: { c: '#352a2b', tc: '#483937', e: '#5c4843', b: .02 }, h: { c: '#25232d', tc: '#35323e', e: '#5d586a', b: .012, m: 'metal' } };
+const MIN = { m: { c: '#3d302f', tc: '#46393a', e: '#4c3d3b', ev: '#3a2e2e', b: .02, m: 'lena' }, m2: { c: '#352a2b', tc: '#3e3233', e: '#443636', ev: '#322829', b: .02, m: 'lena' }, h: { c: '#2b2932', tc: '#34313c', e: '#454150', ev: '#312e39', b: .012, m: 'oxido' } };
 // Un madero entre dos puntos
-const maderoT = (k, a, b, w = .16, M = MIN.m) => { const A = V(...a), B = V(...b); k.sweep([A, B], { N: Math.abs(B.clone().sub(A).normalize().z) > .8 ? [0, 1, 0] : [0, 0, 1], w, t: w, ch: w * .12, c: M.c, e: M.e }); };
+const maderoT = (k, a, b, w = .16, M = MIN.m) => { const A = V(...a), B = V(...b); k.sweep([A, B], { N: Math.abs(B.clone().sub(A).normalize().z) > .8 ? [0, 1, 0] : [0, 0, 1], w, t: w, ch: w * .12, c: M.c, e: M.e, m: M.m }); };
 // Vías a lo largo de x, de hierro oscuro. tr: con traviesas
 function viaT(k, x0, x1, z, y = 0, tr = 1) {
   if (tr) for (let x = x0 + .3, i = 0; x < x1; x += .72, i++) { const d = k.r(-.05, .05); k.at(x, y, z, k.r(-.05, .05), () => k.box(-.11, .11, -.06, .05, -.66 + d, .66 + d, i % 3 ? MIN.m : MIN.m2)); }
@@ -171,7 +171,7 @@ function caballetesT(k) {
 // La noria que mueve la jaula: aro doble, radios y palas
 function noriaT(k, r = 2.3) {
   const n = 18; for (const z of [-.3, .3]) { for (const [q, w, t, c] of [[0, .2, .12, MIN.m], [.012, .07, .15, MIN.h]]) k.sweep(Array.from({ length: n * 2 + 2 }, (_, i) => { const a = i / n * 3.1416; return V(Math.cos(a) * (r + q), Math.sin(a) * (r + q), z); }), { N: [0, 0, 1], w, t, ch: .02, ...c }); /* aro de una pieza: sin cuñas abiertas en las juntas */ for (let i = 0; i < 6; i++) { const a = i / 6 * 3.1416 * 2; maderoT(k, [0, 0, z], [Math.cos(a) * r, Math.sin(a) * r, z], .15, MIN.m2); } }
-  for (let i = 0; i < n; i++) k.at(0, 0, 0, 0, () => k.box(r - .34, r + .3, -.03, .03, -.42, .42, i % 2 ? MIN.m : MIN.m2), 0, i / n * 6.2832); k.at(0, 0, 0, 0, () => k.lathe([[-.6, .12], [-.6, .24], [-.42, .26], [.42, .26], [.6, .24], [.6, .12]], 8, { m: 'metal', c: '#4a4552' }), Q_2); k.at(0, 0, .32, 0, () => k.star(0, 0, .08, .4, .5, .5, '#8a5c40'));
+  for (let i = 0; i < n; i++) k.at(0, 0, 0, 0, () => k.box(r - .34, r + .3, -.03, .03, -.42, .42, i % 2 ? MIN.m : MIN.m2), 0, i / n * 6.2832); k.at(0, 0, 0, 0, () => k.lathe([[-.6, .12], [-.6, .24], [-.42, .26], [.42, .26], [.6, .24], [.6, .12]], 8, { m: 'oxido', c: '#3a3743' }), Q_2); k.at(0, 0, .32, 0, () => k.star(0, 0, .08, .4, .5, .5, '#8a5c40'));
 }
 const Q_2 = Math.PI / 2;
 // Bastidor de la noria y grúa que cuelga la jaula sobre el pozo
@@ -179,7 +179,7 @@ function gruaT(k) {
   for (const z of [5.35, 6.75]) { for (const s of [-1, 1]) maderoT(k, [26.2 + s * 1.5, 0, z], [26.2 + s * .12, 2.95, z], .26); k.box(24.6, 27.8, .5, .7, z - .1, z + .1, MIN.m2); } k.box(25.9, 26.5, 2.62, 3, 5.2, 5.55, MIN.h); k.box(25.9, 26.5, 2.62, 3, 6.6, 6.95, MIN.h);
   for (const s of [-1, 1]) { maderoT(k, [22 + s * 1.5, 0, 8.5], [22 + s * .22, 5.2, 8.7], .28); k.box(22 + s * 1.5 - .28, 22 + s * 1.5 + .28, 0, .22, 8.2, 8.8, MIN.h); } k.box(20.9, 23.1, 1.9, 2.1, 8.45, 8.66, MIN.m2); k.box(21.4, 22.6, 3.8, 4, 8.52, 8.74, MIN.m2);
   maderoT(k, [22, 5.1, 6.4], [22, 5.35, 13.5], .3); maderoT(k, [22, 2, 8.55], [22, 5.1, 11.6], .2); maderoT(k, [22, 5.1, 6.6], [22, .2, 6], .12, MIN.h);
-  for (const [y, z] of [[5.62, 8.7], [5.42, 13.2]]) { k.box(21.84, 21.9, y - .4, y + .12, z - .14, z + .14, MIN.h); k.box(22.1, 22.16, y - .4, y + .12, z - .14, z + .14, MIN.h); k.at(22, y, z, 0, () => k.lathe([[-.07, .26], [-.05, .2], [.05, .2], [.07, .26]], 12, { m: 'metal', c: '#57515f' }), 0, Q_2); }
+  for (const [y, z] of [[5.62, 8.7], [5.42, 13.2]]) { k.box(21.84, 21.9, y - .4, y + .12, z - .14, z + .14, MIN.h); k.box(22.1, 22.16, y - .4, y + .12, z - .14, z + .14, MIN.h); k.at(22, y, z, 0, () => k.lathe([[-.07, .26], [-.05, .2], [.05, .2], [.07, .26]], 12, { m: 'oxido', c: '#3a3743' }), 0, Q_2); }
   k.tube([[26.2, 3.05, 6.1], [22, 5.88, 8.6], [22, 5.67, 13.2]], .03, '#2b262e', 'plain', 5);
 }
 function jaulaT(k) {
@@ -187,13 +187,36 @@ function jaulaT(k) {
   for (const a of [-1, 1]) for (const b of [-1, 1]) k.tube([[a * .56, 1.5, b * .49], [0, 2.3, 0]], .02, '#3a3542', 'metal', 4); k.minaZ(0, .2, 0, .9, .7, 16, .16, .3); k.shine(0, .5, 0, 1.4, '#7a4cff', .3);
 }
 function topeT(k) { for (const s of [-1, 1]) { maderoT(k, [35.3, -.1, 16.5 + s * .5], [35.3, 1.15, 16.5 + s * .5], .26); maderoT(k, [36, 0, 16.5 + s * .5], [35.3, .9, 16.5 + s * .5], .18, MIN.m2); } k.box(35.06, 35.28, .5, .86, 15.7, 17.3, MIN.m); k.box(35.03, 35.31, .58, .68, 15.66, 17.34, MIN.h); k.minaZ(34.6, .08, 15.9, .8, .5, 9, .13, .3); k.minaZ(34.5, .08, 17.3, .7, .5, 8, .12, .2); }
-function engranajeT(k, r, n, c) { k.at(0, 0, 0, 0, () => { k.dentadaZ(0, 0, 0, r, .16, n, c); for (let i = 0; i < 5; i++) k.at(0, .05, 0, i * 1.2566, () => k.box(r * .2, r * .8, -.03, .05, -r * .07, r * .07, MIN.h)); }, Q_2); }
+// Rueda dentada de fundición: llanta con canal, dientes en cuña (alguno mellado), brazos con nervio, roblones y cubo engrasado sobre su eje
+function engranajeT(k, r, n, c) {
+  const g = .17, H = { c, tc: c, e: '#4e4650', ev: '#352f38', m: 'oxido' }, me = [Math.floor(k.r(0, n)), Math.floor(k.r(0, n))], F = Array.from({ length: n }, (_, i) => i), P5 = 5;
+  k.at(0, 0, 0, 0, () => {
+    k.lathe([[0, r * .77], [0, r * .8], [.012, r * .98], [g - .012, r * .98], [g, r * .95], [g, r * .9], [g - .035, r * .88], [g - .035, r * .8], [g, r * .78], [g, r * .75], [g * .5, r * .73], [0, r * .77]], Math.max(20, n * 2), { m: 'oxido', c, cap: false });
+    for (const i of F) k.at(0, 0, 0, i / n * 6.2832 + k.r(-.012, .012), () => { const w = r * 2.7 / n, h = me[0] === i ? .5 : me[1] === i ? .74 : k.r(.94, 1.03), t = h < .9 ? .8 : .52; k.prism([[-w / 2, r * .95], [w / 2, r * .95], [w / 2 * t, r * (.98 + .13 * h)], [-w / 2 * t, r * (.98 + .13 * h)]], .008, [[-w / 2, r * .95], [w / 2, r * .95], [w / 2 * t, r * (.98 + .13 * h)], [-w / 2 * t, r * (.98 + .13 * h)]], g - .008, { ...H, b: .01 }); });
+    for (let i = 0; i < P5; i++) k.at(0, 0, 0, i / P5 * 6.2832, () => {
+      const A = r * .2, B = r * .8, a = r * .1, b = r * .062; k.prism([[-a, A], [a, A], [b, B], [-b, B]], g * .22, [[-a, A], [a, A], [b, B], [-b, B]], g * .66, { ...H, b: .012 }); k.prism([[-a * .3, A], [a * .3, A], [b * .3, B], [-b * .3, B]], g * .6, [[-a * .2, A], [a * .2, A], [b * .2, B], [-b * .2, B]], g * .86, { ...H, b: .006 });
+      for (const u of [-1, 1]) k.at(u * r * .13, g - .034, r * .835, 0, () => k.lathe([[0, .021], [.014, .019], [.022, .009]], 6, { m: 'oxido', c: '#3d3944' })); });
+    k.grasa = .75; k.lathe([[-.05, r * .27], [g * .9, r * .27], [g * .95, r * .24], [g * 1.2, r * .22], [g * 1.25, r * .19], [g * 1.25, r * .1]], 12, { m: 'oxido', c: '#2b2932' }); k.grasa = .35; k.lathe([[-.3, r * .1], [g * 1.7, r * .1], [g * 1.75, r * .075]], 8, { m: 'oxido', c: '#3a3743' }); k.box(-r * .17, r * .17, g * 1.42, g * 1.55, -.018, .018, { ...H, c: '#3d3944', b: .005 }); k.grasa = 0;
+  }, Q_2);
+}
+// Bastidor: zócalo de sillares gastados, pies de madera con zunchos y roblones, y un cojinete de hierro por eje
+function bastidorT(k, s) {
+  k.sem = 0; const F = { m: 'rock', tm: 'rock', b: .03 }, Z0 = -.52 * s, Z1 = .16 * s, B = [-1.42, -.86, -.12, .5, 1.08, 1.44]; k.ao = [-.2, 1.6, .6];
+  for (let i = 0; i < 5; i++) { const h = k.r(.2, .29), a = B[i] * s + .008, b = B[i + 1] * s - .008, j = () => k.r(-.025, .025), q = [[a + j(), Z0], [b + j(), Z0], [b + j(), Z1 + k.r(-.05, .05)], [a + j(), Z1 + k.r(-.05, .05)]]; k.prism(q, -.05, q.map(([x, z]) => [x * .985 + (a + b) * .0075, z - (z > 0 ? .03 : 0)]), h, { ...F, c: ['#3f3a47', '#38343f', '#454049'][i % 3], tc: ['#4a4552', '#423d4a', '#504a55'][i % 3], e: '#57515d', ev: '#36313c' }); }
+  k.rubble(-1.5 * s, 1.5 * s, Z1 + .04, Z1 + .24, 6, .11, { m: 'rock' });
+  const pie = (x, y0, y1, z0, z1, w, M) => { k.box(x - w, x + w, y0, y1, z0, z1, M); };
+  for (const u of [-1.14, 1.14]) { pie(u * s, .2, 3.72 * s, -.43 * s, -.17 * s, .12 * s, MIN.m); for (const y of [.42, 1.9, 3.3]) { k.box((u - .135) * s, (u + .135) * s, y * s, (y + .085) * s, -.445 * s, -.155 * s, { ...MIN.h, b: .008 }); for (const v of [-.07, .07]) k.at((u + v) * s, (y + .042) * s, -.155 * s, 0, () => k.lathe([[0, .02], [.012, .018], [.02, .008]], 6, { m: 'oxido', c: '#3d3944' }), Q_2); } }
+  k.box(-1.4 * s, 1.4 * s, 3.6 * s, 3.86 * s, -.47 * s, -.13 * s, MIN.m2); k.box(-1.02 * s, 1.02 * s, .28, .28 + .2 * s, -.42 * s, -.2 * s, MIN.m2);
+  for (const u of [-1, 1]) maderoT(k, [u * 1.08 * s, 2.95 * s, -.31 * s], [u * .56 * s, 3.62 * s, -.31 * s], .13 * s, MIN.m2);
+  TREN.forEach(([u, h], i) => { pie(u * s, .26, (h + .22) * s, -.41 * s, -.21 * s, .095 * s, MIN.m2); k.grasa = .5; k.box((u - .15) * s, (u + .15) * s, (h - .13) * s, (h + .13) * s, -.215 * s, -.12 * s, { ...MIN.h, b: .02 }); k.grasa = 0; for (const a of [-1, 1]) for (const b of [-1, 1]) k.at((u + a * .115) * s, (h + b * .095) * s, -.12 * s, 0, () => k.lathe([[0, .018], [.012, .016], [.018, .007]], 6, { m: 'oxido', c: '#454150' }), Q_2); });
+  k.ao = [0, 2.4, .7];
+}
 // Tren de ruedas dentadas en su bastidor, siempre arrimado a una pared. L: [x, z, giro, escala, altura]; vel: a qué ritmo giran
-const TREN = [[-.42, 1.36, .86, 17, '#5a4038'], [.62, 2.2, .56, 12, '#6b4a3c'], [-.26, 2.86, .46, 10, '#4a4552']];
+const TREN = [[-.42, 1.36, .86, 17, '#37303a'], [.62, 2.2, .56, 12, '#3b3238'], [-.26, 2.86, .46, 10, '#343039']];
 async function trenes({ T, anima }, L, vel = () => 1) {
   const R_ = []; for (const [x, z, a = 0, s = 1, y = 0] of L || []) {
-    await T(k => k.at(x, y, z, a, () => { for (const u of [-1.14, 1.14]) k.box((u - .11) * s, (u + .11) * s, 0, 3.7 * s, -.42 * s, -.16 * s, MIN.m); k.box(-1.36 * s, 1.36 * s, 3.6 * s, 3.88 * s, -.46 * s, -.12 * s, MIN.m2); k.box(-1.3 * s, 1.3 * s, 0, .26, -.5 * s, .1 * s, MIN.h); for (const [u, h] of TREN) k.box((u - .1) * s, (u + .1) * s, .2, (h + .1) * s, -.4 * s, -.2 * s, MIN.m2); }));
-    for (const [u, h, r, n, c] of TREN) { const m = await T(k => engranajeT(k, r * s, n, c)); m.position.set(x + u * s * Math.cos(a), y + h * s, z - u * s * Math.sin(a)); m.rotation.y = a; R_.push([m, r]); } }
+    await T(k => k.at(x, y, z, a, () => bastidorT(k, s)), { s: 5 + Math.round(x + z) });
+    for (const [u, h, r, n, c] of TREN) { const m = await T(k => engranajeT(k, r * s, n, c), { s: 3 + Math.round(x * 3 + r * 40) }); m.position.set(x + u * s * Math.cos(a), y + h * s, z - u * s * Math.sin(a)); m.rotation.y = a; R_.push([m, r]); } }
   let gi = 0; if (R_.length) anima.push(dt => { gi += dt * vel() * .7; R_.forEach(([m, r], i) => { m.rotation.z = (i % 3 === 1 ? -1 : 1) * gi / r; }); });
 }
 M3.monta = async g => {

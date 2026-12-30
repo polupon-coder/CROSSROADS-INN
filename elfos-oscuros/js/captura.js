@@ -4,11 +4,15 @@ const CAP = { c: {}, H: ['hip', 'torso', 'head', 'aL', 'fL', 'hL', 'aR', 'fR', '
 CAP.q = Array.from({ length: 15 }, () => new THREE.Quaternion()); CAP.t = new THREE.Quaternion(); CAP.v = new THREE.Vector3(); CAP.w = new THREE.Vector3();
 const PARTES = { todo: CAP.H, piernas: ['lL', 'sL', 'tL', 'lR', 'sR', 'tR'], brazos: ['aL', 'fL', 'hL', 'aR', 'fR', 'hR'], tronco: ['hip', 'torso', 'head'], iz: ['aL', 'fL', 'hL'], de: ['aR', 'fR', 'hR'] };
 function capClip(n) {
-  if (CAP.c[n]) return CAP.c[n]; if (n.startsWith('z:')) return CAP.c[n] = capEspejo(capClip(n.slice(2)), n); const D = CAPTURAS[n]; if (!D) return null; const [N, dur, zan, loop, s] = D, I = new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer), q = new Float32Array(N * 60), h = new Float32Array(N * 3);
+  if (CAP.c[n]) return CAP.c[n]; if (n.startsWith('z:')) return CAP.c[n] = capEspejo(capClip(n.slice(2)), n); if (n.includes('+')) return CAP.c[n] = capBrazos(...n.split('+'), n); if (n.includes('<')) return CAP.c[n] = capAtras(...n.split('<'), n); const D = CAPTURAS[n]; if (!D) return null; const [N, dur, zan, loop, s] = D, I = new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer), q = new Float32Array(N * 60), h = new Float32Array(N * 3);
   for (let i = 0; i < N * 15; i++) { const x = I[i * 3] / 32767, y = I[i * 3 + 1] / 32767, z = I[i * 3 + 2] / 32767; q[i * 4] = x; q[i * 4 + 1] = y; q[i * 4 + 2] = z; q[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } for (let i = 0; i < N * 3; i++) h[i] = I[N * 45 + i] / 8000;
   const c = CAP.c[n] = { n, N, dur, zan, loop, q, h }; if (zan && loop && !/zombi|sigilo/.test(n)) endereza(c); return c;
 }
 // El mismo movimiento con la otra mano
+// «a+b»: el cuerpo de una captura con el braceo de otra, las dos con el mismo pie en la fase cero
+function capBrazos(a, b, n) { const A = capClip(a), B = capClip(b), q = A.q.slice(), o = capNueva(); for (let i = 0; i < A.N; i++) { capEn(B, i / A.N, o); for (const h of PARTES.brazos) { const j = CAP.H.indexOf(h) * 4; for (let k = 0; k < 4; k++) q[i * 60 + j + k] = o.q[j + k]; } } return { ...A, n, q }; }
+// «a<g»: la misma captura con los brazos echados g grados hacia atrás
+function capAtras(a, g, n) { const A = capClip(a), q = A.q.slice(), Q = new THREE.Quaternion(), G = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), g / 57.3); for (let i = 0; i < A.N; i++) for (const h of PARTES.brazos) { const j = (i * 15 + CAP.H.indexOf(h)) * 4; Q.fromArray(q, j).premultiply(G).toArray(q, j); } return { ...A, n, q }; }
 function capEspejo(c, n) { const O = [0, 1, 2, 6, 7, 8, 3, 4, 5, 12, 13, 14, 9, 10, 11], q = new Float32Array(c.q.length), h = c.h.slice(); for (let i = 0; i < c.N; i++) { h[i * 3] *= -1; for (let b = 0; b < 15; b++) { const a = (i * 15 + b) * 4, k = (i * 15 + O[b]) * 4; q[a] = c.q[k]; q[a + 1] = -c.q[k + 1]; q[a + 2] = -c.q[k + 2]; q[a + 3] = c.q[k + 3]; } } return { ...c, n, q, h }; }
 // Nadie anda ladeado ni dando bandazos: a cada paso capturado se le quita la inclinación media hacia un lado y se le recorta el balanceo. En la cadera, el tronco y la cabeza
 function endereza(c) {
@@ -47,13 +51,13 @@ function capCadera(u, o, k, ras = 1) {
 // ---------- Reparto: qué captura usa cada cual ----------
 // anda, corre: ciclos que avanzan con el camino recorrido; q: reposos (0 = las posturas propias de reposo.js)
 const ACTOR = {
-  es: { anda: 'andaEs', corre: 'correEs', q: ['qEs1', 0, 'qEs3', 'mira', 0, 'qEs2'] }, la: { anda: 'andaLa', corre: 'correLa', q: ['qLa2', 0, 'qLa2', 0, 0] },
+  es: { anda: 'andaEs', corre: 'correEs', q: ['qEs1', 0, 'qEs3', 'mira', 0, 'qEs2'] }, la: { anda: 'andaLa+andaEs', corre: 'correLa<16', q: ['qLa2', 0, 'qLa2', 0, 0] },
   al: { anda: 'andaAl', corre: 'trota', q: [0, 'qAl1', 0, 0] }, as: { anda: 'andaAs', corre: 'correAs', q: [0, 'mira', 0, 0] }, ni: { anda: 'andaNi', corre: 'trota', q: [0, 0, 'qEs2'] },
-  he: { anda: 'andaLa', corre: 'correLa', q: [0, 'qLa2'] }, ca: { anda: 'andaAs', corre: 'correAs', q: [0, 'mira'] },
-  ce: { anda: 'ronda1', corre: 'trota', q: ['qEs3', 'qEs1'] }, ln: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, gd: { anda: 'pesado', corre: 'trota', q: [0] }, du: { anda: 'ronda5', corre: 'correAs', q: ['qEs2', 'qEs1'] }, cc: { anda: 'ronda2', corre: 'trota', q: ['qEs3', 'qEs1'] }, rc: { anda: 'ronda2', corre: 'trota', q: ['mira', 'qEs3'] },
+  he: { anda: 'andaLa+andaEs', corre: 'correLa<16', q: [0, 'qLa2'] }, ca: { anda: 'andaAs', corre: 'correAs', q: [0, 'mira'] },
+  ce: { anda: 'ronda1', corre: 'trota', q: ['qEs3', 'qEs1'] }, ln: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, gd: { anda: 'pesado+ronda3', corre: 'trota', q: [0] }, du: { anda: 'ronda5', corre: 'correAs', q: ['qEs2', 'qEs1'] }, cc: { anda: 'ronda2', corre: 'trota', q: ['qEs3', 'qEs1'] }, rc: { anda: 'ronda2', corre: 'trota', q: ['mira', 'qEs3'] },
   ar: { anda: 'ronda5', corre: 'trota', q: [0] }, sg: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, ab: { anda: 'ronda3', corre: 'trota', q: ['qEs1'] }, vi: { anda: 'viejo', corre: 'trota', q: [0] }
 };
-ACTOR.ep = ACTOR.es; ACTOR.lp = ACTOR.la; for (const [k, c] of Object.entries({ v1: 'ronda5', v2: 'ronda1', v3: 'andaLa', v4: 'ronda2', v5: 'ronda5', v6: 'ronda2', v7: 'viejo', v8: 'andaLa', v9: 'ronda1', vm: 'andaLa', vk: 'pesado', vj: 'ronda3' })) ACTOR[k] = { anda: c, corre: 'trota', q: [0] };
+ACTOR.ep = ACTOR.es; ACTOR.lp = ACTOR.la; for (const [k, c] of Object.entries({ v1: 'ronda5', v2: 'ronda1', v3: 'andaLa+andaEs', v4: 'ronda2', v5: 'ronda5', v6: 'ronda2', v7: 'viejo', v8: 'andaLa+andaEs', v9: 'ronda1', vm: 'andaLa+andaEs', vk: 'pesado+ronda3', vj: 'ronda3' })) ACTOR[k] = { anda: c, corre: 'trota', q: [0] };
 // Gestos: [captura, [[momento del gesto, momento de la captura], …], partes]. El instante del golpe es el mismo que en sim.js
 const ACTUA = {
   tajo: ['tajo', [[0, .06], [.42, .3], [1, .74]]], reves: ['comboA', [[0, .06], [.42, .38], [1, .66]]], giro: ['comboC', [[0, .06], [.45, .35], [1, .8]]], remate: ['remate', [[0, .14], [.43, .44], [1, .92]]],
@@ -86,7 +90,7 @@ function capAnima(u, a, t, dt, o) {
   const suelo = a.tumbado || a.atado || w.lev, sur = !suelo && !o.dead && a.lento && w.fall > .001;
   // Caer y levantarse
   if (o.dead && !suelo) {
-    if (w.mc === undefined) { let n = 0; for (const c of String(a.id || a.x)) n += c.charCodeAt(0); w.mc = MUERTES[n % 3]; w.mk = w.ko > 5 || w.fall > .95 ? 1 : 0; w.mv0 = w.mk; }
+    if (w.mc === undefined) { let n = 0; for (const c of String(a.id || a.x)) n += c.charCodeAt(0); w.mc = a.tira ? 'muere1' : MUERTES[n % 3]; /* de lo alto, doblándose hacia delante */ w.mk = w.ko > 5 || w.fall > .95 ? 1 : 0; w.mv0 = w.mk; }
     const c = capClip(w.mc), x = w.mv0 ? 1 : clamp(w.ko / (c.dur / { muere1: 1.4, muere2: 1.1, muere3: .75 }[w.mc]), 0, 1); w.mk = Math.min(1, w.mk + dt * 9); capEn(c, x, CAPO); capPon(u, CAPO, w.mk); capCadera(u, CAPO, w.mk); b.hip.position.y = Math.max(b.hip.position.y, .13); w.cg = 0; w.cv = 0; return w.mk;
   }
   if (sur) { capEn(capClip('alza'), 1 - w.fall, CAPO); capPon(u, CAPO, 1); capCadera(u, CAPO, 1); b.hip.position.y = Math.max(b.hip.position.y, .13); return 1; }

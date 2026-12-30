@@ -53,17 +53,43 @@ function luxMat(m, s) {
         diffuseColor.rgb*=to*mix(vec3(.92,.97,1.07),vec3(1.09,1.,.9),eb*.5+k1.g*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(1.16,1.08,1.),xF*.4*r2.b);
         xD=vec4(.5,.5,r1.b,mix(.5+.5*r2.a,.2,hu*.7)); roN=(k1.gb-.5)*.62*g1+(k2.gb-.5)*.42*g2+(r1.rg-.5)*.9+(r2.rg-.5)*.8; }
       #endif
+      #ifdef OXIDO
+      float xO;
+      { vec3 n=normalize(cross(dFdx(vLo),dFdy(vLo))), a=abs(n), L=vLo+vVe.w*vec3(3.1,1.7,2.3); vec2 p=a.y>.62?L.xz:a.x>a.z?L.zy:L.xy;
+        vec4 t1=texture2D(uDet,p*.62), t2=texture2D(uDet,p*2.3+.31), t3=texture2D(uDet,p*.21+.6); float br=texture2D(uDet,vec2(p.x*5.,p.y*.45)).b;
+        float bo=1.-smoothstep(0.,.8,bD); xO=smoothstep(.44,.66,t1.b*.5+t2.b*.34+t3.b*.2+bo*.09-vVe.x*.3); float ho=smoothstep(.46,.3,t2.b), lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+        vec3 fe=mix(vec3(lu),diffuseColor.rgb,.55)*vec3(.98,.92,1.2)*(1.05+.9*t2.b)*mix(.8,1.2,br), ox=mix(vec3(.056,.027,.029),vec3(.138,.056,.05),smoothstep(.35,.75,t2.b))*(.55+lu*7.);
+        diffuseColor.rgb=mix(fe,ox,xO*.86)*mix(1.,.5,ho*.8)*(1.-.5*smoothstep(.5,.72,texture2D(uDet,vec2(p.x*1.7,p.y*.12)).b)*(1.-vVe.x));
+        float ga=(1.-smoothstep(.0,.22,bD))*smoothstep(.47,.62,t2.b*.6+t1.a*.4); /* cantos pulidos por el roce, solo a trechos */ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.165,.19),ga*.5); xO*=1.-ga;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.011,.009,.012),vVe.x*(.55+.45*t1.b)); xD=vec4(.5,.5,t1.b,mix(mix(.3,.95,xO),.18,vVe.x*.8)); roN.x=(t2.b*.6+t1.b*.4+xO*.25-ho*.2)*.012; }
+      #endif
+      #ifdef LENA
+      { vec3 d=normalize(vVe.xyz), n=normalize(cross(dFdx(vLo),dFdy(vLo))); float al=dot(vLo,d)+vVe.w*9., te=step(.72,abs(dot(n,d))), ac=dot(vLo,normalize(cross(n,d)+1e-4))+vVe.w*5.; vec3 a=abs(n); vec2 p=a.y>.62?vLo.xz:a.x>a.z?vLo.zy:vLo.xy;
+        float on=(texture2D(uDet,vec2(al*.16,ac*.4)).b-.5)*.09, f1=texture2D(uDet,vec2(al*.13,(ac+on)*2.1)).b, f2=texture2D(uDet,vec2(al*.34+.4,(ac+on)*6.3)).b, m=texture2D(uDet,p*.43+vVe.w).b, m2=texture2D(uDet,p*1.3).b;
+        float fi=f1*.55+f2*.45, gr=smoothstep(.035,.0,abs(f1-.44))*smoothstep(.42,.6,m), lu=dot(diffuseColor.rgb,vec3(.3,.59,.11)); if(te>.5){ fi=m2; gr=smoothstep(.45,.3,m2); }
+        vec3 c=mix(diffuseColor.rgb,vec3(lu)*vec3(.98,1.,1.12),.25+.45*smoothstep(.4,.65,m))*mix(.95,3.1,smoothstep(.28,.74,fi)); c*=mix(1.,.2,gr)*mix(.5,1.12,smoothstep(.3,.58,m))*mix(.55,1.,smoothstep(-.1,.9,bD+(m2-.5)*1.1))*mix(1.,.6,te);
+        diffuseColor.rgb=c; xD=vec4(.5,.5,fi,.8); roN.x=(fi*.8-gr*.7)*.014; }
+      #endif
       #if defined(METAL_)||defined(CHARCO)
       float xC=1.;
+      #ifdef OXIDO
+      xC=.42;
+      #endif
       #else
       float xC=mix(.3,xW*.5,xF);
       #endif
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11)))*vec3(.98,1.,1.05),xF*.38); specularStrength*=mix(1.9,.12,xD.a)*xC; gRug=mix(.62,1.4,xD.a);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef ROCA
       normal=normalize(normal+(viewMatrix*vec4(luxNormal(xN,roN),0.)).xyz);
+      #endif
+      #if defined(OXIDO)||defined(LENA)
+      { vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float dt=dot(sx,r1); normal=normalize(abs(dt)*normal-sign(dt)*(clamp(dFdx(roN.x)*1.,-.02,.02)*r1+clamp(dFdy(roN.x),-.02,.02)*r2)); }
       #endif`).replace('#include <lights_phong_pars_fragment>', LUX_PBR).replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
       #ifdef METAL_
       material.specularColor=mix(specular,diffuseColor.rgb*2.4,.6); material.diffuseColor*=.72;
+      #ifdef OXIDO
+      material.specularColor*=mix(.75,.1,xO); material.diffuseColor*=mix(1.,1.35,xO);
+      #endif
       #endif`)
     .replace('#include <opaque_fragment>', `if(uLux>.5){ vec3 xV=normalize(vViewPosition), xR=inverseTransformDirection(reflect(-xV,normal),viewMatrix); float xE=.03+.5*pow(1.-clamp(dot(normal,xV),0.,1.),4.); outgoingLight+=luxCielo(xR,xD.a)*xE*xC*mix(1.25,.2,xD.a)*mix(vec3(.6),diffuseColor.rgb*5.,.45)*smoothstep(.002,.05,dot(diffuseColor.rgb,vec3(.3,.59,.11))); }
       #include <opaque_fragment>`);

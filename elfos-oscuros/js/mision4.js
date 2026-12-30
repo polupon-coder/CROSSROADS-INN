@@ -54,7 +54,7 @@ NIVELES.m4 = {
   guardias: [
     { id: 'f1', kind: 'ln', name: 'La patrulla del almacén', wp: [{ x: 19, y: 11, look: [[SL, 1.8]] }, { x: 29.4, y: 11.4, look: [[SL, 1.8], [WL, 1.2]] }] },
     { id: 'f2', kind: 'ce', name: 'El guardia del sur', wp: [{ x: 18.4, y: 23.4, look: [[NL, 2]] }, { x: 28.6, y: 23.4, look: [[NL, 1.8], [WL, 1.4]] }] },
-    { id: 'f3', kind: 'ar', name: 'La arquera del andamio', alt: 2, high: true, R: 9, wp: [{ x: 27.6, y: 20.6, look: [[WL, 2.8], [-2.4, 2], [WL, 2.4], [2.5, 1.8]] }] },
+    { id: 'f3', kind: 'ar', name: 'La arquera del andamio', alt: 2, high: true, talto: 2, tab: [26.95, 19.95, 29, 22.05, .15, .72], R: 9, wp: [{ x: 27.6, y: 20.6, look: [[WL, 2.8], [-2.4, 2], [WL, 2.4], [2.5, 1.8]] }] },
     { id: 'f4', kind: 'gd', name: 'El campeón de las galerías', sp: .7, duro: 4, llave: 'sello', conLlave: 'Tienes el sello del rastrillo', wp: [{ x: 23.5, y: 32.4, look: [[NL, 3], [WL, 1.8]] }, { x: 27, y: 31, look: [[WL, 2.4], [NL, 2]] }] },
     { id: 'f6', kind: 'ln', name: 'La patrulla del túnel', wp: [{ x: 48.6, y: 18.6, look: [[EL, 1.6]] }, { x: 38, y: 18.6, look: [[WL, 2]] }] }, { id: 'f7', kind: 'ce', name: 'La patrulla del túnel', wp: [{ x: 49.8, y: 19.2, look: [[EL, 1.6]] }, { x: 39.2, y: 19.2, look: [[WL, 2]] }] }, { id: 'f8', kind: 'sg', name: 'El sargento del túnel', wp: [{ x: 49.4, y: 18, look: [[EL, 1.6]] }, { x: 38.8, y: 18, look: [[WL, 2]] }] },
     { id: 'f9', kind: 'rc', name: 'El guardia del fondo', wp: [{ x: 58, y: 18.8, look: [[WL, 3], [NL, 2]] }] }, { id: 'f10', kind: 'ce', name: 'El centinela del fondo', wp: [{ x: 62, y: 16.4, look: [[WL, 2.4], [SL, 2]] }] },

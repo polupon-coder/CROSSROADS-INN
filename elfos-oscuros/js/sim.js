@@ -115,7 +115,7 @@ const barre = g => Math.sin(S.t * 2.3 + g.wp[0].x) * .34;
 const turn = (g, a, dt, k = 3) => { g.dir += clamp(ang(a, g.dir), -k * dt, k * dt); };
 
 function stepGuard(g, dt) {
-  if (g.caida) return;
+  if (g.caida) return; if (g.tira) return despl(g, dt);
   g.z += (floorOf(g) - g.z) * Math.min(1, dt * 9); g.mov = 0; if (g.act > 0) g.act -= dt; if (g.av > 0 && awake(g)) avisa(g, dt);
   if (g.st === 'yace') { if (S.elves.some(e => e.hp > 0 && !e.cap && dist(e, g) < .7)) desvela(g.x, g.y, .1); return; } if (g.st === 'dead' || g.st === 'off') return; const sp = g.sp || 1; if (g.st === 'alza') return stepAlza(g, dt); if (g.st === 'lidia') return stepLidia(g, dt); if (g.st === 'surge') return surge(g, dt); if (g.pacto && S[g.pacto]) { g.det = 0; if (g.st !== 'patrol') patrol(g); }
   if (g.st === 'stun') { if ((g.t -= dt) <= 0) { g.st = 'sus'; g.t = .6; g.go = false; } return; }
@@ -206,7 +206,18 @@ function ejecuta(e, dt) {
   if (!L.a && L.t >= .29) { L.a = 1; encaja(g, e, .6, 2, 0); corta(e, g); hooks.sound('tajo'); hooks.golpe?.(.6); } if (L.t >= .56) { e.eje = null; corta(e, g); kill(g, e); hooks.golpe?.(1); if (e.cola) { const o = e.cola; e.cola = null; order(e, o); } }
 }
 function wound(e) { e.hp--; e.hurt = .4; e.ult = S.t; if (e.aux) { hooks.sound('hurt', e.id === 'la' ? 'F' : ''); if (e.hp <= 0) cae_grupo(e); return; } hooks.golpe?.(.8, 1); hooks.sound('hurt', e.id === 'la' ? 'F' : ''); if (e.hp <= 0) { S.mode = 'lose'; S.why = e.name; hooks.sound('lose'); } }
-function kill(g, e) { if (g.rinde) return seRinde(g); if (g.av > 0) { g.av = 0; g.vio = null; if (!S.guards.some(q => q.av > 0)) hooks.say('Nadie lo ha oído'); } g.td = S.t; g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; const ll = g.llave === true ? 'llave' : g.llave; if (ll && !S[ll]) { S[ll] = true; hooks.sound('key'); hooks.say(g.conLlave || NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); hooks.queja?.(g, 'muere'); }
+// Quien muere en lo alto cae hacia delante: se vence sobre la baranda y va a parar al suelo, al hueco libre más cercano a donde miraba
+function desploma(g) {
+  /* derecho contra una baranda, la que le quede más de frente (y, a igualdad, la más cercana): en diagonal se quedaría en la esquina */
+  const T = g.tab || [g.x - 1, g.y - 1, g.x + 1, g.y + 1], borde = a => Math.abs(Math.cos(a)) > .5 ? (Math.cos(a) > 0 ? T[2] - g.x : g.x - T[0]) : Math.sin(a) > 0 ? T[3] - g.y : g.y - T[1];
+  for (const a of [0, 1.5708, 3.1416, -1.5708].sort((p, q) => Math.abs(ang(p, g.dir)) + borde(p) * .5 - Math.abs(ang(q, g.dir)) - borde(q) * .5)) for (const e of [.8, 1.2, 1.6]) { const d = borde(a) + e, x = g.x + Math.cos(a) * d, y = g.y + Math.sin(a) * d; if (!walk(x, y) || !walk(x + .3, y) || !walk(x - .3, y) || !walk(x, y + .3) || !walk(x, y - .3)) continue; g.tira = { x, y, a, x0: g.x, y0: g.y, h: floorOf(g), b: borde(a), t: 0 }; g.fall = a; return; }
+}
+const TIRA = { va: .34, dura: .62 };
+function despl(g, dt) {
+  const q = g.tira, k = clamp((q.t += dt) - TIRA.va, 0, TIRA.dura) / TIRA.dura, s = FL[ix(q.x, q.y)]; g.mov = 0; turn(g, q.a, dt * 9); g.x = q.x0 + (q.x - q.x0) * k; g.y = q.y0 + (q.y - q.y0) * k; g.z = q.h + (s - q.h) * k * k;
+  if (k >= 1) { delete g.tira; delete g.alt; g.high = false; g.z = s; hooks.sound('cuerpo'); FX.push({ k: 'chispas', x: g.x, y: g.y, z: s + .1, n: 5, suelo: s }); }
+}
+function kill(g, e) { if (g.rinde) return seRinde(g); if (g.av > 0) { g.av = 0; g.vio = null; if (!S.guards.some(q => q.av > 0)) hooks.say('Nadie lo ha oído'); } g.td = S.t; g.st = 'dead'; g.path = null; g.z = Math.max(g.z, floorOf(g)); g.det = 0; g.found = false; g.fall = e ? to(e, g) : g.dir; S.stats.kills++; const ll = g.llave === true ? 'llave' : g.llave; if (ll && !S[ll]) { S[ll] = true; hooks.sound('key'); hooks.say(g.conLlave || NIV.conLlave || 'Tienes la llave'); } hooks.sound('kill'); hooks.queja?.(g, 'muere'); if (g.high && g.alt !== undefined) desploma(g); }
 
 // ---------- Órdenes: {k:'move'|'kill'|'drag'|'chain'|'dagger'|'humo'|'swap'} ----------
 function order(e, o) { if (e.eje || e.coge) { e.cola = o; return; } if (e.hp <= 0 || e.dash || e.salta) return; if (o.k === 'use') { const c = who(o.t), l = experto(c); if (!c.hecho && l && l !== e && (!c.pide || S[c.pide])) return pideA(l, c); if (c.lejos && !c.hecho) return usar(e, c); } if (o.k in SKILLS && e[relojDe(e, o.k)] > 0 || o.k === 'dagger' && !S.armado) return; if (e.drag && o.k !== 'move') e.drag = null; e.order = o; e.path = null; e.rp = 0; e.run = !!o.run && !e.drag && !(S.sigilo && !e.aux); if (o.k === 'move') e.path = findPath(e, o.x, o.y); if (o.k === 'move' && !e.path) { e.order = null; hooks.say('Por ahí no se puede pasar'); } }
