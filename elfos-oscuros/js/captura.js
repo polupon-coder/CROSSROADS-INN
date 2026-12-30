@@ -4,10 +4,12 @@ const CAP = { c: {}, H: ['hip', 'torso', 'head', 'aL', 'fL', 'hL', 'aR', 'fR', '
 CAP.q = Array.from({ length: 15 }, () => new THREE.Quaternion()); CAP.t = new THREE.Quaternion(); CAP.v = new THREE.Vector3(); CAP.w = new THREE.Vector3();
 const PARTES = { todo: CAP.H, piernas: ['lL', 'sL', 'tL', 'lR', 'sR', 'tR'], brazos: ['aL', 'fL', 'hL', 'aR', 'fR', 'hR'], tronco: ['hip', 'torso', 'head'], iz: ['aL', 'fL', 'hL'], de: ['aR', 'fR', 'hR'] };
 function capClip(n) {
-  if (CAP.c[n]) return CAP.c[n]; const D = CAPTURAS[n]; if (!D) return null; const [N, dur, zan, loop, s] = D, I = new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer), q = new Float32Array(N * 60), h = new Float32Array(N * 3);
+  if (CAP.c[n]) return CAP.c[n]; if (n.startsWith('z:')) return CAP.c[n] = capEspejo(capClip(n.slice(2)), n); const D = CAPTURAS[n]; if (!D) return null; const [N, dur, zan, loop, s] = D, I = new Int16Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer), q = new Float32Array(N * 60), h = new Float32Array(N * 3);
   for (let i = 0; i < N * 15; i++) { const x = I[i * 3] / 32767, y = I[i * 3 + 1] / 32767, z = I[i * 3 + 2] / 32767; q[i * 4] = x; q[i * 4 + 1] = y; q[i * 4 + 2] = z; q[i * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)); } for (let i = 0; i < N * 3; i++) h[i] = I[N * 45 + i] / 8000;
   const c = CAP.c[n] = { n, N, dur, zan, loop, q, h }; if (zan && loop && !/zombi|sigilo/.test(n)) endereza(c); return c;
 }
+// El mismo movimiento con la otra mano
+function capEspejo(c, n) { const O = [0, 1, 2, 6, 7, 8, 3, 4, 5, 12, 13, 14, 9, 10, 11], q = new Float32Array(c.q.length), h = c.h.slice(); for (let i = 0; i < c.N; i++) { h[i * 3] *= -1; for (let b = 0; b < 15; b++) { const a = (i * 15 + b) * 4, k = (i * 15 + O[b]) * 4; q[a] = c.q[k]; q[a + 1] = -c.q[k + 1]; q[a + 2] = -c.q[k + 2]; q[a + 3] = c.q[k + 3]; } } return { ...c, n, q, h }; }
 // Nadie anda ladeado ni dando bandazos: a cada paso capturado se le quita la inclinación media hacia un lado y se le recorta el balanceo. En la cadera, el tronco y la cabeza
 function endereza(c) {
   const { N, q, h } = c, Q = CAP.q[0], v = CAP.v, t = CAP.t; for (const [b, la, gi] of [[0, 3, 9], [1, 3, 9], [2, 2.5, 7]]) {
@@ -59,6 +61,16 @@ const ACTUA = {
   recoge: ['hurga', [[0, 0], [.4, .2], [.6, .27], [1, 1]]], acciona: ['acciona', [[0, .1], [.52, .36], [1, .8]]], alto: ['tajo', [[0, .06], [.42, .3], [1, .74]]]
 };
 ACTUA.recoge = ['hurga', [[0, 0], [.42, .2], [.6, .24]], 0, [[.6, .8], [1, 1]]];
+// Más golpes: Draek a dos manos, a fondo o de una patada; Nyra con un puñal en cada mano
+Object.assign(ACTUA, {
+  mandoble: ['mandoble', [[0, .12], [.43, .47], [1, 1]]], molino: ['molino', [[0, .28], [.43, .71], [1, 1]]], fondo: ['fondo', [[0, .03], [.43, .24], [.7, .45], [1, .8]]], patada: ['patada', [[0, .1], [.43, .5], [1, 1]]],
+  gancho: ['gancho', [[0, 0], [.43, .6], [1, 1]]], ganchoZ: ['z:gancho', [[0, 0], [.43, .6], [1, 1]]], alza: ['alza1', [[0, .1], [.43, .55], [1, 1]]], bajaZ: ['z:baja1', [[0, 0], [.43, .42], [1, 1]]], aspa: ['aspa', [[0, .05], [.22, .26], [.43, .6], [1, 1]]],
+  ejDoble: ['comboA', [[0, .04], [.305, .15], [.59, .41], [1, .66]]], ejFondo: ['fondo', [[0, .03], [.305, .23], [.59, .42], [1, .85]]], ejMolino: ['molino', [[0, 0], [.305, .15], [.59, .7], [1, 1]]],
+  ejPunzadas: ['punzadas', [[0, 0], [.305, .35], [.59, .74], [1, 1]]], ejAspa: ['aspa', [[0, .02], [.305, .27], [.59, .6], [1, 1]]], ejDerriba: ['derriba', [[0, .08], [.305, .41], [.59, .84], [1, 1]]],
+  finMolino: ['molino', [[0, 0], [.2, .2], [.43, .7], [1, 1]]], finGiro: ['comboC', [[0, .06], [.43, .35], [1, .8]]], finPunzadas: ['punzadas', [[0, 0], [.26, .34], [.43, .73], [1, 1]]], finDerriba: ['derriba', [[0, .05], [.22, .4], [.43, .83], [1, 1]]],
+  danza1: ['comboA', [[0, .39], [1, .62]]], danza2: ['comboC', [[0, .3], [1, .6]]], danza3: ['mandoble', [[0, .45], [1, 1]]],
+  lanza1: ['lanza', [[0, .12], [.2, .27], [1, .8]]], lanza2: ['z:lanza', [[0, .12], [.2, .27], [1, .8]]], lanza3: ['alza1', [[0, .2], [.2, .55], [1, 1]]]
+});
 const ACTUA_ST = { la: ['lanza', [[0, .06], [.36, .27], [1, .8]]], al: ['lanza', [[0, .06], [.36, .27], [1, .8]]], es: ['reves'], ni: ['invoca', [[0, .36], [.5, .72], [1, .95]]], lp: ['lanza', [[0, .06], [.36, .27], [1, .8]]] };
 const UNA_MANO = { ce: 1, rc: 1 }, TRAMO = (L, x) => { let i = 0; while (i < L.length - 2 && L[i + 1][0] < x) i++; const p = L[i], q = L[i + 1]; return p[1] + (q[1] - p[1]) * clamp((x - p[0]) / (q[0] - p[0]), 0, 1); };
 const CAPO = capNueva(), CAPA = capNueva(), CAPB = capNueva(), MUERTES = ['muere1', 'muere2', 'muere3'];
