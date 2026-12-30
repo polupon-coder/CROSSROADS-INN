@@ -5593,7 +5593,7 @@ portada.addEventListener("click", e => { if (!e.target.closest("button")) return
   aviso.style.transition = "opacity .7s"; aviso.style.opacity = "0"; aviso.style.pointerEvents = "none"; setTimeout(() => aviso.remove(), window.BLIZZARD_EDITOR ? 0 : 750);
   if (!window.BLIZZARD_EDITOR) { let hecho = false; const remate = () => { if (hecho || estado !== "portada") return; hecho = true; const a = new Audio("musica/arpegio-especial.mp3"); a.volume = 0.5; a.play().catch(() => { hecho = false; }); setTimeout(() => soplaCarga(false), 2600); };
     const espera = setInterval(() => { if (estado !== "portada") { clearInterval(espera); soplaCarga(false); return; } if (hecho) { clearInterval(espera); return; } const V = VIENTO_CARGA.a; if (V && !V.paused && V.volume > 0.3 && (!L || L.ended || L.currentTime > L.duration * 0.9)) remate(); }, 250); } };
-  if (MONTA.si) { aviso.style.zIndex = 80; MONTA.fin.push(() => { estrenar().catch(() => {}).then(abre); }); } else abre(); }   /* (cuando el mundo está entero) */
+  if (MONTA.si) { aviso.style.zIndex = 80; MONTA.fin.push(() => { estrenar().catch(() => {}).then(() => { PREPARA.si = !preparado; abre(); }); }); } else abre(); }   /* (cuando el mundo está entero) */
 if (toca()) await respira();
 cerrar.addEventListener("click", () => location.reload());
 let rotuloHasta = 0;
@@ -5850,24 +5850,36 @@ const teclas = new Set();
 const pulsadas = new Set(); // solo el fotograma en que se pulsan
 // El primer dibujo prepara todos los sombreadores de lo que se ve: de una vez, varios segundos sin responder. Detrás de la pantalla de
 // carga, las piezas se van destapando por materiales, unas pocas por fotograma (con las capas: «visible» lo usa el juego).
+// Tapado por la pantalla de carga, se dibuja en pequeño: con una pantalla grande, cada fotograma a tamaño completo alargaba mucho la espera.
 async function estrenar() {
+  const pr = renderer.getPixelRatio(); renderer.setPixelRatio(pr * 0.2); ajustar(); try { await destapar(); } finally { renderer.setPixelRatio(pr); ajustar(); } await respira(); }
+async function destapar() {
   const G = new Map(), OCULTA = 1 << 30; scene.traverse(o => { if (!o.material || o.layers.mask !== 1 || o.isLight) return; const k = [].concat(o.material)[0]; if (!G.has(k)) G.set(k, []); G.get(k).push(o); o.layers.mask = OCULTA; });
   const L = [...G.values()], destapa = l => { for (const o of l) if (o.layers.mask === OCULTA) o.layers.mask = 1; }; const n = Math.ceil(L.length / 8);   /* (en ocho veces: aunque el móvil vaya lento, la espera no se alarga) */
-  try { while (L.length) { for (const l of L.splice(0, document.hidden ? 1e4 : n)) destapa(l); await respira(); } } finally { L.forEach(destapa); } }
+  let lento = false; try { while (L.length) { for (const l of L.splice(0, document.hidden || lento ? 1e4 : n)) destapa(l); const t = performance.now(); await respira(); lento = lento || performance.now() - t > 900; } } finally { L.forEach(destapa); } }
+// Mientras se prepara lo demás (ya en la portada): un respiro entre tandas. Si los fotogramas son lentos, o si la espera tapa la pantalla,
+// casi no se dibuja: si no, cada tanda esperaba a un fotograma entero.
+const PREPARA = { si: false, lento: false, ult: 0, malos: 0, coste: 0, dibujo: false };
+const turno = () => esperandoInicio || PREPARA.lento || document.hidden ? new Promise(ok => window.setTimeout(ok, 0)) : respira();
+function sinDibujar(ms) {   // (ms: lo que ha tardado el fotograma anterior)
+  const P = PREPARA; if (!P.si) return false; const t = performance.now(); if (P.dibujo) P.coste = ms; P.dibujo = false;
+  if (!P.lento) { P.malos = ms > 160 ? P.malos + 1 : 0; P.lento = P.malos > 3; }
+  if ((esperandoInicio || P.lento) && t - P.ult < (esperandoInicio ? 1e5 : Math.max(500, P.coste * 5))) return true;
+  P.ult = t; P.dibujo = true; return false; }
 // Todo lo de la escena, a la tarjeta gráfica de una vez (un dibujo a 1×1 con todo visible): si no, cada pieza se subía al
 // aparecer por primera vez, y la cámara del principio daba tirones al cruzar la niebla.
 async function precalentar() { const rt = new THREE.WebGLRenderTarget(1, 1), antes = [];
   const bueno = m => m && typeof m.customProgramCacheKey === "function";
   scene.traverse(o => { if (o.material && ![].concat(o.material).every(bueno)) return; antes.push([o, o.visible, o.frustumCulled]); });   /* (las de material raro, como estaban) */
-  const con = antes.filter(a => a[0].material && a[0].layers.mask === 1).map(a => a[0]); let n = 60;   /* (a tandas: la página sigue respondiendo) */
-  for (let i = 0; i < con.length;) { const t0 = performance.now(), tanda = new Set(con.slice(i, i + n)); i += n; const fuera = [], e = [];
+  const con = antes.filter(a => a[0].material && a[0].layers.mask === 1).map(a => a[0]); const n = Math.max(60, Math.ceil(con.length / 14));   /* (a tandas: la página sigue respondiendo; pocas, que cada una recorre la escena entera) */
+  for (let i = 0; i < con.length;) { const tanda = new Set(con.slice(i, i + n)); i += n; const fuera = [], e = [];
     for (const [o] of antes) { e.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; if (o.material && !o.isLight && !tanda.has(o)) { fuera.push([o, o.layers.mask]); o.layers.mask = 0; } }
     try { renderer.setRenderTarget(rt); renderer.render(scene, camara); } finally { renderer.setRenderTarget(null); for (const [o, v, f] of e) { o.visible = v; o.frustumCulled = f; } for (const [o, m] of fuera) o.layers.mask = m; }
-    const d = performance.now() - t0; n = Math.max(15, Math.min(1e4, Math.round(d > 140 ? n / 2 : d < 60 ? n * 1.8 : n))); await respira(); }
+    await turno(); }
   rt.dispose(); }
 // Los sombreadores de toda la escena, también a tandas.
 async function prepararSombreadores() { const T = []; scene.traverse(o => { if (o.material) T.push(o); }); const vistos = new Set(), U = T.filter(o => { const k = [].concat(o.material).map(m => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.isSkinnedMesh ? "s" : "") + o.receiveShadow; if (vistos.has(k)) return false; vistos.add(k); return true; });
-  for (let i = 0; i < U.length;) { const t0 = performance.now(); scene.traverse = f => { while (i < U.length && performance.now() - t0 < 80) f(U[i++]); }; try { renderer.compile(scene, camara); } finally { delete scene.traverse; } await respira(); } }
+  for (let i = 0; i < U.length;) { const t0 = performance.now(); scene.traverse = f => { while (i < U.length && performance.now() - t0 < 80) f(U[i++]); }; try { renderer.compile(scene, camara); } finally { delete scene.traverse; } await turno(); } }
 let estado = "portada", preparado = !!window.BLIZZARD_EDITOR, esperandoInicio = false;
 function empezar(santuario = 0) {
   if (estado !== "portada" || esperandoInicio) return;
@@ -8088,7 +8100,7 @@ function esconderTrasNiebla() {
 // Piezas muy detalladas (rocas de hielo, icebergs, ruinas…): de lejos, entre la niebla, el detalle no se ve y
 // costaba millones de triángulos por fotograma. Más allá de LOD_LEJOS se dibuja una versión simplificada
 // (agrupando vértices cercanos); de cerca, la de siempre. La versión simplificada se hace una vez por modelo.
-const LOD_LEJOS = 42, LOD_MUY_LEJOS = 70, _lodCache = new Map(), _lodPiezas = [], _lodS = new THREE.Sphere(); let _lodRevisa = 0, _lodI = 0;
+const LOD_LEJOS = 42, LOD_MUY_LEJOS = 70, _lodCache = new Map(), _lodPiezas = [], _lodS = new THREE.Sphere(); let _lodRevisa = 0, _lodFaltan = false, _lodI = 0;
 function simplificarGeo(geo, div = 34) {
   const ck = _lodCache.get(geo) || {}; _lodCache.set(geo, ck); if (div in ck) return ck[div];
   let out = null;
@@ -8325,10 +8337,10 @@ const apoyo = (() => {
 function lodPiezas() {
   if (window.BLIZZARD_EDITOR) return;
   if (--_lodRevisa <= 0) {   // de vez en cuando, las piezas nuevas (la escena se carga a trozos)
-    _lodRevisa = 180; const tope = performance.now() + 40;   /* (tallar rocas cuesta: unas cuantas por fotograma) */
+    _lodRevisa = 180; _lodFaltan = false; const tope = preparado ? Infinity : performance.now() + 40;   /* (tallar rocas cuesta: mientras se prepara, unas cuantas por vez; todas antes de empezar) */
     scene.traverse(o => { if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.userData.salida !== undefined) return; o.userData.salida = true; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _lodS.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
       if (_lodS.radius > 5 && _lodS.center.z < SALIDA_CUEVA_Z + 25 && _lodS.center.z > SALIDA_CUEVA_Z - 30 && Math.abs(_lodS.center.x + 15) < 45) o.castShadow = false; });   /* (las rocas grandes de la boca de la cueva no echan su sombra sobre la salida) */
-    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.lod !== undefined || o.userData.conRuna || o.userData.sinTalla || !TALLADAS.has(o.geometry)) return; let t = TALLADAS.get(o.geometry); if (typeof t === "function") { if (performance.now() > tope) { _lodRevisa = 1; return; } t = t(); } o.userData.lod = { full: t, low: o.geometry, muy: o.geometry, lejos: LOD_TALLA }; _lodPiezas.push(o); });
+    scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.userData.lod !== undefined || o.userData.conRuna || o.userData.sinTalla || !TALLADAS.has(o.geometry)) return; let t = TALLADAS.get(o.geometry); if (typeof t === "function") { if (performance.now() > tope) { _lodRevisa = 1; _lodFaltan = true; return; } t = t(); } o.userData.lod = { full: t, low: o.geometry, muy: o.geometry, lejos: LOD_TALLA }; _lodPiezas.push(o); });
     scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.userData.lod !== undefined || !o.geometry.index || o.geometry.index.count < 36000) return;
       const low = simplificarGeo(o.geometry), muyLejos = low && simplificarGeo(o.geometry, 18); o.userData.lod = low ? { full: o.geometry, low, muy: muyLejos || low } : null; if (low) _lodPiezas.push(o); });
   }
@@ -8353,7 +8365,8 @@ function bucle(ahora) {
   if (mapaNieblaSucio) rehacerMapaNiebla();
   if (!window.BLIZZARD_EDITOR) escalarPaseantes();   // (con la cámara de este fotograma)
   if (window.BLIZZARD_EDITOR) NIEBLA_U.nieblaLagoK.value = scene.fog && scene.fog.far > 1e4 ? 0 : 1;   // (en el editor, sin niebla, el lago se ve)
-  if (window.BLIZZARD_EDITOR && window.__edRender && !window.__edRender()) {}   // (el editor dibuja solo cuando algo cambia)
+  if (sinDibujar(ahora - anterior0)) {}   /* (preparando, tapado o con fotogramas lentos) */
+  else if (window.BLIZZARD_EDITOR && window.__edRender && !window.__edRender()) {}   // (el editor dibuja solo cuando algo cambia)
   else if (avanzado && (avanzado.alDia(), calidad.nivel < 4)) avanzado.dibujar(); else if (desenfoque && !avanzado && calidad.desenfoque && !window.BLIZZARD_EDITOR) desenfoque.dibujar(); else renderer.render(scene, camara);   // (en el editor, nítido y a resolución completa)
   if (SUAVE && !window.BLIZZARD_EDITOR && !suavizado.hecho) suavizar();
   requestAnimationFrame(bucle);
@@ -9592,7 +9605,7 @@ if (toca()) await respira();
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
 if (toca()) await respira();
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ await respira(); try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } await respira(); try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } await respira(); try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } await respira(); try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } await respira(); try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } await respira(); try { nevarLago(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { (async () => { try { await prepararSombreadores(); await precalentar(); } catch (e) { } })().then(() => golemsListos).catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ await turno(); try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } await turno(); try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } await turno(); try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } await turno(); try { nevarLago(); } catch (e) { console.warn("nieve flotante", e); } }).catch(() => {}).finally(() => { escenaLista = true; setTimeout(() => { (async () => { try { PREPARA.si = true; do { _lodRevisa = 0; lodPiezas(); await turno(); } while (_lodFaltan && !preparado); await prepararSombreadores(); await precalentar(); } catch (e) { } finally { PREPARA.si = false; } })().then(() => golemsListos).catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
