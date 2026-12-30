@@ -47,23 +47,23 @@ NIVELES.m8 = {
   pasos: [{ ok: S => S.manivela, en: () => jefe().x < 15 ? [16, 28.5, 1, 1] : [34.4, 50.4, .8] }, { ok: S => S.rejas.D, en: () => [38.3, 5.6, 1.1] }, { ok: S => S.rejas.A, en: () => [56.5, 14.4, 1.5] }, { ok: S => S.con_ni, en: () => [55.4, 5.6, 2] }, { ok: S => S.rejas.B, en: () => [69, 28.5, 1.8] }, { ok: () => who('lapida').hecho, en: () => [83, 26, 1.2] }, { ok: S => S.rejas.E, en: () => [83, 18.8, 1.3] }, { ok: () => false, en: () => [43, 49.5, .3] }],
   avisos: [
     { id: 'llega', ok: S => S.t > 1.4, dial: ['Nyra: «Esto ya no es una cueva»', 'Malvek: «Son criptas»', 'Draek: «¿De quién?»', 'Malvek: «De una Casa que ya no existe»'] },
-    { id: 'osario', ok: () => jefe().x > 16.4 && !S.guards.some(q => q.st === 'alert'), dial: ['Nyra: «¿Esos muertos se mueven?»', 'Malvek: «Sí, y oyen. Id en sigilo»'] },
-    { id: 'saqueo', ok: () => jefe().y < 17 && jefe().x < 42 && !S.guards.some(q => q.st === 'alert'), dial: ['Nyra: «Soldados de la Segunda Casa. Están saqueando las tumbas»', 'Draek: «Evitémoslos»'] },
+    { id: 'osario', ok: () => jefe().x > 16.4 && !S.guards.some(q => q.st === 'alert'), dial: ['Nyra: «Esos muertos… ¿se están moviendo?»', 'Malvek: «Sí. Y también oyen. Agachaos»'] },
+    { id: 'saqueo', ok: () => jefe().y < 17 && jefe().x < 42 && !S.guards.some(q => q.st === 'alert'), dial: ['Nyra: «Son de la Segunda Casa. Están saqueando las tumbas»', 'Draek: «Que no nos vean»'] },
     { id: 'baja', ok: () => jefe().y > 41.6 && jefe().x < 38, dice: 'Malvek: «Esos dos murieron aquí»' },
-    { id: 'nave', ok: S => S.rejas.D && jefe().x > 43, dial: ['Draek: «Una estrella y una espada. He visto antes ese escudo»', 'Malvek: «Se ve en muchas tumbas»', 'Nyra: «Nos ocultas algo, Malvek»'] },
-    { id: 'tapia', ok: S => S.rejas.D && !S.rejas.A && jefe().y < 19 && jefe().x > 50 && jefe().x < 62, dial: ['Una voz: «¿Hay alguien ahí? ¡Ayuda!»', 'Nyra: «Ahí detrás hay gente»', 'Malvek: «Apartaos. Voy a volar la pared»'] },
+    { id: 'nave', ok: S => S.rejas.D && jefe().x > 43, dial: ['Draek: «Una estrella y una espada… Yo he visto antes ese escudo»', 'Malvek: «Está en muchas tumbas»', 'Nyra: «Tú nos ocultas algo, Malvek»'] },
+    { id: 'tapia', ok: S => S.rejas.D && !S.rejas.A && jefe().y < 19 && jefe().x > 50 && jefe().x < 62, dial: ['Una voz: «¿Hay alguien ahí? ¡Ayuda!»', 'Nyra: «Hay alguien ahí detrás»', 'Malvek: «Apartaos. Voy a volar la pared»'] },
     { id: 'losa', ok: S => S.con_ni && !S.rejas.B && jefe().x > 64, dial: ['Orzeth: «Esta puerta solo obedece a los muertos»', 'Orzeth: «Traedme un cuerpo y la abriré»'] },
-    { id: 'camara', ok: S => S.rejas.B && jefe().x > 74, dice: 'Orzeth: «La cámara del heredero. Mira esa tumba, Draek»' },
+    { id: 'camara', ok: S => S.rejas.B && jefe().x > 74, dice: 'Orzeth: «La cámara del heredero. Draek, mira esa tumba»' },
     { id: 'galeria', ok: S => S.rejas.E && jefe().y > 43 && jefe().x > 46, dice: 'Orzeth: «La galería de los siervos. Al fondo empieza el panteón»' }],
   portada: [56, 28, -1, 42, 0, 1.12, 22], ratas: [[20.6, 28.4], [30, 46.4], [66, 51]], cucarachas: [[8, 25.4, 5], [21, 30, 6], [24, 49, 6], [46.4, 30, 5], [77, 21.6, 5]],
   cosas: [
-    { id: 'manivela', n: 'Coger la manivela', ico: 'torno', x: 34.4, y: 50.4, dir: EL, z: .8, da: 'manivela', dice: 'Draek: «La manivela del torno»' },
+    { id: 'manivela', n: 'Coger la manivela', ico: 'torno', x: 34.4, y: 50.4, dir: EL, z: .8, da: 'manivela', dice: 'Draek: «Aquí está la manivela del torno»' },
     { id: 'torno', n: 'Levantar el rastrillo', ico: 'torno', x: 38.3, y: 5.6, dir: EL, z: 1.1, reja: 'D', pide: 'manivela', no: 'Al torno le falta la manivela', dice: 'El rastrillo de la nave se levanta' },
     { id: 'tapia', n: 'Volar la pared', ico: 'barril', x: 56.5, y: 14.4, dir: NL, z: 1.3, reja: 'A', forzar: 'al', tarda: 2.6, tarea: 'Malvek prepara la carga', mecha: 2.8, boom: [56.5, 12.5, 3], dice: 'Malvek: «¡Atrás!»', luego: 'Una voz: «¡Aquí! ¡Estoy aquí dentro!»' },
-    { id: 'orzeth', n: 'Ayudar a salir', ico: 'voz', x: 55.4, y: 6.6, dir: NL, z: 1.4, libera: 'ni', dial: ['Orzeth: «Gracias. Soy Orzeth»', 'Nyra: «¿Quién te ha encerrado aquí?»', 'Orzeth: «La Segunda Casa. Yo cuido a los muertos de la Casa Vhalmor»', 'Orzeth: «Muchacho… tu cara está en una de las tumbas»', 'Draek: «¿Dónde?»', 'Orzeth: «Tras la losa del este. Necesito un cuerpo para abrirla»'] },
+    { id: 'orzeth', n: 'Ayudar a salir', ico: 'voz', x: 55.4, y: 6.6, dir: NL, z: 1.4, libera: 'ni', dial: ['Orzeth: «Gracias… Muchas gracias. Soy Orzeth»', 'Nyra: «¿Quién te ha metido aquí?»', 'Orzeth: «La Segunda Casa. Yo cuidaba de los muertos de la Casa Vhalmor»', 'Orzeth: «Muchacho… Yo he visto tu cara. Está en una de las tumbas»', 'Draek: «¿Dónde?»', 'Orzeth: «Detrás de la losa del este. Pero necesito un cuerpo para abrirla»'] },
     { id: 'losa', n: 'Abrir la losa', ico: 'fuerza', x: 68.7, y: 28.5, dir: EL, z: 1.6, reja: 'B', muerto: 1, suena: 'losa', dice: 'Orzeth: «Gracias. Descansa»' },
-    { id: 'lapida', n: 'Leer la tumba', ico: 'fuerza', x: 83, y: 26, dir: NL, z: 1.1, dial: ['Draek: «“Draek. Heredero de la Casa Vhalmor”»', 'Nyra: «Es tu nombre»', 'Draek: «Está vacía»', 'Orzeth: «La hicieron aquella noche. Nunca encontraron tu cuerpo»', 'Draek: «Malvek, ¿tú sabías algo?»', 'Malvek: «No. De eso no sabía nada»'] },
-    { id: 'muertos', n: 'Escuchar a los muertos', ico: 'voz', x: 83, y: 18.8, dir: NL, z: 1.3, forzar: 'ni', pide: 'visto', no: 'Orzeth: «Primero, que Draek mire su tumba»', tarda: 3, tarea: 'Orzeth escucha', reja: 'E', dial: ['Orzeth: «Silencio. Están hablando»', 'Orzeth: «Fue la Segunda Casa. Una sola noche. Alguien les abrió la puerta desde dentro»', 'Draek: «¿Quién?»', 'Orzeth: «No lo dicen. Tienen miedo»', 'Orzeth: «Hay otros dos. Eran contrabandistas. Los colgó la Casa Vhalmor. Preguntan por su hija, Nyra»', 'Draek: «Nyra…»', 'Nyra: «Ahora no. Sigamos»'] }],
+    { id: 'lapida', n: 'Leer la tumba', ico: 'fuerza', x: 83, y: 26, dir: NL, z: 1.1, dial: ['Draek: «“Draek. Heredero de la Casa Vhalmor”»', 'Nyra: «Ese es tu nombre»', 'Draek: «Está vacía»', 'Orzeth: «La hicieron aquella noche. Pero nunca encontraron tu cuerpo»', 'Draek: «Malvek… ¿Tú lo sabías?»', 'Malvek: «No. Te juro que no»'] },
+    { id: 'muertos', n: 'Escuchar a los muertos', ico: 'voz', x: 83, y: 18.8, dir: NL, z: 1.3, forzar: 'ni', pide: 'visto', no: 'Orzeth: «Antes, que Draek vea su tumba»', tarda: 3, tarea: 'Orzeth escucha', reja: 'E', dial: ['Orzeth: «Callad. Están hablando»', 'Orzeth: «Fue la Segunda Casa. Todo en una noche. Alguien les abrió la puerta desde dentro»', 'Draek: «¿Quién?»', 'Orzeth: «No quieren decirlo. Tienen miedo»', 'Orzeth: «Hay otros dos. Contrabandistas. Los colgó la Casa Vhalmor. Preguntan por su hija… por Nyra»', 'Draek: «Nyra…»', 'Nyra: «Ahora no. Vamos»'] }],
   tick: () => { if (who('lapida').hecho) S.visto = true; },
   elfos: TRIO4(6.6, 27.6, EL, { x: 54, y: 5.6, dir0: SL, cap: true }), vecinos: [],
   guardias: [
@@ -112,26 +112,26 @@ NIVELES.m9 = {
   gana: 'El heredero ha salido de su tumba.', exit: { x0: 82, x1: 89, y0: 53, y1: 56.4 }, alt: () => 0,
   pasos: [{ ok: () => llamas_() === 3, en: () => { const L = [['ll1', 49.6, 7], ['ll2', 48.5, S.rejas.B ? 51 : 46.6], ['ll3', S.rejas.A ? 91 : 68.6, 29.5]].filter(q => !who(q[0]).hecho).sort((a, b) => Math.hypot(a[1] - jefe().x, a[2] - jefe().y) - Math.hypot(b[1] - jefe().x, b[2] - jefe().y))[0]; return L && [L[1], L[2], 1.6]; } }, { ok: () => who('sello').hecho, en: () => [48.5, 32, 1.4] }, { ok: S => S.rejas.E, en: () => [who('jj').x, who('jj').y, 2.4] }, { ok: () => false, en: () => [85.5, 54.6, .3] }],
   avisos: [
-    { id: 'llega', ok: S => S.t > 1.4, dial: ['Draek: «Nyra, no recuerdo nada de eso»', 'Nyra: «Ya lo hablaremos. Sigamos»', 'Orzeth: «El panteón. Se abre con tres llamas y la sangre del heredero»', 'Malvek: «¿Qué es eso que anda ahí?»', 'Orzeth: «El guardián de piedra. Que no os vea»'] },
-    { id: 'guardian', ok: () => jefe().x > 29 && !S.guards.some(q => q.st === 'alert'), dice: 'Nyra: «Vayamos de pilar en pilar»' },
-    { id: 'norte', ok: () => jefe().y < 12 && !who('ll1').hecho, dice: 'Nyra: «La llama está al otro lado. Puedo encenderla con una daga»' },
-    { id: 'sur', ok: () => jefe().y > 43.6 && jefe().x < 52 && !S.rejas.B, dice: 'Orzeth: «Otra losa. Necesito un cuerpo»' },
-    { id: 'este', ok: () => jefe().x > 64.6 && jefe().x < 70 && !S.rejas.A, dice: 'Malvek: «Puedo volarlo, pero el guardián lo oirá»' },
-    { id: 'uno', ok: () => llamas_() === 1, dice: 'Orzeth: «Una. Faltan dos»' }, { id: 'dos', ok: () => llamas_() === 2, dice: 'Orzeth: «Dos. Falta una»' }, { id: 'tres', ok: () => llamas_() === 3, dice: 'Orzeth: «Ya están las tres. Draek, toca el sello»' }],
+    { id: 'llega', ok: S => S.t > 1.4, dial: ['Draek: «Nyra, yo no me acuerdo de nada»', 'Nyra: «Ya lo hablaremos. Vámonos»', 'Orzeth: «El panteón. Se abre con tres llamas y la sangre del heredero»', 'Malvek: «¿Y eso que anda por ahí?»', 'Orzeth: «El guardián de piedra. Que no os vea»'] },
+    { id: 'guardian', ok: () => jefe().x > 29 && !S.guards.some(q => q.st === 'alert'), dice: 'Nyra: «Iremos de pilar en pilar»' },
+    { id: 'norte', ok: () => jefe().y < 12 && !who('ll1').hecho, dice: 'Nyra: «Esa está al otro lado. Puedo encenderla con una daga»' },
+    { id: 'sur', ok: () => jefe().y > 43.6 && jefe().x < 52 && !S.rejas.B, dice: 'Orzeth: «Otra losa. Traedme otro cuerpo»' },
+    { id: 'este', ok: () => jefe().x > 64.6 && jefe().x < 70 && !S.rejas.A, dice: 'Malvek: «Puedo volarlo, pero el guardián lo va a oír»' },
+    { id: 'uno', ok: () => llamas_() === 1, dice: 'Orzeth: «Una. Quedan dos»' }, { id: 'dos', ok: () => llamas_() === 2, dice: 'Orzeth: «Dos. Solo queda una»' }, { id: 'tres', ok: () => llamas_() === 3, dice: 'Orzeth: «Ya están las tres. Draek, toca el sello»' }],
   tick: () => {
     if (llamas_() === 3) S.llamas = true; const g = who('gp1'), J = ['jj', 'j1', 'j2', 'j3', 'j4'].map(who);
     if (who('sello').hecho && !S.pactado) { S.pactado = true; if (S.lid?.g === g.id) S.lid = null; Object.assign(g, { st: 'alza', fiel: 1, sur: .6, vida: 9, path: null, det: 0, con: null, rp: 0, hit: 0 }); for (const e of S.elves) if (e.order?.t === g.id) e.order = null; for (const q of J) { q.st = 'patrol'; } S.asalto = S.t + 2.5; }
     if (S.asalto && S.t > S.asalto && !S.dial) { S.asalto = 0; hooks.sound('cry'); hooks.say('El capitán: «¡El príncipe vive! ¡Que no salga de aquí!»', 1); for (const q of J) { search(q, 46, 32); q.t = 40; } }
-    if (S.pactado && !S.rejas.E && J.every(q => q.st === 'dead')) { S.rejas.E = true; hooks.sound('losa'); habla(['Orzeth: «La losa del heredero está abierta»', 'Nyra: «¿Adónde lleva?»', 'Malvek: «A las cloacas del barrio bajo»', 'Nyra: «Conozco ese barrio»']); }
+    if (S.pactado && !S.rejas.E && J.every(q => q.st === 'dead')) { S.rejas.E = true; hooks.sound('losa'); habla(['Orzeth: «Se ha abierto la losa del heredero»', 'Nyra: «¿Y adónde lleva?»', 'Malvek: «A las cloacas del barrio bajo»', 'Nyra: «Ese barrio lo conozco bien»']); }
   },
   portada: [48.5, 29.5, -1, 44, 0, 1.12, 22], ratas: [[12, 34], [40, 55.4]], cucarachas: [[6, 27, 5], [36, 26.6, 5], [44, 52, 6], [77, 39, 6]],
   cosas: [
-    { id: 'll1', n: 'Prender la llama de lejos', ico: 'daga', x: 62, y: 6.5, dir: EL, z: 1.8, lejos: 13.4, desde: [50, 6.5], forzar: 'la', tarda: 1.2, tarea: 'Nyra enciende la mecha y apunta', suena: 'llama', dice: 'Nyra: «Encendida»' },
+    { id: 'll1', n: 'Prender la llama de lejos', ico: 'daga', x: 62, y: 6.5, dir: EL, z: 1.8, lejos: 13.4, desde: [50, 6.5], forzar: 'la', tarda: 1.2, tarea: 'Nyra enciende la mecha y apunta', suena: 'llama', dice: 'Nyra: «Ya arde»' },
     { id: 'losa', n: 'Abrir la losa', ico: 'fuerza', x: 48.5, y: 46.6, dir: SL, z: 1.6, reja: 'B', muerto: 1, suena: 'losa', dice: 'La losa se hunde' },
     { id: 'll2', n: 'Prender la llama', ico: 'llama', x: 64.4, y: 53.5, dir: EL, z: 1.4, suena: 'llama' },
-    { id: 'roca', n: 'Volar el derrumbe', ico: 'barril', x: 68.8, y: 29.5, dir: EL, z: 1.3, reja: 'A', forzar: 'al', tarda: 2.6, tarea: 'Malvek prepara la carga', mecha: 2.8, boom: [70.5, 29.5, 3], dice: 'Malvek: «¡Atrás!»', luego: 'Nyra: «Vámonos. El guardián lo ha oído»' },
+    { id: 'roca', n: 'Volar el derrumbe', ico: 'barril', x: 68.8, y: 29.5, dir: EL, z: 1.3, reja: 'A', forzar: 'al', tarda: 2.6, tarea: 'Malvek prepara la carga', mecha: 2.8, boom: [70.5, 29.5, 3], dice: 'Malvek: «¡Atrás!»', luego: 'Nyra: «¡Vámonos! El guardián nos ha oído»' },
     { id: 'll3', n: 'Prender la llama', ico: 'llama', x: 91.2, y: 29.5, dir: EL, z: 1.4, suena: 'llama' },
-    { id: 'sello', n: 'Tocar el sello', ico: 'fuerza', x: 48.5, y: 32, dir: NL, z: 1.2, pide: 'llamas', no: 'El sello está frío. Faltan llamas por encender', suena: 'llama', dial: ['Orzeth: «Se arrodilla»', 'Draek: «Me ha reconocido»', 'Orzeth: «Esperaba al heredero»', 'Nyra: «Silencio. Vienen soldados»', 'Draek: «Guardián, levántate»'] }],
+    { id: 'sello', n: 'Tocar el sello', ico: 'fuerza', x: 48.5, y: 32, dir: NL, z: 1.2, pide: 'llamas', no: 'El sello está frío. Faltan llamas por encender', suena: 'llama', dial: ['Orzeth: «Mirad… Se arrodilla»', 'Draek: «Me ha reconocido»', 'Orzeth: «Te estaba esperando»', 'Nyra: «Silencio… Vienen soldados»', 'Draek: «Guardián, levántate»'] }],
   elfos: TRIO4(6.4, 29), vecinos: [],
   guardias: [
     { id: 'gp1', kind: 'gp', name: 'El guardián de piedra', esc: 1.62, wp: [{ x: 38.4, y: 30, look: [[WL, 2.4], [EL, 1.4]] }, { x: 48.5, y: 20.6, look: [[NL, 2.4]] }, { x: 59.4, y: 30, look: [[EL, 2.4]] }, { x: 48.5, y: 38.6, look: [[SL, 2.4]] }] },
