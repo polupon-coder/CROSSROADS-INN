@@ -739,7 +739,7 @@ const EN = {
   "Pausa y da una orden, o vuelve 15 segundos atrás.": "Pause and give an order, or go back 15 seconds.",
   "Cámara": "Camera",
   "Arrastra, pellizca y gira con el botón del ojo.": "Drag, pinch and turn with the eye button.",
-  "Teclado: W cambiar, Q habilidad, G segunda habilidad, E acción, S sigilo, F silbar, espacio pausa, R volver atrás, flechas girar.": "Keyboard: W switch, Q ability, G second ability, E action, S stealth, F whistle, space pause, R go back, arrows turn."
+  "Ratón: mantén el botón derecho y muévelo para girar la cámara, rueda para acercar. Teclado: W cambiar, Q habilidad, G segunda habilidad, E acción, S sigilo, F silbar, espacio pausa, R volver atrás, flechas girar.": "Mouse: hold the right button and move to turn the camera, wheel to zoom. Keyboard: W switch, Q ability, G second ability, E action, S stealth, F whistle, space pause, R go back, arrows turn."
 };
 // Frases con huecos (*): lo que cae en cada uno también se traduce
 const EN_FRASES = [

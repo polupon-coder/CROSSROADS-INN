@@ -204,6 +204,7 @@ function alrededor(dt) {
 function stepView(dt) {
   if (view.vuelo) return vuela(dt);
   if (NIV.ciudad) acompana(dt);
+  if (view.qa || view.qb) { /* giro con el ratón: suave, con un poco de inercia */ const k = 1 - Math.exp(-dt * 18), a = view.qa || 0, b = view.qb || 0; orbit(a * k, b * k); view.qa = Math.abs(a) < 1e-4 ? 0 : a * (1 - k); view.qb = Math.abs(b) < 1e-4 ? 0 : b * (1 - k); }
   if (view.goal !== null) { const d = view.goal - view.yaw; if (Math.abs(d) < .004) { view.yaw = view.goal; view.goal = null; } else view.yaw += d * Math.min(1, dt * 9); frame_(); }
   if (NIV.ciudad) return alrededor(dt); const { gN, gO } = world.userData, k = Math.min(1, dt * 9); gN.scale.y += ((Math.cos(view.yaw) < -.05 ? .17 : 1) - gN.scale.y) * k; gO.scale.y += ((Math.sin(view.yaw) < -.05 ? .17 : 1) - gO.scale.y) * k;
 }
