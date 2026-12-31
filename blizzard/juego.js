@@ -456,13 +456,17 @@ const ZONA_NUEVA = false;   /* (tras el cementerio, el mapa vacío: el camino se
 // Una plataforma arcana al borde (se aprende a planear), un abismo con pilastras a las que se va cayendo planeando, y la subida por la roca: escaleras, puentes
 // estrechos, una cornisa y un desfiladero con paredes que se mueven, hasta una cueva con cristales de luz amarilla. Bajo todo, el vacío: solo se pisa lo que hay en PISOS_ZR.
 const ZR = { borde: -2153, cueva: -2491, fin: -2556, base: 31.8 }, bordeZR = x => ZR.borde + 1.1 * Math.sin(x * 0.42 + 0.7) + 0.5 * Math.sin(x * 1.3 + 2) + 0.22 * Math.sin(x * 3.1);
-const PLATAFORMA8 = { x: 0, z: -2138, r: 10, alto: 0.9, base: 31.8 };
-const PILASTRAS_ZR = [[0, -2168, 29.5, 4.2], [4, -2184, 26.5, 3.4], [-3.5, -2201, 23.5, 2.9], [2.5, -2216, 21.5, 3.6], [-4.5, -2234, 17.5, 2.4], [1, -2250, 15.5, 2.1], [4.5, -2271, 11, 5.2], [-3.5, -2290, 8, 2.3], [2, -2306, 6.2, 2]];   // [desvío del camino, z, altura, radio]
+const PLATAFORMA8 = { x: 0, z: -2139.5, r: 5.6, alto: 0.9, base: 38.9 };   /* (en la cabeza de la gran flecha) */
+// La plataforma de planear: una flecha de piedra que apunta al vacío, alta, con la punta colgando sobre el abismo.
+const FLECHA = { y: 39.2, pie: -2117, pol: [[3.4, -2116.6], [3.4, -2130.6], [13, -2126.6], [0, -2158], [-13, -2126.6], [-3.4, -2130.6], [-3.4, -2116.6]] }, Z_PISOS = -2090;
+const enPoligono = (L, x, z) => { let d = 1e9, s = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const [ax, az] = L[j], [bx, bz] = L[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); d = Math.min(d, Math.hypot(x - ax - ex * t, z - az - ez * t)); if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) s = !s; } return s ? d : -d; };   /* (distancia al borde: dentro, positiva) */
+const PILASTRAS_ZR = [[-5, -2174, 28.5, 4], [4, -2184, 26.5, 3.4], [-3.5, -2201, 23.5, 2.9], [2.5, -2216, 21.5, 3.6], [-4.5, -2234, 17.5, 2.4], [1, -2250, 15.5, 2.1], [4.5, -2271, 11, 5.2], [-3.5, -2290, 8, 2.3], [2, -2306, 6.2, 2]];   // [desvío del camino, z, altura, radio]
 const ALTURA_ZR = [[-2153, 31.8], ...PILASTRAS_ZR.map(P => [P[1], P[2]]), [-2318, 5], [-2332, 5], [-2349, 14], [-2380, 15.5], [-2408, 18], [-2430, 26], [-2454, 27.5], [-2474, 31], [-2492, 40], [-2700, 40]];
 const alturaZR = z => { const A = ALTURA_ZR; for (let i = 1; i < A.length; i++) if (z > A[i][0]) return lerp(A[i - 1][1], A[i][1], clamp((A[i - 1][0] - z) / (A[i - 1][0] - A[i][0]), 0, 1)); return 40; };
 let piesZR = null; const PISOS_ZR = [];   // lo que se pisa: { disco: x, z, r, y } o { tramo: A → B, ancho, escalones, arco }
 function pisoZR(x, z, tope) { let h = -Infinity; for (const P of PISOS_ZR) { if (z > P.z1 || z < P.z0) continue; let y;
-    if (P.r) { const dx = x - P.x, dz = z - P.z; if (Math.hypot(dx, dz) > P.r * (1 + 0.06 * Math.sin(Math.atan2(dz, dx) * 5 + P.f))) continue; y = P.y; }
+    if (P.pol) { if (enPoligono(P.pol, x, z) < 0) continue; y = P.y; }
+    else if (P.r) { const dx = x - P.x, dz = z - P.z; if (Math.hypot(dx, dz) > P.r * (1 + 0.06 * Math.sin(Math.atan2(dz, dx) * 5 + P.f))) continue; y = P.y; }
     else { const t = ((x - P.A.x) * P.ux + (z - P.A.z) * P.uz) / P.l, l = Math.abs((x - P.A.x) * P.uz - (z - P.A.z) * P.ux); if (t < P.t0 || t > P.t1 || l > P.w / 2 || (P.g0 !== undefined && t > P.g0 && t < P.g1)) continue; const u = clamp(t, 0, 1); y = P.n ? P.A.y + Math.min(P.n, Math.floor(u * P.n) + 1) / P.n * (P.B.y - P.A.y) : lerp(P.A.y, P.B.y, u) + (P.arco || 0) * 4 * u * (1 - u); }
     if (y <= tope && y > h) h = y; } return h; }
 const anchoCuevaZR = z => 4.4 + 5.2 * suave(-2497, -2514, z) - 2 * suave(-2530, -2536, z) + 2.4 * suave(-2538, -2546, z) + 0.6 * Math.sin(z * 0.5);
@@ -1164,7 +1168,7 @@ if (toca()) await respira();
   piedra.wrapS = piedra.wrapT = THREE.MirroredRepeatWrapping; piedra.anisotropy = 4;
   matSuelo.onBeforeCompile = sh => {
     sh.uniforms.nieve2 = { value: nieve2 }; sh.uniforms.piedra = { value: piedra }; sh.uniforms.blancoS = BLANCO_SUELO; sh.uniforms.nvPie = NIEVE_U.pie; sh.uniforms.nvRadio = NIEVE_U.radio;
-    sh.vertexShader = "attribute float grueso;\nuniform vec2 nvPie;\nuniform float nvRadio;\nvarying vec3 vMundo;\nvarying vec3 vNormalS;\nvarying float vNevado;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vNevado = grueso;\n transformed.y -= (grueso + 0.06 * min(1.0, grueso * 20.0)) * (1.0 - smoothstep(nvRadio - 1.2, nvRadio - 0.15, distance(position.xz, nvPie)));   /* (cerca del jugador, el suelo baja y deja sitio a la nieve viva) */\n vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;\n vNormalS = objectNormal;");
+    sh.vertexShader = "attribute float grueso;\n#define gruesoM (grueso * 4.0)\nuniform vec2 nvPie;\nuniform float nvRadio;\nvarying vec3 vMundo;\nvarying vec3 vNormalS;\nvarying float vNevado;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vNevado = gruesoM;\n float bajaS = (gruesoM + 0.06 * min(1.0, gruesoM * 20.0)) * (1.0 - smoothstep(nvRadio - 1.2, nvRadio - 0.15, distance(position.xz, nvPie))); transformed.y -= bajaS;   /* (cerca del jugador, el suelo baja y deja sitio a la nieve viva) */\n vMundo = (modelMatrix * vec4(transformed + vec3(0.0, bajaS, 0.0), 1.0)).xyz;   /* (la forma de verdad: el escalón donde el suelo baja parecía ladera y salía roca a dientes) */\n vNormalS = objectNormal;");
     sh.fragmentShader = "varying float vNevado;\nuniform float blancoS;\nuniform sampler2D nieve2;\nuniform sampler2D piedra;\nvarying vec3 vMundo;\nvarying vec3 vNormalS;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
       vec4 n1 = texture2D(map, vUv);
       vec4 n2 = texture2D(nieve2, vUv * 0.77 + vec2(0.31, 0.17));
@@ -1194,7 +1198,8 @@ if (toca()) await respira();
 #if __VERSION__ >= 300
  vec3 nF = normalize(cross(dFdx(vMundo), dFdy(vMundo))); rocaB = max(rocaB, (1.0 - smoothstep(0.35, 0.6, abs(nF.y))) * (1.0 - smoothstep(0.55, 0.8, nS.y) * (1.0 - max(zSima, zGri))));   /* (solo donde la ladera suave también es empinada: el borde ya no sale a dientes) */
 #endif
- rocaB = mix(rocaB, max(rocaB, (1.0 - smoothstep(0.4, 0.62, abs(nCara.y))) * (1.0 - smoothstep(0.35, 0.6, vNevado))), max(zSima, zGri)); roca = max(roca, rocaB * zP); } }   // (con la normal de cada cara: el filo de los pozos, también de roca)
+ rocaB = mix(rocaB, max(rocaB, (1.0 - smoothstep(0.4, 0.62, abs(nCara.y))) * (1.0 - smoothstep(0.35, 0.6, vNevado))), max(zSima, zGri));
+ roca = max(roca, rocaB * zP); } }   // (con la normal de cada cara: el filo de los pozos, también de roca)
       roca = max(roca, rocaB * smoothstep(-2191.0, -2208.0, vMundo.z));   // (las montañas y los acantilados nuevos: roca donde es empinado)
       float hondoP = smoothstep(-1870.0, -1867.0, vMundo.z) * (1.0 - smoothstep(-1768.0, -1765.0, vMundo.z)) * (1.0 - smoothstep(20.0, 28.5, vMundo.y));   // (dentro de los pozos, a oscuras: no se ve nada)
    // (y en las paredes de la zona de pozos: roca, como en el primer precipicio)   // (tras el desfiladero, otra vez todo nieve)   // (en el desfiladero final, otra vez paredes de roca)
@@ -3780,7 +3785,7 @@ function alturaPlatDe(P, x, z) {
 }
 if (toca()) await respira();
 const alturaPlat = (x, z) => Math.max(alturaPlatDe(PLATAFORMA, x, z), alturaPlatDe(PLATAFORMA2, x, z), alturaAspas(x, z));   // (y las vigas de las aspas: se camina por ellas)
-const alturaSuelo = (x, z) => Math.max(alturaTerreno(x, z), alturaPlat(x, z), z < -2150 && !ZONA_NUEVA ? pisoZR(x, z, piesZR && Math.abs(z - piesZR.z) < 4 ? piesZR.y + PASO : 1e9) : -Infinity);
+const alturaSuelo = (x, z) => Math.max(alturaTerreno(x, z), alturaPlat(x, z), z < Z_PISOS && !ZONA_NUEVA ? pisoZR(x, z, piesZR && Math.abs(z - piesZR.z) < 4 ? piesZR.y + PASO : 1e9) : -Infinity);
 
 // ─── Plataforma arcana del capítulo 1 (láminas 88 y 89) ────────────────────
 // La segunda es el mismo modelo, más pequeña, con el tramo roto también fuera del paso.
@@ -4664,7 +4669,7 @@ const capaTela = (() => {
       }
       for (let i = 2; i < NI; i++) {
         const g = (i - 1) / (NI - 2);
-        A[i * NJ + j].addScaledVector(_l, t * anchoT * ((VUELO_ABAJO - 1) * g + 0.08 * Math.min(1, g * 4))).addScaledVector(lado, desvio * g)
+        A[i * NJ + j].addScaledVector(_l, t * anchoT * ((VUELO_ABAJO - 1) * g + 0.08 * Math.min(1, g * 4) + abre * 1.5 * Math.sqrt(g))).addScaledVector(lado, desvio * g)
           .addScaledVector(atras, 0.03 + 0.04 * Math.min(1, g * 4));   // algo más ancha arriba y separada en ángulo (sin quiebro a media espalda); despegada ya desde el anclaje
         if (i === NI - 1) A[i * NJ + j].y -= 0.06 * Math.cos(t * Math.PI / 2);   // borde de abajo algo convexo
       }
@@ -4676,7 +4681,7 @@ const capaTela = (() => {
     if (a < FIJAS) P[b].addScaledVector(_w, -e * k); else { P[a].addScaledVector(_w, e * 0.5 * k); P[b].addScaledVector(_w, -e * 0.5 * k); }
   };
   const largoH = [];
-  let iniciada = false, ultimo = new THREE.Vector3(), alzado = 0, desvio = 0;
+  let iniciada = false, ultimo = new THREE.Vector3(), alzado = 0, desvio = 0, abre = 0;   /* (abre: planeando, la capa se abre como un ala) */
   const hManos = [hueso("LeftHand"), hueso("RightHand")], _m = new THREE.Vector3();
   // Pliegues: lomos anchos y redondos con valles estrechos, de anchos distintos, que nacen de la costura y se abren al caer.
   const curva = (a, b, c, d, t) => { if (!telaC) return catmull(a, b, c, d, t); const s = 1 - t, B = (s * s * s * a + (3 * t * t * t - 6 * t * t + 4) * b + (-3 * t * t * t + 3 * t * t + 3 * t + 1) * c + t * t * t * d) / 6; return lerp(catmull(a, b, c, d, t), B, 0.9); };   /* (tela pesada: la curva alisa el temblor de la red) */
@@ -4689,7 +4694,7 @@ const capaTela = (() => {
     actualizar(dt, viento, suelo) {
       dt = clamp(dt, 0, 1 / 30);
       blizzard.updateMatrixWorld(true);
-      alzado = lerp(alzado, viento.alzado || 0, 1 - Math.exp(-dt * 6));
+      alzado = lerp(alzado, viento.alzado || 0, 1 - Math.exp(-dt * 6)); abre = lerp(abre, viento.abre || 0, 1 - Math.exp(-dt * 4));
       // Una mano que va atrás (al saltar, al agacharse) aparta la capa hacia el otro lado.
       hCuello.getWorldPosition(centro); atras.set(-Math.sin(rumbo), 0, -Math.cos(rumbo)); lado.set(Math.cos(rumbo), 0, -Math.sin(rumbo));
       let aparta = 0;
@@ -4721,7 +4726,7 @@ const capaTela = (() => {
         for (let i = 1; i < NI; i++) for (let j = 0; j < NJ; j++) {
           const k = i * NJ + j;
           atar(k - NJ, k, largoV, 1);
-          if (j) atar(k - 1, k, largoH[j - 1] * lerp(1, VUELO_ABAJO, (i - 1) / (NI - 2)), 0.9);
+          if (j) atar(k - 1, k, largoH[j - 1] * (lerp(1, VUELO_ABAJO, (i - 1) / (NI - 2)) + abre * 1.5 * Math.sqrt((i - 1) / (NI - 2))), 0.9);
           if (i > 2) atar(k - 2 * NJ, k, largoV * 2, 0.45);          // doblado: sin «S» ni pliegues horizontales (algo más suelta)
           if (i > 3) atar(k - 3 * NJ, k, largoV * 3, 0.22);           // larga, sin quebrarse
         }
@@ -4862,7 +4867,7 @@ function moverEstela(dt) {
 function luzBaston(dt) {
   moverEstela(dt);
   luzChispa = Math.max(0, luzChispa - dt);
-  const quiere = luzChispa > 0 || efectoEspiral > 0.05 || estado === "trazando" || estado === "despertando" || llevando ? 1 : 0;
+  const quiere = luzChispa > 0 || efectoEspiral > 0.05 || estado === "trazando" || estado === "despertando" || llevando || planeando ? 1 : 0;
   brilloBaston = lerp(brilloBaston, quiere, 1 - Math.exp(-dt * (quiere ? 8 : 2)));
   const { luz, piedra } = baston.userData;
   if (!luz.userData.sinExpo) { luz.userData.sinExpo = true; luz.material.toneMapped = false; luz.material.needsUpdate = true; if (luz.userData.halo) { luz.userData.halo.material.toneMapped = false; luz.userData.halo.material.needsUpdate = true; } }   /* (la luz de la magia no se apaga con la exposición: en las cuevas, igual de viva) */
@@ -4879,10 +4884,11 @@ function colocarBaston(dt, v) {
   centroDelPuno(_puno);
   const objetivo = agachadoAhora ? 1.25 : clamp(0.2 + v / V_CORRER * 0.4, 0.2, 0.6) + (enSuelo ? 0 : 0.25);   // (agachado, el bastón casi tumbado hacia delante: que no atraviese el techo bajo)
   inclinacionBaston = lerp(inclinacionBaston, objetivo, 1 - Math.exp(-dt * 8));
-  if (planeando) { baston.rotation.set(Math.PI / 2, rumbo + Math.PI / 2, 0, "YXZ"); _eje.set(0, 1, 0).applyEuler(baston.rotation); baston.position.copy(_puno).addScaledVector(_eje, -LARGO_BASTON * 0.5); return; }   /* (agarrado por el medio, en la mano) */   /* (planeando: el bastón en horizontal sobre la cabeza) */
+  const kP = planeo.k; if (kP <= 0.05 && planeo.cintas) magiaPlaneo(dt);   /* (planeando: en horizontal sobre la cabeza, en las dos manos) */
   baston.rotation.set(inclinacionBaston, rumbo, 0.14, "YXZ");  // punta hacia delante y algo hacia fuera
   _eje.set(0, 1, 0).applyEuler(baston.rotation);
   baston.position.copy(_puno).addScaledVector(_eje, -AGARRE_BASTON);   // agarre a 0,74 del pie del bastón
+  if (kP > 0.05) { _pq.setFromUnitVectors(_eje.set(0, 1, 0), planeo.eje); const w = suave(0.05, 0.75, kP); baston.quaternion.slerp(_pq, w); baston.position.lerp(_tmpPlanea.copy(planeo.C).addScaledVector(planeo.eje, -LARGO_BASTON * 0.5), w); magiaPlaneo(dt); }
 }
 
 // ─── Efectos: nieve que cae, espiral de viento, huellas ────────────────────
@@ -5061,7 +5067,7 @@ function ventisquero(cx, cz, ancho, largo, alto, manto = null, forzar = false, s
   const nieveC = manto && manto.mat ? new THREE.Color(1, 1, 1) : manto && manto.blanca ? new THREE.Color(0.97, 0.98, 1.0) : new THREE.Color(TONO_NIEVE), sombra = () => 1;   /* (blanca: la nieve acumulada de la zona de hielo, más blanca) */
   for (let i = 0; i < p.count; i++) { tono[i * 3] = nieveC.r; tono[i * 3 + 1] = nieveC.g; tono[i * 3 + 2] = nieveC.b; }
   const malla = new THREE.Mesh(geo, manto && manto.mat ? manto.mat : manto && manto.blanca ? matNieveHielo() : MAT_SUELO); malla.receiveShadow = true; scene.add(malla);   /* (blanca: el mismo blanco que el camino de nieve del lago) */
-  const vv = { malla, cx, cz, ancho, largo, geo, base, suelo, hundido, tono, sombra, afila, nieveC, manto: !!manto, cambia: false, nx: NX + 1, nz: NZ + 1, tocado: new Uint8Array(p.count) }; ventisqueros.push(vv); return vv;
+  const vv = { malla, cx, cz, ancho, largo, geo, base, suelo, hundido, tono, sombra, afila, nieveC, manto: !!manto, enRoca: !!(manto && manto.enRoca), cambia: false, nx: NX + 1, nz: NZ + 1, tocado: new Uint8Array(p.count) }; ventisqueros.push(vv); return vv;
 }
 if (toca()) await respira();
 ventisquero(0.6, -4, 8.5, 6, 0.55);
@@ -6265,7 +6271,7 @@ function sueloEn(x, z, pies) {
     }
     { const pa = alturaAspas(x + dx, z + dz); if (pa <= pies + PASO) h = Math.max(h, pa); }   // (las vigas del puente de aspas)
   }
-  if (z < -2150 && !ZONA_NUEVA) for (const [dx, dz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const y = pisoZR(x + dx, z + dz, pies + PASO); if (y > h) { h = y; sobre = PISO_ZR; } }
+  if (z < Z_PISOS && !ZONA_NUEVA) for (const [dx, dz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const y = pisoZR(x + dx, z + dz, pies + PASO); if (y > h) { h = y; sobre = PISO_ZR; } }
   for (const c of colsEn(x, z)) {
     if (c.rampa) {                                                  // altura continua a lo largo de la pilastra
       const q = enRampa(c, x, z);
@@ -6856,6 +6862,7 @@ function actualizar(dt) {
   blizzard.position.y += apoyo.actualizar(dt);   /* (los pies, en la piedra o la nieve que se ve) */
   if (yVis === null || !enSuelo || rescate || Math.abs(blizzard.position.y - yVis) > 1.4) yVis = blizzard.position.y;
   else { yVis = lerp(yVis, blizzard.position.y, 1 - Math.exp(-dt * 11)); blizzard.position.y = yVis; }
+  if (planeo.k > 0) cuelgaPlaneo();
   blizzard.rotation.y = arrastre > 0 ? Math.PI : rumbo;   // (arrastrado por la bola: de espaldas)
   huellas.actualizar();
   pisarVentisqueros(dt); if (nieveViva) nieveViva.actualizar(dt);
@@ -6872,7 +6879,7 @@ function actualizar(dt) {
     const vuelo = 7 + Math.hypot(vel.x, vel.z) * 5 + (enSuelo ? 0 : 14);      // más atrás al moverse y aún más al saltar
     const sube = 4 + Math.hypot(vel.x, vel.z) * 3.2 + (enSuelo ? 0 : 9);      // se levanta por detrás al correr y más al saltar
     const vH = suave(HIELO.desde + 25, HIELO.desde - 5, pos.z) * (pos.z > HIELO.hasta - 30 ? 1 : 0) * (3.2 + 2.8 * Math.sin(reloj * 2.3) * Math.sin(reloj * 0.7));   /* (en el hielo, viento fuerte a rachas) */
-    capaTela.actualizar(dt, { x: -2.2 - vH + bandazo.k * bandazo.x * 15 - vendaval * (1 - bandazo.k) * 7 * (0.75 + 0.45 * Math.sin(reloj * 3.1) * Math.sin(reloj * 1.3)) - cv.nx * rachaViento * 7 + Math.sin(reloj * 0.4) * 0.8 + atrasX * vuelo, z: 0.5 + bandazo.k * bandazo.z * 15 - cv.nz * rachaViento * 7 + atrasZ * vuelo, y: sube + 11 * magia.capa , racha: rachaAire, alzado: enSuelo ? clamp(Math.hypot(vel.x, vel.z) / 10 + rachaAire * 0.3, 0, 0.42) : 0.7 }, pos.y);
+    capaTela.actualizar(dt, { x: -2.2 - vH + bandazo.k * bandazo.x * 15 - vendaval * (1 - bandazo.k) * 7 * (0.75 + 0.45 * Math.sin(reloj * 3.1) * Math.sin(reloj * 1.3)) - cv.nx * rachaViento * 7 + Math.sin(reloj * 0.4) * 0.8 + atrasX * vuelo, z: 0.5 + bandazo.k * bandazo.z * 15 - cv.nz * rachaViento * 7 + atrasZ * vuelo, y: sube + 11 * magia.capa , racha: rachaAire, alzado: enSuelo ? clamp(Math.hypot(vel.x, vel.z) / 10 + rachaAire * 0.3, 0, 0.42) : lerp(0.7, 0.8, planeo.k), abre: planeo.k * 0.75 }, pos.y);
   }
   if (estado === "intro" || estado === "portada") { yawCamara = Math.atan2(-c.fx, -c.fz); }
 
@@ -6983,7 +6990,9 @@ function actualizar(dt) {
       camPuenteK = clamp(camPuenteK + (C ? dt : -dt) / 1.3, 0, 1); if (pasoAcant.tapan) { const v = !(camPuenteK > 0.12 && camPuente && camPuente[0] < -1000); if (v !== pasoAcant.ve) { pasoAcant.ve = v; for (const g of pasoAcant.tapan) g.visible = v; } }   /* (las rocas por las que pasa la cámara se quitan mientras mira de lado) */ const k = camPuenteK * camPuenteK * (3 - 2 * camPuenteK);
       if (k > 0.001 && camPuente) { const [, , l, d, h] = camPuente;   /* (de lado y un poco por detrás, bajando algo la mirada: se ven el puente, el vacío y adónde se va) */
         ojo.lerp(_ojoL.copy(pos).addScaledVector(derecha, l * d).addScaledVector(adelante, -2.6).add(_miraL.set(0, h, 0)), k); mira.lerp(_miraL.copy(pos).addScaledVector(adelante, 1.4).add(_ejeArriba.set(0, 0.7, 0)), k); } }
+    if (!ZONA_NUEVA && pos.z < -2146 && pos.z > -2180 && ojo.y < FLECHA.y + 1.7 && ojo.z > FLECHA.pol[3][1] - 1.5 && Math.abs(ojo.x) < 15) ojo.y = FLECHA.y + 1.7;   /* (al caer bajo la punta de la flecha, la cámara se queda arriba: se metía en la roca) */
     camara.position.lerp(ojo, 1 - Math.exp(-dt * 4));
+    if (!ZONA_NUEVA && pos.z < -2146 && pos.z > -2180 && camara.position.y < FLECHA.y + 1.5 && camara.position.z > FLECHA.pol[3][1] - 1.2 && Math.abs(camara.position.x) < 15) camara.position.y = FLECHA.y + 1.5;
     camara.lookAt(mira);
     if (temblorCam > 0) { const k = temblorCam * temblorCam; camara.position.x += (Math.random() - 0.5) * 0.5 * k; camara.position.y += (Math.random() - 0.5) * 0.4 * k; camara.rotation.z += (Math.random() - 0.5) * 0.05 * k; temblorCam = Math.max(0, temblorCam - dt * 1.6); }   /* (los golpes del gólem: la pantalla tiembla) */
     scene.fog.near = 2; scene.fog.far = lerp(lerp(lerp(lerp(lerp(NIEBLA_LEJOS, 36, enTunel), 46 - 8 * suave(HIELO.desde + 40, HIELO.desde - 4, pos.z), suave(DUNAS.desde, DUNAS.desde - 20, pos.z)), 28, enC2Z(pos.z)), 72, suave(HIELO.hasta + 5, HIELO.hasta - 10, pos.z)), 44, suave(SALIDA_CUEVA_Z + 12, SALIDA_CUEVA_Z - 25, pos.z));   /* (fuera de la cueva, algo de niebla, menos) */   /* (en la cueva de hielo, menos niebla general) */   // (en el desfiladero final, más niebla)   // en las dunas, algo menos niebla
@@ -7069,6 +7078,43 @@ function gestoEscalon() {
   girarHueso("LeftLeg", lado, -SIGNO_RODILLA * 1.2 * w2 * k);
   girarHueso("Spine1", lado, SIGNO_RODILLA * 0.26 * Math.max(w1, w2) * k);
 }
+// Planear: colgado con las dos manos del bastón, en horizontal sobre la cabeza; el cuerpo se mece debajo como un péndulo, las piernas lo siguen y todo se inclina al girar.
+const planeo = { k: 0, giro: 0, rumbo0: 0, t: 0, cintas: null, plumas: null, resto: 0, C: new THREE.Vector3(), rel: new THREE.Vector3(), eje: new THREE.Vector3(1, 0, 0) }, _ph = new THREE.Vector3(), _pd = new THREE.Vector3(), _pq = new THREE.Quaternion(), _pq2 = new THREE.Quaternion(), _pS = new THREE.Vector3(), _pT = new THREE.Vector3(), _pU = new THREE.Vector3(), _pV = new THREE.Vector3();
+function apuntaHueso(nombre, hijo, x, y, z, k) { const h = hueso(nombre), c = hueso(hijo); h.updateWorldMatrix(true, false); c.updateWorldMatrix(false, false); _pd.setFromMatrixPosition(c.matrixWorld).sub(_ph.setFromMatrixPosition(h.matrixWorld)).normalize(); _ph.set(x, y, z).normalize(); _pq.setFromUnitVectors(_pd, _ph); _pq2.identity().slerp(_pq, k); h.parent.getWorldQuaternion(_qp); h.quaternion.premultiply(_qp.clone().invert().multiply(_pq2).multiply(_qp)); h.updateMatrixWorld(true); }
+function posturaPlaneo(dt) {
+  const P = planeo; P.k = lerp(P.k, planeando ? 1 : 0, 1 - Math.exp(-dt * (planeando ? 6 : 9))); if (P.k < 0.01) { P.k = 0; P.t = 0; P.rumbo0 = rumbo; P.giro = 0; return; } P.t += dt;
+  if (!P.guarda) P.guarda = ["Hips", "Spine1", "Neck", "Head", ...["Left", "Right"].flatMap(N => ["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"].map(q => N + q))].map(n => ({ h: hueso(n), q: new THREE.Quaternion() })); for (const g of P.guarda) g.q.copy(g.h.quaternion); P.tocado = true;
+  const dr = Math.atan2(Math.sin(rumbo - P.rumbo0), Math.cos(rumbo - P.rumbo0)) / Math.max(dt, 0.004); P.rumbo0 = rumbo; P.giro = lerp(P.giro, clamp(dr * 0.25, -0.5, 0.5), 1 - Math.exp(-dt * 3.5));
+  const k = P.k, t = P.t, sx = Math.sin(rumbo), cz = Math.cos(rumbo), arr = Math.exp(-t * 1.3), F = new THREE.Vector3(sx, 0, cz), L = new THREE.Vector3(cz, 0, -sx);
+  const cab = 0.3 + 0.11 * Math.sin(t * 1.9) + 0.55 * arr * Math.cos(t * 4.2), rol = 0.12 * Math.sin(t * 1.35 + 0.6) + 0.03 * Math.sin(t * 3.1) - P.giro * 0.8;   /* (péndulo: adelante y atrás, y de lado; al engancharse, un vaivén que se amortigua) */
+  blizzard.updateMatrixWorld(true); girarHueso("Hips", L, cab * k); blizzard.updateMatrixWorld(true); girarHueso("Hips", F, rol * k); blizzard.updateMatrixWorld(true);
+  girarHueso("Spine1", L, -0.12 * k); blizzard.updateMatrixWorld(true); girarHueso("Neck", L, (0.04 - cab * 0.5) * k); girarHueso("Head", F, -rol * 0.6 * k); blizzard.updateMatrixWorld(true);
+  for (const s of [-1, 1]) { const N = s > 0 ? "Left" : "Right", va = 0.16 * Math.sin(t * 1.9 - 0.9 + s * 0.5) + 0.3 * arr * Math.cos(t * 4.2 - 0.8), at = 0.34 + va + (s > 0 ? 0.12 : 0), ab = 0.06 * s, r = Math.sin(rol) * 0.8; apuntaHueso(N + "UpLeg", N + "Leg", L.x * (ab - r) - sx * at, -1, L.z * (ab - r) - cz * at, k); const a2 = at + 0.42 + (s > 0 ? 0.25 : 0) + va * 0.7; apuntaHueso(N + "Leg", N + "Foot", L.x * (ab * 0.4 - r) - sx * a2, -1, L.z * (ab * 0.4 - r) - cz * a2, k); apuntaHueso(N + "Foot", N + "ToeBase", sx * 0.35 - sx * a2 * 0.3, -1, cz * 0.35 - cz * a2 * 0.3, k * 0.7); }
+  // el bastón: horizontal, de lado a lado, a la altura a la que llegan los brazos casi estirados
+  const pS = N => hueso(N).getWorldPosition(new THREE.Vector3()), S = { Left: pS("LeftArm"), Right: pS("RightArm") }, a = S.Left.distanceTo(pS("LeftForeArm")), m0 = pS("LeftHand"), b = pS("LeftForeArm").distanceTo(m0) + 0.72 * m0.distanceTo(pS("LeftHandMiddle1")), al = (a + b) * 0.93, sep = 0.36;
+  P.eje.copy(L).multiplyScalar(-1).setY(0.05 * Math.sin(t * 1.35 + 0.2) - P.giro * 0.35 + 0.02 * Math.sin(t * 5)).normalize(); _pU.copy(S.Left).add(S.Right).multiplyScalar(0.5); P.C.copy(_pU).addScaledVector(F, 0.1); P.C.y += al - 0.05;
+  for (const s of [-1, 1]) { const N = s > 0 ? "Left" : "Right", h = S[N]; _pT.copy(P.C).addScaledVector(P.eje, -s * sep); _pV.subVectors(_pT, h); const d = clamp(_pV.length(), 0.05, (a + b) * 0.995); _pV.normalize(); const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sa = Math.sqrt(1 - ca * ca); _pS.copy(L).multiplyScalar(s).addScaledVector(F, 0.25); _pS.addScaledVector(_pV, -_pS.dot(_pV)).normalize();
+    const e = new THREE.Vector3().copy(_pV).multiplyScalar(ca * a).addScaledVector(_pS, sa * a), f = new THREE.Vector3().copy(_pV).multiplyScalar(d).sub(e); apuntaHueso(N + "Arm", N + "ForeArm", e.x, e.y, e.z, k); apuntaHueso(N + "ForeArm", N + "Hand", f.x, f.y, f.z, k); apuntaHueso(N + "Hand", N + "HandMiddle1", f.x, f.y, f.z, k); }
+  P.rel.copy(P.C).sub(blizzard.position);
+}
+// El cuerpo cuelga del bastón: es el bastón el que lleva el rumbo, y el cuerpo el que se balancea. (Cuando ya está puesto en su sitio.)
+function cuelgaPlaneo() { const P = planeo; if (P.k <= 0) return; _pU.set(pos.x, pos.y + 2.12 + 0.05 * Math.sin(P.t * 1.7), pos.z).sub(P.rel); blizzard.position.lerp(_pU, P.k); P.C.copy(blizzard.position).add(P.rel); blizzard.updateMatrixWorld(true); }
+// Su magia: dos cintas de luz desde las puntas del bastón y una vela de hilos de luz muy tenues que nace de él; al abrirse, un anillo y un puñado de chispas.
+function creaPlaneo() {
+  const cinta = (N, op) => { const g = new THREE.BufferGeometry(), uv = new Float32Array(N * 4), idx = []; g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3)); for (let i = 0; i < N; i++) uv.set([i / (N - 1), 0, i / (N - 1), 1], i * 4); for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: espiral.material.map, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; m.raycast = () => {}; scene.add(m); return { m, N, op, pts: Array.from({ length: N }, () => new THREE.Vector3()), on: false }; };
+  planeo.cintas = [cinta(26, 0.55), cinta(26, 0.7)]; planeo.plumas = []; for (let i = 0; i < 11; i++) planeo.plumas.push({ ...cinta(11, 0.17 + 0.09 * Math.abs(i / 5 - 1)), i });
+}
+const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pC = new THREE.Vector3(), _pE = new THREE.Vector3();
+function pintaCinta(C, ancho, op, gx, gy, gz) { const a = C.m.geometry.attributes.position.array, n = C.N; for (let i = 0; i < n; i++) { const p = C.pts[i], w = ancho * Math.sin(Math.PI * Math.pow(i / (n - 1), 0.7)); a[i * 6] = p.x - gx * w; a[i * 6 + 1] = p.y - gy * w; a[i * 6 + 2] = p.z - gz * w; a[i * 6 + 3] = p.x + gx * w; a[i * 6 + 4] = p.y + gy * w; a[i * 6 + 5] = p.z + gz * w; } C.m.geometry.attributes.position.needsUpdate = true; C.m.material.opacity = op; C.m.visible = op > 0.01; }
+function magiaPlaneo(dt) {
+  const P = planeo; if (window.BLIZZARD_EDITOR || P.k < 0.02) { if (P.cintas) for (const C of [...P.cintas, ...P.plumas]) { C.m.visible = false; C.on = false; } P.abierto = false; return; } if (!P.cintas) creaPlaneo();
+  const k = P.k, fx0 = Math.sin(rumbo), fz0 = Math.cos(rumbo), t = P.t; _pA.copy(P.C).addScaledVector(P.eje, -LARGO_BASTON * 0.5); _pB.copy(P.C).addScaledVector(P.eje, LARGO_BASTON * 0.5);
+  if (!P.abierto && planeando) { P.abierto = true; musica.impulso(); magia.anillo({ x: pos.x, y: pos.y + 0.9, z: pos.z, r0: 0.3, r1: 3.4, dur: 0.9, ancho: 0.9, op: 0.5 }); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.2832, v = 2 + Math.random() * 1.6; fx.nace(2, pos.x + Math.cos(a) * 0.5, pos.y + 0.9, pos.z + Math.sin(a) * 0.5, Math.cos(a) * v, 0.5 + Math.random(), Math.sin(a) * v, 0.9 + Math.random() * 0.6, 0.05); } fx.nube(pos.x, pos.y + 0.2, pos.z, 1, 6, 0.6); }
+  [_pA, _pB].forEach((c, j) => { const C = P.cintas[j]; if (!C.on) { for (const p of C.pts) p.copy(c); C.on = true; C.paso = 0; } C.paso = (C.paso || 0) + dt; if (C.paso > 0.028) { C.paso = 0; for (let i = C.N - 1; i > 0; i--) C.pts[i].copy(C.pts[i - 1]); } for (let i = 1; i < C.N; i++) { const q = i / C.N; C.pts[i].y += dt * 0.5 * q * Math.sin(t * 3 + i * 0.35 + j * 2); } C.pts[0].copy(c); pintaCinta(C, 0.075, C.op * k, 0, 1, 0); });
+  for (const Q of P.plumas) { const u = Q.i / 5 - 1; _pE.copy(P.C).addScaledVector(P.eje, u * LARGO_BASTON * 0.48); const L = 1.5 - 0.55 * u * u + 0.14 * Math.sin(t * 2.2 + Q.i), al = 0.5 - 0.35 * u * u; for (let i = 0; i < Q.N; i++) { const q = i / (Q.N - 1), o = 0.08 * q * Math.sin(t * 3.4 - q * 4.2 + Q.i * 0.7), ab = u * 0.55 * q; Q.pts[i].set(_pE.x - fx0 * L * q + P.eje.x * ab, _pE.y + al * Math.sin(q * 2.5) * 0.55 + o, _pE.z - fz0 * L * q + P.eje.z * ab); } pintaCinta(Q, 0.085, Q.op * k * (0.75 + 0.25 * Math.sin(t * 2.6 + Q.i * 1.1)), P.eje.x * 0.8, 0.45, P.eje.z * 0.8); }
+  P.resto += dt * 26 * k; while (P.resto > 1) { P.resto--; const c = Math.random() < 0.5 ? _pA : _pB; fx.nace(2, c.x + (Math.random() - 0.5) * 0.2, c.y + (Math.random() - 0.5) * 0.15, c.z + (Math.random() - 0.5) * 0.2, vel.x * 0.15 + (Math.random() - 0.5) * 0.5, -0.15 - Math.random() * 0.4, vel.z * 0.15 + (Math.random() - 0.5) * 0.5, 0.9 + Math.random() * 0.8, 0.035); if (Math.random() < 0.3) fx.nace(1, pos.x + (Math.random() - 0.5) * 2, pos.y + Math.random() * 1.2, pos.z + (Math.random() - 0.5) * 2, vel.x * 0.2, 0.3, vel.z * 0.2, 1.2, 0.04); }
+}
 if (toca()) await respira();
 const SIGNO_RODILLA = -1;
 function posturaReposo(dt) {
@@ -7105,9 +7151,11 @@ function animar(dt, v, agachado) {
   else if (v > 0.25) poner("andar" + libre, 0.25, clamp(v / PASO_ANIM["andar" + libre], 0.6, 2));
   else poner("quieto" + libre, 0.3);
   enAireAntes = aire; gestoAire = Math.max(0, gestoAire - dt); if (estado !== "empujando") gestoAnim = null;
+  if (planeo.tocado) { planeo.tocado = false; for (const g of planeo.guarda) g.h.quaternion.copy(g.q); }   /* (el mezclador no reescribe un hueso quieto: sin esto, el giro se iría sumando) */
   mixer.update(dt);
   posturaReposo(dt);
   gestoEscalon();
+  posturaPlaneo(dt);
 
 }
 
@@ -7788,7 +7836,7 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
     return pts; }
   function preparar() {
     // Los montones de antes pasan a formar parte del grueso (y sus mallas sobran); los mantos con dibujo propio se quedan.
-    for (let i = ventisqueros.length - 1; i >= 0; i--) { const v = ventisqueros[i]; if (v.cz < -2150 && !ZONA_NUEVA) continue;   /* (los de los acantilados van sobre roca, no sobre el suelo) */
+    for (let i = ventisqueros.length - 1; i >= 0; i--) { const v = ventisqueros[i]; if ((v.enRoca || v.cz < -2150) && !ZONA_NUEVA) continue;   /* (los de los acantilados van sobre roca, no sobre el suelo) */
       const dib = v.fijo && v.fijo.some(q => q > 0), liso = v.manto && (v.cz < HIELO.hasta && v.cz > HIELO.hasta - 130 || v.cz > -800 && v.cz < DUNAS.desde + 10 || (v.cz > -770 || v.cz < -1756) && !dib || v.cz < DUNAS3.desde && v.cz > DUNAS3.hasta);   /* (en las primeras dunas, también los que llevan dibujo: se veía el borde recto de cada tramo) */   /* (los mantos continuos sin dibujo, también; el de los pozos, no: esconde las losas) */
       if (v.malla.material === _matNieveHielo && v.malla.parent === scene && !v.enPieza && v.cz < HIELO.hasta && v.cz > HIELO.hasta - 100) { montones.push({ manto: false, caida: false, cx: v.cx, cz: v.cz, ancho: v.ancho, largo: v.largo, nx: v.nx, nz: v.nz, base: v.base }); scene.remove(v.malla); v.geo.dispose(); ventisqueros.splice(i, 1); continue; }   /* (tras el lago, la nieve pintada aparte era una mancha plana de otro tono: pasa a ser nieve de verdad) */
       if ((v.manto && !liso) || (v.fijo && !liso) || v.enPieza || v.malla.parent !== scene || v.malla.material !== MAT_SUELO) { if (v.malla.parent === scene && !v.enPieza) mantos.push(v); continue; }
@@ -7860,15 +7908,15 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
   const relieveN = (x, z, g) => clamp((g - (gruesoNieve(x + 1.1, z) + gruesoNieve(x - 1.1, z) + gruesoNieve(x, z + 1.1) + gruesoNieve(x, z - 1.1)) / 4) * 1.5, -0.11, 0.05);
 
   // ── El suelo de lejos: el grueso, sumado a su malla ──
-  const trozos = SUELO_TROZOS.children.map(m => { const p = m.geometry.attributes.position; return { m, z0: p.getZ(0), z1: p.getZ(p.count - 1), x0: p.getX(0), hecho: false, i: 0 }; }).filter(t => { if (Math.abs(t.x0 + 40) < 1) return true; t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(new Uint8Array(t.m.geometry.attributes.position.count), 1, true)); return false; });
-  for (const t of trozos) t.g = new Uint8Array(t.m.geometry.attributes.position.count), t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(t.g, 1, true));
+  const trozos = SUELO_TROZOS.children.map(m => { const p = m.geometry.attributes.position; return { m, z0: p.getZ(0), z1: p.getZ(p.count - 1), x0: p.getX(0), hecho: false, i: 0 }; }).filter(t => { if (Math.abs(t.x0 + 40) < 1) return true; t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(new Uint16Array(t.m.geometry.attributes.position.count), 1, true)); return false; });
+  for (const t of trozos) t.g = new Uint16Array(t.m.geometry.attributes.position.count), t.m.geometry.setAttribute("grueso", new THREE.BufferAttribute(t.g, 1, true));
   let faltan = trozos.length, enCurso = null;
   function hornear(ms) {
     if (!faltan) return; const t0 = performance.now();
     while (faltan && performance.now() - t0 < ms) {
       if (!enCurso) { let mejor = 1e9; for (const t of trozos) if (!t.hecho) { const d = Math.max(t.z0 - pos.z, pos.z - t.z1, 0) + (pos.z < t.z0 ? 0 : 0); if (d < mejor) { mejor = d; enCurso = t; } } enCurso.Y = enCurso.Y || new Float32Array(enCurso.g.length); }
       const t = enCurso, A = t.m.geometry.attributes, P = A.position.array, M = A.normal.array, e = 0.35, F = 1.6 / (2 * e);   /* (el relieve del grueso, algo exagerado en la luz: con el cielo cubierto casi no se leía) */
-      for (let k = 0; k < 160 && t.i < t.g.length; k++, t.i++) { const i = t.i, x = P[i * 3], z = P[i * 3 + 2], g = P[i * 3 + 1] < -15 ? 0 : gruesoNieve(x, z); t.Y[i] = g; if (!g) continue; t.g[i] = Math.ceil(g * 255); { const c = A.color, k = relieveN(x, z, g); if (c) c.setXYZ(i, c.getX(i) * (1 + k * (k < 0 ? 1.15 : 1)), c.getY(i) * (1 + k), c.getZ(i) * (1 + k * (k < 0 ? 0.75 : 1))); }
+      for (let k = 0; k < 160 && t.i < t.g.length; k++, t.i++) { const i = t.i, x = P[i * 3], z = P[i * 3 + 2], g = P[i * 3 + 1] < -15 ? 0 : gruesoNieve(x, z); t.Y[i] = g; if (!g) continue; t.g[i] = Math.min(65535, Math.ceil(g * 16383.75));   /* (hasta 4 m: en 8 bits, donde pasaba de 1 m daba la vuelta a cero y salía roca a dientes) */ { const c = A.color, k = relieveN(x, z, g); if (c) c.setXYZ(i, c.getX(i) * (1 + k * (k < 0 ? 1.15 : 1)), c.getY(i) * (1 + k), c.getZ(i) * (1 + k * (k < 0 ? 0.75 : 1))); }
         const ny = M[i * 3 + 1]; if (ny > 0.2) { const a = M[i * 3] / ny - (gruesoNieve(x + e, z) - gruesoNieve(x - e, z)) * F, b = M[i * 3 + 2] / ny - (gruesoNieve(x, z + e) - gruesoNieve(x, z - e)) * F, l = 1 / Math.sqrt(a * a + b * b + 1); M[i * 3] = a * l; M[i * 3 + 1] = l; M[i * 3 + 2] = b * l; } }
       if (t.i >= t.g.length) { for (let i = 0; i < t.g.length; i++) { P[i * 3 + 1] += t.Y[i]; const z = P[i * 3 + 2]; if (z < -1576 && z > -1612) { const K = charcaEn(P[i * 3], z); if (K) P[i * 3 + 1] -= 0.06 * suave(1.6, 1.4, K.q); } }   /* (en las charcas, la malla de lejos, algo por debajo de la de cerca) */ t.Y = null; A.position.needsUpdate = A.normal.needsUpdate = A.grueso.needsUpdate = true; if (A.color) A.color.needsUpdate = true; t.m.geometry.computeBoundingSphere(); t.hecho = true; faltan--; enCurso = null; }
     }
@@ -7925,7 +7973,7 @@ const nieveViva = NIEVE_VIVA && !window.BLIZZARD_EDITOR && renderer.capabilities
       vTonoN = vec3(${tono.r.toFixed(4)} * (1.0 - 0.07 * bN.z), ${tono.g.toFixed(4)} * (1.0 - 0.03 * bN.z), ${tono.b.toFixed(4)}) * bN.w * (1.0 - max(0.0, 1.0 - bN.w) * vec3(0.15, 0.0, -0.25));   /* (los huecos, azulados: no grises) */
       vUv = (uvTransform * vec3((wN.x + 160.0) / 320.0, (80.0 - wN.y) / 560.0, 1.0)).xy;`).replace("#include <beginnormal_vertex>", "vec3 objectNormal = nN;").replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = pN; vNevado = vGr;");
     sh.fragmentShader = cabN + "varying float vGr; varying float vHoya; varying vec3 vTonoN; varying float vVer; float hondoN = 0.0; float alN(float g) { return (g * min(vGr * 0.42, 0.11) + max(g - 1.75, 0.0) * min(vGr * 0.6, 0.17)); }\n" + sh.fragmentShader.replace("vec4 n1 = texture2D(map, vUv);", "if (vGr < 0.004 || vHoya > 0.0015) discard;   /* (por la pared de un abismo no baja: se peleaba con la roca, a rayas) */\n diffuseColor.rgb *= vTonoN; vec4 n1 = texture2D(map, vUv);")
-      .replace("float hondoP = ", "{ vec2 pz = texture2D(tPisa, vMundo.xz / LN).rg; roca *= 1.0 - smoothstep(0.0, 0.02, pz.r + pz.g) * vVer; }   /* (los lados de una pisada son nieve, no roca) */\n      float hondoP = ")
+      .replace("float hondoP = ", "{ vec2 pz = texture2D(tPisa, vMundo.xz / LN).rg; roca *= 1.0 - smoothstep(0.0, 0.02, pz.r + pz.g) * vVer; } roca *= 1.0 - zGri;   /* (en los esqueletos, esta capa es toda nieve: en sus escalones salía roca a dientes de sierra) */   /* (los lados de una pisada son nieve, no roca) */\n      float hondoP = ")
       .replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       { vec2 q = vMundo.xz / LN; const float e = ${(1.25 / NP).toFixed(6)}; float hB = 0.93 * vGr;
         vec2 c0 = texture2D(tPisa, q).rg, x1 = texture2D(tPisa, q + vec2(e, 0.0)).rg, x2 = texture2D(tPisa, q - vec2(e, 0.0)).rg, z1 = texture2D(tPisa, q + vec2(0.0, e)).rg, z2 = texture2D(tPisa, q - vec2(0.0, e)).rg;
@@ -8689,6 +8737,16 @@ function crearOjos(G) {
 // cuando se doblan y se vuelven a asentar con su peso (un muelle cada una). Nada vuela suelto. Cada gólem lleva sus propias rocas, tamaños y tono.
 if (toca()) await respira();
 // Una roca maciza: un bloque partido por planos al azar (caras planas y aristas gastadas). Mide 1 m; se estira al colocarla.
+// Roca en estratos: capas de grosor desigual que asoman o se retiran, con trozos saltados y grietas de arriba abajo; la cima, abombada. (Ocupa un cubo de lado 1.)
+const rocaEstratos = (() => { const L = {}; return (i, alta, cerca) => { const kL = i + (alta ? "a" : "b") + (cerca ? 1 : 0); if (L[kL]) return L[kL]; const r = generador(7700 + i * 53 + (alta ? 17 : 0)), J = q => (r() - 0.5) * q, M = cerca ? (TACTIL ? 13 : 18) : 9, asp = alta ? 2.5 : 1, nL = cerca ? (alta ? 8 : 4) : (alta ? 5 : 3);
+    const K = 5 + Math.floor(r() * 3), P = Array.from({ length: K }, (_, k) => ({ a: k / K * 6.2832 + J(0.7), d: 0.42 + r() * 0.1, t: J(0.16) })), hs = Array.from({ length: nL }, () => 0.45 + r() * 1.1), suma = hs.reduce((a, b) => a + b, 0), gr = [0, 1, 2].map(() => ({ a: r() * 6.28, y0: r() * 0.6 - 0.5, y1: r() * 0.6 - 0.05, f: 0.05 + r() * 0.09 }));
+    const radio = (a, y) => { let m = 0.7; for (const p of P) { const c = Math.cos(a - p.a); if (c > 0.12) m = Math.min(m, (p.d - p.t * y) / c); } return m; }, R = [], dA = 6.2832 / M, bi = 0.014; let y = -0.5;
+    hs.forEach((h, j) => { const y1 = y + h / suma, o = (j === nL - 1 ? -0.05 : 0) + J(0.12), ch = Array.from({ length: Math.ceil(M / 2) + 1 }, () => r() < 0.14 ? -0.13 - r() * 0.07 : J(0.075)), giro = r() < 0.5 ? 0 : 1; for (const [yy, e] of [[y + bi, 0], [y1 - bi, r() * 0.035 - 0.01]]) R.push(Array.from({ length: M }, (_, m) => { const a = m * dA, aj = a + dA * 0.32 * Math.sin(m * 7.3 + i); let q = radio(aj, yy) * (1 + o - e) + ch[(m + giro) >> 1]; for (const g of gr) if (yy > g.y0 && yy < g.y1) q -= g.f * Math.max(0, 1 - Math.abs(Math.atan2(Math.sin(a - g.a), Math.cos(a - g.a))) / (dA * 1.05)); q = Math.max(0.12, q); return [Math.cos(aj) * q, yy + (yy > 0.4 || yy < -0.45 ? 0 : 0.02 * Math.sin(m * 2.1 + j)), Math.sin(aj) * q]; })); y = y1; });
+    const top = R[R.length - 1], aro = (k, dy) => top.map((q, m) => [q[0] * k, 0.5 + dy + 0.012 * Math.sin(m * 1.9 + i), q[2] * k]); R.push(aro(0.86, 0.004)); R.push(aro(0.5, 0.028)); const F = [], tri = (a, b, c) => F.push([a, b, c]);
+    for (let j = 0; j < R.length - 1; j++) for (let m = 0; m < M; m++) { const n = (m + 1) % M, a = R[j][m], b = R[j][n], c = R[j + 1][n], d = R[j + 1][m]; if ((m + j) & 1) { tri(a, d, c); tri(a, c, b); } else { tri(a, d, b); tri(b, d, c); } } const u = R[R.length - 1]; for (let m = 0; m < M; m++) { tri(u[m], [0, 0.535, 0], u[(m + 1) % M]); tri(R[0][m], R[0][(m + 1) % M], [0, -0.5, 0]); }
+    const N = F.map(([a, b, c]) => { const ux = b[0] - a[0], uy = (b[1] - a[1]) * asp, uz = b[2] - a[2], vx = c[0] - a[0], vy = (c[1] - a[1]) * asp, vz = c[2] - a[2]; const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) || 1; return [n[0] / l, n[1] / l, n[2] / l, l]; }), Q = new Map(), kv = q => Math.round(q[0] * 500) + "_" + Math.round(q[1] * 500) + "_" + Math.round(q[2] * 500);
+    F.forEach((f, k) => { for (const q of f) { const c = kv(q); if (!Q.has(c)) Q.set(c, []); Q.get(c).push(N[k]); } }); const po = [], no = []; F.forEach((f, k) => { for (const q of f) { const n = [0, 0, 0], t = N[k]; for (const w of Q.get(kv(q))) if (w[0] * t[0] + w[1] * t[1] + w[2] * t[2] > 0.72) for (let e = 0; e < 3; e++) n[e] += w[e] * w[3]; const l = Math.hypot(...n) || 1; po.push(q[0], q[1], q[2]); no.push(n[0] / l, n[1] / l * asp, n[2] / l); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(po, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(no, 3)); g.computeBoundingSphere(); return L[kL] = g; }; })();
 const rocaMaciza = (() => { const L = {}; return (i, planos = 15) => { const kL = i + "_" + planos; if (L[kL]) return L[kL]; const r = generador(4100 + i * 37), V = (x, y, z) => new THREE.Vector3(x, y, z); let F = []; const h = 0.5;
   for (const [n, a, b] of [[V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)], [V(-1, 0, 0), V(0, 0, 1), V(0, 1, 0)], [V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)], [V(0, -1, 0), V(1, 0, 0), V(0, 0, 1)], [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], [V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)]]) F.push({ n, p: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => n.clone().multiplyScalar(h).addScaledVector(a, u * h).addScaledVector(b, v * h)) });
   const N = planos; for (let k = 0; k < N; k++) { const y = 1 - 2 * (k + 0.5) / N, a = k * 2.4 + r() * 1.1, q = Math.sqrt(1 - y * y), n = V(Math.cos(a) * q, y, Math.sin(a) * q).add(V(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.5)).normalize(), d = 0.44 + r() * 0.15, G = [], tapa = [];
@@ -9275,9 +9333,9 @@ function creaZR() {
   const trozo = (z, k = "") => { const c = k + Math.floor(z / 26); let t = zonaR.trozos.get(c); if (!t) zonaR.trozos.set(c, t = { p: [], n: [], k }); return t; };
   const mete = (T, g, m) => { const p = g.attributes.position, n = g.attributes.normal; nM.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); T.p.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nM).normalize(); T.n.push(v.x, v.y, v.z); } };
   // un bloque: centro, medidas y giros
-  const bloque = (x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, k = "", T = null) => mete(T || trozo(z, k), rocaMaciza(Math.floor(r() * 9), 9), M.compose(P0.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(w * 1.08, h * 1.06, d * 1.08)));
+  const bloque = (x, y, z, w, h, d, ry = 0, rx = 0, rz = 0, k = "", T = null) => mete(T || trozo(z, k), k === "c" ? rocaMaciza(Math.floor(r() * 9), 9) : rocaEstratos(Math.floor(r() * 9), h > Math.max(w, d) * 1.6, !!T || Math.abs(x - cx(z)) < 15), M.compose(P0.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), S.set(w * 1.08, h * 1.06, d * 1.08)));
   // una losa: contorno roto, cara de arriba plana, canto biselado; hasta «hondo» por debajo, estrechándose
-  const losa = (x, y, z, w, l, hondo, ry = 0, k = "", N = 9, metido = 0.14) => { const T = trozo(z, k), c = Math.cos(ry), sn = Math.sin(ry), A = [], f = r() * 6; for (let i = 0; i < N; i++) { const a = (i + R(-0.25, 0.25)) / N * 6.2832 + f, ca = Math.cos(a), sa = Math.sin(a), q = Math.pow(Math.pow(Math.abs(ca), 7) + Math.pow(Math.abs(sa), 7), -1 / 7) * R(0.9, 1.04); A.push([ca * q * w / 2, sa * q * l / 2]); }
+  const losa = (x, y, z, w, l, hondo, ry = 0, k = "", N = 9, metido = 0.14) => { if (N === 11) N = 22; const T = trozo(z, k), c = Math.cos(ry), sn = Math.sin(ry), A = [], f = r() * 6; for (let i = 0; i < N; i++) { const a = (i + R(-0.25, 0.25)) / N * 6.2832 + f, ca = Math.cos(a), sa = Math.sin(a), q = Math.pow(Math.pow(Math.abs(ca), 7) + Math.pow(Math.abs(sa), 7), -1 / 7) * R(0.9, 1.04); A.push([ca * q * w / 2, sa * q * l / 2]); }
     const pt = (i, e, yy) => { const [a, b] = A[(i + N) % N]; return V(x + (a * c + b * sn) * e, yy, z + (-a * sn + b * c) * e); }, tri = (a, b, d) => { const n = b.clone().sub(a).cross(d.clone().sub(a)).normalize(); for (const q of [a, b, d]) { T.p.push(q.x, q.y, q.z); T.n.push(n.x, n.y, n.z); } }, bi = Math.min(0.07, hondo * 0.2), o = V(x, y, z), e0 = 1 - 0.09 / Math.max(0.5, Math.min(w, l) / 2);
     const y1 = y - hondo * R(0.35, 0.55), y2 = y - hondo; for (let i = 0; i < N; i++) { const a = pt(i, e0, y), b = pt(i + 1, e0, y), a1 = pt(i, 1, y - bi), b1 = pt(i + 1, 1, y - bi), a2 = pt(i, 1 - metido * 0.4, y1), b2 = pt(i + 1, 1 - metido * 0.4, y1), a3 = pt(i, 1 - metido * 1.6, y2), b3 = pt(i + 1, 1 - metido * 1.6, y2); tri(o, b, a); tri(a, b, b1); tri(a, b1, a1); tri(a1, b1, b2); tri(a1, b2, a2); tri(a2, b2, b3); tri(a2, b3, a3); } };
   const disco = (x, y, z, rr, f = r() * 6) => { PISOS_ZR.push({ x, y, z, r: rr, f, z0: z - rr * 1.1, z1: z + rr * 1.1 }); };
@@ -9303,6 +9361,30 @@ function creaZR() {
   // Un arco de bloques, con sus dos pies.
   const arco = (x, y, z, w, h, d, k = "") => { const g = w * 0.27, n = 9, hp = h * 0.42; for (const s of [-1, 1]) { let yy = y - 2.5; while (yy < y + hp) { const a = R(2.4, 3.6); bloque(x + s * (w / 2 + g * 0.35) + R(-0.15, 0.15), yy + a / 2, z + R(-0.2, 0.2), g * R(1.05, 1.35), a * 1.15, d * R(0.9, 1.15), R(-0.15, 0.15), 0, s * -0.04, k); yy += a * 0.9; } colisiones.push({ x: x + s * (w / 2 + g * 0.35), z, r: g * 0.6, techo: y + hp, zr: true }); }
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; bloque(x + Math.cos(a) * (w / 2 + g * 0.3), y + hp + Math.sin(a) * (h - hp), z + R(-0.25, 0.25), w * 0.3 * R(0.95, 1.2), g * R(1, 1.35), d * R(0.85, 1.15), R(-0.1, 0.1), 0, a - Math.PI / 2 + R(-0.12, 0.12), k); } };
+  // ── 0. La flecha: escalinatas que suben a una plataforma alta en forma de flecha, bajo costillas de bóveda rotas, con la punta sobre el vacío ──
+  { const r = generador(818), R = (a, b) => a + r() * (b - a), Y = FLECHA.y, L = FLECHA.pol, solido = (x, z, rr, techo) => colisiones.push({ x, z, r: rr, techo, zr: true }), suelo = (x, z) => { const h = alturaTerreno(x, z); return h > 0 ? h : 24; };
+    PISOS_ZR.push({ pol: L, y: Y, z0: -2158, z1: -2116.6 });
+    for (let z = -2118, j = 0; z > -2157; z -= 2.15, j++) for (let x = -12.6 + (j % 2) * 1.05; x < 13; x += 2.15) { const d = enPoligono(L, x, z); if (d < 0.75 || Math.hypot(x - PLATAFORMA8.x, z - PLATAFORMA8.z) < PLATAFORMA8.r * 0.74) continue; losa(x + R(-0.08, 0.08), Y - r() * 0.05, z + R(-0.08, 0.08), 2.3, 2.3, 0.9, R(-0.1, 0.1), "", 8, 0.05); }   /* (el enlosado) */
+    for (let i = 0; i < L.length; i++) { const [ax, az] = L[i], [bx, bz] = L[(i + 1) % L.length], l = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), nx = (bz - az) / l, nz = -(bx - ax) / l; if (Math.abs(az - bz) < 0.1 && az > -2117) continue; const s = enPoligono(L, (ax + bx) / 2 + nx * 0.3, (az + bz) / 2 + nz * 0.3) > 0 ? 1 : -1;
+      for (let q = 0.7; q < l - 0.3; q += 1.5) { const t = q / l, x = lerp(ax, bx, t), z = lerp(az, bz, t), ab = z < -2150, y0 = ab ? Y - 3.2 - 9 * suave(-2158, -2150, z) : suelo(x, z) - 1.5; losa(x + nx * s * 0.42, Y + 0.03 - r() * 0.05, z + nz * s * 0.42, 1.15, 1.62, 1.1, ry + R(-0.04, 0.04), "", 8, 0.03);   /* (el borde: losas largas que dibujan la flecha) */
+        let y = Y - 0.6; for (let c = 0; y > y0; c++) { const h = R(1.7, 3), me = (ab ? 0.9 + c * 0.75 : 1.05 - c * 0.12) + R(-0.12, 0.12); bloque(x + nx * s * me, y - h / 2, z + nz * s * me, R(1.7, 2.3), h * 1.14, R(1.7, 2.3), ry + R(-0.12, 0.12)); y -= h; }   /* (el cuerpo, de sillares gastados) */
+        if (!ab) solido(x + nx * s * 1.6, z + nz * s * 1.6, 1.35, Y - 1.3); } }
+    for (let z = -2119; z > -2152; z -= 3) for (let x = -10; x <= 10; x += 2.6) if (enPoligono(L, x, z) > 2) { solido(x, z, 1.7, Y - 1.4); if (z < -2146) bloque(x, Y - 4, z, 3, 6, 3, r()); }
+    // las escalinatas: dos tramos al frente, dos que llegan al rellano por los lados y dos a las barbas de la flecha
+    const tramoE = (A, B, w, n) => { const q0 = PISOS_ZR.length; escalera(A, B, w, n, false); PISOS_ZR[q0].nieveLados = true; const o = PISOS_ZR[q0], lx = o.uz, lz = -o.ux; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = lerp(A.y, B.y, t), x = lerp(A.x, B.x, t), z = lerp(A.z, B.z, t); if (y - 1.3 > suelo(x, z) + 0.2) for (let e = -w / 2 + 0.6; e <= w / 2 - 0.55; e += 1.1) solido(x + lx * e, z + lz * e, 0.7, y - 1.3);
+        if (i % 3 === 1) for (const s of [-1, 1]) { const h = R(0.35, 0.8) + (r() < 0.2 ? R(0.6, 1.4) : 0), X = x + lx * s * (w / 2 + 0.3), Z = z + lz * s * (w / 2 + 0.3); if (r() < 0.16) continue; bloque(X, y + h / 2 - 0.9, Z, 0.75, h + 1.9, l3(A, B, n), Math.atan2(o.ux, o.uz) + R(-0.05, 0.05)); solido(X, Z, 0.36, y + h); } } }, l3 = (A, B, n) => Math.hypot(B.x - A.x, B.z - A.z) / n * 3.1;
+    const yr = 35.5, z0 = -2093.6, g0 = suelo(0, z0) + 0.02; tramoE(V(0, g0, z0), V(0, yr, -2102.4), 6.4, 15); tramo(V(0, yr, -2102.2), V(0, yr, -2107.6), 10.4); for (let x = -4; x <= 4; x += 2) for (let z = -2103.3; z > -2107.4; z -= 1.9) losa(x + R(-0.08, 0.08), yr - r() * 0.04, z, 2.2, 2.1, 1.2, R(-0.08, 0.08), "", 8, 0.05); for (let x = -4.4; x <= 4.5; x += 2.2) for (const z of [-2103.6, -2106.4]) { bloque(x, yr - 2.4, z, 2.6, 4.6, 2.8, R(-0.15, 0.15)); solido(x, z, 1.5, yr - 1.3); }
+    tramoE(V(0, yr, -2107.4), V(0, Y, -2116.8), 5.2, 18);
+    for (const s of [-1, 1]) { const xa = s * 14, ga = suelo(xa, -2104.9) + 0.02; tramoE(V(xa, ga, -2104.9), V(s * 5.1, yr, -2104.9), 3.2, 14); const A = V(s * 21.5, 0, -2119), B = V(s * 11.4, Y, -2129.4); A.y = suelo(A.x, A.z) + 0.02; tramoE(A, B, 2.8, 32); }
+    // las costillas: arcos apuntados de dovelas, cada uno roto a su manera, sobre pilares que nacen del suelo
+    const costilla = (z, m, H, izq, der, gr = 1) => { for (const s of [-1, 1]) { const hasta = s < 0 ? izq : der, imp = Y + H * 0.36, yb = Math.max(suelo(s * m, z) - 1.5, 26), n = Math.round(9 + H * 0.55); if (hasta <= 0) { bloque(s * m, (yb + Y + 1) / 2, z, 1.7 * gr, Y + 1.6 - yb, 1.7 * gr, R(-0.1, 0.1)); solido(s * m, z, 0.95 * gr, Y + 1.4); continue; }
+        let y = yb; while (y < imp) { const h = Math.min(R(2.2, 3.6), imp - y + 0.4), g = (y < Y - 1 ? 1.95 : 1.45) * gr; bloque(s * m + R(-0.06, 0.06), y + h / 2, z + R(-0.06, 0.06), g * R(0.95, 1.08), h * 1.1, g * R(0.95, 1.12), R(-0.08, 0.08)); y += h * 0.96; } bloque(s * m, imp - 0.1, z, 1.78 * gr, 1, 1.85 * gr, R(-0.06, 0.06)); solido(s * m, z, 0.92 * gr, imp + 0.3);
+        const Hc = H * 0.64, Rr = (m * m + Hc * Hc) / (2 * m), a1 = Math.asin(Math.min(1, Hc / Rr)), cx0 = s * (m - Rr); for (let i = 0; i <= n; i++) { const t = i / n; if (t > hasta) break; const a = a1 * t, x = cx0 + s * Math.cos(a) * Rr, yy = imp + Math.sin(a) * Rr, roto = t > hasta - 0.1; bloque(x, yy, z + R(-0.05, 0.05), 1.15 * gr * R(0.94, 1.08) * (roto ? 0.75 : 1), a1 * Rr / n * 1.22, 1.25 * gr * R(0.94, 1.08), R(-0.05, 0.05), roto ? R(-0.2, 0.2) : 0, s * a + R(-0.03, 0.03) + (roto ? s * 0.15 : 0)); } }
+      if (izq >= 1 && der >= 1) bloque(0, Y + H + 0.15, z, 1.5 * gr, 1.7, 1.7 * gr, 0.1); };
+    costilla(-2111.5, 4.6, 9.5, 1, 0.62); costilla(-2118.5, 5.1, 11, 0.45, 1); costilla(-2125, 5.2, 12, 1, 1, 1.05); costilla(-2134.5, 11.2, 15, 1, 0.55, 1.25); costilla(-2142, 8.2, 13, 0.4, 0.78, 1.15); costilla(-2149, 5.3, 10, 0.7, 0);
+    for (const [zA, zB, a] of [[-2118.5, -2125, 1], [-2125, -2128.6, 0]]) { const n = Math.round(Math.abs(zA - zB) / 1.1); for (let i = 1; i < n; i++) if (a || i < 3) bloque(R(-0.06, 0.06), Y + lerp(11, 12, i / n) + 0.35, lerp(zA, zB, i / n), 0.95, 1, 1.35, R(-0.05, 0.05)); }   /* (lo que queda del nervio de la cumbre) */
+    for (let i = 0; i < 26; i++) { const s = r() < 0.5 ? -1 : 1, z = R(-2098, -2147), x = s * (z < -2128 ? R(8, 15) * suave(-2160, -2130, z) + 5 : R(7, 17)), t = R(0.6, 1.7), en = enPoligono(L, x, z); if (Math.abs(en) < 2.4 || Math.abs(z + 2104.9) < 3 || (z < -2116 && z > -2131 && Math.abs(x) > 8)) continue; const y = en > 0 ? Y : suelo(x, z); bloque(x, y + t * 0.2, z, t * R(0.8, 1.4), t, t * R(0.8, 1.3), r() * 3, R(-0.3, 0.3), R(-0.3, 0.3)); if (t > 0.9) solido(x, z, t * 0.5, y + t * 0.6); }   /* (dovelas caídas) */
+  }
   // ── 1. El borde y las pilastras del planeo ──
   for (let x = -44; x <= 44; x += R(2.4, 3.8)) { const w = R(3.4, 5), z = bordeZR(x) + 0.9; let y = 31.3; while (y > -4) { const h = R(5, 9); bloque(x, y - h / 2, z + R(-0.7, 0.3), w, h * 1.1, w * R(0.7, 1), R(-0.3, 0.3)); y -= h; } if (r() < 0.45 && Math.abs(x) > 6) { const h = R(0.8, 2.4); bloque(x, 31.6 + h * 0.2, z + 1, R(1.2, 2.4), h * 1.6, R(1.2, 2.2), r() * 3); } }
   PILASTRAS_ZR.forEach(([d, z, y, rr], i) => pilastra(cx(z) + d, y, z, rr, 38, i === 6 ? 0 : 1 + (i % 2)));
@@ -9347,9 +9429,11 @@ function creaZR() {
     const o = new THREE.Mesh(g, m); o.userData.sinTape = o.userData.zr = true; scene.add(o); zonaR.mallas.push(o);
     const tx = texHaloChispa(); for (const L of cristalesZR.luces) { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: 0xffb347, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); h.position.copy(L.p); h.scale.setScalar(3 + L.f * 0.6); h.userData.zr = true; h.raycast = () => {}; scene.add(h); L.halo = h; } }
   // La nieve que se acumula encima de lo que se pisa: más gruesa por dentro, se afina hasta nada en los filos.
-  { const dentro = (x, z) => { let d = 0; for (const P of PISOS_ZR) { if (P.n || P.w > 20 || z > P.z1 || z < P.z0) continue; if (P.r) d = Math.max(d, P.r * (1 + 0.06 * Math.sin(Math.atan2(z - P.z, x - P.x) * 5 + P.f)) - Math.hypot(x - P.x, z - P.z)); else { const t = ((x - P.A.x) * P.ux + (z - P.A.z) * P.uz) / P.l, l = P.w / 2 - Math.abs((x - P.A.x) * P.uz - (z - P.A.z) * P.ux); if (t < 0 || t > 1) continue; d = Math.max(d, P.g0 === undefined ? l : Math.min(l, t < (P.g0 + P.g1) / 2 ? (P.g0 - t) * P.l : (t - P.g1) * P.l)); } } return d; };
-    const manto = { R: 3, celda: TACTIL ? 0.34 : 0.26, salto: 0.5, dist: (x, z) => clamp(3 - (dentro(x, z) - 0.12 - 0.22 * (Math.sin(x * 2.1 + z * 1.3) * Math.sin(z * 1.9 - x * 0.7) + 0.5)) * 3.4, 0, 3), sueloEn: (x, z) => { const h = pisoZR(x, z, 1e9); return h > -50 ? h : -99; }, grumos: (x, z) => 0.8 + 0.3 * Math.sin(x * 0.9 + z * 0.6) * Math.sin(z * 0.8 - x * 0.5) + 0.12 * Math.sin(x * 2.7 - z * 2.2) };
-    for (const P of PISOS_ZR) { if (P.n || P.w > 20) continue; if (P.r) ventisquero(P.x, P.z, P.r * 2.2, P.r * 2.2, 0.26, manto, true); else ventisquero((P.A.x + P.B.x) / 2, (P.A.z + P.B.z) / 2, Math.abs(P.A.x - P.B.x) + P.w + 0.6, Math.abs(P.A.z - P.B.z) + 0.6, P.w < 2 ? 0.2 : 0.26, manto, true); } }
+  { const dentro = (x, z) => { let d = 0; for (const P of PISOS_ZR) { if (P.n || P.w > 20 || z > P.z1 || z < P.z0) continue; if (P.pol) d = Math.max(d, Math.min(enPoligono(P.pol, x, z), (Math.hypot(x - PLATAFORMA8.x, z - PLATAFORMA8.z) - PLATAFORMA8.r * 0.86) * 0.8)); else if (P.r) d = Math.max(d, P.r * (1 + 0.06 * Math.sin(Math.atan2(z - P.z, x - P.x) * 5 + P.f)) - Math.hypot(x - P.x, z - P.z)); else { const t = ((x - P.A.x) * P.ux + (z - P.A.z) * P.uz) / P.l, l = P.w / 2 - Math.abs((x - P.A.x) * P.uz - (z - P.A.z) * P.ux); if (t < 0 || t > 1) continue; d = Math.max(d, P.g0 === undefined ? l : Math.min(l, t < (P.g0 + P.g1) / 2 ? (P.g0 - t) * P.l : (t - P.g1) * P.l)); } } return d; };
+    const manto = { enRoca: true, R: 3, celda: TACTIL ? 0.34 : 0.26, salto: 0.5, dist: (x, z) => clamp(3 - (dentro(x, z) - 0.12 - 0.22 * (Math.sin(x * 2.1 + z * 1.3) * Math.sin(z * 1.9 - x * 0.7) + 0.5)) * 3.4, 0, 3), sueloEn: (x, z) => { const h = pisoZR(x, z, 1e9); return h > -50 ? h : -99; }, grumos: (x, z) => 0.8 + 0.3 * Math.sin(x * 0.9 + z * 0.6) * Math.sin(z * 0.8 - x * 0.5) + 0.12 * Math.sin(x * 2.7 - z * 2.2) };
+    for (const P of PISOS_ZR) { if (P.pol) { ventisquero(0, -2137.3, 26.4, 41.8, 0.62, { ...manto, grumos: (x, z) => 0.62 + 0.42 * Math.sin(x * 0.55 + z * 0.34) * Math.sin(z * 0.47 - x * 0.31) + 0.16 * Math.sin(x * 1.9 - z * 1.4) + 0.3 * suave(3.5, 1.2, enPoligono(P.pol, x, z)) }, true); continue; }
+      if (P.nieveLados) { const L = (x, z) => Math.abs((x - P.A.x) * P.uz - (z - P.A.z) * P.ux); ventisquero((P.A.x + P.B.x) / 2, (P.A.z + P.B.z) / 2, Math.abs(P.A.x - P.B.x) + Math.abs(P.uz) * P.w, Math.abs(P.A.z - P.B.z) + Math.abs(P.ux) * P.w, 0.42, { ...manto, salto: 0.75, dist: (x, z) => { const l = L(x, z), t = ((x - P.A.x) * P.ux + (z - P.A.z) * P.uz) / P.l, m = P.w / 2 - (0.75 + 0.45 * Math.sin(t * 11 + P.A.x) + 0.3 * Math.sin(t * 27)); return t < 0 || t > 1 || l > P.w / 2 - 0.04 ? 3 : clamp(3 - (l - m) * 3.2, 0, 3); } }, true); }
+      if (P.n || P.w > 20) continue; if (P.r) ventisquero(P.x, P.z, P.r * 2.2, P.r * 2.2, 0.34, manto, true); else ventisquero((P.A.x + P.B.x) / 2, (P.A.z + P.B.z) / 2, Math.abs(P.A.x - P.B.x) + P.w + 0.6, Math.abs(P.A.z - P.B.z) + 0.6, P.w < 2 ? 0.2 : 0.3, manto, true); } }
   for (const T of zonaR.trozos.values()) { const m = new THREE.Mesh(geoZR(T), T.k === "c" ? matCuevaZR() : matZR()); m.castShadow = T.k !== "c"; m.receiveShadow = true; m.userData.zr = true; m.matrixAutoUpdate = false; scene.add(m); zonaR.mallas.push(m); } zonaR.trozos.clear(); for (let i = nZR; i < scene.children.length; i++) scene.children[i].userData.zr = true; zonaR.listo = true;
 }
 const geoZR = T => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(T.p, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(T.n, 3)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; };
@@ -9357,8 +9441,10 @@ let _matZR = null, _matCZR = null;
 const matZR = () => { if (!_matZR) { _matZR = hexPiedra(false); _matZR.defines = Object.assign({ STANDARD: "" }, _matZR.defines, { SIN_CAPA: "", PIEDRA_VIVA: "" }); const k = _matZR.customProgramCacheKey; _matZR.customProgramCacheKey = () => k() + "ZR"; const antes = _matZR.onBeforeCompile; _matZR.onBeforeCompile = (sh, q) => { antes(sh, q); sh.fragmentShader = sh.fragmentShader.replace("float nieveH = smoothstep(0.55, 0.8, nH.y + (pr2.r - 0.6) * 0.3);", "float nieveH = smoothstep(0.5, 0.72, nH.y + (pr2.r - 0.62) * 1.5 + (pr.r - 0.6) * 0.5);"); }; }   /* (con claros de roca: no una capa lisa de canto a canto) */ return _matZR; };
 const matCuevaZR = () => { if (!_matCZR) { _matCZR = new THREE.MeshStandardMaterial({ color: 0x5a524a, roughness: 0.92, metalness: 0 }); _matCZR.userData.esp = true; _matCZR.defines = { SIN_POSA: "", STANDARD: "", SIN_CAPA: "", PIEDRA_VIVA: "" }; } return _matCZR; };
 // Lo que quedaba del mapa antiguo donde ahora hay abismo (enterrado o suelto en el aire), fuera de la vista.
-function limpiaZR() { if (ZONA_NUEVA || window.BLIZZARD_EDITOR) return; const b = new THREE.Box3(), c = new THREE.Vector3(); for (const o of scene.children) { if (o.userData.zr || o.isLight || o.isInstancedMesh || o.isPoints || o === PLATAFORMA8.obj || o === SUELO_TROZOS) continue; b.setFromObject(o); if (b.isEmpty()) continue; b.getCenter(c); if (c.z < -2117 && c.z > -2700 && b.max.z - b.min.z < 60) o.visible = false; }
-  for (let i = colisiones.length - 1; i >= 0; i--) { const q = colisiones[i]; if (q.z < -2117 && q.z > -2700 && !q.zr) colisiones.splice(i, 1); } }
+// Más cadáveres gigantes, a los lados de la escalinata de la flecha (donde estaban las losas y las ruinas bajas).
+function cadaveresZR() { if (ZONA_NUEVA || window.BLIZZARD_EDITOR) return; for (const [id, modelo, x, z, g, s, hunde, nieve] of [["cadA", "esqueleto_mamut", -25, -2099, 62, 0.3, 2.6], ["cadB", "esqueleto_dragon", 25, -2097, 205, 0.29, 0.9], ["cadC", "esqueleto_ballena", 33, -2127, 24, 0.42, 1.2], ["cadD", "esqueleto_dragon", -33, -2131, -20, 0.27, 1]]) { ponerEd({ id, tipo: "objeto", modelo: "gltf:" + modelo, p: [x, alturaTerreno(x, z) - hunde, z], s: [s, s, s], r: [0, g, 0], nieve: true, colision: true, zd: 1 }); const e = escenaEd.get(id); if (!e || !e.g) continue; e.g.userData.zr = true; for (const c of e.cols || []) c.zr = true; for (const c of colisiones) if (c.obj === e.g || c === e.col) c.zr = true; } }
+function limpiaZR() { if (ZONA_NUEVA || window.BLIZZARD_EDITOR) return; const b = new THREE.Box3(), c = new THREE.Vector3(); for (const o of scene.children) { if (o.userData.zr || o.isLight || o.isInstancedMesh || o.isPoints || o === PLATAFORMA8.obj || o === SUELO_TROZOS) continue; b.setFromObject(o); if (b.isEmpty()) continue; b.getCenter(c); if (c.z < -2090.5 && c.z > -2700 && b.max.z - b.min.z < 60) o.visible = false; }
+  for (let i = colisiones.length - 1; i >= 0; i--) { const q = colisiones[i]; if (q.z < -2091 && q.z > -2700 && !q.zr) colisiones.splice(i, 1); } }
 // Las paredes que se mueven: avisan temblando, salen de golpe y vuelven despacio; empujan a quien pillan.
 function paredesZR(dt) {
   if (ZONA_NUEVA || pos.z > -2300 || !zonaR.listo) return; const D = zonaR.desf, C = zonaR.cornisa;
@@ -10146,7 +10232,7 @@ if (toca()) await respira();
     else if (b.min.y > 2.6) { const dy = b.min.y - 2.45; o.position.y -= dy; o.updateMatrixWorld(true); for (const cc of colisiones) if (dentro(cc) && isFinite(cc.techo) && cc.techo < 90) cc.techo -= dy; }
   } }
 if (toca()) await respira();
-if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ try { paredesCueva(); } catch (e) { console.warn("paredes de la cueva", e); } await turno(); try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } await turno(); try { nevarAcantilado(); } catch (e) { console.warn("nieve puentes", e); } await turno(); try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } try { hieloEnCueva(); } catch (e) { console.warn("hielo de la cueva", e); } await turno(); try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } await turno(); try { nevarLago(); } catch (e) { console.warn("nieve flotante", e); } await turno(); try { await nevarHielo(); } catch (e) { console.warn("nieve del hielo", e); } await turno(); try { await nevarPerimetro(); } catch (e) { console.warn("nieve del perímetro", e); } }).catch(() => {}).finally(() => { limpiaZR(); escenaLista = true; setTimeout(() => { (async () => { try { PREPARA.si = true; do { _lodRevisa = 0; lodPiezas(); await turno(); } while (_lodFaltan && !preparado); for (const c of colisiones) if (c.obj && c.soloSuelo) { rejillaObj(c); await turno(); } await prepararSombreadores(); await precalentar(); } catch (e) { } finally { PREPARA.si = false; } })().then(() => golemsListos).catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
+if (!window.BLIZZARD_EDITOR) fetch("escena.json?v=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(async j => { if (j && j.items) { if (j.items.some(it => EXTRAS.includes((it.modelo || "").slice(5)))) await extrasListos;   /* (si la escena usa modelos añadidos, se espera a que estén) */ let t0 = performance.now(); for (const it of j.items) { try { ponerEd(it); } catch (e) { console.warn("escena: no se pudo poner", it.id, e); } if (performance.now() - t0 > 30) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); } } }   /* (a tandas cortas: la página sigue respondiendo a los botones mientras se colocan las piezas) */ _lodRevisa = 0;   /* (y las rocas recién puestas, talladas) */ try { paredesCueva(); } catch (e) { console.warn("paredes de la cueva", e); } await turno(); try { rampasEscalinatas(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { nevarPlataformas(); nevarPuentesCueva(); } catch (e) { console.warn("nieve puentes", e); } await turno(); try { nevarAcantilado(); } catch (e) { console.warn("nieve puentes", e); } await turno(); try { hielosSalida(); crearSalidaCueva(); } catch (e) { console.warn("hielos salida", e); } try { hieloEnCueva(); } catch (e) { console.warn("hielo de la cueva", e); } await turno(); try { arreglarPrecision(); espolvorearTodo(); } catch (e) { console.warn("escalinatas", e); } await turno(); try { quitarNieveFlotante(); despejarPaso(); tapadoresHielo(); nieveSueloCueva(); } catch (e) { console.warn("nieve flotante", e); } await turno(); try { nevarLago(); } catch (e) { console.warn("nieve flotante", e); } await turno(); try { await nevarHielo(); } catch (e) { console.warn("nieve del hielo", e); } await turno(); try { await nevarPerimetro(); } catch (e) { console.warn("nieve del perímetro", e); } }).catch(() => {}).finally(() => { try { cadaveresZR(); } catch (e) { console.warn("cadáveres", e); } limpiaZR(); escenaLista = true; setTimeout(() => { (async () => { try { PREPARA.si = true; do { _lodRevisa = 0; lodPiezas(); await turno(); } while (_lodFaltan && !preparado); for (const c of colisiones) if (c.obj && c.soloSuelo) { rejillaObj(c); await turno(); } await prepararSombreadores(); await precalentar(); } catch (e) { } finally { PREPARA.si = false; } })().then(() => golemsListos).catch(() => {}).finally(() => { preparado = true; }); }, 300); });   /* (los sombreadores, preparados de antemano —al llegar a una zona nueva el juego se paraba a prepararlos—; y hasta entonces el viaje no empieza: si no, la cámara del principio daba tirones) */   // (una pieza que falle no corta las demás)   // (lo colocado en el editor, ya fijado en el juego)
 // Nieve suave en lo que mira hacia arriba en el mundo (no en la pieza): sigue arriba aunque la pieza gire o se tumbe.
 function nieveMundo(m) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
