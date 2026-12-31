@@ -7,7 +7,7 @@ Música (audio/m-*.mp3): compuesta para el juego y tocada con el banco de sonido
 Voces de los personajes (audio/voces-*.mp3): voces sintéticas creadas para este juego, salvo las interpretaciones que se indican.
   Dichas con Chatterbox Multilingual V3, de Resemble AI (https://github.com/resemble-ai/chatterbox), licencia MIT, en la conversión ONNX de https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX.
   Acento de España: a partir de una frase de Piper es_ES «sharvard» (https://github.com/rhasspy/piper), con el Sharvard Corpus (https://datashare.ed.ac.uk/handle/10283/574), CC BY 3.0.
-  El timbre de Draek parte de la voz del autor del juego. El de Nyra, de una voz donada a Common Voice 21 de Mozilla (https://commonvoice.mozilla.org), CC0 1.0, con el tono cambiado.
+  El timbre de Draek parte de la voz del autor del juego. Los de Nyra, Malvek e Ilzar, de voces donadas a Common Voice 21 de Mozilla (https://commonvoice.mozilla.org), CC0 1.0, con el tono cambiado.
   Guía el acento una grabación de «dave», de Nabu Casa Voice Datasets (https://github.com/NabuCasa/voice-datasets), CC0 1.0.
   Las tres frases del despertar y las llamadas de dos presos, la alarma y el «¿Quién anda ahí?» de los guardias son interpretación del autor del juego, con el tono y el timbre cambiados.
   El timbre de los demás personajes parte de mezclas de los estilos de Supertonic 3 (código MIT, modelo OpenRAIL).
