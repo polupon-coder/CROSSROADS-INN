@@ -33,7 +33,7 @@ const EN = {
   "Puñales de Nyra": "Nyra’s daggers",
   "Toca a un guardia a la vista.": "Tap a guard in sight.",
   "Trampa": "Trap",
-  "Toca el suelo por donde vayan a pasar: aguanta unos segundos y quien la pise, muere.": "Tap the floor where they are going to walk: it lasts a few seconds, and whoever steps on it dies.",
+  "Toca el suelo por donde vayan a pasar: aguanta diez segundos y estalla si alguien pasa cerca.": "Tap the floor where they are going to walk: it lasts ten seconds and blows up if anyone comes close.",
   "Bomba de humo": "Smoke bomb",
   "Toca el suelo o a un guardia: dentro del humo nadie ve.": "Tap the floor or a guard: nobody can see inside the smoke.",
   "Levantar a un caído": "Raise the fallen",
